@@ -1,0 +1,50 @@
+# dependencies
+node_modules/
+.bun/
+.npm/
+
+# build outputs
+dist/
+build/
+coverage/
+.vite/
+
+# local temp
+.tmp/
+.tmp*/
+tmp/
+*.log
+
+# environment
+.env
+.env.*
+!.env.example
+
+# editor / OS
+.vscode/
+.cursor/
+.idea/
+.DS_Store
+Thumbs.db
+
+# backups
+*.bak
+*.backup
+*.tar.gz
+*.zip
+
+# Unity generated / heavy local folders
+Library/
+Temp/
+Obj/
+Build/
+Builds/
+Logs/
+UserSettings/
+MemoryCaptures/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

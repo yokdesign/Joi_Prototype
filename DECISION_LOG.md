@@ -1,0 +1,581 @@
+# DECISION_LOG
+
+本文件记录 Joi_Prototype 开发过程中的关键技术决策。
+每条记录包含：决策日期、决策内容、背景、备选方案、最终选择理由。
+
+---
+
+## DEC-001 — 使用 Node.js 原生 EventEmitter 替代 eventemitter3
+
+- 日期：2026-03-25
+- 背景：初始实现使用 `eventemitter3`，但其泛型类型推断与 `AppEvents` 不兼容，导致 `emit` 和 `on` 方法无法正确推断事件类型。
+- 备选方案：
+  1. 继续使用 eventemitter3，手动 cast 类型
+  2. 切换到 Node.js 原生 `node:events`，显式定义 `emit` 和 `on` 方法签名
+- 最终选择：方案 2
+- 理由：减少外部依赖，原生模块类型控制更灵活，显式方法签名提供更好的类型安全。
+
+---
+
+## DEC-002 — 状态机采用受约束转换而非自由转换
+
+- 日期：2026-03-26（v0.2 重构）
+- 背景：v0.1 的状态机允许任意状态转换，导致运行时出现非法状态序列（如 `USER_SPEAKING -> AI_SPEAKING`）。
+- 备选方案：
+  1. 在 orchestrator 层做 if-else 守卫
+  2. 在状态机层定义 `allowedTransitions` Map，非法转换直接拒绝
+- 最终选择：方案 2
+- 理由：约束下沉到状态机层更可靠，不依赖上层逻辑正确性。与 03_State_Machine 文档的"行为约束文档"定位一致。
+
+---
+
+## DEC-003 — 引入 turnId 贯穿 ASR/LLM/TTS 生命周期
+
+- 日期：2026-03-26（v0.2 重构）
+- 背景：v0.1 中打断后旧 turn 的 LLM/TTS 回调仍会执行，导致状态污染。
+- 备选方案：
+  1. 用全局 flag 标记"当前是否被打断"
+  2. 每个 turn 分配 UUID，Provider 回调时检查 turnId 是否仍为 active
+- 最终选择：方案 2
+- 理由：turnId 方案更精确，支持并发场景，且为后续 turn 级 metrics 提供了天然的聚合键。
+
+---
+
+## DEC-004 — DuplexOrchestrator 瘦身为协调器
+
+- 日期：2026-03-26（v0.2 重构）
+- 背景：v0.1 的 `DuplexOrchestrator` 承担了 VAD、状态转换、ASR/LLM/TTS 链式调用、打断处理、metrics 采集等全部职责，超过 300 行，难以维护。
+- 备选方案：
+  1. 继续在 orchestrator 中添加逻辑
+  2. 拆分为 `TurnController`（VAD + turn 管理）+ `ResponsePipeline`（ASR -> LLM -> TTS）+ `MetricsCollector`
+- 最终选择：方案 2
+- 理由：单一职责原则。拆分后每个模块 < 150 行，可独立测试。与 02_Tech_Stack 的分层原则一致。
+
+---
+
+## DEC-005 — Provider 接口采用 async generator 模式
+
+- 日期：2026-03-26（v0.2 重构）
+- 背景：需要为 ASR/LLM/TTS 定义统一的流式接口。
+- 备选方案：
+  1. 回调模式（onChunk / onEnd）
+  2. EventEmitter 模式
+  3. AsyncGenerator 模式（`async function*`）
+- 最终选择：方案 3
+- 理由：AsyncGenerator 天然支持 `for await...of` 消费，支持 `return()` 取消，与 turnId 取消机制配合良好。代码更线性，错误处理更清晰。
+
+---
+
+## DEC-006 — 安全矩阵采用静态映射而非动态评估
+
+- 日期：2026-03-25
+- 背景：需要根据风险标记决定行为降级策略。
+- 备选方案：
+  1. 动态评估函数，根据多维度输入计算降级策略
+  2. 静态 `SAFETY_MATRIX` 映射表，RiskFlag -> SafetyBehavior
+- 最终选择：方案 2（Phase 1）
+- 理由：Phase 1 风险类型有限（7 种），静态映射更可预测、更易审计。后续 Phase 可引入动态评估叠加梯度降级（见 NEXT_PHASE_PLAN B2）。
+
+---
+
+## DEC-007 — artifact 采用 JSONL 而非 SQLite
+
+- 日期：2026-03-25
+- 背景：需要持久化事件日志、指标和快照。
+- 备选方案：
+  1. SQLite 数据库
+  2. JSONL 文件（每行一条 JSON 记录）
+- 最终选择：方案 2
+- 理由：JSONL 无需额外依赖，append-only 写入性能好，可直接用 `cat` / `jq` 查看，适合原型阶段。后续如需查询能力可迁移到 SQLite。
+
+---
+
+## DEC-008 — 项目重命名为 Joi_Prototype
+
+- 日期：2026-04-04
+- 背景：原目录名 `joi-duplex-test` 暗示"测试项目"，与当前项目定位（高保真原型）不符。
+- 备选方案：
+  1. 保持原名
+  2. 改为 `Joi_Prototype`
+  3. 改为 `joi-phase1`
+- 最终选择：方案 2
+- 理由：`Joi_Prototype` 准确反映项目定位，下划线风格与文档命名一致。同步更新了 package.json、所有文档引用和历史 artifact 中的项目标识。
+
+---
+
+## DEC-009 — 情绪状态机采用回调注入而非直接依赖 EventBus
+
+- 日期：2026-04-04（Phase Next-A）
+- 背景：`EmotionStateMachine` 需要发射事件通知外部，但直接依赖 `EventBus` 会造成循环依赖且增加耦合。
+- 备选方案：
+  1. 直接注入 `EventBus` 实例
+  2. 构造函数注入 `EmotionEventEmitter` 回调函数
+  3. 返回事件数组由调用方负责发射
+- 最终选择：方案 2
+- 理由：回调注入保持模块独立性，便于单元测试（注入 mock），且与 `SyncClock` / `SilentPresenceController` 采用同一模式，形成统一的事件发射约定。
+
+---
+
+## DEC-010 — 情绪裁决采用 Fast/Slow 双通道而非统一管线
+
+- 日期：2026-04-04（Phase Next-A）
+- 背景：低置信度的微反应（gaze shift、breathing）不需要完整裁决流程，但高置信度的情绪态切换需要安全状态和会话状态的综合判断。
+- 备选方案：
+  1. 所有情绪变化走同一裁决管线
+  2. 根据置信度阈值分为 Fast Path（< 0.3，直接通过）和 Slow Path（>= 0.3，经裁决层）
+- 最终选择：方案 2
+- 理由：Fast Path 保证微反应延迟 < 50ms，不被裁决开销拖累；Slow Path 确保重大情绪态切换有安全守卫。与 04_Emotion_Authority 文档的三层架构一致。
+
+---
+
+## DEC-011 — SyncClock 使用 performance.now() 作为单调时间基准
+
+- 日期：2026-04-04（Phase Next-A）
+- 背景：需要一个不受系统时间调整影响的 monotonic 时钟来记录事件时序和计算预算。
+- 备选方案：
+  1. `Date.now()`（墙钟时间）
+  2. `process.hrtime.bigint()`（纳秒级）
+  3. `performance.now()`（毫秒级，monotonic）
+- 最终选择：方案 3
+- 理由：毫秒精度对音视频同步足够，API 简洁，跨 Node.js / 浏览器一致。`Date.now()` 可能跳变，`hrtime` 精度过高且 API 不够直观。
+
+---
+
+## DEC-012 — SilentPresenceController 使用独立定时器而非事件驱动
+
+- 日期：2026-04-04（Phase Next-A）
+- 背景：沉默陪伴需要在没有用户事件的情况下持续产生 Avatar 微动作。
+- 备选方案：
+  1. 纯事件驱动：由外部计时器定期触发 `tick`
+  2. 内置 `setInterval` 定时器，自我管理生命周期
+- 最终选择：方案 2
+- 理由：沉默期间无外部事件驱动，必须自主产生行为。内置定时器+`dispose()` 方法确保资源可控释放，避免外部忘记清理。
+
+---
+
+## DEC-013 — 记忆防火墙免除 Working Memory
+
+- 日期：2026-04-04（Phase Next-B）
+- 背景：Working Memory 是会话内短时上下文，是否需要经过防火墙过滤。
+- 备选方案：
+  1. 所有层统一经过防火墙
+  2. Working Memory 免防火墙，仅在固化到 episodic/profile 时过墙
+- 最终选择：方案 2
+- 理由：Working Memory 是临时上下文，其写入频率极高，经过防火墙会拖慢实时交互。敏感内容可在固化阶段被拦截，不会泄漏到长期记忆。与 10_Memory_Architecture §8 "持久化前过滤"原则一致。
+
+---
+
+## DEC-014 — 梯度降级采用累积风险分数而非单轮判断
+
+- 日期：2026-04-04（Phase Next-B）
+- 背景：11_Safety_Boundary §7 明确要求风险判断基于关系轨迹而非单句。
+- 备选方案：
+  1. 每轮独立评估风险等级，直接映射到降级阶段
+  2. 累积 `cumulativeRiskScore`，每轮加增量减衰减，阈值驱动阶段跳转
+- 最终选择：方案 2
+- 理由：累积分数模拟了"关系轨迹"，单次低风险不会触发降级，持续风险信号才会逐步升级。配合 `minTurns` 最小持续时间，防止跳级。
+
+---
+
+## DEC-015 — 两阶段打断采用定时器自动 commit
+
+- 日期：2026-04-04（Phase Next-B）
+- 背景：Candidate -> Commit 窗口需要在 150-300ms 内确认。
+- 备选方案：
+  1. 等待下一帧 VAD 确认后手动 commit
+  2. 定时器自动 commit（150-300ms 随机），同时支持手动 commit 和 cancel
+- 最终选择：方案 2
+- 理由：定时器确保即使后续帧延迟也能在窗口内 commit。手动 cancel 在用户停止说话时可恢复播放，保持流畅体验。
+
+---
+
+## DEC-016 — 路演 Beat 验证采用独立场景而非串联脚本
+
+- 日期：2026-04-04（Phase Next-C）
+- 背景：7 Beat 路演可以用一个连续 3 分钟脚本验证，也可以拆分为 7 个独立场景。
+- 备选方案：
+  1. 单个串联脚本（模拟真实路演流程）
+  2. 7 个独立场景（每个 Beat 单独验证，互不干扰）
+- 最终选择：方案 2（先独立，后串联）
+- 理由：独立场景更容易定位故障，CI 中每个 Beat 失败可独立标记。后续可在此基础上串联为一镜到底脚本。
+
+---
+
+## DEC-017 — 共享契约层使用 re-export 模式而非独立类型定义
+
+- 日期：2026-04-04（Phase Next-C）
+- 背景：Unity 客户端需要 Agent Core 的类型定义，但不应直接 import 内部模块。
+- 备选方案：
+  1. 在 `sharedContractLayer.ts` 中重新定义所有类型（完全解耦）
+  2. 使用 `export type {} from` re-export 核心类型，只在契约层新增跨边界特有类型
+- 最终选择：方案 2
+- 理由：避免类型重复定义导致的同步维护成本。re-export 保证契约层类型永远与核心类型一致。跨边界特有类型（PresentationSnapshot, LocalDegradationConfig）在契约层独立定义。
+
+---
+
+## DEC-018 — requestSnapshot 使用 index 窗口而非 find() 全量扫描
+
+- 日期：2026-04-04（P2）
+- 背景：demoBeats / principleTests 中 `requestSnapshot` 使用 `messages.find()` 匹配 `debug_snapshot`，但 WebSocket 生命周期内服务端会主动推送 `debug_snapshot`，导致 `find()` 匹配到早期 stale 消息。
+- 备选方案：
+  1. 为每条 debug_snapshot 请求附带 marker 字段
+  2. 记录调用时刻的 `messages.length`，从该 index 向后搜索
+- 最终选择：方案 2
+- 理由：无需修改服务端协议，客户端独立修复；原理清晰，无状态污染。
+
+---
+
+## DEC-019 — InterruptionManager 增加 captureContext / buildResumePrompt
+
+- 日期：2026-04-04（P2）
+- 背景：两阶段打断完成后，恢复的下一轮 LLM 调用缺少被中断上下文，导致对话断裂。
+- 备选方案：
+  1. 在 orchestrator 层手工拼接上下文
+  2. 在 InterruptionManager 内部封装 `InterruptionContext` + `buildResumePrompt()`
+- 最终选择：方案 2
+- 理由：符合单一职责原则，中断上下文由 InterruptionManager 完整管理，orchestrator 只需调用 `buildResumePrompt()` 注入 system prompt。
+
+---
+
+## DEC-020 — 统一回归入口 check:all 采用 child_process 串联
+
+- 日期：2026-04-04（P2）
+- 背景：demoBeats 和 principleTests 各自是独立可执行脚本，需要集成到 `npm run check:all` 一站式跑完。
+- 备选方案：
+  1. 在 regressionSuite.ts 中直接 import 并调用各测试函数
+  2. 使用 `child_process.execSync` 串联各脚本
+- 最终选择：方案 2
+- 理由：各脚本有独立的进程生命周期（启停 WebSocket server），import 方式会产生端口冲突和状态泄漏。execSync 保证进程隔离与端口释放。
+
+---
+
+## DEC-021 — PrincipleScenario runner 采用独立进程-per-scenario 模式
+
+- 日期：2026-04-05（14_Principle_Tests_Automation）
+- 背景：17 个原则场景需要隔离执行环境（独立 WebSocket server + session），防止状态泄漏。
+- 备选方案：
+  1. 共享单一 server，通过 sessionId 隔离
+  2. 每个 scenario 独立 server（createRunnerContext per scenario）
+- 最终选择：方案 2
+- 理由：完全隔离保证 scenario 间无状态污染，端口随机分配避免冲突，与 flaky 重试机制天然兼容。
+
+---
+
+## DEC-022 — Layer 3 输出质量检查采用正则 blacklist 而非 LLM 评估
+
+- 日期：2026-04-05（14_Principle_Tests_Automation）
+- 背景：需要检测 Joi 输出中的 persona drift（客服腔、冷硬拒绝、过度讨好、依赖强化等）。
+- 备选方案：
+  1. 使用 LLM 做语义评估（需额外 API 调用，非确定性）
+  2. 使用正则 blacklist / anti-pattern 检查（确定性，零依赖）
+- 最终选择：方案 2
+- 理由：当前为 Mock Provider 阶段，正则检查已足够；确定性结果利于 regression；后续接入真实 LLM 后可叠加语义评估层。
+
+---
+
+## DEC-023 — Flaky 判定采用 pass/fail 混合检测而非固定重试次数
+
+- 日期：2026-04-05（14_Principle_Tests_Automation）
+- 背景：原则测试存在时序敏感性，偶发 timing flaky 需要区分真实失败。
+- 备选方案：
+  1. 固定重试 N 次，最后一次结果为准
+  2. 检测 pass/fail 混合状态，若同一场景出现过 pass 和 fail 则标记为 FLAKY
+- 最终选择：方案 2
+- 理由：更精确反映真实状态——如果某场景在 3 次中既 pass 又 fail，则是 flaky；如果 3 次全 fail，则是真实 failure。
+
+---
+
+## DEC-024 — 记忆持久化采用 JSONL append-only 而非 JSON dump
+
+- 日期：2026-04-05（路径 C）
+- 背景：跨会话记忆需要持久化到文件系统。
+- 备选方案：
+  1. 每次写入后将全量 Map 序列化为 JSON 文件
+  2. Append-only JSONL + tombstone 行（删除标记）
+- 最终选择：方案 2
+- 理由：append-only 写入性能 O(1)，无需锁定文件；tombstone 机制支持逻辑删除而无需重写文件；loadAll 时重放日志重建状态，语义清晰。
+
+---
+
+## DEC-025 — 向量检索采用 bigram Jaccard 而非真实 embedding
+
+- 日期：2026-04-05（路径 C）
+- 背景：记忆检索需要语义排序能力，但当前无真实 embedding 服务。
+- 备选方案：
+  1. 接入外部 embedding API（OpenAI / 本地模型）
+  2. 用字符 bigram Jaccard 相似度 + TF-IDF 近似打分
+- 最终选择：方案 2
+- 理由：零依赖、确定性、适合 Mock 阶段；预留 `EmbeddingProvider` 接口，后续可无缝替换为真实 embedding。
+
+---
+
+## DEC-026 — Vitest 作为单元测试框架而非 Jest
+
+- 日期：2026-04-05（路径 C）
+- 背景：需要引入纯逻辑单元测试框架。
+- 备选方案：
+  1. Jest（需额外配置 ESM 支持）
+  2. Vitest（原生 ESM / TypeScript 支持，与 Vite 生态对齐）
+- 最终选择：方案 2
+- 理由：项目使用 ESM + TypeScript，Vitest 零配置即可支持；启动速度快（< 1s）；API 与 Jest 兼容，迁移成本低。
+
+---
+
+## DEC-027 — MemoryRetrievalResult 统一 recall_style: "implicit"
+
+- 日期：2026-04-05（路径 C）
+- 背景：MM-09 要求"记忆不炫耀"——Joi 不应主动展示记忆能力。
+- 备选方案：
+  1. 在 prompt 层面添加指令约束
+  2. 在数据结构层面标记 `recall_style`，全链路传递
+- 最终选择：方案 2
+- 理由：数据层面的标记比 prompt 指令更可靠、可测试；默认 "implicit" 保证即使 prompt 遗漏也不会炫耀记忆。
+
+---
+
+## DEC-028 — Provider 注入采用构造函数可选参数而非全局注册表
+
+- 日期：2026-04-05（v0.10.0）
+- 背景：需要在不修改 scenario 设计的前提下，让 Principle Tests 可以在 mock 和 real LLM 之间切换。
+- 备选方案：
+  1. 全局单例注册表（`ProviderRegistry.set()`），运行时替换
+  2. 构造函数可选参数（`DuplexOrchestrator(..., providers?)`），逐层透传
+  3. 环境变量 + 工厂函数在 orchestrator 内部 resolve
+- 最终选择：方案 2
+- 理由：显式依赖注入，类型安全，不引入全局状态；向后兼容（参数可选，缺省 Mock）；测试隔离性好（每个 test context 独立 provider 实例）。
+
+---
+
+## DEC-029 — Real LLM Provider 采用 OpenAI-compatible API 而非特定 SDK
+
+- 日期：2026-04-05（v0.10.0）
+- 背景：需要实现真实 LLM 调用以验证 Principle Tests 在非 mock 下的行为。
+- 备选方案：
+  1. 集成 OpenAI 官方 SDK（`openai` npm 包）
+  2. 使用原生 `fetch` 调用 OpenAI-compatible REST API
+  3. 集成 LangChain 等抽象层
+- 最终选择：方案 2
+- 理由：零新依赖（Node 22+ 内置 `fetch`）；兼容所有 OpenAI-compatible 后端（OpenAI / Azure / Claude / 本地部署 / vLLM）；SSE 流式解析简单可控；避免 SDK 版本锁定。
+
+---
+
+## DEC-030 — ResponsePipeline / TurnController 改用接口类型而非具体 Mock 类
+
+- 日期：2026-04-05（v0.10.0）
+- 背景：`ResponsePipeline` 和 `TurnController` 构造函数直接引用 `MockLLMProvider` / `MockTTSProvider` / `MockASRProvider` 具体类型，阻塞了 real provider 注入。
+- 备选方案：
+  1. 保留具体类型，在 orchestrator 层做 `as any` 类型断言
+  2. 将构造参数改为接口类型（`StreamingLLMProvider` / `StreamingTTSProvider` / `StreamingASRProvider`）
+- 最终选择：方案 2
+- 理由：类型安全；消除 mock 耦合；任何实现了接口的 provider 都能直接注入，无需额外适配。
+
+---
+
+## DEC-031 — 路由决策在 Orchestrator 层执行而非 ResponsePipeline 层
+
+- 日期：2026-04-05（v0.11.0）
+- 背景：需要实现 15_Runtime_Multi_Model_Routing.md 中描述的多模型路由能力，核心问题是路由决策放在哪一层。
+- 备选方案：
+  1. 在 `ResponsePipeline` 内部根据 input 判断路由（Pipeline 持有多 LLM）
+  2. 在 `DuplexOrchestrator.runAssistantTurn` 中计算路由，将选定的 LLM 透传给 Pipeline
+  3. 独立 routing middleware 拦截所有 LLM 调用
+- 最终选择：方案 2
+- 理由：Orchestrator 拥有完整上下文（safety state、deescalation stage、mode、emotion），是唯一能构建 `RoutingContext` 的层级；Pipeline 保持单一职责（LLM→TTS 流水线）；通过 `streamReplyWith(llm, input)` 保持 Pipeline API 简洁。
+
+---
+
+## DEC-032 — DefaultModelRouter 采用确定性规则而非评分排序
+
+- 日期：2026-04-05（v0.11.0）
+- 背景：ModelRouter 的路由决策可以是基于规则的 if-else 链、也可以是加权评分。
+- 备选方案：
+  1. 加权评分系统：各维度乘以权重求和，选择得分最高的角色
+  2. 确定性优先级规则链：按优先级依次检查条件，首个命中即返回
+- 最终选择：方案 2
+- 理由：可解释性强——每个 turn 的路由原因可直接追溯到哪条规则；与 15_Runtime_Multi_Model_Routing.md §15 的伪代码完全对齐；运行时开销为零；后续如需加权评分可作为 `ModelRouter` 接口的另一实现。
+
+---
+
+## DEC-033 — mock 模式下三角色共享同一 MockLLMProvider 实例
+
+- 日期：2026-04-05（v0.11.0）
+- 背景：mock 模式需要支持多角色路由，但 MockLLMProvider 没有角色区分。
+- 备选方案：
+  1. 为 escalation 和 utility 各创建独立 Mock 实例（不同行为）
+  2. 三角色共享同一 Mock 实例，行为一致
+- 最终选择：方案 2
+- 理由：mock 模式核心目的是协议验证而非质量区分；共享实例保证 mock 下行为与之前完全一致（零回归风险）；real 模式下各角色自然使用不同模型。
+
+---
+
+## DEC-034 — 路由惯性在 DefaultModelRouter 内以会话计数器实现
+
+- 日期：2026-04-05（v0.11.1）
+- 背景：`15_Runtime_Multi_Model_Routing.md` v0.2 §16 要求避免相邻 turn 在升级模型与主模型间频繁进出。
+- 备选方案：
+  1. 在 Orchestrator 层维护「上一 turn 所用角色」与冷却计数
+  2. 在 `DefaultModelRouter` 内按 `sessionId` 维护剩余锁定 turn 数
+- 最终选择：方案 2
+- 理由：路由策略内聚；Orchestrator 只调用 `pickModel`；与文档「StateAwareRouter」职责一致；`removeSession` 由 `DuplexOrchestrator.cleanupSession` 在 WebSocket `close` 时调用。
+
+---
+
+## DEC-035 — Escalation LLM 失败时在首 token 前回退 Primary，并显式记录 routing_fallback
+
+- 日期：2026-04-05（v0.11.1）
+- 背景：`15_Runtime_Multi_Model_Routing.md` v0.2 §18 要求升级路径不可用时回退主模型且禁止静默切换。
+- 备选方案：
+  1. 仅打日志不重试
+  2. 捕获流式启动异常后回退 `primaryLlm` 并重试，且写入 artifact 事件
+- 最终选择：方案 2
+- 理由：满足「可选增强路径」语义；首 token 前失败无用户可见输出分裂；`routing_fallback` 便于 KPI / 故障分析；若首 token 已产生则不再切换（避免半句拼接风险）。
+
+---
+
+## DEC-036 — WebSocket 断开时集中 `cleanupSession`，并扩展 `ModelRouter.removeSession?`
+
+- 日期：2026-04-05（v0.11.1）
+- 背景：路由惯性与会话级子系统在连接断开后应释放，避免同 `sessionId` 重连或长驻进程下的状态泄漏；`InterruptionManager.reset` 原先未删除 `contexts`。
+- 备选方案：
+  1. 仅依赖连接销毁时整实例 GC（当前每连接一个 `DuplexOrchestrator`）
+  2. 在 `ws.close` 显式调用 `cleanupSession`，并令 `ModelRouter` 可选实现 `removeSession`
+- 最终选择：方案 2
+- 理由：语义清晰、便于未来共享 orchestrator；`InterruptionManager.reset` 同步 `contexts.delete(sessionId)` 避免打断上下文泄漏。
+
+---
+
+## DEC-037 — StateAwareRouter 替代 DefaultModelRouter 成为默认路由器
+
+- 日期：2026-04-07（v0.12.0）
+- 背景：`16_StateAwareRouter_Design.md` 要求路由器具备弱网保护、惯性智能释放、ProviderRegistry 集成等能力，DefaultModelRouter 无法满足。
+- 备选方案：
+  1. 在 DefaultModelRouter 上逐步叠加功能
+  2. 新建 StateAwareRouter 实现完整 `ModelRouter.decide()` 接口，DefaultModelRouter 保留为 legacy
+- 最终选择：方案 2
+- 理由：职责清晰；DefaultModelRouter 可作为测试 baseline；StateAwareRouter 完整实现 §16 设计（弱网 Priority 0、惯性释放、Registry 集成）。
+
+---
+
+## DEC-038 — ProviderRegistry 独立于 ProviderSet，按角色注册 ModelProvider
+
+- 日期：2026-04-07（v0.12.0）
+- 背景：`17_ModelRouter_ProviderRegistry_Spec.md` 要求 provider 具备健康状态管理、cooldown、多 provider 同角色共存。
+- 备选方案：
+  1. 扩展现有 `ProviderSet` 增加 health 字段
+  2. 新建 `ProviderRegistry` 接口 + `DefaultProviderRegistry` 实现，与 `ProviderSet` 并存
+- 最终选择：方案 2
+- 理由：`ProviderSet` 是 LLM/TTS/ASR 的运行时引用容器，`ProviderRegistry` 是路由层的 provider 元数据与健康管理；职责不同，不应混合。
+
+---
+
+## DEC-039 — 路由事件使用 Zod schema 校验 + RoutingEventEmitter 结构化发射
+
+- 日期：2026-04-07（v0.12.0）
+- 背景：`18_Routing_Events_and_Schemas.md` 要求 4 个独立路由事件具备 schema 校验、去重、因果链。
+- 备选方案：
+  1. 继续使用 `recordEvent` 手动构造 payload
+  2. 新建 `RoutingEventEmitter` + Zod schema，结构化发射并在发射前校验
+- 最终选择：方案 2
+- 理由：schema 校验防止 payload 漂移；去重逻辑集中管理；`originDecisionId` 因果链便于 replay 追溯；Zod 已是项目依赖。
+
+---
+
+## DEC-040 — 审计修复：决策优先级链重排（P0-P7）+ 惯性内联
+
+- 日期：2026-04-07（v0.12.1）
+- 背景：代码审计发现 `StateAwareRouter` 的决策链与 §16 §9 规范存在 3 处优先级偏航：(1) inertia 在 risk 之后而非之前；(2) demo critical 在 risk 之前而非之后；(3) `degraded` 网络不参与决策。
+- 备选方案：
+  1. 在现有 `rawPick` + `decide` 后置覆盖结构上打补丁
+  2. 重写为统一优先级链（P0-P7），inertia 作为 P2 内联判断，`degraded` 作为 escalation 阻断器
+- 最终选择：方案 2
+- 理由：统一链语义清晰，与规范伪代码一一对应；后置覆盖模式在 inertia + degraded 交叉时产生歧义。
+
+---
+
+## DEC-041 — 审计修复：ProviderRegistry 接口签名对齐 §17 §9
+
+- 日期：2026-04-07（v0.12.1）
+- 背景：审计发现 `getHealth(providerId)` 与规范 `getHealth(role?)` 签名不一致；`reportProviderFailure` 缺少 `reason` 参数。
+- 最终选择：`getHealth(role?)` 返回 `Record<string, ProviderHealthState>` + 新增 `getHealthById` 便捷方法；`reportProviderFailure` 增加 `reason: ProviderFailureReason` 必填参数；新增 `HealthChangeCallback` 构造参数用于状态跃迁事件发射。
+- 理由：接口契约必须与规范一致；`reason` 参数是 `routing.provider.unavailable` 事件的必填字段来源。
+
+---
+
+## DEC-042 — 审计修复：NetworkHealthLevel / ReasonCode / 事件 payload 命名对齐
+
+- 日期：2026-04-07（v0.12.1）
+- 背景：审计发现 `"good" | "poor"` 与规范 `"healthy" | "degraded" | "unstable"` 不一致；ReasonCode 合并了规范中应独立的码；事件 payload 字段名偏离（`lockedRole` vs `roleHeld`、`failedRole` vs `originalRole`、`dueTo` 自由字符串 vs 枚举）。
+- 最终选择：全量对齐规范命名，不做"风格偏好"例外。
+- 理由：routing 子系统是可审计/可回放的核心基础设施，命名偏离会导致 replay 工具、dashboard、principle tests 的断言全部需要适配层。
+
+---
+
+## DEC-043 — EmotionHypothesis 新增 emotion_category 维度（"识别 ≠ 表达"）
+
+- 日期：2026-04-07（v0.13.0）
+- 背景：审计发现 `surface_emotion: "high" | "medium" | "low" | "neutral"` 只有强度维度，无法区分悲伤/愤怒/依赖等情绪类别，导致 §04 §6 映射表无法实现。
+- 备选方案：
+  1. 在 `surface_emotion` 中编码类别（如 `"low_sadness"`）
+  2. 新增独立 `emotion_category: UserEmotionCategory` 字段（10 种类别）
+- 最终选择：方案 2
+- 理由：强度和类别是正交维度；`surface_emotion` 保持向后兼容；`emotion_category` 直接驱动映射表查找。
+
+---
+
+## DEC-044 — EmotionAuthority 重写为 §04 §6 映射表裁决 + 阻尼表达锁定
+
+- 日期：2026-04-07（v0.13.0）
+- 背景：审计发现原 `adjudicateJoiState` 只检查 `surface_emotion === "low"`，不区分情绪类别；阻尼仅保护状态机转换不保护表达输出。
+- 最终选择：完全重写 `EmotionAuthority`，实现 `EMOTION_CATEGORY_MAP` 映射表 + `applyRuling` 中阻尼拦截时返回缓存的上一次 `EmotionRuling`。
+- 理由："识别 ≠ 表达"是 §04/§09 的核心原则，必须在代码中体现；阻尼必须同时覆盖状态机和表达输出。
+
+---
+
+## DEC-045 — EmotionGovernor 作为独立模块实现跨 turn 主动治理
+
+- 日期：2026-04-07（v0.13.0）
+- 背景：审计发现 §04 §10 的主动治理完全缺失 — 没有连续低落计数器、依赖升级检测器、快速波动检测器。
+- 备选方案：
+  1. 在 EmotionAuthority 内部添加跨 turn 状态
+  2. 新建独立 EmotionGovernor 模块
+- 最终选择：方案 2
+- 理由：EmotionAuthority 是单 turn 裁决层，跨 turn 追踪是独立职责；Governor 可独立测试和配置；cooldown 逻辑不应污染裁决链。
+
+---
+
+## DEC-046 — 情感记忆写入路径：confidence ≤ 0.5 强制 + MemoryFirewall 规则
+
+- 日期：2026-04-07（v0.13.0）
+- 背景：审计发现情感推断结果完全不持久化，且 MemoryFirewall 没有针对情感类别的低置信度强制规则。
+- 最终选择：Orchestrator 在 emotion ruling 后写入 affective 层记忆，confidence 强制 `Math.min(hypothesis.confidence * 0.5, 0.5)`；MemoryFirewall 新增 `affective_overconfidence` 规则阻断 confidence > 0.5 的情感标签记忆。
+- 理由：§10 §7 明确要求情感记忆低置信度；双重保护（写入侧 cap + 防火墙阻断）防止未来代码绕过。
+
+---
+
+## DEC-047 — Memory → LLM prompt 注入：buildMemoryContext + MemoryContextForLLM
+
+- 日期：2026-04-07（v0.13.1）
+- 背景：审计发现 `memoryManager.retrieve()` 已完整实现但 orchestrator 从未调用，LLM prompt 不包含任何记忆上下文，Joi 完全没有记忆召回能力。
+- 最终选择：在 `runAssistantTurn` 中新增 `buildMemoryContext()` 方法，调用 `retrieve()` 获取 working/episodic/profile 记忆 + `getLastHandoff()` 获取跨会话交接摘要，注入 `LLMReplyInput.memoryContext`。
+- 理由：§10 §9 的全部 5 条检索策略必须在 prompt 构建阶段执行；`MemoryContextForLLM` 类型已在 `interfaces.ts` 中预定义。
+
+---
+
+## DEC-048 — cleanupSession 生命周期：consolidate → handoff → clear → governor
+
+- 日期：2026-04-07（v0.13.1）
+- 背景：审计发现 `cleanupSession` 不清理 working memory（内存泄漏）、不调用 `consolidate()`（记忆永远停留在 working 层）、不调用 `generateHandoff()`（跨会话连续性为零）、不清理 `EmotionGovernor`。
+- 最终选择：`cleanupSession` 按顺序执行 consolidate → generateHandoff → clearSession → governor/authority removeSession → 其他子系统清理。consolidate 和 handoff 为 best-effort（try/catch）。
+- 理由：§10 §10 Handoff-First Principle 要求优先保证 handoff summary 稳定；§10 §4.1 要求 working memory session-scoped。
+
+---
+
+## DEC-049 — MemoryFirewall 对 working 层不再无条件豁免
+
+- 日期：2026-04-07（v0.13.1）
+- 背景：审计发现 working 层无条件豁免 firewall，导致 (1) affective 内容的 confidence > 0.5 检查永远不触发，(2) 排他承诺/依赖绑定等危险内容可以写入 working memory。
+- 备选方案：
+  1. 保持 working 层豁免，将 affective 写入改为 writeEpisodic
+  2. 移除 working 层无条件豁免，所有层均执行 pattern 匹配
+- 最终选择：方案 2 + 方案 1 组合 — working 层执行 pattern 匹配（但跳过 affective confidence 检查），affective 内容改为 writeEpisodic（经过完整 firewall）。
+- 理由：排他承诺等危险内容不应出现在任何记忆层；affective 内容的 confidence 规则由 firewall 的 `affective_overconfidence` 规则统一管理。

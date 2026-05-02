@@ -1,0 +1,77 @@
+{
+  "canonical_source": "/home/agent/Joi_Prototype",
+  "stage": "Phase 2 P0",
+  "repository_role": "canonical",
+  "last_manual_governance_setup": "2026-05-02",
+  "source_policy": {
+    "jp_vps_repository": "canonical",
+    "local_windows_copy": "working_copy_only",
+    "google_drive": "mirror_and_backup_only",
+    "chatgpt_project_files": "context_snapshot_only",
+    "codex_manus_cursor_contexts": "non_authoritative_unless_synced_from_canonical_repo"
+  },
+  "required_reading": [
+    "Docs/00_SOURCE_OF_TRUTH.md",
+    "README.md",
+    "CHANGELOG.md",
+    "DECISION_LOG.md",
+    "Docs/AI_HANDOFF.md",
+    "Docs/01_Project_Goal.md",
+    "Docs/02_Tech_Stack.md",
+    "Docs/07_Workspace_Topology.md",
+    "Docs/17_ModelRouter_ProviderRegistry_Spec.md",
+    "Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md"
+  ],
+  "core_docs": [
+    {
+      "file": "Docs/01_Project_Goal.md",
+      "status": "Frozen",
+      "role": "north_star"
+    },
+    {
+      "file": "Docs/02_Tech_Stack.md",
+      "status": "Frozen with extension allowed",
+      "role": "technical_architecture"
+    },
+    {
+      "file": "Docs/03_State_Machine.md",
+      "status": "Frozen with extension allowed",
+      "role": "runtime_state_model"
+    },
+    {
+      "file": "Docs/04_Emotion_Authority.md",
+      "status": "Frozen with extension allowed",
+      "role": "emotion_and_safety_control"
+    },
+    {
+      "file": "Docs/05_Sync_Clock.md",
+      "status": "Frozen with extension allowed",
+      "role": "timing_and_presence_synchronization"
+    },
+    {
+      "file": "Docs/07_Workspace_Topology.md",
+      "status": "Frozen with extension allowed",
+      "role": "workspace_and_deployment_topology"
+    },
+    {
+      "file": "Docs/10_Memory_Architecture.md",
+      "status": "Frozen with extension allowed",
+      "role": "memory_architecture"
+    },
+    {
+      "file": "Docs/11_Safety_Boundary.md",
+      "status": "Frozen",
+      "role": "safety_boundary"
+    },
+    {
+      "file": "Docs/17_ModelRouter_ProviderRegistry_Spec.md",
+      "status": "Frozen with Phase 2 implementation allowed",
+      "role": "provider_registry_and_model_router"
+    },
+    {
+      "file": "Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md",
+      "status": "Active",
+      "role": "phase_2_p0_runtime_baseline"
+    }
+  ]
+}

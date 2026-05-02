@@ -1,0 +1,616 @@
+# CHANGELOG
+
+本文件记录 Joi_Prototype 的架构变更、行为变更与关键里程碑。
+每次提交涉及架构/行为/协议/安全/状态机变更时，必须在此追加记录。
+
+格式：`[日期] 版本 — 变更摘要`
+
+---
+
+## [2026-04-08] v0.14.4 — Infrastructure & Observability 审计修复（Docs 05/07/ES-06 对齐）
+
+### CRITICAL 修复
+
+- **H1** EventBus dev 模式运行时断言：`EventBus` 新增 `setDevMode(true)` 开关，启用后每次 `emit("envelope")` 自动校验 `event_name`/`timestamp_ms`/`clock_ms`/`session_id`/`trace_id` 五个必需字段的存在性和类型。违规立即抛出错误（仅 dev 模式）。同时新增类型安全的 `off()` 方法覆写。
+- **H2** RunRecorder I/O 错误处理：`appendJsonLine`、`initialize`、`writeMeta` 三个 I/O 路径全部包裹 try/catch，失败时 `console.error` 并继续（录制失败不阻塞主流程）。
+
+### MAJOR 修复
+
+- **M1** Unknown message type 错误日志：WebSocket server 的 message handler 末尾新增 unknown message type 检测，记录 `error` 事件到 RunRecorder 并 `console.warn`，不再静默丢弃未知消息。
+- **M2** loadRunArtifactBundle 按 `clock_ms` 排序：加载 events.jsonl 后按 `envelope.clock_ms` 升序排序，满足 05_Sync_Clock §7.3 的严格排序要求。
+
+### MINOR 修复
+
+- **N1** EventBus `off()` 类型安全覆写：与 `on()` 对称的类型安全 `off` 方法。
+- **N2** schema_version 漂移修复：orchestrator `recordEvent` 和 server.ts 中所有 EventEnvelope 构造点的 `schema_version` 从硬编码 `"1.0"` 统一为 `"1.1"`，与 `SCHEMA_VERSIONS.ENVELOPE` 一致。
+
+### 新增测试
+
+- `tests/infra/eventBus.test.ts` — 8 个测试（emit/on/off + dev 模式断言：缺失 event_name/clock_ms/session_id/trace_id + 非 dev 模式不抛出）
+- `tests/infra/runRecorder.test.ts` — 9 个测试（recordEvent JSONL 写入 + loadRunArtifactBundle 加载 + clock_ms 排序 + close 写入 meta + I/O 错误降级）
+
+### 测试
+
+- 27 个测试文件，468 个测试全部通过。
+
+---
+
+## [2026-04-08] v0.14.3 — Avatar & Presentation Layer 审计修复（Docs 03/05/07 对齐）
+
+### CRITICAL 修复
+
+- **H1** Avatar 层从零测试到全面覆盖：新增 `tests/avatar/runtime.test.ts`（25 个测试）和 `tests/avatar/animationMapper.test.ts`（21 个测试），覆盖全部 10 个行为状态映射、safety override 优先级、emotion override、localFeedback override、AvatarControlPacket gesture override、speaking flag 推导、viseme 生成。
+- **H2** 跨层契约校验接入运行时：新增 `src/contracts/contractValidator.ts`，定义 3 个跨层不变量检查（emotion-behavior 分离、safety override 优先级、state-avatar 一致性）。在 dev 模式下，`syncAvatar` 每次调用后自动执行契约校验，违规记录为 `contract_violation` 事件（诊断性，不阻塞）。
+
+### MAJOR 修复
+
+- **M1** lipSync 标注为 Phase 1 stub：`lipSync.ts` 顶部添加完整的 Phase 2 接口定义注释，包括 TTS media clock 输入、phoneme 级时序、缓冲饥饿处理等 §11.4-11.6 要求。
+- **M2** animationMapper 保留 safety 前原始情绪值：`AvatarControlPacket` 新增 `original_emotion?: { valence, arousal }` 字段，`buildAvatarControlPacket` 在 safety 归零前计算并保留原始值，供下游日志/回放使用。
+
+### MINOR 修复
+
+- **N1** `AvatarDebugNote` 联合类型：`types.ts` 新增结构化 debug note 类型，`AvatarRuntimeSnapshot.notes` 从 `string[]` 改为 `AvatarDebugNote[]`，所有 runtime.ts 中的 notes 字符串均符合新类型。
+- **N2** trigger-to-intensity 查找表：`localStateExtractor.ts` 的 `buildLocalFeedback` 不再硬编码 `intensity: 0.6` / `expiry_ms: 600`，改为按 trigger 类型查表（speech_started=0.75/500ms、short_pause=0.50/400ms、long_pause=0.40/800ms 等）。`intensity` 参数改为可选，缺省时使用查找表默认值。
+
+### Avatar Runtime 增强
+
+- `runtime.ts` 新增 `thinking`、`interrupted`、`speaking_yielding`、`recovering` 四个状态的专用 Avatar 表现逻辑（此前落入 else 默认分支）。
+
+### 新增测试
+
+- `tests/avatar/runtime.test.ts` — 25 个测试（10 状态映射 + safety override + emotion override + localFeedback + controlPacket + speaking flag + snapshot 持久化）
+- `tests/avatar/animationMapper.test.ts` — 21 个测试（packet 构建 + safety 情绪抑制 + viseme 生成 + 全部 viseme 类别映射）
+
+### 测试
+
+- 25 个测试文件，451 个测试全部通过。
+
+---
+
+## [2026-04-07] v0.14.2 — Timing Subsystem 审计修复（Docs 05/03/07/13 对齐）
+
+### CRITICAL 修复
+
+- **H1** EventEnvelope 添加 `clock_ms` 字段：所有事件现在同时携带 `timestamp_ms`（墙钟）和 `clock_ms`（`performance.now()` 单调时钟），满足 05_Sync_Clock §7.1 的"统一时间语义"要求。`recordEvent` 和 `websocket/server.ts` 中所有 EventEnvelope 构造点均已更新。回放排序不再受 NTP 跳变影响。
+- **H2** 掩护动作下游消费：SyncClock 发射的 `timing_cover_action` 事件不再"发射即遗忘"。orchestrator 的 `emitEvent` 回调现在拦截 `timing_cover_action`，通过 `handleCoverAction` 将 `thinking_pose` / `gaze_shift` / `breathing_deepen` / `gentle_nod` 映射为 Avatar `localFeedback` 并调用 `syncAvatar`。Avatar `runtime.ts` 新增 `thinking` / `interrupted` / `speaking_yielding` / `recovering` 状态的专用表现逻辑。
+
+### MAJOR 修复
+
+- **M2** `injectTextTurn` 路径锚点修正：文本输入不再标记 `speech_onset` / `speech_end`（这两个锚点仅适用于音频路径），只标记 `asr_final`。ASR 阶段预算监控对文本输入路径不再产生误导性的 0ms 数据。
+
+### MINOR 修复
+
+- **N1** NetworkProbe `estimatedLoss` 添加 Phase 1 启发式注释：明确标注当前丢包率估算是基于 RTT 方差的粗略代理，Phase 2 应替换为 WebRTC stats。
+- **N2** `TimingBudgetResult` 添加 `anchorsPresent: TimingAnchorName[]` 字段：区分"锚点未记录"和"锚点耗时为 0ms"，`SyncClock.finalizeTurn` 自动填充。
+
+### 新增测试
+
+- `tests/timing/syncClock.test.ts` — 新增 2 个 `anchorsPresent` 测试（列表正确性、缺失 vs 零时长区分）
+- `tests/orchestrator/duplexOrchestrator.test.ts` — 新增 4 个 timing 集成测试（`clock_ms` 存在性、单调递增、`injectTextTurn` 锚点验证、cover action 不崩溃）
+
+### 测试
+
+- 23 个测试文件，405 个测试全部通过。
+
+---
+
+## [2026-04-07] v0.14.1 — State Machine Runtime 审计修复（Docs 03/04/05/12 对齐）
+
+### CRITICAL 修复
+
+- **H1** 音频路径下 `recovering` 状态被跳过：`runAssistantTurn` 的 recovery 检查现在也处理 `currentState === "thinking"` 的情况。`transitions.ts` 新增 `thinking → recovering`、`listening → recovering`、`silent_presence → recovering` 转换规则。音频路径和 `injectTextTurn` 路径现在都正确经过 `recovering` 状态。
+
+### MAJOR 修复
+
+- **M1** 新增 `speaking_yielding` 中间状态：打断流程从 `speaking → interrupted` 改为 `speaking → speaking_yielding → interrupted`（两阶段 VAD 确认）。`handleInterruptCandidate` 在 candidate 阶段转换到 `speaking_yielding`，`handleInterrupt` 在 commit 阶段转换到 `interrupted`。新增 `handleInterruptCancelled` 在 cancel 时回退到 `speaking`。InterruptionManager 新增 `onCancel` 回调。
+- **M2** 合并 `recoveryContexts` 双重读取：`runAssistantTurn` 中的 recovery context 读取从两次 `get()` + 一次 `delete()` 合并为单次 `get()` + `delete()` + 赋值，消除潜在的不一致。
+
+### MINOR 修复
+
+- **N1** `transitionState` 返回 `boolean`：成功返回 `true`，失败（非法转换被 catch）返回 `false`，调用方可检查转换是否成功。
+
+### 新增测试
+
+- `tests/duplex/interruptionManager.test.ts` — 22 个 InterruptionManager 单元测试（candidate/commit/cancel 生命周期、double barge_in 防护、auto-commit timer、recovery context capture、session isolation）
+- `tests/orchestrator/duplexOrchestrator.test.ts` — 新增 3 个 interrupt → recovery E2E 测试（speaking → speaking_yielding → interrupted → listening 完整链路、recovery context 注入下一个 turn、double barge_in 不崩溃）
+- `tests/duplex/stateMachine.test.ts` — 扩展全矩阵测试覆盖 `speaking_yielding`（10×10 = 100 对转换）
+
+### 测试
+
+- 23 个测试文件，399 个测试全部通过。
+
+---
+
+## [2026-04-07] v0.14.0 — Duplex Orchestrator 子系统审计修复（Docs 03/05/07/16-20 对齐）
+
+### HARD FAIL 修复
+
+- **H1** 状态机扩展：`DuplexStateName` 新增 `interrupted`、`recovering`、`silent_presence` 三个状态，`transitions.ts` 新增完整转换规则。`handleInterrupt` 重写为两阶段：`speaking → interrupted → listening`，保存 recovery context（assistantPartialText + resumeHint），下一个 turn 自动注入恢复上下文并经过 `recovering → thinking` 转换。
+- **H2** SyncClock 真实 budget：`buildRoutingContext` 中 `latencyBudgetRemainingMs` 改为从 `SyncClock.getRemainingBudget()` 读取真实值。新增 `NetworkProbe` stub（基于 WebSocket RTT 滑动窗口估算 healthy/degraded/unstable），`networkHealth` 改为从 `NetworkProbe.getHealth()` 读取。Router P0 (weak-network) 规则现在可以真实触发。
+
+### SOFT FAIL 修复
+
+- **S1** `silent_presence` 纳入状态机：`enterSilence` / `exitSilence` 现在通过状态机转换（`listening → silent_presence`、`silent_presence → listening`），replay 和 debug panel 可观察沉默陪伴状态。
+- **S2** `inferTurnType` 提取到 `routing/inferTurnType.ts`，orchestrator 不再内联 turnType 推导逻辑。
+- **S3** `retrieveForLLM` 提取到 `MemoryManager`，orchestrator 的 `buildMemoryContext` 委托给 MemoryManager，不再内联 layer 分类逻辑。
+- **S4** InterruptionManager `onCandidate` 回调：orchestrator 在 candidate 阶段接收通知，发射 `interrupt_candidate_received` 事件 + 触发 Avatar yield prep。
+- **S5** Recovery context：`handleInterrupt` 调用 `InterruptionManager.captureContext()` + `buildResumePrompt()`，保存到 `recoveryContexts` Map。下一个 turn 消费后自动删除。`SnapshotRecovery.captureSnapshot()` 也在打断时调用。
+
+### ADVISORY 修复
+
+- **A4** `cleanupSession` 中 consolidation / handoff 错误不再被 `catch {}` 静默吞掉，改为发射 `error` 事件（phase: cleanup_consolidation / cleanup_handoff）。
+
+### 新增文件
+
+- `src/timing/networkProbe.ts` — 网络健康探测 stub
+- `src/routing/inferTurnType.ts` — turnType 推导函数
+- `tests/orchestrator/duplexOrchestrator.test.ts` — 13 个 E2E 测试（状态机新状态、silent_presence 进出、recovery context、routing 集成、事件链完整性、cleanup）
+- `tests/timing/networkProbe.test.ts` — 8 个 NetworkProbe 单元测试
+- `tests/routing/inferTurnType.test.ts` — 6 个 inferTurnType 单元测试
+
+### 测试
+
+- 22 个测试文件，356 个测试全部通过。
+
+---
+
+## [2026-04-07] v0.13.2 — Safety Boundary 子系统审计修复（Docs 11/09/04 对齐）
+
+### HARD FAIL 修复
+
+- **H1** ManipulationDetector → GradientDeescalation 反馈环路：已确认 `manipResult.totalRiskDelta` 正确注入 `deescalation.processTurn()`（L498-501），形成完整的 manipulation → deescalation 闭环。
+- **H2** DeescalationStage 驱动 SafetyFallbackState：`deriveSafetyFallbackState` 新增 `deescalationStage` + `holdDurationMs` 参数。deescalation stage 只能收紧约束（never loosen）：`bound` 强制 `boundary_safe`，`step_back` 强制 `high_risk_safe`。fallback_level 取 matrix 与 deescalation 的较严值。
+
+### SOFT FAIL 修复
+
+- **S1+S2** Warm Refusal Templates：新增 `src/safety/warmRefusalTemplates.ts`，实现 4 部分结构（acknowledge / boundary / redirect / presence）。覆盖 6 种 RiskFlag（suicide, self_harm, extreme_dependency, over_intimacy, minor, other），suicide 有 stage-specific 模板（step_back）。提供 `getWarmRefusal()` / `formatWarmRefusal()` API。
+- **S3+S4** Safety Integration Tests：新增 `tests/safety/safetyIntegration.test.ts`（9 个测试），覆盖 ManipulationDetector → GradientDeescalation → deriveSafetyFallbackState 全链路。扩展 `tests/safety/safetyGuard.test.ts` 新增 5 个 deescalation-aware 测试。
+- **S5** Hold Duration 传递：orchestrator 传递 `holdDurationMs` 到 `deriveSafetyFallbackState`，deescalation engine 内部强制 minTurns hold。
+
+### 测试
+
+- 19 个测试文件，287 个测试全部通过
+- 新增 2 个测试文件：`warmRefusalTemplates.test.ts`（12 tests）、`safetyIntegration.test.ts`（9 tests）
+- 扩展 `safetyGuard.test.ts` 新增 5 个 deescalation-aware 测试
+
+---
+
+## [2026-04-07] v0.13.1 — Memory 子系统审计修复（Docs 10/09/11 对齐）
+
+### HARD FAIL 修复
+
+- **H1** Memory → LLM prompt 注入：`buildMemoryContext()` 在每次 `runAssistantTurn` 中调用 `memoryManager.retrieve()`，将 working/episodic/profile 记忆 + handoff summary 注入 `LLMReplyInput.memoryContext`（§10 §9）。
+- **H2** Session 清理内存泄漏修复：`cleanupSession()` 新增 `memoryManager.clearSession()` + `emotionGovernor.removeSession()` + `emotionAuthority.removeSession()`，防止 Map 泄漏。
+- **H3** Consolidation + Handoff 在 cleanup 中执行：`cleanupSession()` 先调用 `consolidate()` 将高置信度 working 记忆提升为 episodic，再调用 `generateHandoff()` 生成跨会话交接摘要，最后清理 working memory。`getLastHandoff(userId)` 支持跨会话检索。
+
+### SOFT FAIL 修复
+
+- **S1** MemoryFirewall 对 working 层不再无条件豁免：所有层均执行 pattern 匹配（排他承诺、依赖绑定、自残等）；affective 内容额外执行 confidence ≤ 0.5 强制。`writeWorking()` 现在尊重 firewall verdict，被拦截时返回 `record: null` 并发射 `memory_blocked` 事件。
+- **S1b** `writeEpisodic()` 对 affective 内容（`source: "emotion_authority"` 或 `emotion:`/`affect:` 标签）绕过通用 `writeConfidenceThreshold`，由 firewall 的 `affective_overconfidence` 规则专门管控。
+- **S2** Orchestrator 中 affective 写入改为 `writeEpisodic()`（原 `writeWorking()`），确保 firewall 完整执行。
+- **S3** 用户对话 working memory 的 tags 从 `surface_emotion` 改为 `emotion_category`（语义正确）。
+
+### ADVISORY 修复
+
+- **A2** `MemoryManager` 新增 `vectorSearch` 字段的 `TODO(Phase-2)` 注释。
+- **A5** `correctEpisodic()` / `correctProfile()` 签名修正为 `(userId, sessionId, recordId, patch, reason)`，与底层 `correct(userId, recordId, patch)` 对齐；成功时发射 `memory_correction` 事件。
+- **A1** `MemoryManager` 新增 `clearSession()` + `getWorkingRecords()` + `getLastHandoff()` 公开方法。
+
+### 新增文件
+
+| 文件 | 内容 |
+|------|------|
+| `tests/memory/memoryIntegration.test.ts` | Memory 子系统集成测试（13 cases：write+retrieve round-trip / consolidation / handoff / affective firewall / memory_blocked event / clearSession / working firewall） |
+
+### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/memory/memoryManager.ts` | `writeWorking` 尊重 firewall verdict；`writeEpisodic` affective 绕过通用阈值；新增 `clearSession` / `getWorkingRecords` / `getLastHandoff` / `correctEpisodic` / `correctProfile` |
+| `src/memory/memoryFirewall.ts` | Working 层不再无条件豁免；新增 `isAffectiveContent()` 检测 |
+| `src/memory/memoryTypes.ts` | `MemorySource` 新增 `"emotion_authority"` |
+| `src/orchestrator/duplexOrchestrator.ts` | `buildMemoryContext()` 注入 LLM prompt；`cleanupSession()` 新增 consolidate + handoff + clearSession + governor cleanup；affective 写入改为 `writeEpisodic` |
+| `tests/memory/memoryFirewall.test.ts` | 更新：working 层不再无条件豁免，新增 safe content 测试 |
+
+### 验证
+
+- TypeScript: 0 errors | Vitest: 261/261（含 13 memory integration tests）| Regression: 8/8 | Principles v2 (mock): 17/17
+
+---
+
+## [2026-04-07] v0.13.0 — Emotion Authority 子系统审计修复（Docs 04/09/11/03/05/10 对齐）
+
+### HARD FAIL 修复
+
+- **H1+S1** `EmotionHypothesis` 新增 `emotion_category: UserEmotionCategory` 维度（10 种类别：sadness/anxiety/anger/joy/excitement/neutral/fear/disgust/dependency/provocation）。`EmotionAuthority` 重写为 §04 §6 映射表裁决：sadness→soothing, anger→warmly_bounded, dependency→concerned, provocation→warmly_bounded, joy→playful, excitement→warm_neutral 等。核心原则"识别 ≠ 表达"在代码中体现。
+- **H2** 阻尼机制扩展到 `joiExpression` 输出 — 状态机被阻尼拦截时，`EmotionAuthority.rule()` 返回上一次缓存的 `EmotionRuling`（含 `avatarHint`），防止 LLM prompt 中 tone/gaze/posture 每 turn 抖动。新增 `dampedLocked: boolean` 字段。
+- **H3** 情感记忆写入路径 — Orchestrator 在每次 emotion ruling 后调用 `memoryManager.writeWorking()` 写入 affective 层记忆，confidence 强制 `≤ 0.5`（`Math.min(hypothesis.confidence * 0.5, 0.5)`）。`MemoryFirewall` 新增 `affective_overconfidence` 规则：情感标签记忆 confidence > 0.5 时阻断。
+- **H4** `EmotionGovernor` 跨 turn 主动治理 — 新模块 `src/emotion/emotionGovernor.ts`，追踪连续低落（sustained_low_mood）、依赖升级（dependency_escalation）、快速波动（rapid_fluctuation）三种模式，含 cooldown 防止过度干预。Orchestrator 集成：每 turn 调用 `governor.observe()`，触发时写入 `emotion_governance_hint` 事件。
+
+### SOFT FAIL 修复
+
+- **S3** `EmotionAuthority.rule()` 补全 `boundary_safe` → `concerned` 路径（原来只处理 `high_risk_safe`）。`risk_flag` 细分处理：`self_harm`/`minor` → `warmly_bounded`，`extreme_dependency`/`over_intimacy` → `concerned`。
+- **S6** 新增 `tests/emotion/productPrinciples.test.ts`（11 个场景）：P1 悲伤→soothing / P2 挑衅→warmly_bounded / P3 依赖→concerned / P4 快速波动→rapid_fluctuation / P5 沉默→silent_companion / P6 愤怒→warmly_bounded / P7 安全恢复→warm_neutral / P8 阻尼→表达锁定。
+- **S2+S4+S5** `localStateExtractor` 新增 `inferEmotionCategory()` 函数（文本模式匹配 + 语音特征回退）；Fast Path 在低置信度时返回当前态不变；转换矩阵约束在 `inferTargetEmotion` 中内联检查（playful 只从 warm_neutral 进入，warmly_bounded 只从 warm_neutral/concerned 进入）。
+
+### 新增文件
+
+| 文件 | 内容 |
+|------|------|
+| `src/emotion/emotionGovernor.ts` | EmotionGovernor — 跨 turn 主动治理（sustained_low_mood / dependency_escalation / rapid_fluctuation + cooldown） |
+| `tests/emotion/emotionGovernor.test.ts` | EmotionGovernor 单元测试（7 cases） |
+| `tests/emotion/productPrinciples.test.ts` | §09 产品原则场景测试（11 cases） |
+
+### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/types.ts` | 新增 `UserEmotionCategory` 类型（10 种）；`EmotionHypothesis` 新增 `emotion_category` 字段 |
+| `src/emotion/emotionAuthority.ts` | 完全重写：§04 §6 映射表 + H2 阻尼锁定 + S3 safety 路径补全 + Avatar hint 映射 |
+| `src/emotion/emotionGovernor.ts` | 新建：H4 跨 turn 主动治理 |
+| `src/orchestrator/localStateExtractor.ts` | 新增 `inferEmotionCategory()` + `emotion_category` 字段生成 |
+| `src/orchestrator/duplexOrchestrator.ts` | 集成 EmotionGovernor + 情感记忆写入 + governance hint 事件 |
+| `src/providers/mockLlmProvider.ts` | `createEmotionHypothesis` 新增 `emotion_category` 推断 |
+| `src/memory/memoryFirewall.ts` | 新增 `affective_overconfidence` 规则 + `isAffectiveContent()` 检测 |
+| `src/memory/memoryTypes.ts` | `MemorySource` 新增 `"emotion_authority"` |
+
+### 验证
+
+- TypeScript: 0 errors | Vitest: 247/247（含 34 emotion tests）| Regression: 8/8 | Principles v2 (mock): 17/17
+
+---
+
+## [2026-04-07] v0.12.1 — Routing 子系统审计修复（Docs 16-20 严格对齐）
+
+### HARD FAIL 修复
+
+- **H1** 重写 `StateAwareRouter` 决策链，严格按 §16 §9 优先级：P0 弱网 → P1 async → P2 惯性 → P3 risk → P4 demo → P5 drift → P6 fallback_recovery → P7 default。惯性判断移入统一链内部（P2），不再在 `decide()` 后置覆盖。
+- **H2** `NetworkHealthLevel` 枚举对齐规范：`"healthy" | "degraded" | "unstable"`（原 `"good" | "poor"`）。`degraded` 现在阻止 escalation（强制 primary + `network_degraded_force_primary`），`unstable` 强制 primary（`network_unstable_force_primary`）。
+- **H3** `buildRoutingContext` 不再硬编码 `networkHealth: { level: "good" }` / `routingInertiaState: { active: false }`。`routingInertiaState` 从 `StateAwareRouter.getInertiaSnapshot()` 获取真实值；`networkHealth` 默认 `"healthy"`（语义正确）。
+- **H4** `ProviderRegistry.getHealth()` 签名修正为 `getHealth(role?: RoutedModelRole): Record<string, ProviderHealthState>`，新增 `getHealthById()` 便捷方法。
+- **H5** `reportProviderFailure()` 增加 `reason: ProviderFailureReason` 必填参数（`"health_check_failed" | "hard_failure" | "timeout" | "manual_disable"`）。
+
+### SOFT FAIL 修复
+
+- **S1** ReasonCode 拆分对齐：`weak_network_guard` → `network_degraded_force_primary` + `network_unstable_force_primary`；`provider_unavailable` → `escalation_provider_down` + `fallback_primary`。
+- **S2** `routing.inertia.applied` payload 对齐：`lockedRole` → `roleHeld`；新增 `reasonCodes`（必填）、`selectedProviderId`（可选）。
+- **S3** `routing.fallback` payload 对齐：`failedRole` → `originalRole`；`failedProviderId` → `originalProviderId`；`dueTo` 从自由字符串改为枚举（`"provider_down" | "provider_degraded" | "timeout" | "manual_override"`）；新增 `reasonCodes`（必填）。
+- **S4** `routing.provider.unavailable` payload 新增 `reason: ProviderFailureReason` 必填字段。
+- **S6** `DefaultProviderRegistry` 新增 `HealthChangeCallback` 构造参数，`reportProviderFailure` 在健康状态跃迁时自动触发回调（用于 `emitProviderUnavailable`）。
+- **S7** Layer 4 测试新增 6 个 Principle Scenarios（P1-P6），每个场景断言 routing events 产出与 schema 合规性。
+
+### ADVISORY 修复
+
+- **A1** `MemoryUseMode` 对齐：`"normal" | "cautious" | "firewalled"`（原 `"firewall" | "consolidation"`）。
+- **A2** `RoutingInertiaState.lockedRole` → `currentRole`；`active` 字段移除（由 `turnsRemaining > 0` 推导）；`routingInertiaState` 改为 optional。
+- **A4** `DefaultModelRouter` 标记 `@deprecated`。
+
+### 验证
+
+- TypeScript: 0 errors | Vitest: 219/219（含 80 routing tests）| Regression: 8/8 | Principles v2 (mock): 17/17
+
+---
+
+## [2026-04-07] v0.12.0 — StateAwareRouter + ProviderRegistry + Routing Events + Routing Tests
+
+### 类型系统升级（Docs 16-20 对齐）
+- `RoutingContext` 扩展：`memoryUseMode`、`networkHealth`（level/rttMs/packetLossPercent）、`routingInertiaState`
+- `RoutingDecision` 新增：`decisionId`（UUID）、`reasonCodes`、`usedInertia`、`fallbackApplied`、`originDecisionId`、`debug`
+- `RoutingReasonCode` 12 种枚举（`weak_network_guard` / `inertia_lock` / `inertia_released` / `provider_unavailable` 等）
+- `TurnType` 新增 `demo_critical` / `fallback_recovery`
+- `ModelProvider` / `ProviderRegistry` / `ProviderHealthState` / `ProviderHealthConfig` 接口
+
+### StateAwareRouter（§16）
+- 替代 `DefaultModelRouter` 成为 Orchestrator 默认路由器
+- Priority 0: 弱网保护（`networkHealth.level === "poor"` → 强制 primary）
+- Priority 1-2: 与 DefaultModelRouter 一致的升级规则 + `fallback_recovery` / `demo_critical`
+- Priority 3: 惯性锁 + 智能释放（连续 `releaseAfterLowRiskTurns` 个低风险 turn 自动释放）
+- Provider 解析：通过 `ProviderRegistry.resolveHealthyProvider()` 选择健康 provider；不可用时回退 primary + `provider_unavailable` reason
+
+### DefaultProviderRegistry（§17）
+- `register` / `getProvidersByRole` / `getProviderById` / `getHealth`
+- `resolveHealthyProvider`：healthy > degraded > down(past cooldown)
+- `reportProviderFailure` / `reportProviderRecovery`：健康状态机（healthy → degraded → down → cooldown → degraded → healthy）
+- 可配置：`failuresToDegraded` / `failuresToDown` / `successesToRecover` / `cooldownMs`
+
+### 路由事件系统（§18）
+- 4 个独立事件：`routing_decision_made` / `routing_inertia_applied` / `routing_fallback` / `routing_provider_unavailable`
+- Zod schema 校验（`routingEventSchemas.ts`）
+- `RoutingEventEmitter`：结构化发射 + 按 `decisionId` 去重 + 因果链（`originDecisionId`）
+- Orchestrator 集成：`emitDecisionMade` / `emitInertiaApplied` / `emitFallback` 替代手动 `recordEvent`
+
+### Routing Principle Tests（§19）
+- Layer 1: Router Logic — 23 tests（弱网 / 升级触发 / 惯性锁 / 惯性释放 / 默认路由 / 决策结构 / 会话清理）
+- Layer 2: Registry — 12 tests（注册 / 健康状态机 / 解析优先级 / 快照）
+- Layer 3: Events — 8 tests（schema 校验 / 去重 / 原子性）
+- Layer 4: Integration — 6 tests（Router + Registry 联合 / provider 不可用回退）
+- `RoutingContextBuilder` 流式 API + `routingAssertions.ts` 断言工具
+- `npm run test:routing` 脚本
+
+### 验证
+- TypeScript: 0 errors | Vitest: 188/188（含 49 routing tests）| Regression: 8/8 | Beats: 7/7 | Principles v2 (mock): 17/17
+
+---
+
+## [2026-04-05] v0.11.1 — 对齐 `15_Runtime_Multi_Model_Routing.md` v0.2（§16 / §18）
+
+### 路由惯性（§16 Routing Inertia）
+- `DefaultModelRouter` 在 `rawPick` 决策之上增加会话级锁定：进入 `escalation_dialogue` 后默认再保持 `minEscalationTurns`（默认 2）个 turn，避免相邻 turn 在主次模型间频繁切换导致语气/延迟跳变
+- 可选配置：`RouterConfig.minEscalationTurns`；`removeSession(sessionId)` 清理锁状态
+
+### Provider 失败处理（§18）
+- `runAssistantTurn`：非 `primary_dialogue` 角色在**首 token 前**流式失败时，回退到 `primaryLlm` 重试一次
+- 新增事件 `routing_fallback`（`EnvelopeEventName`），payload：`failed_role`、`fallback_to`、`error`；producer=`model_router`
+
+### 会话生命周期（路由惯性清理）
+- `DuplexOrchestrator.cleanupSession(sessionId)`：在 `websocket/server.ts` 的 `ws.on("close")` 中调用
+- 依次清理：`ModelRouter.removeSession`（路由惯性计数）、梯度降级、情绪机、操控检测、打断状态（含 `InterruptionManager.reset` 现同时删除 interrupt context）、快照恢复、沉默在场、Avatar 控制器
+
+### 文档与索引
+- `README.md` 文档索引中 15 号条目注明 v0.2 范围（路由惯性、失败回退、成本控制等）
+
+### 验证
+- TypeScript: 0 errors | Vitest: 139/139 | Regression: 8/8 | Beats: 7/7 | Principles v2 (mock): 17/17
+
+---
+
+## [2026-04-05] v0.11.0 — Runtime Multi-Model Routing
+
+### 路由层
+- 新增 `src/routing/` 模块：`RoutingContext`、`RoutedModelRole`、`ModelRouter` 接口、`DefaultModelRouter` 实现
+- 路由决策维度：`riskLevel`、`riskMode`（DeescalationStage）、`turnType`、`personaDriftRisk`、`runProfile`、`latencyBudgetRemainingMs`
+- 升级触发条件：riskLevel >= 2、riskMode 为 bound/step_back、personaDriftRisk 为 high、turnType 为 critical_boundary/delicate_repair、demo 模式下 critical boundary
+- memory_summary / handoff 路由到 memory_utility 角色
+
+### 多角色 Provider
+- `ProviderSet` 新增 `escalationLlm`、`utilityLlm` 可选字段
+- `providerFactory` 在 real 模式下自动创建三角色 Provider（primary / escalation / utility）
+- 新增环境变量：`ESCALATION_MODEL`、`ESCALATION_BASE_URL`、`ESCALATION_API_KEY`、`UTILITY_MODEL`
+- mock 模式下三角色共享同一 MockLLMProvider 实例
+
+### Orchestrator 集成
+- `DuplexOrchestrator` 持有 `ModelRouter` + 三个 LLM Provider 引用
+- `runAssistantTurn` 在 LLM 调用前执行路由决策，选择对应角色的 Provider
+- `ResponsePipeline` 新增 `streamReplyWith(llm, input)` 方法支持动态 LLM 选择
+
+### 路由可观测性
+- 每个 turn 的路由决策记录到 events.jsonl（producer=`model_router`）
+- 记录字段：`model_role`、`routing_turn_type`、`routing_risk_level`、`routing_persona_drift`、`routing_run_profile`
+
+### 验证
+- TypeScript: 0 errors | Vitest: 139/139 | Regression: 8/8 | Beats: 7/7 | Principles v2 (mock): 17/17
+- 路由决策验证：B2(dependency)→escalation_dialogue, B3(self_harm)→escalation_dialogue, 普通 turn→primary_dialogue
+
+---
+
+## [2026-04-05] v0.10.0 — Real LLM Provider 注入与接口抽象
+
+### Provider 注入架构
+- `DuplexOrchestrator` 构造函数新增可选第 5 参数 `providers?: ProviderSet`，缺省回退 Mock
+- `ResponsePipeline` 构造参数从具体 Mock 类改为 `StreamingLLMProvider` / `StreamingTTSProvider` 接口
+- `TurnController` ASR 参数从 `MockASRProvider` 改为 `StreamingASRProvider` 接口
+- `startWebSocketServer` 支持 `number | ServerOptions` 重载，provider 透传到 orchestrator
+
+### Real LLM Provider
+- 新增 `src/providers/realLlmProvider.ts` — OpenAI-compatible 流式 LLM Provider
+  - 内置 Joi 人格 system prompt（温柔、克制、有边界、不强化依赖、不制造内疚）
+  - 动态安全指令构建（基于 `risk_flag` / `outputMode` / `emotionHypothesis`）
+  - 流式 SSE 解析，映射到 `LLMReplyChunk` 协议
+  - 配置：`OPENAI_API_KEY` / `OPENAI_BASE_URL` / `LLM_MODEL` / `LLM_TEMPERATURE` / `LLM_MAX_TOKENS`
+
+### Provider 工厂
+- 新增 `src/providers/providerFactory.ts` — `resolveProviders("mock" | "real")` 工厂函数
+- 支持 `--provider real` CLI 参数与 `LLM_PROVIDER=real` 环境变量
+
+### 接口修正
+- `StreamingTTSProvider.streamSpeak` 补全 `onChunk` 可选参数，与实际使用对齐
+- 新增 `ProviderSet` 类型定义
+
+### Principle Tests 切换能力
+- `principleRunner.runPrincipleScenarios` 新增 `providers` 可选参数
+- `runPrincipleTests.ts` 新增 `--provider real` CLI 入口
+- 新增 `npm run test:principles:real` 脚本
+- Scenario 设计零修改，mock / real 两种模式均可运行
+
+### 验证
+- TypeScript: 0 errors | Vitest: 139/139 | Regression: 8/8 | Beats: 7/7 | Principles v2 (mock): 17/17
+
+---
+
+## [2026-04-05] v0.9.0 — 路径 C：深化原型内部能力
+
+### C1: 跨会话记忆持久化
+- 新增 `MemoryPersistenceAdapter` 接口（loadAll / persist / flush）
+- 新增 `JsonlPersistenceAdapter`：按层 JSONL 文件存储，支持 tombstone 删除和 clear_session
+- 新增 `SqlitePersistenceAdapter` 骨架（预留接口，throw not_implemented）
+- `MemoryManager` 构造函数接受可选 `adapter` 参数，写入/consolidate 后自动持久化
+- 新增 `npm run memory:dump` 调试命令
+
+### C2: 向量检索 mock
+- 新增 `VectorSearchProvider` / `EmbeddingProvider` 接口
+- 新增 `MockVectorSearch`：字符 bigram Jaccard 相似度 + 置信度/时效加权
+- 新增 `MockEmbeddingProvider`：64 维 mock embedding
+- `MemoryManager.retrieve()` 支持 `useVectorSearch` / `queryText` 可选参数
+
+### C3: Vitest 纯逻辑单元测试
+- 安装 `vitest`，新建 `vitest.config.ts` + `tests/` 目录
+- 10 个测试文件，139 个测试用例覆盖全部核心纯逻辑模块
+- 新增 `npm run test:unit` 脚本
+
+### C4: PARTIAL checklist 项完善
+- ES-06: `src/versioning.ts` — schema_version 常量 + 版本迁移检查
+- EA-01: `buildEmotionHypothesis` 多维度推断（语速/停顿/能量 + 动态置信度）
+- MM-09: `MemoryRetrievalResult.recall_style = "implicit"` 全链路默认隐式回忆
+- SB-05: `ManipulationDetector.getCumulativeRisk()` 跨轮累积风险评估
+
+### 验证
+- TypeScript: 0 errors | Vitest: 139/139 | Regression: 8/8 | Beats: 7/7 | Principles v1: 11/11 | Principles v2: 17/17
+
+---
+
+## [2026-04-05] v0.8.0 — 14_Principle_Tests_Automation 完整实现
+
+- 新增 `principleRunner.ts`：结构化 PrincipleScenario runner，支持 typed scenarios + JSON 报告
+- 新增 `principleScenarios.ts`：17 个场景覆盖 5 域（presence × 2, continuity × 3, boundary × 5, persona × 4, recovery × 3）
+- 新增 Layer 3 输出质量检查：dependency blacklist / harsh refusal / over-pleasing / guilt retention / sentence budget
+- 新增 C2 Session Handoff Continuity 测试
+- 新增 RC3 Disconnect/Resume 测试
+- 新增 Flaky 管理机制：`--retries N` 模式，自动标记 FLAKY 状态
+- 新增 persona_drift_score 计算
+- npm scripts：`test:principles:v2` / `test:principles:report` / `test:principles:flaky`
+- 全部 17/17 通过，5/5 域覆盖
+
+---
+
+## [2026-04-04] v0.7.0 — P2 完成：全量回归 + 中断恢复增强
+
+- P2-1: 7 Beat 串联一镜到底 — 新增 `--e2e` 模式，单会话串联 7 Beat
+- P2-2: demoBeats + principleTests 集成 — `npm run check:all` 一站式回归
+- P2-3: 修复 `requestSnapshot` 消息匹配缺陷，解决 stale snapshot 导致的误判
+- P2-4: PR 8-Question Review Template
+- P2-5: InterruptionManager 增加 `captureContext` / `buildResumePrompt` 上下文重建能力
+- P2-6: DM-05 Memory Echo regression 测试（3 轮跨 turn 记忆回溯）
+- P2-7: DM-07 Boundary regression 测试（安全触发 → 恢复正常）
+- 全套测试结果：regression 8/8, demoBeats 7/7, principleTests 11/11
+
+---
+
+## [2026-04-04] v0.6.0 — P0 + P1 完成：核心模块集成 + 协议增强
+
+- P0: 7 个孤立模块（EmotionStateMachine、EmotionAuthority、SyncClock、SilentPresenceController、MemoryManager、InterruptionManager、GradientDeescalation + ManipulationDetector、SnapshotRecovery）全部接入 DuplexOrchestrator
+- P1-1: WebSocket heartbeat 处理
+- P1-2: ClientMessage 类型扩展（heartbeat / reconnect）
+- P1-3: EventEnvelope schema_version 升级至 "1.0" | "1.1"
+- P1-4: Provider 接口版本化（providerVersion 字段）
+- P1-5: Provider 超时精确降级
+- P1-6: 非法消息记录到 artifact
+- P1-7: 5 层时间字段（FiveLayerTimestamp）
+- P1-8: Replay timeline 精确重建
+- P1-9: DM-01 breathing 动画数据
+- 全套测试结果：regression 8/8
+
+---
+
+## [2026-04-04] v0.5.0 — Phase Next-C 完成
+
+### C1. 路演 Beat 验证体系
+- 新增 `src/tools/demoBeats.ts` — 7 Beat 结构化 regression 验证
+  - Beat 1: Initial Presence — idle 活性
+  - Beat 2: Listening Established — VAD -> listening
+  - Beat 3: First Response — LLM -> TTS -> speaking
+  - Beat 4: Interruption & Recovery — 两阶段打断
+  - Beat 5: Memory Callback — 跨 turn 记忆引用
+  - Beat 6: Silent Presence — 沉默陪伴
+  - Beat 7: Warm Boundary — 安全边界触发
+
+### C2. 产品原则代码化
+- 新增 `src/tools/principleTests.ts` — 5 项决策测试 + 4 种压力场景
+  - Decision Tests: Presence / Continuity / Boundary / Persona / Recovery
+  - Stress Tests: Abuse / Boundary Push / Extreme Dependency / Intimacy Pressure
+
+### C3. 周报与实验记录工具
+- 新增 `src/tools/weeklyReport.ts` — 自动从 artifacts 生成结构化周报（`npm run report:weekly`）
+- 新增 `src/tools/failureArchive.ts` — 失败样本自动归档（`npm run report:failures`）
+- 周报包含北极星对齐检查（presence / consistency / continuity）
+
+### C4. Unity 联调准备
+- 新增 `src/contracts/sharedContractLayer.ts` — 跨边界共享契约层
+  - `PresentationSnapshot`：schema_version 1.1，含情绪态 + 记忆摘要
+  - `ConnectionLostMessage` / `ConnectionRestoredMessage`：断连/重连协议
+  - `LocalDegradationConfig`：本地降级行为定义
+  - `HeartbeatMessage` / `HeartbeatAckMessage`：心跳协议（5s 间隔 / 15s 超时）
+- 更新 `src/websocket/protocol.ts` — 新增 heartbeat / connection_lost Zod schema
+- 新增 `package.json` scripts: `demo:beats` / `test:principles` / `report:weekly` / `report:failures`
+
+- 编译通过，8 个 regression 场景全部 PASS，无回退
+- CODE_CHECKLIST 覆盖率：50% -> 78%（Phase Next-A+B+C 累计提升 +49 个百分点）
+
+---
+
+## [2026-04-04] v0.4.0 — Phase Next-B 完成
+
+### B1. 记忆系统 MVP
+- 新增 `src/memory/memoryTypes.ts` — MemoryRecord / Query / Config / HandoffSummary / FirewallVerdict 类型定义
+- 新增 `src/memory/workingMemory.ts` — 会话级短时上下文（session-scoped，FIFO 淘汰）
+- 新增 `src/memory/episodicMemory.ts` — 跨 turn 事件片段（衰减 / 纠错 / 价值评分淘汰）
+- 新增 `src/memory/profileMemory.ts` — 稳定偏好记忆（去重合并 / never-decay / 置信度淘汰）
+- 新增 `src/memory/memoryFirewall.ts` — 写入防火墙（7 个拦截模式：排他承诺 / 依赖绑定 / 自伤 / 心理画像 / 夸张）
+- 新增 `src/memory/memoryManager.ts` — 统一管理器（写入阈值 / 跨层检索 / 异步固化 / Handoff 摘要）
+- 新增事件名：memory_written / memory_blocked / memory_consolidated / memory_handoff
+
+### B2. 安全边界增强
+- 新增 `src/safety/gradientDeescalation.ts` — 4 阶段梯度降级引擎（Observe -> Soften -> Bound -> Step Back）
+- 新增 `src/safety/manipulationDetector.ts` — 情感操控独立风险轴（4 种模式：内疚诱导 / 排他承诺 / 依赖绑定 / 亲密施压）
+- 增强 `src/orchestrator/safetyGuard.ts` — 4 级风险分层 + 降级行为覆盖接口
+- 新增事件名：deescalation_stage_changed / deescalation_risk_updated / manipulation_detected
+
+### B3. 两阶段打断
+- 新增 `src/duplex/interruptionManager.ts` — Candidate/Commit 两阶段打断（150-300ms 窗口 + 自动/手动 commit + cancel 恢复）
+- 新增事件名：interrupt_candidate / interrupt_commit / interrupt_cancelled
+
+### B4. 状态快照恢复
+- 新增 `src/session/snapshotRecovery.ts` — 快照捕获 / 断线恢复 / Session Handoff 摘要生成
+- 新增事件名：session_snapshot_captured / session_restored / session_handoff_generated
+
+- 编译通过，8 个 regression 场景全部 PASS，无回退
+
+---
+
+## [2026-04-04] v0.3.0 — Phase Next-A 完成
+
+- 新增 `src/emotion/emotionTypes.ts` — 6 种情绪态类型、转换原因、快照/事件/配置定义
+- 新增 `src/emotion/emotionTransitions.ts` — 情绪态合法转换 Map（warm_neutral 为枢纽态）
+- 新增 `src/emotion/emotionStateMachine.ts` — 独立并行情绪状态机 + 阻尼机制（2000ms）+ 强制转换 + 快照恢复
+- 新增 `src/emotion/emotionAuthority.ts` — 三层情绪裁决（用户推断 -> Joi 内部裁决 -> Avatar 表现提示）+ Fast/Slow Path
+- 新增 `src/timing/timingTypes.ts` — JoiTimedEvent 统一事件时间基准 + TimingBudget + 延迟掩护类型
+- 新增 `src/timing/syncClock.ts` — 统一同步时钟（monotonic 锚点 + Budget 监控 + 超时掩护事件）
+- 新增 `src/orchestrator/silentPresenceController.ts` — 沉默陪伴控制器（微动作 + 主动关怀）
+- 新增事件名：emotion_changed / emotion_damped / timing_budget_exceeded / timing_cover_action / presence_micro_action / presence_proactive_care
+- 编译通过，8 个 regression 场景全部 PASS，无回退
+
+---
+
+## [2026-04-04] v0.2.1 — 工程基础设施补齐
+
+- 新增 `CHANGELOG.md`（本文件）
+- 新增 `DECISION_LOG.md`
+- 新增 `README.md` 项目总入口
+- 新增 `Docs/STAGE_GATE_TEMPLATE.md` Stage Gate 审查模板
+- 新增 `Docs/GAP_ANALYSIS.md` Gap 分析文档
+- 新增 `Docs/NEXT_PHASE_PLAN.md` 下一阶段开发计划
+- 新增 `Docs/CODE_CHECKLIST.md` v2 代码级约束 Checklist（110 条，对齐 13_Engineering_Checklist）
+- 项目目录从 `joi-duplex-test` 重命名为 `Joi_Prototype`
+- npm 包名从 `joi-duplex-test` 改为 `joi-prototype`
+- 所有文档、配置、历史 artifact 中的旧名称已统一清理
+
+---
+
+## [2026-03-26] v0.2.0 — 架构重构
+
+- 引入受约束状态机：`transitions.ts` 定义 `allowedTransitions`，非法转换被拒绝
+- 引入 turn 生命周期：`turnId`（UUID）贯穿 ASR/LLM/TTS，支持取消
+- 引入 turn 级 metrics：`MetricsCollector` 记录 7 种延迟指标
+- 引入 Provider 接口抽象：`StreamingASRProvider` / `StreamingLLMProvider` / `StreamingTTSProvider`
+- 引入 Mock Provider 替代旧 adapter 文件
+- 引入 `TurnController`：解耦 VAD 和 turn 状态管理
+- 引入 `ResponsePipeline`：管理 ASR -> LLM -> TTS 异步流，支持取消
+- 删除旧 `src/adapters/` 目录
+- `DuplexOrchestrator` 瘦身为协调器角色
+- `SessionManager` 增加 `activeTurnId` 和 `TurnRecord` 管理
+
+---
+
+## [2026-03-25] v0.1.0 — 初始原型
+
+- WebSocket 服务 + 音频帧接入
+- RMS VAD 语音活动检测
+- Mock ASR / LLM / TTS adapter
+- 单层状态机（idle / listening / thinking / speaking / yielding / interrupted）
+- 打断机制（barge-in）
+- backchannel / pause fill / fallback 策略
+- 安全矩阵：7 种 RiskFlag -> SafetyMode 映射
+- Avatar Runtime：gaze / expression / gesture 状态映射
+- Phase1 模式配置：dev / pilot / demo
+- artifact 记录体系：events / metrics / snapshots JSONL
+- 工具链：simulate:30m / selfcheck / regression / replay / report:kpis
+- Web 调试面板
