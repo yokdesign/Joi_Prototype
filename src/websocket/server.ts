@@ -1,0 +1,276 @@
+import { readFile } from "node:fs/promises";
+import { createServer, type Server as HttpServer, type ServerResponse } from "node:http";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
+import { RunRecorder, findLatestRunId, listRunMetas, loadRunArtifactBundle } from "../logging/runRecorder.js";
+import type { RunArtifactBundle } from "../logging/logTypes.js";
+import { DuplexOrchestrator } from "../orchestrator/duplexOrchestrator.js";
+import type { ProviderSet } from "../providers/interfaces.js";
+import { SessionManager } from "../session/sessionManager.js";
+import { buildKpiSummary } from "../tools/reportKpis.js";
+import { buildReplaySummary } from "../tools/replaySession.js";
+import type { ServerMessage } from "../types.js";
+import { EventBus } from "../utils/events.js";
+import {
+  audioChunkSchema,
+  debugSnapshotSchema,
+  heartbeatSchema,
+  injectTextTurnSchema,
+  parseClientMessage,
+  setModeSchema,
+  startSessionSchema,
+  toAudioFrame
+} from "./protocol.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const publicDir = join(__dirname, "../../public");
+
+export type RunningServer = {
+  close: () => Promise<void>;
+  server: HttpServer;
+  runId: string;
+  artifactsDir: string;
+};
+
+export type ServerOptions = {
+  port?: number;
+  providers?: ProviderSet;
+};
+
+export function startWebSocketServer(optionsOrPort: number | ServerOptions = 8787): RunningServer {
+  const resolvedOpts: Required<ServerOptions> = typeof optionsOrPort === "number"
+    ? { port: optionsOrPort, providers: {} }
+    : { port: optionsOrPort.port ?? 8787, providers: optionsOrPort.providers ?? {} };
+  const { port, providers } = resolvedOpts;
+  const server = createServer(async (req, res) => {
+    try {
+      const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+
+      if (requestUrl.pathname === "/") {
+        const html = await readFile(join(publicDir, "debug.html"), "utf8");
+        sendJson(res, 200, html, "text/html; charset=utf-8");
+        return;
+      }
+
+      if (requestUrl.pathname === "/health") {
+        sendJson(res, 200, { ok: true, service: "joi-phase1-prototype" });
+        return;
+      }
+
+      if (requestUrl.pathname === "/api/runs") {
+        const limit = clampLimit(requestUrl.searchParams.get("limit"));
+        const items = await listRunMetas(limit);
+        sendJson(res, 200, {
+          items,
+          latestRunId: items[0]?.runId,
+          latestRunIdWithSessions: items.find((item) => item.sessions.length > 0)?.runId
+        });
+        return;
+      }
+
+      if (requestUrl.pathname === "/api/run-report") {
+        const runId = requestUrl.searchParams.get("runId") ?? (await findLatestRunId(true));
+        if (!runId) {
+          sendJson(res, 404, { error: "missing_run_id" });
+          return;
+        }
+
+        const bundle = await loadRunArtifactBundle(runId);
+        const sessionId = resolveSessionId(bundle, requestUrl.searchParams.get("sessionId") ?? undefined);
+        if (!sessionId) {
+          sendJson(res, 404, { error: "missing_session_id", runId });
+          return;
+        }
+
+        sendJson(res, 200, {
+          meta: bundle.meta,
+          selectedSessionId: sessionId,
+          replay: buildReplaySummary(bundle, sessionId),
+          kpis: buildKpiSummary(bundle, sessionId)
+        });
+        return;
+      }
+
+      sendJson(res, 404, { error: "not_found" });
+    } catch (error) {
+      sendJson(res, 500, {
+        error: error instanceof Error ? error.message : "server_error"
+      });
+    }
+  });
+
+  const wss = new WebSocketServer({ server });
+  const bus = new EventBus();
+  const sessions = new SessionManager();
+  const recorder = new RunRecorder();
+
+  wss.on("connection", (ws) => {
+    let currentSessionId = "unknown-session";
+    const send = (msg: ServerMessage) => {
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+    };
+    const orchestrator = new DuplexOrchestrator(bus, sessions, send, recorder, providers);
+
+    ws.on("close", () => {
+      orchestrator.cleanupSession(currentSessionId);
+    });
+
+    ws.on("message", (raw) => {
+      try {
+        const parsed = parseClientMessage(raw.toString());
+        currentSessionId = parsed.sessionId;
+
+        if (parsed.type === "start_session") {
+          const safe = startSessionSchema.parse(parsed);
+          orchestrator.startSession(safe.sessionId, safe.payload?.mode);
+          return;
+        }
+
+        if (parsed.type === "audio_chunk") {
+          const safe = audioChunkSchema.parse(parsed);
+          orchestrator.ingestAudio(toAudioFrame(safe));
+          return;
+        }
+
+        if (parsed.type === "inject_text_turn") {
+          const safe = injectTextTurnSchema.parse(parsed);
+          orchestrator.injectTextTurn(safe.sessionId, safe.payload.text, safe.payload.riskFlag);
+          return;
+        }
+
+        if (parsed.type === "set_mode") {
+          const safe = setModeSchema.parse(parsed);
+          orchestrator.setMode(safe.sessionId, safe.payload.mode);
+          return;
+        }
+
+        if (parsed.type === "debug_snapshot") {
+          const safe = debugSnapshotSchema.parse(parsed);
+          const snapshot = orchestrator.getSnapshot(safe.sessionId);
+          if (snapshot.type === "debug_snapshot") {
+            recorder.recordSnapshot(safe.sessionId, "manual_debug_snapshot", snapshot.payload.session);
+          }
+          send(snapshot);
+          return;
+        }
+
+        if ((parsed as any).type === "heartbeat") {
+          const safe = heartbeatSchema.parse(parsed);
+          send({
+            type: "event",
+            sessionId: safe.sessionId,
+            seq: sessions.nextSeq(safe.sessionId),
+            timestamp: Date.now(),
+            payload: {
+              event_name: "session_started",
+              schema_version: "1.1",
+              timestamp_ms: Date.now(),
+              clock_ms: performance.now(),
+              session_id: safe.sessionId,
+              trace_id: "heartbeat",
+              producer: "websocket_server",
+              confidence: 1,
+              payload: { type: "heartbeat_ack", server_time_ms: Date.now() }
+            }
+          });
+          return;
+        }
+
+        // M1: Log unknown message types instead of silently dropping them
+        const unknownType = (parsed as Record<string, unknown>).type ?? "undefined";
+        recorder.recordEvent({
+          event_name: "error",
+          schema_version: "1.1",
+          timestamp_ms: Date.now(),
+          clock_ms: performance.now(),
+          session_id: currentSessionId,
+          trace_id: `unknown-msg-${Date.now()}`,
+          producer: "websocket_server",
+          confidence: 1,
+          payload: { message: `unknown_message_type: ${String(unknownType)}` }
+        });
+        console.warn(`[WS] Unknown message type: ${String(unknownType)}`);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : "unknown_error";
+        recorder.recordEvent({
+          event_name: "error",
+          schema_version: "1.1",
+          timestamp_ms: Date.now(),
+          clock_ms: performance.now(),
+          session_id: currentSessionId,
+          trace_id: `error-${Date.now()}`,
+          producer: "websocket_server",
+          confidence: 1,
+          payload: { message: errorMessage, raw: raw.toString().slice(0, 500) }
+        });
+        const errMsg: ServerMessage = {
+          type: "error",
+          sessionId: currentSessionId,
+          seq: sessions.nextSeq(currentSessionId),
+          timestamp: Date.now(),
+          payload: { message: errorMessage }
+        };
+        send(errMsg);
+      }
+    });
+  });
+
+  server.listen(port, () => {
+    console.log(`Joi Phase 1 prototype listening on http://0.0.0.0:${port}`);
+    console.log(`Debug panel: http://127.0.0.1:${port}`);
+  });
+
+  return {
+    server,
+    runId: recorder.runId,
+    artifactsDir: recorder.runDir,
+    close: async () => {
+      await new Promise<void>((resolve, reject) => {
+        wss.close((error) => {
+          if (error) reject(error);
+          else resolve();
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => {
+          if (error) reject(error);
+          else resolve();
+        });
+      });
+      await recorder.close();
+    }
+  };
+}
+
+function sendJson(
+  res: ServerResponse,
+  status: number,
+  payload: unknown,
+  contentType = "application/json; charset=utf-8"
+): void {
+  res.writeHead(status, { "content-type": contentType });
+  res.end(typeof payload === "string" ? payload : JSON.stringify(payload));
+}
+
+function clampLimit(raw: string | null): number {
+  const parsed = Number(raw ?? 20);
+  if (!Number.isFinite(parsed)) return 20;
+  return Math.max(1, Math.min(50, Math.trunc(parsed)));
+}
+
+function resolveSessionId(bundle: RunArtifactBundle, requestedSessionId?: string): string | undefined {
+  const sessionIds = Array.from(collectSessionIds(bundle)).sort();
+  if (requestedSessionId) {
+    return sessionIds.includes(requestedSessionId) ? requestedSessionId : undefined;
+  }
+  return sessionIds[0];
+}
+
+function collectSessionIds(bundle: RunArtifactBundle): Set<string> {
+  const sessionIds = new Set<string>(bundle.meta.sessions);
+  for (const entry of bundle.events) sessionIds.add(entry.envelope.session_id);
+  for (const entry of bundle.metrics) sessionIds.add(entry.sessionId);
+  for (const sessionId of bundle.latestSnapshotBySession.keys()) sessionIds.add(sessionId);
+  return sessionIds;
+}

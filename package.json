@@ -1,0 +1,43 @@
+{
+  "name": "joi-prototype",
+  "version": "0.14.4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts",
+    "dev:demo": "MODE=demo tsx src/index.ts",
+    "dev:pilot": "MODE=pilot tsx src/index.ts",
+    "start": "node dist/index.js",
+    "simulate:30m": "tsx src/tools/simulate30m.ts",
+    "selfcheck": "tsx src/tools/selfCheck.ts",
+    "regression": "tsx src/tools/regressionSuite.ts",
+    "replay:session": "tsx src/tools/replaySession.ts",
+    "report:kpis": "tsx src/tools/reportKpis.ts",
+    "check": "npm run build && npm run regression",
+    "check:all": "npm run build && tsx src/tools/regressionSuite.ts --all",
+    "demo:e2e": "tsx src/tools/demoBeats.ts --e2e",
+    "demo:beats": "tsx src/tools/demoBeats.ts",
+    "test:principles": "tsx src/tools/principleTests.ts",
+    "test:principles:v2": "tsx src/tools/runPrincipleTests.ts",
+    "test:principles:real": "tsx src/tools/runPrincipleTests.ts --provider real --retries 3 --report",
+    "test:principles:report": "tsx src/tools/runPrincipleTests.ts --report",
+    "test:principles:flaky": "tsx src/tools/runPrincipleTests.ts --retries 3",
+    "test:routing": "vitest run tests/routing/",
+    "report:weekly": "tsx src/tools/weeklyReport.ts",
+    "report:failures": "tsx src/tools/failureArchive.ts",
+    "memory:dump": "tsx src/tools/memoryDump.ts",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "ws": "^8.18.3",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.11",
+    "@types/ws": "^8.5.14",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^4.1.2"
+  }
+}

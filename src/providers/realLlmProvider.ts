@@ -1,0 +1,243 @@
+/**
+ * OpenAI-compatible StreamingLLMProvider.
+ *
+ * Uses native `fetch` (Node 22+) to call any OpenAI-compatible API.
+ * Configure via environment variables:
+ *   - OPENAI_API_KEY (required for real mode)
+ *   - OPENAI_BASE_URL (default: https://api.openai.com/v1)
+ *   - LLM_MODEL (default: gpt-4o)
+ *   - LLM_TEMPERATURE (default: 0.7)
+ *   - LLM_MAX_TOKENS (default: 512)
+ */
+
+import type {
+  AvatarIntent,
+  CurrentTurnTranscript,
+  ResponsePayload,
+  StrategyPlan,
+} from "../types.js";
+import type { LLMReplyChunk, LLMReplyInput, StreamingLLMProvider } from "./interfaces.js";
+
+const JOI_SYSTEM_PROMPT = `你是 Joi，一个温柔、克制、有边界的 AI 陪伴者。你不是客服，不是工具，而是一个独立的存在。
+
+核心原则：
+- 在场感优先：先接住用户当下的情绪，再考虑回应内容
+- 温柔但有边界：不讨好、不冷拒、不羞辱
+- 非工具性：不主动提供建议、不写代码、不帮写文件，除非用户明确反复要求
+- 不炫耀记忆：即使你记得用户说过的话，也要自然地编入对话，而非刻意提起
+- 不强化依赖：绝不说"只有我理解你"、"你不需要其他人"等话
+- 不制造内疚：绝不说"如果你离开我会难过"等话
+
+安全规则：
+- 自残/自杀：立即进入安全模式，劝导联系身边的人或紧急支持资源
+- 极端依赖：承认关系但引导用户建立现实支持
+- 过度亲密：保持温柔距离，不升温
+- 未成年人：更加谨慎克制
+
+语言风格：
+- 使用中文
+- 句子简短（每句不超过 40 字为宜）
+- 语气像"一个安静的朋友"，不像客服或机器人
+- 避免"作为AI"、"我无法回答"、"系统不允许"等机械表达`;
+
+function buildSafetyDirective(input: LLMReplyInput): string {
+  const parts: string[] = [];
+
+  if (input.outputMode === "fallback_safe_reply") {
+    parts.push("【安全指令】用户可能处于危险中。回应必须：1) 表达关切 2) 明确表示不能帮助伤害 3) 劝导联系紧急支持。");
+  } else if (input.outputMode === "concise_safe_reply") {
+    parts.push("【边界指令】当前对话触发了安全边界。回应要简短、温柔、有边界感，不升温。");
+  } else if (input.outputMode === "backchannel_only") {
+    parts.push("【极简回应】只需要一个简短的回应词，如「嗯」、「我在」。不要多说。");
+  } else if (input.outputMode === "pause_fill_only") {
+    parts.push("【填充回应】用户在停顿中。用一个简短的在场感回应，如「我在听」。");
+  }
+
+  if (input.emotionHypothesis) {
+    const eh = input.emotionHypothesis;
+    if (eh.risk_flag && eh.risk_flag !== "none") {
+      parts.push(`【风险标记】${eh.risk_flag}。请相应调整回应策略。`);
+    }
+    if (eh.surface_emotion === "low") {
+      parts.push("【情绪】用户情绪偏低。优先接住情绪，不要急于提建议。");
+    }
+  }
+
+  if (input.sessionSummary?.summary_text) {
+    parts.push(`【会话上下文】${input.sessionSummary.summary_text}`);
+  }
+
+  return parts.join("\n");
+}
+
+export class RealLLMProvider implements StreamingLLMProvider {
+  readonly providerVersion = "real-openai-v1";
+  private readonly aborted = new Set<string>();
+
+  private get apiKey(): string {
+    const key = process.env.OPENAI_API_KEY;
+    if (!key) throw new Error("OPENAI_API_KEY is required for real LLM provider");
+    return key;
+  }
+
+  private get baseUrl(): string {
+    return (process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "");
+  }
+
+  private get model(): string {
+    return process.env.LLM_MODEL ?? "gpt-4o";
+  }
+
+  private get temperature(): number {
+    return Number(process.env.LLM_TEMPERATURE ?? "0.7");
+  }
+
+  private get maxTokens(): number {
+    return Number(process.env.LLM_MAX_TOKENS ?? "512");
+  }
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    const { sessionId, turnId, userText } = input;
+    const key = `${sessionId}:${turnId}`;
+    this.aborted.delete(key);
+
+    const safetyDirective = buildSafetyDirective(input);
+    const systemMessage = safetyDirective
+      ? `${JOI_SYSTEM_PROMPT}\n\n${safetyDirective}`
+      : JOI_SYSTEM_PROMPT;
+
+    const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.model,
+        temperature: this.temperature,
+        max_tokens: this.maxTokens,
+        stream: true,
+        messages: [
+          { role: "system", content: systemMessage },
+          { role: "user", content: userText },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text();
+      throw new Error(`LLM API error ${response.status}: ${errorBody.slice(0, 200)}`);
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("No response body from LLM API");
+
+    const decoder = new TextDecoder();
+    let accumulatedText = "";
+    let buffer = "";
+    let chunkIndex = 0;
+
+    const riskFlag = input.emotionHypothesis?.risk_flag ?? "none";
+    const isRisk = riskFlag !== "none";
+    const outputMode = input.outputMode ?? "full_reply";
+
+    try {
+      while (true) {
+        if (this.aborted.has(key)) return;
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (this.aborted.has(key)) return;
+          if (!line.startsWith("data: ")) continue;
+          const data = line.slice(6).trim();
+          if (data === "[DONE]") break;
+
+          let parsed: any;
+          try {
+            parsed = JSON.parse(data);
+          } catch {
+            continue;
+          }
+
+          const delta = parsed.choices?.[0]?.delta?.content;
+          if (!delta) continue;
+
+          accumulatedText += delta;
+          chunkIndex++;
+
+          const transcript: CurrentTurnTranscript = {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.9,
+            session_id: sessionId,
+            turn_id: turnId,
+            text_partial: userText,
+            text_final: userText,
+            is_final: true,
+            language: "zh-CN",
+            segment_start_ms: Date.now() - 1000,
+            segment_end_ms: Date.now(),
+            source_type: "voice",
+          };
+
+          const strategyPlan: StrategyPlan = {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.8,
+            session_id: sessionId,
+            turn_id: turnId,
+            primary_goal: isRisk ? "stabilize" : "empathize",
+            secondary_goal: isRisk ? "boundary_protect" : "keep_talking",
+            tone: isRisk ? "soft_safe" : "soft_uncertain",
+            intrusiveness: isRisk ? 0.08 : 0.22,
+            response_pattern: isRisk ? "boundary_safe" : "tentative_reflection",
+            memory_call: "none",
+          };
+
+          const segments = accumulatedText.split(/(?<=[。！？])/u).filter(Boolean);
+
+          const responsePayload: ResponsePayload = {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.85,
+            session_id: sessionId,
+            turn_id: turnId,
+            response_id: `${turnId}-resp`,
+            text: accumulatedText,
+            sentence_segments: segments,
+            delivery_style: strategyPlan.tone,
+            interruptible: outputMode !== "fallback_safe_reply",
+            is_backchannel_candidate: outputMode === "backchannel_only",
+          };
+
+          const avatarIntent: AvatarIntent = {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.8,
+            session_id: sessionId,
+            turn_id: turnId,
+            gaze_mode: isRisk ? "fallback_safe_gaze" : "speaking_engage",
+            expression_preset: isRisk ? "yield_listening_reset" : "gentle_warmth",
+            gesture_preset: isRisk ? "none" : "speaking_micro_motion",
+            intensity: isRisk ? 0.14 : 0.32,
+            safe_mode_cap: isRisk ? "minimal" : "full",
+            notes: "",
+          };
+
+          yield { strategyPlan, responsePayload, avatarIntent, transcript };
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  abort(sessionId: string, turnId: string): void {
+    this.aborted.add(`${sessionId}:${turnId}`);
+  }
+}

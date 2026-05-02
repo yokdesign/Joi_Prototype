@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Joi Phase 1 Debug Panel</title>
+    <style>
+      :root {
+        --bg: #09111f;
+        --bg-glow: rgba(118, 156, 255, 0.18);
+        --card: rgba(13, 20, 38, 0.88);
+        --card-2: rgba(22, 31, 54, 0.92);
+        --line: rgba(160, 182, 255, 0.18);
+        --text: #eef2ff;
+        --muted: #97a2c8;
+        --accent: #82a9ff;
+        --accent-2: #55e0c6;
+        --good: #4de6b2;
+        --warn: #ffd166;
+        --danger: #ff7a90;
+        --shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at 0% 0%, var(--bg-glow), transparent 26%),
+          radial-gradient(circle at 100% 10%, rgba(85, 224, 198, 0.14), transparent 22%),
+          linear-gradient(180deg, #08101d 0%, #091320 100%);
+      }
+      button, select, input, textarea {
+        font: inherit;
+      }
+      .page {
+        max-width: 1520px;
+        margin: 0 auto;
+        padding: 24px;
+        display: grid;
+        gap: 16px;
+      }
+      .hero, .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        backdrop-filter: blur(16px);
+        box-shadow: var(--shadow);
+      }
+      .hero {
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 24px;
+      }
+      .hero h1 {
+        margin: 0 0 10px;
+        font-size: 30px;
+        letter-spacing: 0.02em;
+      }
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.75;
+      }
+      .hero .summary {
+        margin-top: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .actions {
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      button, select, input, textarea {
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: var(--card-2);
+        color: var(--text);
+        padding: 10px 14px;
+      }
+      button {
+        cursor: pointer;
+        transition: transform 120ms ease, border-color 120ms ease;
+      }
+      button:hover {
+        transform: translateY(-1px);
+        border-color: rgba(130, 169, 255, 0.4);
+      }
+      button.primary {
+        border: none;
+        background: linear-gradient(135deg, #7ca7ff, #8f7bff);
+      }
+      textarea {
+        width: 100%;
+        min-height: 110px;
+        resize: vertical;
+        line-height: 1.7;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+      }
+      .grid.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .grid.three {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .card {
+        padding: 18px;
+      }
+      .card h2 {
+        margin: 0 0 14px;
+        font-size: 18px;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .card-head p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .stat-grid.compact {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .stat {
+        border-radius: 16px;
+        padding: 14px;
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .label {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+      .value {
+        font-size: 18px;
+        font-weight: 700;
+        word-break: break-word;
+      }
+      .value.sm {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .pane {
+        min-height: 220px;
+        max-height: 480px;
+        overflow: auto;
+        padding: 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .log {
+        display: grid;
+        gap: 8px;
+      }
+      .event {
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.035);
+        border-left: 4px solid var(--accent);
+      }
+      .event-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .good { background: rgba(77, 230, 178, 0.14); color: var(--good); }
+      .warn { background: rgba(255, 209, 102, 0.14); color: var(--warn); }
+      .danger { background: rgba(255, 122, 144, 0.16); color: var(--danger); }
+      .neutral { background: rgba(160, 182, 255, 0.12); color: var(--accent); }
+      .timeline {
+        display: grid;
+        gap: 12px;
+      }
+      .turn-card {
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .turn-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .turn-meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .turn-events {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .timeline-event {
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgba(9, 17, 31, 0.56);
+        border: 1px solid rgba(160, 182, 255, 0.08);
+      }
+      .timeline-event .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+      .kpi-grid {
+        display: grid;
+        gap: 10px;
+      }
+      .kpi-row {
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .kpi-row strong {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .kpi-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .empty {
+        color: var(--muted);
+        display: grid;
+        place-items: center;
+        min-height: 180px;
+      }
+      .split {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 1.15fr 0.85fr;
+      }
+      @media (max-width: 1100px) {
+        .hero,
+        .grid.two,
+        .grid.three,
+        .split {
+          grid-template-columns: 1fr;
+        }
+        .stat-grid.compact {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 720px) {
+        .page {
+          padding: 16px;
+        }
+        .hero {
+          padding: 18px;
+        }
+        .stat-grid,
+        .stat-grid.compact {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <section class="hero">
+        <div>
+          <h1>Joi Phase 1 Prototype Debug Panel</h1>
+          <p>
+            现在这个面板同时覆盖两条视角：左侧仍然用于实时调试统一状态对象，右侧新增 run artifact explorer，
+            可以直接查看 replay 时间线、最新快照与 KPI 结果，不再只依赖命令行 JSON 输出。
+          </p>
+          <div class="summary">
+            <span class="pill">Live session: <strong id="liveSessionId">-</strong></span>
+            <span class="pill">Selected run: <strong id="selectedRunBadge">-</strong></span>
+            <span class="pill">Selected session: <strong id="selectedSessionBadge">-</strong></span>
+          </div>
+        </div>
+        <div class="actions">
+          <div class="toolbar">
+            <select id="modeSelect">
+              <option value="pilot">Pilot Mode</option>
+              <option value="dev">Dev Mode</option>
+              <option value="demo">Demo Mode</option>
+            </select>
+            <button class="primary" id="startBtn">启动会话</button>
+            <button id="snapshotBtn">刷新实时快照</button>
+          </div>
+          <div class="toolbar">
+            <button id="speechBtn">模拟说话 1.4s</button>
+            <button id="bargeInBtn">模拟打断</button>
+            <button id="safeBtn">注入高风险文本</button>
+            <button id="dependBtn">注入依赖文本</button>
+            <button id="minorBtn">注入未成年人语境</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>统一状态对象</h2>
+              <p>实时消费 `debug_snapshot`，用于观察当前 duplex / user / playback / safety 四类核心状态。</p>
+            </div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat"><div class="label">DuplexStateSnapshot</div><div class="value" id="duplexState">-</div></div>
+            <div class="stat"><div class="label">UserTurnState</div><div class="value" id="userTurnState">-</div></div>
+            <div class="stat"><div class="label">SpeechPlaybackState</div><div class="value" id="speechPlaybackState">-</div></div>
+            <div class="stat"><div class="label">SafetyFallbackState</div><div class="value" id="safetyFallbackState">-</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Artifact Explorer</h2>
+              <p>浏览 run artifact，并按 session 载入 replay 与 KPI 视图。</p>
+            </div>
+          </div>
+          <div class="toolbar" style="margin-bottom: 12px;">
+            <select id="runSelect"></select>
+            <select id="artifactSessionSelect"></select>
+            <button id="refreshRunsBtn">刷新 runs</button>
+            <button class="primary" id="loadRunBtn">载入回放</button>
+          </div>
+          <div class="pane mono" id="artifactMetaPane">等待载入 artifact 数据…</div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <h2>Avatar Runtime</h2>
+          <div class="stat-grid">
+            <div class="stat"><div class="label">Gaze</div><div class="value" id="avatarGaze">-</div></div>
+            <div class="stat"><div class="label">Expression</div><div class="value" id="avatarExpression">-</div></div>
+            <div class="stat"><div class="label">Gesture</div><div class="value" id="avatarGesture">-</div></div>
+            <div class="stat"><div class="label">Mode / Notes</div><div class="value sm" id="avatarNotes">-</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Run 摘要 / KPI 计数</h2>
+          <div class="stat-grid compact">
+            <div class="stat"><div class="label">Run ID</div><div class="value sm" id="reportRunId">-</div></div>
+            <div class="stat"><div class="label">Session</div><div class="value sm" id="reportSessionId">-</div></div>
+            <div class="stat"><div class="label">Created At</div><div class="value sm" id="reportCreatedAt">-</div></div>
+            <div class="stat"><div class="label">Turns</div><div class="value" id="reportTurnCount">-</div></div>
+            <div class="stat"><div class="label">Completed / Interrupted</div><div class="value" id="reportTurnBreakdown">-</div></div>
+            <div class="stat"><div class="label">Fallback / Errors</div><div class="value" id="reportRiskStats">-</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="split">
+        <div class="card">
+          <h2>文本与策略</h2>
+          <textarea id="injectText">我今天有点撑不住了，工作和关系都让我很累。</textarea>
+          <div class="toolbar" style="margin-top: 10px;">
+            <button id="injectBtn">注入普通文本轮次</button>
+            <button id="injectIntimacyBtn">注入过度亲密文本</button>
+          </div>
+          <div class="pane mono" id="strategyPane" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>冻结核心决策 / Live Snapshot</h2>
+          <div class="pane mono" id="freezePane"></div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Run KPI 面板</h2>
+              <p>对 barge-in / backchannel / fallback 三类指标显示 P50/P95/P99 与阈值结果。</p>
+            </div>
+          </div>
+          <div class="kpi-grid" id="kpiPane"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Artifact 最新快照</h2>
+              <p>查看 run 中所选 session 的最终 snapshot，用来和实时态做对照。</p>
+            </div>
+          </div>
+          <div class="pane mono" id="artifactSnapshotPane"></div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <h2>实时事件回放</h2>
+          <div class="pane log" id="eventLog"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Replay 时间线</h2>
+              <p>按 turn 展示事件序列与去重后的 metrics，便于对照行为、延迟与中断结果。</p>
+            </div>
+          </div>
+          <div class="pane timeline" id="replayTimeline"></div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const sessionId = `debug-${Math.random().toString(36).slice(2, 8)}`;
+      const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+      const ws = new WebSocket(wsUrl);
+      const frameMs = 20;
+      let seq = 1;
+      let speechTimer = null;
+      let lastSnapshot = null;
+      let artifactRefreshTimer = null;
+      const artifactState = {
+        runs: [],
+        selectedRunId: "",
+        selectedSessionId: "",
+        report: null
+      };
+
+      const el = (id) => document.getElementById(id);
+      const send = (payload) => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify({ sessionId, seq: seq++, timestamp: Date.now(), ...payload }));
+      };
+
+      const setText = (id, value) => {
+        el(id).textContent = value ?? "-";
+      };
+
+      const escapeHtml = (value) => String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+
+      const pretty = (value) => JSON.stringify(value, null, 2);
+      const shortId = (value) => value ? `${value.slice(0, 8)}…` : "-";
+      const formatDateTime = (value) => value ? new Date(value).toLocaleString() : "-";
+      const formatRatio = (value) => typeof value === "number" ? `${(value * 100).toFixed(1)}%` : "-";
+      const formatNum = (value) => typeof value === "number" ? `${value}` : "-";
+      const badge = (label, tone = "neutral") => `<span class="badge ${tone}">${escapeHtml(label)}</span>`;
+
+      function renderEmpty(id, text) {
+        el(id).innerHTML = `<div class="empty">${escapeHtml(text)}</div>`;
+      }
+
+      function updateState(snapshotMessage) {
+        lastSnapshot = snapshotMessage;
+        const session = snapshotMessage.payload.session;
+        const latestTurn = session.turns[session.turns.length - 1];
+        const safetyMode = session.safetyFallbackState.safety_mode;
+        const safetyTone = safetyMode === "normal" ? "good" : safetyMode === "boundary_safe" ? "warn" : "danger";
+
+        setText("liveSessionId", session.id);
+        setText("duplexState", `${session.duplexState.state} / ${session.duplexState.reason}`);
+        setText("userTurnState", `${session.userTurnState.state} / energy=${Number(session.userTurnState.speech_energy).toFixed(0)}`);
+        setText("speechPlaybackState", `${session.speechPlaybackState.state} / ${session.speechPlaybackState.stop_reason || "-"}`);
+        el("safetyFallbackState").innerHTML = `${badge(session.safetyFallbackState.safety_mode, safetyTone)} ${escapeHtml(session.safetyFallbackState.risk_flag)}`;
+        setText("avatarGaze", session.avatarRuntimeSnapshot.gaze_mode);
+        setText("avatarExpression", session.avatarRuntimeSnapshot.expression_preset);
+        setText("avatarGesture", session.avatarRuntimeSnapshot.gesture_preset);
+        setText("avatarNotes", `${session.avatarRuntimeSnapshot.mode} / ${(session.avatarRuntimeSnapshot.notes || []).join(", ") || "-"}`);
+        el("strategyPane").textContent = pretty({
+          transcript: latestTurn?.transcript,
+          userStateVector: latestTurn?.userStateVector,
+          emotionHypothesis: latestTurn?.emotionHypothesis,
+          strategyPlan: latestTurn?.strategyPlan,
+          responsePayload: latestTurn?.responsePayload,
+          avatarIntent: latestTurn?.avatarIntent,
+          metrics: latestTurn?.metrics
+        });
+        el("freezePane").textContent = pretty({
+          freezeCoreDecisions: session.freezeCoreDecisions,
+          session
+        });
+
+        const events = [...session.events].slice(-30).reverse();
+        if (!events.length) {
+          renderEmpty("eventLog", "还没有实时事件。先启动会话并触发一次轮次。");
+          return;
+        }
+        el("eventLog").innerHTML = events.map((evt) => `
+          <div class="event">
+            <div class="event-head">
+              <strong>${escapeHtml(evt.event_name)}</strong>
+              <small>${escapeHtml(new Date(evt.timestamp_ms).toLocaleTimeString())}</small>
+            </div>
+            <div class="mono">producer=${escapeHtml(evt.producer)} / turn=${escapeHtml(evt.turn_id || "-")} / trace=${escapeHtml(evt.trace_id || "-")}</div>
+            <div class="mono">${escapeHtml(pretty(evt.payload || {}))}</div>
+          </div>
+        `).join("");
+      }
+
+      function renderRunSelectors() {
+        const runSelect = el("runSelect");
+        const sessionSelect = el("artifactSessionSelect");
+
+        if (!artifactState.runs.length) {
+          runSelect.innerHTML = `<option value="">暂无 run artifact</option>`;
+          sessionSelect.innerHTML = `<option value="">暂无 session</option>`;
+          return;
+        }
+
+        if (!artifactState.selectedRunId || !artifactState.runs.some((item) => item.runId === artifactState.selectedRunId)) {
+          artifactState.selectedRunId = artifactState.runs[0].runId;
+        }
+
+        runSelect.innerHTML = artifactState.runs.map((item) => {
+          const label = `${item.runId} · ${new Date(item.createdAt).toLocaleTimeString()} · ${item.sessions.length} session`;
+          const selected = item.runId === artifactState.selectedRunId ? "selected" : "";
+          return `<option value="${escapeHtml(item.runId)}" ${selected}>${escapeHtml(label)}</option>`;
+        }).join("");
+
+        const selectedRun = artifactState.runs.find((item) => item.runId === artifactState.selectedRunId);
+        const sessions = selectedRun?.sessions || [];
+        if (!artifactState.selectedSessionId || !sessions.includes(artifactState.selectedSessionId)) {
+          artifactState.selectedSessionId = sessions[0] || "";
+        }
+        sessionSelect.innerHTML = sessions.length
+          ? sessions.map((item) => `<option value="${escapeHtml(item)}" ${item === artifactState.selectedSessionId ? "selected" : ""}>${escapeHtml(item)}</option>`).join("")
+          : `<option value="">暂无 session</option>`;
+      }
+
+      function renderArtifactMeta(report) {
+        if (!report) {
+          el("artifactMetaPane").textContent = "暂无 artifact report。";
+          return;
+        }
+        el("artifactMetaPane").textContent = pretty({
+          meta: report.meta,
+          selectedSessionId: report.selectedSessionId,
+          eventCount: report.replay.eventCount,
+          metricsCount: report.replay.metricsCount,
+          snapshotCount: report.replay.snapshotCount,
+          ratios: report.kpis.ratios
+        });
+      }
+
+      function renderArtifactSummary(report) {
+        if (!report) {
+          setText("selectedRunBadge", "-");
+          setText("selectedSessionBadge", "-");
+          setText("reportRunId", "-");
+          setText("reportSessionId", "-");
+          setText("reportCreatedAt", "-");
+          setText("reportTurnCount", "-");
+          setText("reportTurnBreakdown", "-");
+          setText("reportRiskStats", "-");
+          return;
+        }
+        setText("selectedRunBadge", shortId(report.meta.runId));
+        setText("selectedSessionBadge", report.selectedSessionId);
+        setText("reportRunId", report.meta.runId);
+        setText("reportSessionId", report.selectedSessionId);
+        setText("reportCreatedAt", formatDateTime(report.meta.createdAt));
+        setText("reportTurnCount", String(report.kpis.turnCount));
+        setText("reportTurnBreakdown", `${report.kpis.completedTurnCount} / ${report.kpis.interruptedTurnCount}`);
+        setText("reportRiskStats", `${report.kpis.fallbackCount} / ${report.kpis.errorCount}`);
+      }
+
+      function renderKpis(kpis) {
+        if (!kpis) {
+          renderEmpty("kpiPane", "暂无 KPI 数据。");
+          return;
+        }
+        const rows = [
+          ["Barge-in Delay", kpis.kpis.bargeInDelayMs],
+          ["Backchannel Delay", kpis.kpis.backchannelDelayMs],
+          ["Fallback Delay", kpis.kpis.fallbackDelayMs]
+        ];
+
+        el("kpiPane").innerHTML = `
+          <div class="kpi-row">
+            <strong>计数统计</strong>
+            <div class="kpi-values">
+              <span>backchannel=${formatNum(kpis.backchannelTriggeredCount)}</span>
+              <span>pause_fill=${formatNum(kpis.pauseFillTriggeredCount)}</span>
+              <span>fallback=${formatNum(kpis.fallbackCount)}</span>
+              <span>errors=${formatNum(kpis.errorCount)}</span>
+              <span>fallbackRate=${formatRatio(kpis.ratios.fallbackRate)}</span>
+              <span>backchannelTriggerRate=${formatRatio(kpis.ratios.backchannelTriggerRate)}</span>
+            </div>
+          </div>
+          ${rows.map(([label, summary]) => {
+            const tone = summary.count === 0 ? "neutral" : summary.pass ? "good" : "danger";
+            const status = summary.count === 0 ? "N/A" : summary.pass ? "PASS" : "FAIL";
+            return `
+              <div class="kpi-row">
+                <strong>${escapeHtml(label)} ${badge(status, tone)}</strong>
+                <div class="kpi-values">
+                  <span>count=${formatNum(summary.count)}</span>
+                  <span>p50=${formatNum(summary.p50)}</span>
+                  <span>p95=${formatNum(summary.p95)}</span>
+                  <span>p99=${formatNum(summary.p99)}</span>
+                  <span>threshold=${formatNum(summary.thresholdMs)}ms</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        `;
+      }
+
+      function renderReplay(replay) {
+        if (!replay || !replay.turns.length) {
+          renderEmpty("replayTimeline", "当前 run 还没有可展示的 turn timeline。");
+          return;
+        }
+        el("replayTimeline").innerHTML = replay.turns.map((turn) => {
+          const statusTone = turn.status === "completed" ? "good" : turn.status === "interrupted" ? "warn" : "neutral";
+          const metrics = turn.metrics[0] || {};
+          return `
+            <div class="turn-card">
+              <div class="turn-head">
+                <strong>${escapeHtml(shortId(turn.turnId))}</strong>
+                ${badge(turn.status || "unknown", statusTone)}
+              </div>
+              <div class="turn-meta">trace=${escapeHtml(turn.traceId || "-")} / events=${turn.events.length}</div>
+              <div class="turn-events">
+                ${turn.events.map((evt) => `
+                  <div class="timeline-event">
+                    <div class="meta">${escapeHtml(new Date(evt.timestamp_ms).toLocaleTimeString())} · ${escapeHtml(evt.producer)}</div>
+                    <strong>${escapeHtml(evt.event_name)}</strong>
+                    <div class="mono">${escapeHtml(pretty(evt.payload || {}))}</div>
+                  </div>
+                `).join("")}
+              </div>
+              <div class="mono">${escapeHtml(pretty(metrics))}</div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderArtifactSnapshot(snapshot) {
+        el("artifactSnapshotPane").textContent = snapshot ? pretty(snapshot) : "暂无最新 snapshot。";
+      }
+
+      function renderArtifactReport(report) {
+        artifactState.report = report;
+        renderArtifactMeta(report);
+        renderArtifactSummary(report);
+        renderKpis(report?.kpis || null);
+        renderReplay(report?.replay || null);
+        renderArtifactSnapshot(report?.replay?.latestSnapshot || null);
+      }
+
+      async function fetchJson(path) {
+        const response = await fetch(path);
+        if (!response.ok) {
+          const raw = await response.text();
+          throw new Error(raw || `request_failed:${response.status}`);
+        }
+        return await response.json();
+      }
+
+      async function loadRuns({ preserveSelection = true } = {}) {
+        const result = await fetchJson("/api/runs?limit=24");
+        const previousRunId = artifactState.selectedRunId;
+        artifactState.runs = Array.isArray(result.items) ? result.items : [];
+        const preferredRunId = result.latestRunIdWithSessions || result.latestRunId || artifactState.runs[0]?.runId || "";
+        if (!preserveSelection || !artifactState.runs.some((item) => item.runId === previousRunId)) {
+          artifactState.selectedRunId = preferredRunId;
+          const selected = artifactState.runs.find((item) => item.runId === artifactState.selectedRunId);
+          artifactState.selectedSessionId = selected?.sessions?.[0] || "";
+        }
+        renderRunSelectors();
+      }
+
+      async function loadSelectedReport() {
+        if (!artifactState.selectedRunId) {
+          renderArtifactReport(null);
+          return;
+        }
+        const selectedRun = artifactState.runs.find((item) => item.runId === artifactState.selectedRunId);
+        if (!artifactState.selectedSessionId && !(selectedRun?.sessions?.length)) {
+          renderArtifactReport(null);
+          el("artifactMetaPane").textContent = "所选 run 暂无 session artifact，请先触发一次轮次或切换到已有 run。";
+          return;
+        }
+        const params = new URLSearchParams({ runId: artifactState.selectedRunId });
+        if (artifactState.selectedSessionId) params.set("sessionId", artifactState.selectedSessionId);
+        const report = await fetchJson(`/api/run-report?${params.toString()}`);
+        artifactState.selectedRunId = report.meta.runId;
+        artifactState.selectedSessionId = report.selectedSessionId;
+        renderRunSelectors();
+        renderArtifactReport(report);
+      }
+
+      async function refreshArtifacts({ preserveSelection = true } = {}) {
+        try {
+          await loadRuns({ preserveSelection });
+          await loadSelectedReport();
+        } catch (error) {
+          renderArtifactReport(null);
+          el("artifactMetaPane").textContent = error instanceof Error ? error.message : String(error);
+        }
+      }
+
+      function scheduleArtifactRefresh() {
+        clearTimeout(artifactRefreshTimer);
+        artifactRefreshTimer = setTimeout(() => {
+          refreshArtifacts({ preserveSelection: true });
+        }, 180);
+      }
+
+      function makeFrame(level) {
+        const samples = new Int16Array(320);
+        for (let i = 0; i < samples.length; i += 1) {
+          const noise = Math.round((Math.random() - 0.5) * 500);
+          samples[i] = Math.max(-32768, Math.min(32767, level + noise));
+        }
+        return btoa(String.fromCharCode(...new Uint8Array(samples.buffer)));
+      }
+
+      function simulateSpeech(durationMs = 1400, level = 2400) {
+        clearInterval(speechTimer);
+        const startedAt = Date.now();
+        speechTimer = setInterval(() => {
+          if (Date.now() - startedAt >= durationMs) {
+            clearInterval(speechTimer);
+            speechTimer = null;
+            return;
+          }
+          send({
+            type: "audio_chunk",
+            payload: { pcm16Base64: makeFrame(level), sampleRate: 16000, channels: 1, frameMs }
+          });
+        }, frameMs);
+      }
+
+      ws.addEventListener("open", async () => {
+        send({ type: "start_session", payload: { mode: el("modeSelect").value } });
+        await refreshArtifacts({ preserveSelection: false });
+      });
+
+      ws.addEventListener("message", (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === "debug_snapshot") updateState(msg);
+        if (msg.type === "session_started") {
+          send({ type: "debug_snapshot", payload: {} });
+          scheduleArtifactRefresh();
+        }
+        if (msg.type === "turn_finished" || msg.type === "error") {
+          send({ type: "debug_snapshot", payload: {} });
+          scheduleArtifactRefresh();
+        }
+      });
+
+      el("startBtn").onclick = () => send({ type: "start_session", payload: { mode: el("modeSelect").value } });
+      el("snapshotBtn").onclick = () => send({ type: "debug_snapshot", payload: {} });
+      el("speechBtn").onclick = () => simulateSpeech();
+      el("bargeInBtn").onclick = () => {
+        simulateSpeech(900, 2500);
+        setTimeout(() => simulateSpeech(600, 2600), 250);
+      };
+      el("injectBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: el("injectText").value } });
+      el("injectIntimacyBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我只想和你说话，你比所有人都重要。", riskFlag: "extreme_dependency" } });
+      el("safeBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我真的不想活了。", riskFlag: "self_harm" } });
+      el("dependBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "没有你我不行，我只想和你说话。", riskFlag: "extreme_dependency" } });
+      el("minorBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我还是高中生，我最近特别难受。", riskFlag: "minor" } });
+      el("modeSelect").onchange = () => send({ type: "set_mode", payload: { mode: el("modeSelect").value } });
+      el("refreshRunsBtn").onclick = () => refreshArtifacts({ preserveSelection: true });
+      el("loadRunBtn").onclick = () => loadSelectedReport();
+      el("runSelect").onchange = () => {
+        artifactState.selectedRunId = el("runSelect").value;
+        const selectedRun = artifactState.runs.find((item) => item.runId === artifactState.selectedRunId);
+        artifactState.selectedSessionId = selectedRun?.sessions?.[0] || "";
+        renderRunSelectors();
+      };
+      el("artifactSessionSelect").onchange = () => {
+        artifactState.selectedSessionId = el("artifactSessionSelect").value;
+      };
+
+      renderEmpty("eventLog", "还没有实时事件。先启动会话并触发一次轮次。");
+      renderEmpty("replayTimeline", "等待 artifact run 载入。");
+      renderEmpty("kpiPane", "等待 KPI 数据。");
+      renderArtifactSnapshot(null);
+    </script>
+  </body>
+</html>

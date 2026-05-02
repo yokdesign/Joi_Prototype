@@ -1,0 +1,179 @@
+export type Phase1Mode = "dev" | "pilot" | "demo";
+
+export type TechnicalProviderSelection = {
+  asr: string;
+  tts: string;
+  llm: string;
+  deployment: string;
+};
+
+export type Phase1Preset = {
+  mode: Phase1Mode;
+  vad: {
+    rmsThreshold: number;
+    minSpeechMsToStart: number;
+    silenceMsToEnd: number;
+    shortPauseMinMs: number;
+    shortPauseMaxMs: number;
+    longPauseMinMs: number;
+  };
+  duplex: {
+    backchannelEnabled: boolean;
+    pauseFillEnabled: boolean;
+    allowOverlapSurvival: boolean;
+    bargeInP95TargetMs: number;
+    backchannelP95TargetMs: number;
+    fallbackP95TargetMs: number;
+    intrusivenessBase: number;
+    backchannelCooldownMs: number;
+    pauseFillCooldownMs: number;
+    maxBackchannelsPerTurn: number;
+    maxPauseFillsPerTurn: number;
+    enforceAuxiliaryMutualExclusion: boolean;
+    suppressPauseFillWhenContinuing: boolean;
+  };
+  avatar: {
+    debugLabel: string;
+    listeningFocusStrength: number;
+    speakingMicroMotion: number;
+    nodThreshold: number;
+    yieldRecoverMs: number;
+  };
+};
+
+export const CONTRACT_SINGLE_SOURCE =
+  "Joi Phase 1 Interface & Event Contract v0.1";
+
+export const PERSONA_BOUNDARY_BASELINE =
+  "温柔、克制、有边界，更像一个独立存在。";
+
+export const HARD_KPIS = {
+  bargeInP95Ms: 300,
+  backchannelP95Ms: 250,
+  fallbackP95Ms: 500
+} as const;
+
+export const TECHNICAL_SELECTION: TechnicalProviderSelection = {
+  asr: "MockASRProvider（后续可替换为实时 ASR 服务）",
+  tts: "MockTTSProvider（后续可替换为低延迟流式 TTS）",
+  llm: "MockLLMProvider（后续可替换为策略化 LLM / Planner）",
+  deployment: "Node.js + WebSocket Dev/Pilot 原型，Unity 客户端后续接入相同契约"
+};
+
+export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
+  dev: {
+    mode: "dev",
+    vad: {
+      rmsThreshold: 550,
+      minSpeechMsToStart: 120,
+      silenceMsToEnd: 500,
+      shortPauseMinMs: 250,
+      shortPauseMaxMs: 700,
+      longPauseMinMs: 1200
+    },
+    duplex: {
+      backchannelEnabled: true,
+      pauseFillEnabled: true,
+      allowOverlapSurvival: true,
+      bargeInP95TargetMs: HARD_KPIS.bargeInP95Ms,
+      backchannelP95TargetMs: HARD_KPIS.backchannelP95Ms,
+      fallbackP95TargetMs: HARD_KPIS.fallbackP95Ms,
+      intrusivenessBase: 0.25,
+      backchannelCooldownMs: 450,
+      pauseFillCooldownMs: 1200,
+      maxBackchannelsPerTurn: 1,
+      maxPauseFillsPerTurn: 1,
+      enforceAuxiliaryMutualExclusion: true,
+      suppressPauseFillWhenContinuing: true
+    },
+    avatar: {
+      debugLabel: "Dev Preset",
+      listeningFocusStrength: 0.7,
+      speakingMicroMotion: 0.35,
+      nodThreshold: 0.45,
+      yieldRecoverMs: 220
+    }
+  },
+  pilot: {
+    mode: "pilot",
+    vad: {
+      rmsThreshold: 600,
+      minSpeechMsToStart: 140,
+      silenceMsToEnd: 550,
+      shortPauseMinMs: 280,
+      shortPauseMaxMs: 680,
+      longPauseMinMs: 1400
+    },
+    duplex: {
+      backchannelEnabled: true,
+      pauseFillEnabled: true,
+      allowOverlapSurvival: true,
+      bargeInP95TargetMs: HARD_KPIS.bargeInP95Ms,
+      backchannelP95TargetMs: HARD_KPIS.backchannelP95Ms,
+      fallbackP95TargetMs: HARD_KPIS.fallbackP95Ms,
+      intrusivenessBase: 0.18,
+      backchannelCooldownMs: 520,
+      pauseFillCooldownMs: 1400,
+      maxBackchannelsPerTurn: 1,
+      maxPauseFillsPerTurn: 1,
+      enforceAuxiliaryMutualExclusion: true,
+      suppressPauseFillWhenContinuing: true
+    },
+    avatar: {
+      debugLabel: "Pilot Preset",
+      listeningFocusStrength: 0.62,
+      speakingMicroMotion: 0.22,
+      nodThreshold: 0.52,
+      yieldRecoverMs: 180
+    }
+  },
+  demo: {
+    mode: "demo",
+    vad: {
+      rmsThreshold: 520,
+      minSpeechMsToStart: 100,
+      silenceMsToEnd: 450,
+      shortPauseMinMs: 220,
+      shortPauseMaxMs: 720,
+      longPauseMinMs: 1100
+    },
+    duplex: {
+      backchannelEnabled: true,
+      pauseFillEnabled: true,
+      allowOverlapSurvival: true,
+      bargeInP95TargetMs: HARD_KPIS.bargeInP95Ms,
+      backchannelP95TargetMs: HARD_KPIS.backchannelP95Ms,
+      fallbackP95TargetMs: HARD_KPIS.fallbackP95Ms,
+      intrusivenessBase: 0.3,
+      backchannelCooldownMs: 420,
+      pauseFillCooldownMs: 1100,
+      maxBackchannelsPerTurn: 1,
+      maxPauseFillsPerTurn: 1,
+      enforceAuxiliaryMutualExclusion: true,
+      suppressPauseFillWhenContinuing: true
+    },
+    avatar: {
+      debugLabel: "Demo Preset",
+      listeningFocusStrength: 0.78,
+      speakingMicroMotion: 0.42,
+      nodThreshold: 0.4,
+      yieldRecoverMs: 240
+    }
+  }
+};
+
+export function resolvePhase1Mode(input?: string): Phase1Mode {
+  if (input === "demo" || input === "pilot" || input === "dev") return input;
+  return "pilot";
+}
+
+export function summarizeFrozenDecisions(mode: Phase1Mode): Record<string, unknown> {
+  return {
+    contractSingleSource: CONTRACT_SINGLE_SOURCE,
+    targetMode: mode,
+    personaBoundaryBaseline: PERSONA_BOUNDARY_BASELINE,
+    hardKpis: HARD_KPIS,
+    technicalSelection: TECHNICAL_SELECTION,
+    preset: PHASE1_PRESETS[mode]
+  };
+}

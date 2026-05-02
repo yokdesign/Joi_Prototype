@@ -1,0 +1,542 @@
+/**
+ * Memory Manager — unified entry point for Joi's memory subsystem.
+ *
+ * Orchestrates Working / Episodic / Profile memory layers with:
+ * - Write-side: firewall filtering + relevance/confidence thresholds
+ * - Read-side: recency-biased retrieval across layers
+ * - Consolidation: async promotion from working -> episodic/profile
+ * - Handoff summary generation for cross-session continuity
+ *
+ * 10_Memory_Architecture §6, §8, §9, §10, §11
+ */
+
+import type {
+  MemoryRecord,
+  MemoryWriteCandidate,
+  MemoryQuery,
+  MemoryRetrievalResult,
+  MemoryConfig,
+  MemoryConsolidationRequest,
+  HandoffSummary,
+  FirewallVerdict,
+  MemoryLayer,
+  MemoryPersistenceAdapter,
+} from "./memoryTypes.js";
+import { DEFAULT_MEMORY_CONFIG } from "./memoryTypes.js";
+import { WorkingMemory } from "./workingMemory.js";
+import { EpisodicMemory } from "./episodicMemory.js";
+import { ProfileMemory } from "./profileMemory.js";
+import { MemoryFirewall } from "./memoryFirewall.js";
+import type { VectorSearchProvider } from "./memoryTypes.js";
+
+export type MemoryEventEmitter = (
+  sessionId: string,
+  eventName: "memory_written" | "memory_blocked" | "memory_consolidated" | "memory_handoff" | "memory_correction",
+  payload: Record<string, unknown>
+) => void;
+
+export class MemoryManager {
+  private readonly working: WorkingMemory;
+  private readonly episodic: EpisodicMemory;
+  private readonly profile: ProfileMemory;
+  private readonly firewall: MemoryFirewall;
+  private readonly config: MemoryConfig;
+  private readonly emitEvent: MemoryEventEmitter;
+  private readonly adapter: MemoryPersistenceAdapter | null;
+  // TODO(Phase-2): Inject real VectorSearchProvider for semantic memory retrieval
+  private vectorSearch: VectorSearchProvider | null = null;
+
+  constructor(
+    emitEvent: MemoryEventEmitter,
+    config: Partial<MemoryConfig> = {},
+    adapter?: MemoryPersistenceAdapter,
+  ) {
+    this.config = { ...DEFAULT_MEMORY_CONFIG, ...config };
+    this.emitEvent = emitEvent;
+    this.adapter = adapter ?? null;
+    this.working = new WorkingMemory(this.config);
+    this.episodic = new EpisodicMemory(this.config);
+    this.profile = new ProfileMemory(this.config);
+    this.firewall = new MemoryFirewall();
+  }
+
+  writeWorking(
+    userId: string,
+    sessionId: string,
+    candidate: MemoryWriteCandidate
+  ): { record: MemoryRecord | null; firewallVerdict: FirewallVerdict } {
+    const overridden = { ...candidate, layer: "working" as MemoryLayer };
+    const verdict = this.firewall.check(overridden);
+
+    // S1 fix: working layer now respects firewall for affective content
+    if (!verdict.allowed) {
+      this.emitEvent(sessionId, "memory_blocked", {
+        layer: "working",
+        userId,
+        reason: verdict.reason,
+        blockedPatterns: verdict.blockedPatterns,
+        timestamp_ms: Date.now(),
+      });
+      return { record: null, firewallVerdict: verdict };
+    }
+
+    const record = this.working.write(userId, sessionId, overridden);
+
+    this.persistAsync({ op: "upsert", layer: "working", userId, sessionId, record });
+
+    this.emitEvent(sessionId, "memory_written", {
+      layer: "working",
+      recordId: record.id,
+      userId,
+      timestamp_ms: Date.now(),
+    });
+
+    return { record, firewallVerdict: verdict };
+  }
+
+  writeEpisodic(
+    userId: string,
+    sessionId: string,
+    candidate: MemoryWriteCandidate
+  ): { record: MemoryRecord | null; firewallVerdict: FirewallVerdict } {
+    // §10 §12: Affective content uses its own confidence rules (firewall enforces ≤ 0.5),
+    // so it bypasses the generic writeConfidenceThreshold.
+    const isAffective = candidate.source === "emotion_authority" ||
+      candidate.tags?.some(t => t.startsWith("emotion:") || t.startsWith("affect:"));
+
+    if (!isAffective && candidate.confidence < this.config.writeConfidenceThreshold) {
+      return {
+        record: null,
+        firewallVerdict: {
+          allowed: false,
+          reason: `confidence ${candidate.confidence} below threshold ${this.config.writeConfidenceThreshold}`,
+        },
+      };
+    }
+
+    const overridden = { ...candidate, layer: "episodic" as MemoryLayer };
+    const verdict = this.firewall.check(overridden);
+    if (!verdict.allowed) {
+      this.emitEvent(sessionId, "memory_blocked", {
+        layer: "episodic",
+        userId,
+        reason: verdict.reason,
+        blockedPatterns: verdict.blockedPatterns,
+        timestamp_ms: Date.now(),
+      });
+      return { record: null, firewallVerdict: verdict };
+    }
+
+    const record = this.episodic.write(userId, overridden);
+
+    this.persistAsync({ op: "upsert", layer: "episodic", userId, sessionId, record });
+
+    this.emitEvent(sessionId, "memory_written", {
+      layer: "episodic",
+      recordId: record.id,
+      userId,
+      timestamp_ms: Date.now(),
+    });
+
+    return { record, firewallVerdict: verdict };
+  }
+
+  writeProfile(
+    userId: string,
+    sessionId: string,
+    candidate: MemoryWriteCandidate
+  ): { record: MemoryRecord | null; firewallVerdict: FirewallVerdict } {
+    if (candidate.confidence < this.config.writeConfidenceThreshold) {
+      return {
+        record: null,
+        firewallVerdict: {
+          allowed: false,
+          reason: `confidence ${candidate.confidence} below threshold ${this.config.writeConfidenceThreshold}`,
+        },
+      };
+    }
+
+    const overridden = { ...candidate, layer: "profile" as MemoryLayer };
+    const verdict = this.firewall.check(overridden);
+    if (!verdict.allowed) {
+      this.emitEvent(sessionId, "memory_blocked", {
+        layer: "profile",
+        userId,
+        reason: verdict.reason,
+        blockedPatterns: verdict.blockedPatterns,
+        timestamp_ms: Date.now(),
+      });
+      return { record: null, firewallVerdict: verdict };
+    }
+
+    const record = this.profile.write(userId, overridden);
+
+    this.persistAsync({ op: "upsert", layer: "profile", userId, sessionId, record });
+
+    this.emitEvent(sessionId, "memory_written", {
+      layer: "profile",
+      recordId: record.id,
+      userId,
+      timestamp_ms: Date.now(),
+    });
+
+    return { record, firewallVerdict: verdict };
+  }
+
+  setVectorSearch(provider: VectorSearchProvider): void {
+    this.vectorSearch = provider;
+  }
+
+  retrieve(query: MemoryQuery, options?: { useVectorSearch?: boolean; queryText?: string }): MemoryRetrievalResult {
+    const layers = query.layers ?? ["working", "episodic", "profile"];
+    const allRecords: MemoryRecord[] = [];
+
+    if (layers.includes("working") && query.sessionId) {
+      const result = this.working.retrieve(query);
+      allRecords.push(...result.records);
+    }
+
+    if (layers.includes("episodic")) {
+      const result = this.episodic.retrieve(query);
+      allRecords.push(...result.records);
+    }
+
+    if (layers.includes("profile")) {
+      const result = this.profile.retrieve(query);
+      allRecords.push(...result.records);
+    }
+
+    const limit = query.limit ?? 20;
+
+    if (options?.useVectorSearch && this.vectorSearch && options.queryText) {
+      const ranked = this.vectorSearch.search(options.queryText, allRecords, limit);
+      return {
+        records: ranked,
+        totalMatched: allRecords.length,
+        query,
+        retrievedAt: Date.now(),
+        recall_style: "implicit",
+      };
+    }
+
+    allRecords.sort((a, b) => {
+      const aRecency = a.lastAccessedAt ?? a.createdAt;
+      const bRecency = b.lastAccessedAt ?? b.createdAt;
+      return bRecency - aRecency;
+    });
+
+    const sliced = allRecords.slice(0, limit);
+
+    return {
+      records: sliced,
+      totalMatched: allRecords.length,
+      query,
+      retrievedAt: Date.now(),
+      recall_style: "implicit",
+    };
+  }
+
+  /**
+   * Async consolidation: promote relevant working memory records to
+   * episodic/profile layers. Should be called during idle periods or
+   * after session ends — never on the hot path.
+   *
+   * 10_Memory_Architecture §11: "Real-time companionship takes priority
+   * over immediate consolidation."
+   */
+  consolidate(request: MemoryConsolidationRequest): {
+    promoted: { layer: MemoryLayer; recordId: string }[];
+    blocked: { reason: string; content: string }[];
+  } {
+    const promoted: { layer: MemoryLayer; recordId: string }[] = [];
+    const blocked: { reason: string; content: string }[] = [];
+
+    for (const record of request.workingRecords) {
+      if (record.confidence < this.config.writeConfidenceThreshold) continue;
+
+      const targetLayer = this.inferConsolidationTarget(record);
+      if (!targetLayer) continue;
+
+      const candidate: MemoryWriteCandidate = {
+        content: record.content,
+        summary: record.summary,
+        rawExcerpt: record.rawExcerpt,
+        layer: targetLayer,
+        confidence: record.confidence,
+        sensitivity: record.sensitivity,
+        source: record.source,
+        tags: record.tags,
+        metadata: record.metadata,
+      };
+
+      const verdict = this.firewall.check(candidate);
+      if (!verdict.allowed) {
+        blocked.push({ reason: verdict.reason, content: record.summary });
+        continue;
+      }
+
+      let written: MemoryRecord | null = null;
+      if (targetLayer === "episodic") {
+        written = this.episodic.write(request.userId, candidate);
+      } else if (targetLayer === "profile") {
+        written = this.profile.write(request.userId, candidate);
+      }
+
+      if (written) {
+        promoted.push({ layer: targetLayer, recordId: written.id });
+        this.persistAsync({
+          op: "upsert",
+          layer: targetLayer,
+          userId: request.userId,
+          sessionId: request.sessionId,
+          record: written,
+        });
+      }
+    }
+
+    if (promoted.length > 0) {
+      this.emitEvent(request.sessionId, "memory_consolidated", {
+        userId: request.userId,
+        promotedCount: promoted.length,
+        blockedCount: blocked.length,
+        timestamp_ms: Date.now(),
+      });
+    }
+
+    return { promoted, blocked };
+  }
+
+  generateHandoff(userId: string, sessionId: string): HandoffSummary {
+    const workingRecords = this.working.getAll(userId, sessionId);
+    const recentEpisodic = this.episodic.retrieve({
+      userId,
+      layers: ["episodic"],
+      limit: 5,
+      recencyBias: true,
+    });
+
+    const topics = new Set<string>();
+    const anchors: string[] = [];
+
+    for (const r of workingRecords) {
+      for (const tag of r.tags) {
+        topics.add(tag);
+      }
+    }
+
+    for (const r of recentEpisodic.records) {
+      if (r.confidence > 0.6) {
+        anchors.push(r.summary);
+      }
+    }
+
+    const summary: HandoffSummary = {
+      sessionId,
+      userId,
+      mainTheme: Array.from(topics).slice(0, 3).join(", ") || "general conversation",
+      userStateSummary: this.inferUserStateSummary(workingRecords),
+      unfinishedTopics: Array.from(topics).slice(3),
+      avoidRepeat: [],
+      sharedAnchors: anchors.slice(0, 3),
+      generatedAt: Date.now(),
+    };
+
+    this.emitEvent(sessionId, "memory_handoff", {
+      userId,
+      topicCount: topics.size,
+      anchorCount: anchors.length,
+      timestamp_ms: Date.now(),
+    });
+
+    // Store for cross-session retrieval (H1)
+    this.lastHandoffs.set(userId, summary);
+
+    return summary;
+  }
+
+  /** H1: Retrieve last handoff summary for a user (cross-session continuity) */
+  getLastHandoff(userId: string): HandoffSummary | undefined {
+    return this.lastHandoffs.get(userId);
+  }
+
+  /**
+   * S3: Retrieve memory context pre-classified for LLM prompt injection.
+   * Encapsulates the layer classification logic that was previously in the orchestrator.
+   *
+   * Returns { recentTurns, episodicRecalls, profileFacts, handoffSummary }.
+   */
+  retrieveForLLM(userId: string, sessionId: string): {
+    recentTurns: string[];
+    episodicRecalls: string[];
+    profileFacts: string[];
+    handoffSummary?: string;
+  } {
+    const result = this.retrieve({
+      userId,
+      sessionId,
+      layers: ["working", "episodic", "profile"],
+      minConfidence: 0.2,
+      limit: 10,
+      recencyBias: true,
+    });
+
+    const recentTurns: string[] = [];
+    const episodicRecalls: string[] = [];
+    const profileFacts: string[] = [];
+
+    for (const record of result.records) {
+      const text = record.summary || record.content.slice(0, 120);
+      switch (record.layer) {
+        case "working":
+          recentTurns.push(text);
+          break;
+        case "episodic":
+          episodicRecalls.push(text);
+          break;
+        case "profile":
+          profileFacts.push(text);
+          break;
+      }
+    }
+
+    const handoff = this.getLastHandoff(userId);
+    const handoffSummary = handoff
+      ? `${handoff.mainTheme}${handoff.unfinishedTopics.length > 0 ? ` (\u672a\u5b8c: ${handoff.unfinishedTopics.join(", ")})` : ""}`
+      : undefined;
+
+    return { recentTurns, episodicRecalls, profileFacts, handoffSummary };
+  }
+
+  /**
+   * A5: Correct a memory record with audit trail (§10 §13).
+   * Emits `memory_correction` event for traceability.
+   */
+  correctEpisodic(
+    userId: string,
+    sessionId: string,
+    recordId: string,
+    patch: { content?: string; summary?: string; confidence?: number },
+    reason: string
+  ): boolean {
+    const success = this.episodic.correct(userId, recordId, patch);
+    if (success) {
+      this.emitEvent(sessionId, "memory_correction", {
+        layer: "episodic",
+        recordId,
+        userId,
+        reason,
+        timestamp_ms: Date.now(),
+      });
+    }
+    return success;
+  }
+
+  correctProfile(
+    userId: string,
+    sessionId: string,
+    recordId: string,
+    patch: { content?: string; summary?: string; confidence?: number },
+    reason: string
+  ): boolean {
+    const success = this.profile.correct(userId, recordId, patch);
+    if (success) {
+      this.emitEvent(sessionId, "memory_correction", {
+        layer: "profile",
+        recordId,
+        userId,
+        reason,
+        timestamp_ms: Date.now(),
+      });
+    }
+    return success;
+  }
+
+  /** H1: Store last handoff per user for cross-session retrieval */
+  private readonly lastHandoffs = new Map<string, HandoffSummary>();
+
+  getWorkingMemory(): WorkingMemory {
+    return this.working;
+  }
+
+  getEpisodicMemory(): EpisodicMemory {
+    return this.episodic;
+  }
+
+  getProfileMemory(): ProfileMemory {
+    return this.profile;
+  }
+
+  getFirewall(): MemoryFirewall {
+    return this.firewall;
+  }
+
+  /**
+   * §10 §4.1: Clear session-scoped working memory.
+   * Called during session cleanup to prevent memory leaks.
+   */
+  clearSession(userId: string, sessionId: string): number {
+    return this.working.clearSession(userId, sessionId);
+  }
+
+  /**
+   * Get all working memory records for a session (used by consolidate/handoff).
+   */
+  getWorkingRecords(userId: string, sessionId: string): MemoryRecord[] {
+    return this.working.getAll(userId, sessionId);
+  }
+
+  private inferConsolidationTarget(record: MemoryRecord): MemoryLayer | null {
+    const hasPreferenceTags = record.tags.some((t) =>
+      ["preference", "name", "habit", "boundary", "profile"].includes(t)
+    );
+    if (hasPreferenceTags && record.confidence >= 0.7) {
+      return "profile";
+    }
+
+    const hasEventTags = record.tags.some((t) =>
+      ["event", "episode", "interaction", "topic", "emotion"].includes(t)
+    );
+    if (hasEventTags) {
+      return "episodic";
+    }
+
+    if (record.confidence >= 0.6) {
+      return "episodic";
+    }
+
+    return null;
+  }
+
+  getAdapter(): MemoryPersistenceAdapter | null {
+    return this.adapter;
+  }
+
+  /**
+   * Fire-and-forget persistence — never blocks the hot path.
+   * Errors are logged but swallowed.
+   */
+  private persistAsync(op: import("./memoryTypes.js").PersistenceOp): void {
+    if (!this.adapter) return;
+    this.adapter.persist(op).catch((err) => {
+      console.error("[MemoryManager] persistence error:", err);
+    });
+  }
+
+  private inferUserStateSummary(records: MemoryRecord[]): string {
+    if (records.length === 0) return "no significant context captured";
+
+    const sentiments = records
+      .filter((r) => r.metadata.sentiment)
+      .map((r) => r.metadata.sentiment as string);
+
+    if (sentiments.includes("negative") || sentiments.includes("low")) {
+      return "user showed signs of emotional fatigue or low mood";
+    }
+
+    if (sentiments.includes("positive")) {
+      return "user appeared in a relatively positive state";
+    }
+
+    return "user state was neutral or ambiguous";
+  }
+}

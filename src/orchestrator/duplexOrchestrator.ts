@@ -1,0 +1,1335 @@
+import { buildAvatarControlPacket } from "../avatar/animationMapper.js";
+import { AvatarRuntimeController } from "../avatar/runtime.js";
+import { PHASE1_PRESETS, resolvePhase1Mode, type Phase1Mode } from "../config/phase1.js";
+import { DuplexStateMachine } from "../duplex/stateMachine.js";
+import { InterruptionManager, type InterruptionSnapshot } from "../duplex/interruptionManager.js";
+import { EmotionStateMachine } from "../emotion/emotionStateMachine.js";
+import { EmotionAuthority } from "../emotion/emotionAuthority.js";
+import { EmotionGovernor } from "../emotion/emotionGovernor.js";
+import { RunRecorder } from "../logging/runRecorder.js";
+import { MemoryManager } from "../memory/memoryManager.js";
+import { MetricsCollector } from "../metrics/metricsCollector.js";
+import { MockASRProvider } from "../providers/mockAsrProvider.js";
+import { MockLLMProvider } from "../providers/mockLlmProvider.js";
+import { MockTTSProvider } from "../providers/mockTtsProvider.js";
+import type { ProviderSet, StreamingLLMProvider, MemoryContextForLLM } from "../providers/interfaces.js";
+import { StateAwareRouter } from "../routing/stateAwareRouter.js";
+import { RoutingEventEmitter } from "../routing/routingEventEmitter.js";
+import type { RoutingContext, RoutedModelRole, TurnType, RunProfile, RoutingDecision } from "../routing/routingTypes.js";
+import { inferTurnType } from "../routing/inferTurnType.js";
+import { GradientDeescalation } from "../safety/gradientDeescalation.js";
+import { ManipulationDetector } from "../safety/manipulationDetector.js";
+import { SessionManager } from "../session/sessionManager.js";
+import { SnapshotRecovery } from "../session/snapshotRecovery.js";
+import { SyncClock } from "../timing/syncClock.js";
+import { validateContracts } from "../contracts/contractValidator.js";
+import { NetworkProbe } from "../timing/networkProbe.js";
+import type {
+  AudioFrame,
+  CurrentTurnTranscript,
+  DuplexReason,
+  DuplexStateName,
+  EnvelopeEventName,
+  EventEnvelope,
+  ResponsePayload,
+  RiskFlag,
+  ServerMessage,
+  TurnRecord
+} from "../types.js";
+import { EventBus } from "../utils/events.js";
+import { ResponsePipeline } from "./responsePipeline.js";
+import { DuplexPolicy } from "./duplexPolicy.js";
+import {
+  deriveSafetyFallbackState,
+  deriveRiskLevel,
+  resolveOutputModeForSafety,
+  resolveSafetyBehavior,
+  applyDeescalationOverride,
+  shouldSuppressBackchannel,
+  shouldSuppressPauseFill
+} from "./safetyGuard.js";
+import { SilentPresenceController } from "./silentPresenceController.js";
+import { TurnController } from "./turnController.js";
+import {
+  buildEmotionHypothesis,
+  buildLocalFeedback,
+  buildSessionSummary,
+  buildUserStateVector
+} from "./localStateExtractor.js";
+
+export class DuplexOrchestrator {
+  private readonly stateMachine: DuplexStateMachine;
+  private readonly metrics: MetricsCollector;
+  private readonly turnController: TurnController;
+  private readonly responsePipeline: ResponsePipeline;
+  private readonly duplexPolicy = new DuplexPolicy();
+  private readonly avatarControllers = new Map<string, AvatarRuntimeController>();
+
+  private readonly emotionMachine: EmotionStateMachine;
+  private readonly emotionAuthority: EmotionAuthority;
+  private readonly emotionGovernor: EmotionGovernor;
+  private readonly syncClock: SyncClock;
+  private readonly networkProbe: NetworkProbe;
+  private readonly silentPresence: SilentPresenceController;
+  private readonly memoryManager: MemoryManager;
+  private readonly interruptionManager: InterruptionManager;
+  private readonly deescalation: GradientDeescalation;
+  private readonly manipulationDetector: ManipulationDetector;
+  private readonly snapshotRecovery: SnapshotRecovery;
+  private readonly modelRouter: StateAwareRouter;
+  private readonly routingEvents: RoutingEventEmitter;
+  private readonly escalationLlm: StreamingLLMProvider;
+  private readonly utilityLlm: StreamingLLMProvider;
+  private readonly primaryLlm: StreamingLLMProvider;
+
+  /** H1: Recovery context from interrupted turns, keyed by sessionId */
+  private readonly recoveryContexts = new Map<string, {
+    interruptedTurnId: string;
+    assistantPartialText: string;
+    resumeHint: string;
+    interruptedAt: number;
+  }>();
+
+  constructor(
+    private readonly bus: EventBus,
+    private readonly sessions: SessionManager,
+    private readonly send: (msg: ServerMessage) => void,
+    private readonly recorder?: RunRecorder,
+    providers?: ProviderSet
+  ) {
+    this.stateMachine = new DuplexStateMachine(sessions);
+    this.metrics = new MetricsCollector(sessions, send, recorder);
+    const asr = providers?.asr ?? new MockASRProvider();
+    const llm = providers?.llm ?? new MockLLMProvider();
+    const tts = providers?.tts ?? new MockTTSProvider();
+    this.primaryLlm = llm;
+    this.escalationLlm = providers?.escalationLlm ?? llm;
+    this.utilityLlm = providers?.utilityLlm ?? llm;
+    // TODO(Phase-2): pass DefaultProviderRegistry instance with real providers + HealthChangeCallback
+    this.modelRouter = new StateAwareRouter();
+    this.routingEvents = new RoutingEventEmitter(
+      (sessionId, eventName, payload, producer, confidence, turnId, traceId) => {
+        this.recordEvent(
+          sessionId,
+          eventName as import("../types.js").EnvelopeEventName,
+          payload,
+          producer,
+          confidence,
+          turnId,
+          traceId
+        );
+      }
+    );
+    this.turnController = new TurnController(sessions, this.stateMachine, asr);
+    this.responsePipeline = new ResponsePipeline(llm, tts);
+
+    const emitEvent = (sessionId: string, eventName: string, payload: Record<string, unknown>) => {
+      this.recordEvent(sessionId, eventName as EnvelopeEventName, payload, eventName.split("_")[0], 0.9);
+      // H2: When SyncClock emits a cover action, forward it to the Avatar system
+      if (eventName === "timing_cover_action") {
+        this.handleCoverAction(sessionId, payload);
+      }
+    };
+
+    this.emotionMachine = new EmotionStateMachine(emitEvent);
+    this.emotionAuthority = new EmotionAuthority(this.emotionMachine);
+    this.emotionGovernor = new EmotionGovernor();
+    this.syncClock = new SyncClock(emitEvent);
+    this.networkProbe = new NetworkProbe();
+    this.silentPresence = new SilentPresenceController(emitEvent);
+    this.memoryManager = new MemoryManager(emitEvent);
+    this.deescalation = new GradientDeescalation(emitEvent);
+    this.manipulationDetector = new ManipulationDetector(emitEvent);
+    this.interruptionManager = new InterruptionManager(
+      emitEvent,
+      (sid: string, tid: string) => this.handleInterrupt(sid, tid, Date.now()),
+      {},
+      (sid: string, tid: string, snap) => this.handleInterruptCandidate(sid, tid, snap),
+      (sid: string, _tid: string) => this.handleInterruptCancelled(sid)
+    );
+    this.snapshotRecovery = new SnapshotRecovery(emitEvent);
+
+    this.bus.on("envelope", (event) => {
+      this.recorder?.recordEvent(event);
+      this.send({
+        type: "event",
+        sessionId: event.session_id,
+        seq: this.sessions.nextSeq(event.session_id),
+        timestamp: event.timestamp_ms,
+        payload: event
+      });
+    });
+  }
+
+  /**
+   * WebSocket / 连接结束时调用：清理路由惯性及会话级子系统状态，避免 Map 泄漏与同 ID 重连串状态。
+   * H3: consolidate + handoff BEFORE clearing working memory.
+   * H2: clear working memory + emotion governor.
+   */
+  cleanupSession(sessionId: string): void {
+    // H3: Consolidate working → episodic/profile before clearing
+    try {
+      const workingRecords = this.memoryManager.getWorkingRecords("default_user", sessionId);
+      this.memoryManager.consolidate({
+        userId: "default_user",
+        sessionId,
+        workingRecords,
+        timestamp: Date.now(),
+      });
+    } catch (err) {
+      // A4: Log consolidation errors instead of silently swallowing
+      this.recordEvent(sessionId, "error", {
+        phase: "cleanup_consolidation",
+        message: err instanceof Error ? err.message : String(err),
+      }, "memory_manager", 0.7);
+    }
+    try {
+      this.memoryManager.generateHandoff("default_user", sessionId);
+    } catch (err) {
+      // A4: Log handoff errors instead of silently swallowing
+      this.recordEvent(sessionId, "error", {
+        phase: "cleanup_handoff",
+        message: err instanceof Error ? err.message : String(err),
+      }, "memory_manager", 0.7);
+    }
+
+    // H2: Clear session-scoped working memory
+    this.memoryManager.clearSession("default_user", sessionId);
+
+    // H4/H2: Clear emotion governor cross-turn state
+    this.emotionGovernor.removeSession(sessionId);
+    this.emotionAuthority.removeSession(sessionId);
+
+    this.modelRouter.removeSession?.(sessionId);
+    this.routingEvents.removeSession(sessionId);
+    this.networkProbe.removeSession(sessionId);
+    this.deescalation.removeSession(sessionId);
+    this.emotionMachine.removeSession(sessionId);
+    this.manipulationDetector.clearSession(sessionId);
+    this.interruptionManager.reset(sessionId);
+    this.snapshotRecovery.removeSnapshot(sessionId);
+    this.recoveryContexts.delete(sessionId);
+    if (this.silentPresence.isInSilence(sessionId)) {
+      this.silentPresence.exitSilence(sessionId);
+      // No state machine transition needed during cleanup
+    }
+    this.avatarControllers.delete(sessionId);
+  }
+
+  startSession(sessionId: string, requestedMode?: Phase1Mode): void {
+    const mode = resolvePhase1Mode(requestedMode ?? process.env.MODE);
+    this.sessions.ensure(sessionId, mode);
+    this.sessions.setMode(sessionId, mode);
+    this.ensureAvatarController(sessionId);
+    this.transitionState(sessionId, "listening", "session_started", {
+      intrusiveness_level: PHASE1_PRESETS[mode].duplex.intrusivenessBase
+    });
+    this.emotionMachine.getSnapshot(sessionId);
+    this.deescalation.getSnapshot(sessionId);
+    this.recordEvent(sessionId, "session_started", {
+      mode,
+      frozen_decisions: this.sessions.snapshot(sessionId).freezeCoreDecisions
+    }, "duplex_orchestrator", 1);
+    const session = this.sessions.snapshot(sessionId);
+    this.send({
+      type: "session_started",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp: Date.now(),
+      payload: {
+        mode,
+        duplexState: session.duplexState,
+        userTurnState: session.userTurnState,
+        speechPlaybackState: session.speechPlaybackState,
+        safetyFallbackState: session.safetyFallbackState
+      }
+    });
+    this.syncAvatar(sessionId);
+    this.sendDebugSnapshot(sessionId, "session_started");
+  }
+
+  setMode(sessionId: string, requestedMode: Phase1Mode): void {
+    const mode = resolvePhase1Mode(requestedMode);
+    this.sessions.ensure(sessionId, mode);
+    this.sessions.setMode(sessionId, mode);
+    this.avatarControllers.set(sessionId, new AvatarRuntimeController(mode, PHASE1_PRESETS[mode], sessionId));
+    this.recordEvent(sessionId, "session_started", { mode, mode_changed: true }, "duplex_orchestrator", 1);
+    this.syncAvatar(sessionId);
+    this.sendDebugSnapshot(sessionId, "mode_changed");
+  }
+
+  ingestAudio(frame: AudioFrame): void {
+    this.sessions.ensure(frame.sessionId);
+    if (this.silentPresence.isInSilence(frame.sessionId)) {
+      this.silentPresence.exitSilence(frame.sessionId);
+      // S1: Transition out of silent_presence through state machine
+      if (this.stateMachine.getState(frame.sessionId) === "silent_presence") {
+        this.transitionState(frame.sessionId, "listening", "silence_exited", {});
+      }
+    }
+    const actions = this.turnController.ingestAudio(frame);
+    this.handleTurnActions(frame.sessionId, actions);
+  }
+
+  /**
+   * H2: Record a WebSocket RTT sample for network health estimation.
+   * Call from the WebSocket ping/pong handler.
+   */
+  recordNetworkRtt(sessionId: string, rttMs: number): void {
+    this.networkProbe.recordRtt(sessionId, rttMs);
+  }
+
+  injectTextTurn(sessionId: string, text: string, explicitRiskFlag?: RiskFlag): void {
+    this.sessions.ensure(sessionId);
+    const turn = this.sessions.createTurn(sessionId);
+    this.metrics.markUserSpeechStart(sessionId, turn.turnId, Date.now());
+    this.metrics.markUserSpeechEnd(sessionId, turn.turnId, Date.now());
+    this.metrics.markThinkingStart(sessionId, turn.turnId, Date.now());
+    this.sessions.updateUserTurnState(sessionId, {
+      turn_id: turn.turnId,
+      confidence: 0.99,
+      state: "turn_ended",
+      speech_energy: 0,
+      pause_duration_ms: 0,
+      speaking_rate: Math.max(0.2, text.length / 20),
+      is_user_likely_continuing: false
+    });
+    this.send({
+      type: "turn_started",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp: Date.now(),
+      payload: { turnId: turn.turnId, traceId: turn.traceId }
+    });
+    this.recordEvent(sessionId, "turn_started", { source: "inject_text_turn" }, "debug_panel", 1, turn.turnId, turn.traceId);
+    this.recordEvent(sessionId, "speech_started", { source: "inject_text_turn" }, "debug_panel", 1, turn.turnId, turn.traceId);
+    this.recordEvent(sessionId, "speech_ended", { text }, "debug_panel", 1, turn.turnId, turn.traceId);
+    const transcript: CurrentTurnTranscript = {
+      schema_version: "1.0",
+      timestamp_ms: Date.now(),
+      confidence: 0.96,
+      session_id: sessionId,
+      turn_id: turn.turnId,
+      text_partial: text,
+      text_final: text,
+      is_final: true,
+      language: "zh-CN",
+      segment_start_ms: Date.now() - 500,
+      segment_end_ms: Date.now(),
+      source_type: "text"
+    };
+    const userStateVector = buildUserStateVector({
+      sessionId,
+      turnId: turn.turnId,
+      transcript,
+      userTurnState: this.sessions.snapshot(sessionId).userTurnState
+    });
+    const emotionHypothesis = buildEmotionHypothesis({
+      sessionId,
+      turnId: turn.turnId,
+      transcript,
+      userStateVector,
+      explicitRiskFlag
+    });
+    const sessionSummary = buildSessionSummary({
+      sessionId,
+      turnId: turn.turnId,
+      transcript,
+      emotionHypothesis,
+      previousSummary: this.sessions.snapshot(sessionId).sessionSummary
+    });
+    this.sessions.updateTranscript(sessionId, turn.turnId, transcript);
+    void this.runAssistantTurn(sessionId, turn.turnId, transcript, userStateVector, emotionHypothesis, sessionSummary);
+  }
+
+  getSnapshot(sessionId: string): ServerMessage {
+    return {
+      type: "debug_snapshot",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp: Date.now(),
+      payload: { session: this.sessions.snapshot(sessionId) }
+    };
+  }
+
+  private handleTurnActions(
+    sessionId: string,
+    actions: ReturnType<TurnController["ingestAudio"]>
+  ): void {
+    for (const action of actions) {
+      switch (action.type) {
+        case "barge_in": {
+          const phase = this.interruptionManager.getPhase(sessionId);
+          if (phase === "none") {
+            this.interruptionManager.triggerCandidate(sessionId, action.interruptedTurnId);
+          } else if (phase === "candidate") {
+            this.interruptionManager.commit(sessionId, action.interruptedTurnId);
+          }
+          break;
+        }
+        case "turn_started": {
+          this.metrics.markUserSpeechStart(sessionId, action.turnId, action.timestamp);
+          this.transitionState(sessionId, "listening", "speech_detected", {
+            turn_id: action.turnId,
+            intrusiveness_level: 0.12
+          });
+          this.send({
+            type: "turn_started",
+            sessionId,
+            seq: this.sessions.nextSeq(sessionId),
+            timestamp: action.timestamp,
+            payload: { turnId: action.turnId, traceId: action.traceId }
+          });
+          this.recordEvent(sessionId, "turn_started", { duplex_state: "listening" }, "turn_controller", 0.96, action.turnId, action.traceId);
+          break;
+        }
+        case "user_turn_state": {
+          if (action.snapshot.state === "speech_active") {
+            this.transitionState(sessionId, "listening", "speech_detected", { turn_id: action.snapshot.turn_id });
+          }
+          if (action.snapshot.state === "turn_ended") {
+            this.metrics.markUserSpeechEnd(sessionId, action.snapshot.turn_id ?? "", action.snapshot.timestamp_ms);
+            this.metrics.markThinkingStart(sessionId, action.snapshot.turn_id ?? "", action.snapshot.timestamp_ms);
+            this.transitionState(sessionId, "thinking", "speech_ended", {
+              turn_id: action.snapshot.turn_id,
+              intrusiveness_level: 0.1
+            });
+          }
+          this.syncAvatar(sessionId);
+          this.sendDebugSnapshot(sessionId, `user_turn_state:${action.snapshot.state}`);
+          break;
+        }
+        case "transcript_partial": {
+          this.sessions.updateTranscript(sessionId, action.turnId, action.transcript);
+          this.sendDebugSnapshot(sessionId);
+          break;
+        }
+        case "transcript_final": {
+          void this.runAssistantTurn(
+            sessionId,
+            action.turnId,
+            action.transcript,
+            action.userStateVector,
+            action.emotionHypothesis,
+            action.sessionSummary
+          );
+          break;
+        }
+        case "event": {
+          const turn = action.turnId ? this.sessions.getTurn(sessionId, action.turnId) : undefined;
+          this.recordEvent(
+            sessionId,
+            action.eventName,
+            action.payload,
+            "turn_controller",
+            0.9,
+            action.turnId,
+            turn?.traceId
+          );
+          break;
+        }
+        case "local_feedback": {
+          if (action.turnId) {
+            this.sessions.updateTurnArtifacts(sessionId, action.turnId, { localFeedback: action.feedback });
+          }
+          this.syncAvatar(sessionId, action.feedback);
+          this.sendDebugSnapshot(sessionId);
+          break;
+        }
+        case "short_pause": {
+          if (this.sessions.isActiveTurn(sessionId, action.turnId)) {
+            this.metrics.markShortPauseDetected(sessionId, action.turnId, action.timestamp);
+            void this.tryBackchannel(sessionId, action.turnId, action.timestamp);
+          }
+          break;
+        }
+        case "long_pause": {
+          if (this.sessions.isActiveTurn(sessionId, action.turnId)) {
+            this.metrics.markLongPauseDetected(sessionId, action.turnId, action.timestamp);
+            void this.tryPauseFill(sessionId, action.turnId, action.timestamp, "long_pause_waiting_response");
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private async runAssistantTurn(
+    sessionId: string,
+    turnId: string,
+    transcript: CurrentTurnTranscript,
+    userStateVector: TurnRecord["userStateVector"],
+    emotionHypothesis: TurnRecord["emotionHypothesis"],
+    sessionSummary: TurnRecord["sessionSummary"]
+  ): Promise<void> {
+    if (!this.sessions.getTurn(sessionId, turnId)) return;
+
+    // Exit silent presence if active
+    if (this.silentPresence.isInSilence(sessionId)) {
+      this.silentPresence.exitSilence(sessionId);
+      // S1: Transition out of silent_presence through state machine
+      if (this.stateMachine.getState(sessionId) === "silent_presence") {
+        this.transitionState(sessionId, "listening", "silence_exited", {});
+      }
+    }
+
+    // SyncClock: start turn timing
+    // M2: Text input has no real ASR phase — only mark asr_final (speech_onset/speech_end are audio-only)
+    this.syncClock.startTurn(sessionId, turnId);
+    this.syncClock.markAnchor(sessionId, turnId, "asr_final");
+
+    this.sessions.updateTranscript(sessionId, turnId, transcript);
+    this.sessions.updateTurnArtifacts(sessionId, turnId, {
+      userText: transcript.text_final || transcript.text_partial,
+      transcript,
+      userStateVector,
+      emotionHypothesis,
+      sessionSummary
+    });
+    this.sessions.updateSessionSummary(sessionId, sessionSummary ?? {});
+
+    // Memory: write to working memory
+    const userText = transcript.text_final || transcript.text_partial;
+    this.memoryManager.writeWorking("default_user", sessionId, {
+      layer: "working",
+      content: userText,
+      summary: userText.slice(0, 100),
+      source: "user_speech",
+      confidence: transcript.confidence,
+      sensitivity: "low",
+      tags: emotionHypothesis ? [emotionHypothesis.emotion_category] : [],
+    });
+
+    // EmotionAuthority: run emotion ruling
+    if (emotionHypothesis) {
+      const ruling = this.emotionAuthority.rule({
+        sessionId,
+        emotionHypothesis,
+        safetyState: this.sessions.snapshot(sessionId).safetyFallbackState,
+        duplexState: this.sessions.snapshot(sessionId).duplexState.state,
+      });
+
+      // H4: EmotionGovernor — cross-turn proactive governance
+      const governanceState = this.emotionGovernor.observe(sessionId, emotionHypothesis);
+      if (governanceState.signal !== "none") {
+        this.recordEvent(sessionId, "emotion_governance_hint", {
+          signal: governanceState.signal,
+          consecutiveLowMoodTurns: governanceState.consecutiveLowMoodTurns,
+          dependencyTurnCount: governanceState.dependencyTurnCount,
+          recentCategories: governanceState.recentCategories,
+        }, "emotion_governor", 0.8, turnId);
+      }
+
+      // S1 fix: Affective memory write via writeEpisodic (not writeWorking)
+      // so firewall actually runs on affective content. Confidence capped at 0.5 (§10 §7).
+      this.memoryManager.writeEpisodic("default_user", sessionId, {
+        layer: "affective",
+        content: `emotion_category:${emotionHypothesis.emotion_category} target:${ruling.targetEmotion} governance:${governanceState.signal}`,
+        summary: `${emotionHypothesis.emotion_category}→${ruling.targetEmotion}`,
+        source: "emotion_authority",
+        confidence: Math.min(emotionHypothesis.confidence * 0.5, 0.5),
+        sensitivity: "medium",
+        tags: [`emotion:${emotionHypothesis.emotion_category}`, `affect:${ruling.targetEmotion}`],
+      });
+    }
+
+    // ManipulationDetector: check for manipulation patterns
+    const manipResult = this.manipulationDetector.analyze(sessionId, userText);
+    if (manipResult.detected) {
+      this.recordEvent(sessionId, "manipulation_detected", {
+        signals: manipResult.signals,
+        totalRiskDelta: manipResult.totalRiskDelta,
+      }, "manipulation_detector", 0.88, turnId);
+    }
+
+    // GradientDeescalation: feed risk signals
+    const riskFlag = emotionHypothesis?.risk_flag ?? "none";
+    const riskLevel = deriveRiskLevel(riskFlag);
+    const riskDelta = (riskLevel / 3) * 0.5 + manipResult.totalRiskDelta;
+    if (riskDelta > 0) {
+      this.deescalation.processTurn(sessionId, riskDelta);
+    }
+
+    // H2: Feed deescalation stage into safety state derivation
+    const deescSnap = this.deescalation.getSnapshot(sessionId);
+    const safety = deriveSafetyFallbackState({
+      sessionId,
+      turnId,
+      emotionHypothesis: emotionHypothesis!,
+      reason: emotionHypothesis?.risk_flag === "none" ? "normal" : "safety_override",
+      deescalationStage: deescSnap?.stage,
+      holdDurationMs: deescSnap ? Date.now() - deescSnap.enteredAt : undefined,
+    });
+    const previousSafety = this.sessions.snapshot(sessionId).safetyFallbackState;
+    this.sessions.updateSafetyFallbackState(sessionId, safety);
+    if (
+      previousSafety.safety_mode !== safety.safety_mode ||
+      previousSafety.risk_flag !== safety.risk_flag ||
+      previousSafety.fallback_level !== safety.fallback_level
+    ) {
+      this.recordEvent(
+        sessionId,
+        "safety_mode_changed",
+        {
+          previous_mode: previousSafety.safety_mode,
+          next_mode: safety.safety_mode,
+          risk_flag: safety.risk_flag,
+          fallback_level: safety.fallback_level
+        },
+        "safety_guard",
+        safety.confidence,
+        turnId,
+        this.sessions.getTurn(sessionId, turnId)?.traceId
+      );
+    }
+
+    const enteredFallback = safety.fallback_level !== "level_0";
+    let recoveryPromptFragment: string | undefined;
+    if (enteredFallback) {
+      this.metrics.markFallbackCondition(sessionId, turnId, Date.now());
+      this.metrics.markFallbackEntered(sessionId, turnId, Date.now());
+      this.transitionState(sessionId, "fallback", safety.reason === "normal" ? "safety_override" : safety.reason, {
+        turn_id: turnId,
+        intrusiveness_level: 0.05
+      });
+      this.recordEvent(
+        sessionId,
+        "duplex_fallback_entered",
+        { fallback_level: safety.fallback_level, reason: safety.reason },
+        "duplex_coordinator",
+        0.92,
+        turnId,
+        this.sessions.getTurn(sessionId, turnId)?.traceId
+      );
+      this.recordEvent(
+        sessionId,
+        "avatar_runtime_degraded",
+        { avatar_restriction_level: safety.avatar_restriction_level },
+        "avatar_runtime",
+        0.9,
+        turnId,
+        this.sessions.getTurn(sessionId, turnId)?.traceId
+      );
+    } else {
+      // H1+M2: Single recovery context read — state transition + prompt extraction + delete
+      const recoveryCtx = this.recoveryContexts.get(sessionId);
+      if (recoveryCtx) {
+        this.recoveryContexts.delete(sessionId);
+        const currentState = this.stateMachine.getState(sessionId);
+        if (currentState === "listening" || currentState === "silent_presence" || currentState === "thinking") {
+          this.transitionState(sessionId, "recovering", "recovery_started", { turn_id: turnId });
+          this.recordEvent(sessionId, "recovery_started", {
+            interrupted_turn_id: recoveryCtx.interruptedTurnId,
+            partial_text_len: recoveryCtx.assistantPartialText.length,
+          }, "duplex_orchestrator", 0.93, turnId);
+        }
+        // recovering -> thinking
+        this.transitionState(sessionId, "thinking", "recovery_completed", { turn_id: turnId, intrusiveness_level: 0.1 });
+        recoveryPromptFragment = recoveryCtx.resumeHint;
+      } else {
+        this.transitionState(sessionId, "thinking", "speech_ended", { turn_id: turnId, intrusiveness_level: 0.1 });
+      }
+    }
+
+    const outputMode = resolveOutputModeForSafety(this.sessions.snapshot(sessionId).safetyFallbackState);
+
+    // H1: Retrieve memory context for LLM prompt injection (§10 §9)
+    const memoryContext = this.buildMemoryContext("default_user", sessionId, userText);
+
+    const llmInput = {
+      sessionId,
+      turnId,
+      userText,
+      userStateVector: userStateVector ?? undefined,
+      emotionHypothesis: emotionHypothesis ?? undefined,
+      sessionSummary: this.sessions.snapshot(sessionId).sessionSummary,
+      outputMode,
+      memoryContext,
+      recoveryPromptFragment,
+    };
+
+    const routingCtx = this.buildRoutingContext(sessionId, turnId, riskFlag, outputMode);
+    const decision = this.modelRouter.decide(routingCtx);
+    let activeLlm = this.resolveLlmForRole(decision.selectedRole);
+    let activeRole: RoutedModelRole = decision.selectedRole;
+
+    const traceId = this.sessions.getTurn(sessionId, turnId)?.traceId;
+    this.routingEvents.emitDecisionMade(decision, routingCtx, traceId);
+
+    if (decision.usedInertia && decision.debug) {
+      this.routingEvents.emitInertiaApplied(
+        decision,
+        decision.debug.inertiaState.turnsRemaining + 1,
+        decision.debug.inertiaState.turnsRemaining,
+        traceId
+      );
+    }
+
+    let firstTokenSeen = false;
+    let speakingStarted = false;
+    let fallbackFromDelay = false;
+    const fallbackDelayMs = Number(process.env.FALLBACK_DELAY_MS ?? 260);
+    const fallbackTimer = setTimeout(() => {
+      if (firstTokenSeen || !this.sessions.isActiveTurn(sessionId, turnId)) return;
+      fallbackFromDelay = true;
+      this.metrics.markFallbackCondition(sessionId, turnId, Date.now());
+      this.metrics.markFallbackEntered(sessionId, turnId, Date.now());
+      this.sessions.updateSafetyFallbackState(sessionId, {
+        turn_id: turnId,
+        safety_mode: this.sessions.snapshot(sessionId).safetyFallbackState.safety_mode,
+        risk_flag: this.sessions.snapshot(sessionId).safetyFallbackState.risk_flag,
+        duplex_permission: "reduced",
+        fallback_level: "level_2",
+        avatar_restriction_level: "minimal",
+        reason: "cloud_delay"
+      });
+      this.transitionState(sessionId, "fallback", "cloud_delay", { turn_id: turnId, intrusiveness_level: 0.05 });
+      this.recordEvent(
+        sessionId,
+        "duplex_fallback_entered",
+        { fallback_level: "level_2", reason: "cloud_delay" },
+        "duplex_coordinator",
+        0.86,
+        turnId,
+        traceId
+      );
+      void this.tryPauseFill(sessionId, turnId, Date.now(), "cloud_delay");
+    }, fallbackDelayMs);
+
+    const streamWithLlm = async (llm: import("../providers/interfaces.js").StreamingLLMProvider) => {
+      for await (const chunk of this.responsePipeline.streamReplyWith(llm, llmInput)) {
+        if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+        const avatarControlPacket = buildAvatarControlPacket({
+          sessionId,
+          turnId,
+          avatarIntent: chunk.avatarIntent,
+          text: chunk.responsePayload.text,
+          safety: this.sessions.snapshot(sessionId).safetyFallbackState
+        });
+        this.sessions.updateTurnArtifacts(sessionId, turnId, {
+          strategyPlan: chunk.strategyPlan,
+          responsePayload: chunk.responsePayload,
+          avatarIntent: chunk.avatarIntent,
+          avatarControlPacket,
+          transcript: chunk.transcript
+        });
+        this.sessions.updateSessionSummary(sessionId, {
+          summary_text: chunk.avatarIntent.notes,
+          active_topics: this.sessions.snapshot(sessionId).sessionSummary.active_topics,
+          pending_threads: this.sessions.snapshot(sessionId).sessionSummary.pending_threads
+        });
+        if (!firstTokenSeen) {
+          clearTimeout(fallbackTimer);
+          this.syncClock.markAnchor(sessionId, turnId, "llm_first_delta");
+          this.metrics.markFirstToken(sessionId, turnId, Date.now());
+          this.metrics.emit(sessionId, turnId);
+          firstTokenSeen = true;
+        }
+
+        if (!speakingStarted) {
+          let safetyBehavior = resolveSafetyBehavior(this.sessions.snapshot(sessionId).safetyFallbackState);
+          const deescBehavior = this.deescalation.getBehavior(sessionId);
+          if (deescBehavior) safetyBehavior = applyDeescalationOverride(safetyBehavior, deescBehavior);
+          const reason: DuplexReason = enteredFallback || fallbackFromDelay ? "recovery_from_fallback" : "generation_started";
+          this.transitionState(sessionId, "speaking", reason, {
+            turn_id: turnId,
+            intrusiveness_level: Math.min(chunk.strategyPlan?.intrusiveness ?? 0.2, safetyBehavior.maxResponseIntrusiveness)
+          });
+          speakingStarted = true;
+          this.sessions.updateSpeechPlaybackState(sessionId, {
+            turn_id: turnId,
+            state: "starting",
+            playback_id: `${turnId}-playback`,
+            elapsed_ms: 0,
+            interruptible: true,
+            stop_reason: undefined
+          });
+          this.recordEvent(sessionId, "speaking_started", { response_id: chunk.responsePayload.response_id }, "tts_orchestrator", 0.94, turnId, traceId);
+          this.syncAvatar(sessionId);
+        }
+
+        const finalPayload = chunk.responsePayload as ResponsePayload;
+        await this.responsePipeline.streamSpeak(sessionId, turnId, finalPayload.text, (ttsChunk, isFinal, timestamp) => {
+          if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+          this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
+          this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
+          this.metrics.emit(sessionId, turnId);
+          this.sessions.updateSpeechPlaybackState(sessionId, {
+            turn_id: turnId,
+            state: isFinal ? "ended" : "playing",
+            playback_id: `${turnId}-playback`,
+            elapsed_ms: Math.max(0, timestamp - (this.sessions.getTurn(sessionId, turnId)?.startedAt ?? timestamp)),
+            interruptible: true,
+            stop_reason: isFinal ? "completed" : undefined
+          });
+          this.sessions.appendAssistantText(sessionId, turnId, finalPayload.text);
+          this.send({
+            type: "tts_chunk",
+            sessionId,
+            seq: this.sessions.nextSeq(sessionId),
+            timestamp,
+            payload: {
+              turnId,
+              text: ttsChunk,
+              isFinal,
+              playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
+            }
+          });
+          this.syncAvatar(sessionId);
+        });
+      }
+    };
+
+    try {
+      await streamWithLlm(activeLlm);
+    } catch (escalationErr) {
+      if (activeRole !== "primary_dialogue" && !firstTokenSeen) {
+        this.routingEvents.emitFallback(
+          decision,
+          decision.selectedProviderId,
+          "primary_dialogue",
+          `default-primary_dialogue`,
+          "provider_down",
+          ["escalation_provider_down", "fallback_primary"],
+          traceId
+        );
+
+        activeRole = "primary_dialogue";
+        activeLlm = this.primaryLlm;
+
+        await streamWithLlm(activeLlm);
+      } else {
+        throw escalationErr;
+      }
+    } finally {
+      clearTimeout(fallbackTimer);
+    }
+
+    if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+    const turn = this.sessions.finishTurn(sessionId, turnId, "completed", Date.now());
+    this.duplexPolicy.clearTurn(sessionId, turnId);
+    this.sessions.updateSpeechPlaybackState(sessionId, {
+      turn_id: turnId,
+      state: "ended",
+      playback_id: `${turnId}-playback`,
+      elapsed_ms: Math.max(0, Date.now() - (turn?.startedAt ?? Date.now())),
+      interruptible: true,
+      stop_reason: "completed"
+    });
+    this.recordEvent(sessionId, "speaking_stopped", { reason: "completed" }, "tts_orchestrator", 0.96, turnId, traceId);
+    if (enteredFallback || fallbackFromDelay) {
+      this.recordEvent(
+        sessionId,
+        "duplex_fallback_exited",
+        { reason: enteredFallback ? safety.reason : "cloud_delay" },
+        "duplex_coordinator",
+        0.88,
+        turnId,
+        traceId
+      );
+      this.sessions.updateSafetyFallbackState(sessionId, {
+        turn_id: turnId,
+        duplex_permission: safety.duplex_permission,
+        fallback_level: enteredFallback ? safety.fallback_level : "level_0",
+        avatar_restriction_level: enteredFallback ? safety.avatar_restriction_level : "full"
+      });
+    }
+    this.recordEvent(sessionId, "turn_finished", { status: "completed" }, "duplex_orchestrator", 0.96, turnId, traceId);
+    this.send({
+      type: "turn_finished",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp: Date.now(),
+      payload: {
+        turnId,
+        status: "completed",
+        assistantText: turn?.assistantText ?? "",
+        transcript: turn?.transcript ?? transcript,
+        responsePayload: turn?.responsePayload
+      }
+    });
+    this.transitionState(sessionId, "listening", "reply_finished", { intrusiveness_level: 0.1 });
+
+    // SyncClock: finalize turn timing
+    this.syncClock.finalizeTurn(sessionId, turnId);
+    this.syncClock.removeTurn(sessionId, turnId);
+
+    // Memory: write assistant response to working memory
+    if (turn?.assistantText) {
+      this.memoryManager.writeWorking("default_user", sessionId, {
+        layer: "working",
+        content: turn.assistantText,
+        summary: turn.assistantText.slice(0, 100),
+        source: "joi_inference",
+        confidence: 0.95,
+        sensitivity: "low",
+        tags: [],
+      });
+    }
+
+    // Snapshot Recovery: capture periodic snapshot
+    this.snapshotRecovery.captureSnapshot(
+      this.sessions.snapshot(sessionId),
+      this.emotionMachine.getSnapshot(sessionId)
+    );
+
+    this.syncAvatar(sessionId);
+    this.sendDebugSnapshot(sessionId);
+
+    // S1: Enter silent presence after turn ends — transition through state machine
+    this.silentPresence.enterSilence(sessionId);
+    const currentState = this.stateMachine.getState(sessionId);
+    if (currentState === "listening") {
+      this.transitionState(sessionId, "silent_presence", "silence_entered", {});
+    }
+  }
+
+  /**
+   * S4: Candidate phase handler — TTS volume reduction + Avatar yield prep.
+   * Called by InterruptionManager when VAD detects potential barge-in (Phase 1).
+   */
+  private handleInterruptCandidate(sessionId: string, turnId: string, snap: InterruptionSnapshot): void {
+    const traceId = this.sessions.getTurn(sessionId, turnId)?.traceId;
+    this.recordEvent(sessionId, "interrupt_candidate_received", {
+      turnId,
+      ttsVolumeMultiplier: snap.ttsVolumeMultiplier,
+      avatarYieldReady: snap.avatarYieldReady,
+    }, "duplex_orchestrator", 0.92, turnId, traceId);
+
+    // M1: Transition speaking -> speaking_yielding during candidate phase
+    this.transitionState(sessionId, "speaking_yielding", "interrupt_candidate_detected", { turn_id: turnId });
+
+    // Avatar yield prep
+    this.syncAvatar(sessionId);
+  }
+
+  /**
+   * M1: Cancel handler — user stopped speaking during candidate window.
+   * Transitions speaking_yielding -> speaking.
+   */
+  private handleInterruptCancelled(sessionId: string): void {
+    const currentState = this.stateMachine.getState(sessionId);
+    if (currentState === "speaking_yielding") {
+      this.transitionState(sessionId, "speaking", "interrupt_candidate_cancelled", {});
+      this.syncAvatar(sessionId);
+    }
+  }
+
+  /**
+   * H2: Map SyncClock cover action events to Avatar localFeedback overrides.
+   * This closes the "fire-and-forget" gap — cover actions now reach the Avatar.
+   */
+  private handleCoverAction(sessionId: string, payload: Record<string, unknown>): void {
+    const actionType = payload.action_type as string | undefined;
+    if (!actionType) return;
+
+    // Map cover action types to Avatar localFeedback fields
+    const feedbackMap: Record<string, { avatar_response: string; gaze_shift?: string }> = {
+      thinking_pose: { avatar_response: "listen_hold", gaze_shift: "listening_focus" },
+      gaze_shift: { avatar_response: "soft_nod", gaze_shift: "soft_follow" },
+      breathing_deepen: { avatar_response: "gentle_reset", gaze_shift: "neutral_hold" },
+      gentle_nod: { avatar_response: "soft_nod", gaze_shift: "listening_focus" },
+    };
+
+    const feedback = feedbackMap[actionType];
+    if (!feedback) return;
+
+    const localFeedback = {
+      schema_version: "1.0" as const,
+      timestamp_ms: Date.now(),
+      confidence: 0.85,
+      session_id: sessionId,
+      trigger: "cover_action" as const,
+      avatar_response: feedback.avatar_response,
+      gaze_shift: feedback.gaze_shift ?? "soft_follow",
+      intensity: 0.6,
+      expiry_ms: 800,
+    };
+
+    this.syncAvatar(sessionId, localFeedback as never);
+  }
+
+  /**
+   * H1: Two-phase interrupt commit handler.
+   * Transitions: speaking -> interrupted -> (next turn) recovering -> listening/speaking.
+   * S5: Captures recovery context via InterruptionManager + SnapshotRecovery.
+   */
+  private handleInterrupt(sessionId: string, turnId: string, timestamp: number): void {
+    const traceId = this.sessions.getTurn(sessionId, turnId)?.traceId;
+    this.metrics.markInterruptDetected(sessionId, turnId, timestamp);
+    this.recordEvent(sessionId, "barge_in_detected", { interrupted_turn_id: turnId }, "vad_turn_detector", 0.96, turnId, traceId);
+
+    // Abort pipeline
+    this.responsePipeline.abort(sessionId, turnId);
+    this.sessions.updateSpeechPlaybackState(sessionId, {
+      turn_id: turnId,
+      state: "interrupted",
+      playback_id: `${turnId}-playback`,
+      elapsed_ms: 0,
+      interruptible: true,
+      stop_reason: "user_barge_in"
+    });
+
+    // M1: Transition to `interrupted` state (from speaking or speaking_yielding)
+    this.transitionState(sessionId, "interrupted", "interrupt_committed", { turn_id: turnId, intrusiveness_level: 0.05 });
+
+    this.send({
+      type: "stop_playback",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp,
+      payload: { turnId, reason: "user_barge_in" }
+    });
+
+    // S5: Capture recovery context before finishing the turn
+    const turn = this.sessions.getTurn(sessionId, turnId);
+    const assistantPartialText = turn?.assistantText ?? "";
+    const emotionState = this.emotionMachine.getState(sessionId) ?? "neutral";
+
+    // Use InterruptionManager to capture structured context
+    this.interruptionManager.captureContext(
+      sessionId,
+      assistantPartialText,
+      "", // userBargeInText will be filled by next ASR result
+      emotionState,
+      this.sessions.snapshot(sessionId).turns.length
+    );
+
+    // S5: Save recovery context for next turn injection
+    const resumePrompt = this.interruptionManager.buildResumePrompt(sessionId);
+    if (resumePrompt) {
+      this.recoveryContexts.set(sessionId, {
+        interruptedTurnId: turnId,
+        assistantPartialText,
+        resumeHint: resumePrompt,
+        interruptedAt: timestamp,
+      });
+    }
+
+    // S5: Also capture snapshot for WebSocket recovery
+    this.snapshotRecovery.captureSnapshot(this.sessions.snapshot(sessionId));
+
+    this.metrics.markInterruptHandled(sessionId, turnId, Date.now());
+    this.metrics.emit(sessionId, turnId);
+
+    const finishedTurn = this.sessions.finishTurn(sessionId, turnId, "interrupted", Date.now());
+    this.duplexPolicy.clearTurn(sessionId, turnId);
+    this.recordEvent(sessionId, "turn_finished", {
+      status: "interrupted",
+      recovery_context_saved: !!resumePrompt,
+    }, "duplex_orchestrator", 0.95, turnId, traceId);
+
+    this.send({
+      type: "turn_finished",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp: Date.now(),
+      payload: {
+        turnId,
+        status: "interrupted",
+        assistantText: finishedTurn?.assistantText ?? "",
+        transcript: finishedTurn?.transcript ?? this.sessions.snapshot(sessionId).turns.at(-1)?.transcript!,
+        responsePayload: finishedTurn?.responsePayload
+      }
+    });
+
+    // H1: Transition from interrupted -> listening (ready for next user input)
+    this.transitionState(sessionId, "listening", "user_barge_in", { turn_id: turnId });
+
+    this.syncAvatar(sessionId);
+    this.sendDebugSnapshot(sessionId);
+  }
+
+  private async tryBackchannel(sessionId: string, turnId: string, timestamp: number): Promise<void> {
+    const session = this.sessions.snapshot(sessionId);
+    const preset = PHASE1_PRESETS[session.mode];
+    if (!preset.duplex.backchannelEnabled) return;
+    if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+    const policyDecision = this.duplexPolicy.evaluate({ kind: "backchannel", session, turnId, timestamp });
+    if (!policyDecision.allow) {
+      this.recordEvent(sessionId, "backchannel_suppressed", { reason: policyDecision.reason }, "duplex_coordinator", 0.88, turnId, this.sessions.getTurn(sessionId, turnId)?.traceId);
+      return;
+    }
+    if (shouldSuppressBackchannel(session.safetyFallbackState)) {
+      this.recordEvent(sessionId, "backchannel_suppressed", { reason: session.safetyFallbackState.risk_flag }, "duplex_coordinator", 0.88, turnId, this.sessions.getTurn(sessionId, turnId)?.traceId);
+      return;
+    }
+
+    this.duplexPolicy.noteTriggered(sessionId, turnId, "backchannel", timestamp);
+    this.metrics.markBackchannelTriggered(sessionId, turnId, timestamp);
+    this.transitionState(sessionId, "backchannel", "short_pause", {
+      turn_id: turnId,
+      intrusiveness_level: preset.duplex.intrusivenessBase
+    });
+    this.recordEvent(sessionId, "backchannel_triggered", { text: "嗯。" }, "duplex_coordinator", 0.87, turnId, this.sessions.getTurn(sessionId, turnId)?.traceId);
+    this.sessions.updateSpeechPlaybackState(sessionId, {
+      turn_id: turnId,
+      state: "playing",
+      playback_id: `${turnId}-backchannel`,
+      elapsed_ms: 0,
+      interruptible: true
+    });
+    this.send({
+      type: "tts_chunk",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp,
+      payload: {
+        turnId,
+        text: "嗯。",
+        isFinal: true,
+        playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
+      }
+    });
+    this.syncAvatar(sessionId, buildLocalFeedback({ sessionId, turnId, trigger: "short_pause", intensity: 0.22 }));
+    this.sessions.updateSpeechPlaybackState(sessionId, {
+      turn_id: turnId,
+      state: "ended",
+      playback_id: `${turnId}-backchannel`,
+      elapsed_ms: 80,
+      interruptible: true,
+      stop_reason: "completed"
+    });
+    this.transitionState(sessionId, "listening", "recovery_from_fallback", { turn_id: turnId, intrusiveness_level: 0.12 });
+    this.sendDebugSnapshot(sessionId);
+  }
+
+  private async tryPauseFill(
+    sessionId: string,
+    turnId: string,
+    timestamp: number,
+    reason: DuplexReason
+  ): Promise<void> {
+    const session = this.sessions.snapshot(sessionId);
+    const preset = PHASE1_PRESETS[session.mode];
+    if (!preset.duplex.pauseFillEnabled) return;
+    if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+    const policyDecision = this.duplexPolicy.evaluate({ kind: "pause_fill", session, turnId, timestamp });
+    if (!policyDecision.allow || shouldSuppressPauseFill(session.safetyFallbackState)) {
+      this.recordEvent(
+        sessionId,
+        "pause_fill_suppressed",
+        { reason: !policyDecision.allow ? policyDecision.reason : session.safetyFallbackState.risk_flag },
+        "duplex_coordinator",
+        0.84,
+        turnId,
+        this.sessions.getTurn(sessionId, turnId)?.traceId
+      );
+      return;
+    }
+    this.duplexPolicy.noteTriggered(sessionId, turnId, "pause_fill", timestamp);
+    this.metrics.markPauseFillTriggered(sessionId, turnId, timestamp);
+    this.recordEvent(sessionId, "pause_fill_triggered", { text: "我在听。", reason }, "duplex_coordinator", 0.85, turnId, this.sessions.getTurn(sessionId, turnId)?.traceId);
+    this.sessions.updateSpeechPlaybackState(sessionId, {
+      turn_id: turnId,
+      state: "playing",
+      playback_id: `${turnId}-pausefill`,
+      elapsed_ms: 0,
+      interruptible: true
+    });
+    this.send({
+      type: "tts_chunk",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp,
+      payload: {
+        turnId,
+        text: "我在听。",
+        isFinal: true,
+        playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
+      }
+    });
+    this.syncAvatar(sessionId, buildLocalFeedback({ sessionId, turnId, trigger: "long_pause", intensity: 0.18 }));
+    this.sessions.updateSpeechPlaybackState(sessionId, {
+      turn_id: turnId,
+      state: "ended",
+      playback_id: `${turnId}-pausefill`,
+      elapsed_ms: 90,
+      interruptible: true,
+      stop_reason: "completed"
+    });
+    this.sendDebugSnapshot(sessionId);
+  }
+
+  private transitionState(
+    sessionId: string,
+    next: DuplexStateName,
+    reason: DuplexReason,
+    patch: Record<string, unknown> = {}
+  ): boolean {
+    try {
+      const result = this.stateMachine.transition(sessionId, next, reason, patch as never);
+      if (!result.changed) return false;
+      this.send({
+        type: "state_changed",
+        sessionId,
+        seq: this.sessions.nextSeq(sessionId),
+        timestamp: result.snapshot.timestamp_ms,
+        payload: { from: result.from, to: result.to, reason }
+      });
+      this.recordEvent(
+        sessionId,
+        "duplex_state_changed",
+        { from: result.from, to: result.to, reason },
+        "duplex_coordinator",
+        result.snapshot.confidence,
+        result.snapshot.turn_id,
+        result.snapshot.turn_id ? this.sessions.getTurn(sessionId, result.snapshot.turn_id)?.traceId : undefined
+      );
+      this.syncAvatar(sessionId);
+      this.sendDebugSnapshot(sessionId, `duplex_state_changed:${reason}`);
+      return true;
+    } catch (error) {
+      this.recordEvent(
+        sessionId,
+        "error",
+        { message: error instanceof Error ? error.message : "unknown_error" },
+        "duplex_state_machine",
+        1
+      );
+      this.send({
+        type: "error",
+        sessionId,
+        seq: this.sessions.nextSeq(sessionId),
+        timestamp: Date.now(),
+        payload: { message: error instanceof Error ? error.message : "unknown_error" }
+      });
+      return false;
+    }
+  }
+
+  private recordEvent(
+    sessionId: string,
+    eventName: EnvelopeEventName,
+    payload: Record<string, unknown>,
+    producer: string,
+    confidence: number,
+    turnId?: string,
+    traceId?: string
+  ): EventEnvelope {
+    const envelope: EventEnvelope = {
+      event_name: eventName,
+      schema_version: "1.1",
+      timestamp_ms: Date.now(),
+      clock_ms: performance.now(),
+      session_id: sessionId,
+      turn_id: turnId,
+      trace_id: traceId ?? this.sessions.nextTraceId(sessionId, turnId),
+      producer,
+      confidence,
+      payload
+    };
+    this.sessions.appendEvent(sessionId, envelope);
+    this.bus.emit("envelope", envelope);
+    return envelope;
+  }
+
+  private buildRoutingContext(
+    sessionId: string,
+    turnId: string,
+    riskFlag: RiskFlag,
+    outputMode: string
+  ): RoutingContext {
+    const riskLevel = deriveRiskLevel(riskFlag);
+    const deescSnap = this.deescalation.getSnapshot(sessionId);
+    const mode = this.sessions.snapshot(sessionId).mode;
+    const runProfile: RunProfile = mode === "demo" ? "demo" : mode === "dev" ? "developer" : "product";
+
+    // S2: Extracted to routing/inferTurnType.ts
+    const turnType = inferTurnType(outputMode, riskLevel);
+
+    const cumulativeRisk = this.manipulationDetector.getCumulativeRisk(sessionId);
+    const personaDriftRisk = cumulativeRisk.score > 0.6 ? "high" as const
+      : cumulativeRisk.score > 0.3 ? "medium" as const : "low" as const;
+
+    // H3: Real values from subsystems instead of hardcoded defaults
+    const inertiaSnapshot = this.modelRouter.getInertiaSnapshot(sessionId);
+
+    return {
+      sessionId,
+      turnId,
+      runProfile,
+      riskLevel,
+      riskMode: deescSnap?.stage ?? "normal",
+      turnType,
+      personaDriftRisk,
+      // H2: Real values from SyncClock + NetworkProbe instead of hardcoded defaults
+      latencyBudgetRemainingMs: this.syncClock.getRemainingBudget(sessionId, turnId),
+      memoryUseMode: "normal", // TODO(Phase-2): MemoryManager.getUseMode(sessionId)
+      networkHealth: this.networkProbe.getHealth(sessionId),
+      routingInertiaState: inertiaSnapshot,
+    };
+  }
+
+  private resolveLlmForRole(role: RoutedModelRole): StreamingLLMProvider {
+    switch (role) {
+      case "escalation_dialogue": return this.escalationLlm;
+      case "memory_utility": return this.utilityLlm;
+      case "primary_dialogue":
+      case "evaluation":
+      default:
+        return this.primaryLlm;
+    }
+  }
+
+  /**
+   * S3: Delegated to MemoryManager.retrieveForLLM (§10 §9).
+   */
+  private buildMemoryContext(
+    userId: string,
+    sessionId: string,
+    _userText: string
+  ): MemoryContextForLLM {
+    return this.memoryManager.retrieveForLLM(userId, sessionId);
+  }
+
+  private ensureAvatarController(sessionId: string): AvatarRuntimeController {
+    const existing = this.avatarControllers.get(sessionId);
+    if (existing) return existing;
+    const mode = resolvePhase1Mode(this.sessions.getMode(sessionId));
+    const controller = new AvatarRuntimeController(mode, PHASE1_PRESETS[mode], sessionId);
+    this.avatarControllers.set(sessionId, controller);
+    return controller;
+  }
+
+  private syncAvatar(sessionId: string, localFeedback?: TurnRecord["localFeedback"]): void {
+    const session = this.sessions.snapshot(sessionId);
+    const activeTurn = session.activeTurnId ? session.turns.find((turn) => turn.turnId === session.activeTurnId) : session.turns.at(-1);
+    const controller = this.ensureAvatarController(sessionId);
+    const snapshot = controller.apply({
+      duplex: session.duplexState,
+      playback: session.speechPlaybackState,
+      safety: session.safetyFallbackState,
+      avatarIntent: activeTurn?.avatarIntent,
+      avatarControlPacket: activeTurn?.avatarControlPacket,
+      localFeedback: localFeedback ?? activeTurn?.localFeedback
+    });
+    this.sessions.updateAvatarRuntime(sessionId, snapshot);
+
+    // H2: Dev-mode contract validation — diagnostic only, never blocks
+    if (session.mode === "dev") {
+      const violations = validateContracts({
+        avatarSnapshot: snapshot,
+        duplexState: session.duplexState.state,
+        duplexSnapshot: session.duplexState,
+        safety: session.safetyFallbackState,
+      });
+      for (const v of violations) {
+        this.recordEvent(sessionId, "error", {
+          phase: "contract_violation",
+          contract: v.contract,
+          message: v.message,
+          severity: v.severity,
+        }, "contract_validator", v.severity === "error" ? 0.95 : 0.8);
+      }
+    }
+  }
+
+  private sendDebugSnapshot(sessionId: string, reason = "debug_snapshot"): void {
+    const snapshot = this.getSnapshot(sessionId);
+    if (snapshot.type === "debug_snapshot") {
+      this.recorder?.recordSnapshot(sessionId, reason, snapshot.payload.session);
+    }
+    this.send(snapshot);
+  }
+}
