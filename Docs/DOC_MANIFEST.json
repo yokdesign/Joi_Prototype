@@ -2,6 +2,8 @@
   "canonical_source": "/home/agent/Joi_Prototype",
   "stage": "Phase 2 P0",
   "repository_role": "canonical",
+  "external_references_path": "Docs/External_References",
+  "external_references_note": "External References are non-authoritative unless promoted by DECISION_LOG and reflected in affected canonical documents.",
   "last_manual_governance_setup": "2026-05-02",
   "source_policy": {
     "jp_vps_repository": "canonical",

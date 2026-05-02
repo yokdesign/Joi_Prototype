@@ -15,6 +15,9 @@ coverage/
 tmp/
 *.log
 
+# runtime artifacts
+artifacts/
+
 # environment
 .env
 .env.*

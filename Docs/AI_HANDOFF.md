@@ -61,6 +61,10 @@ Cursor, Codex, Manus, Claude, ChatGPT, or any other AI assistant must not assume
 
 If a document appears missing, outdated, or contradictory, stop and request the canonical version from `/home/agent/Joi_Prototype`.
 
+## Repository Organization Rule
+
+Use `Docs/External_References/` for non-authoritative briefings, implementation summaries, integration notes, and imported reference material. External references must not override canonical numbered docs or frozen architecture decisions unless promoted through `DECISION_LOG.md`.
+
 ## Output Rule For AI Changes
 
 Any proposed change must include:
