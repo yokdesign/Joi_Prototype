@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-05-03] v0.15.0 — Phase 2 P0: wire real provider startup chain
+
+- Wired `src/index.ts` into `resolveProviderMode()` and `resolveProviders()` so `LLM_PROVIDER=real` can activate the existing real LLM provider path.
+- Added `.env.example` documenting LLM, TTS, ASR, and runtime environment variables without exposing real credentials.
+- Added `tests/providers/providerFactory.test.ts` with provider mode and provider resolution coverage.
+- Preserved frozen Phase 1 architecture, provider interfaces, routing schemas, and Unity-facing contracts.
+
 本文件记录 Joi_Prototype 的架构变更、行为变更与关键里程碑。
 每次提交涉及架构/行为/协议/安全/状态机变更时，必须在此追加记录。
 

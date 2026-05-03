@@ -1,0 +1,111 @@
+/**
+ * Provider factory tests — verifies resolveProviderMode() and resolveProviders()
+ * produce correct ProviderSet for mock and real modes.
+ */
+
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { resolveProviderMode, resolveProviders } from "../../src/providers/providerFactory.js";
+import { MockASRProvider } from "../../src/providers/mockAsrProvider.js";
+import { MockLLMProvider } from "../../src/providers/mockLlmProvider.js";
+import { MockTTSProvider } from "../../src/providers/mockTtsProvider.js";
+import { RealLLMProvider } from "../../src/providers/realLlmProvider.js";
+
+describe("resolveProviderMode", () => {
+  const savedEnv: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    savedEnv.LLM_PROVIDER = process.env.LLM_PROVIDER;
+    delete process.env.LLM_PROVIDER;
+  });
+
+  afterEach(() => {
+    if (savedEnv.LLM_PROVIDER !== undefined) {
+      process.env.LLM_PROVIDER = savedEnv.LLM_PROVIDER;
+    } else {
+      delete process.env.LLM_PROVIDER;
+    }
+  });
+
+  it("returns 'mock' by default", () => {
+    expect(resolveProviderMode()).toBe("mock");
+  });
+
+  it("returns 'mock' for unknown input", () => {
+    expect(resolveProviderMode("unknown")).toBe("mock");
+  });
+
+  it("returns 'real' when input is 'real'", () => {
+    expect(resolveProviderMode("real")).toBe("real");
+  });
+
+  it("returns 'real' when LLM_PROVIDER env is 'real'", () => {
+    process.env.LLM_PROVIDER = "real";
+    expect(resolveProviderMode()).toBe("real");
+  });
+
+  it("LLM_PROVIDER=real env takes precedence over non-real input", () => {
+    process.env.LLM_PROVIDER = "real";
+    expect(resolveProviderMode("mock")).toBe("real");
+  });
+});
+
+describe("resolveProviders", () => {
+  const savedEnv: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    savedEnv.OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+    savedEnv.LLM_PROVIDER = process.env.LLM_PROVIDER;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.LLM_PROVIDER;
+  });
+
+  afterEach(() => {
+    for (const [key, val] of Object.entries(savedEnv)) {
+      if (val !== undefined) process.env[key] = val;
+      else delete process.env[key];
+    }
+  });
+
+  it("mock mode returns all mock providers", () => {
+    const set = resolveProviders("mock");
+    expect(set.asr).toBeInstanceOf(MockASRProvider);
+    expect(set.llm).toBeInstanceOf(MockLLMProvider);
+    expect(set.tts).toBeInstanceOf(MockTTSProvider);
+    expect(set.escalationLlm).toBeInstanceOf(MockLLMProvider);
+    expect(set.utilityLlm).toBeInstanceOf(MockLLMProvider);
+  });
+
+  it("mock mode shares single LLM instance across roles", () => {
+    const set = resolveProviders("mock");
+    expect(set.llm).toBe(set.escalationLlm);
+    expect(set.llm).toBe(set.utilityLlm);
+  });
+
+  it("default mode (no arg) returns mock", () => {
+    const set = resolveProviders();
+    expect(set.llm).toBeInstanceOf(MockLLMProvider);
+  });
+
+  it("real mode throws without OPENAI_API_KEY", () => {
+    expect(() => resolveProviders("real")).toThrow(
+      "OPENAI_API_KEY is required"
+    );
+  });
+
+  it("real mode returns RealLLMProvider + mock TTS/ASR", () => {
+    process.env.OPENAI_API_KEY = "sk-test-not-real";
+    const set = resolveProviders("real");
+    expect(set.llm).toBeInstanceOf(RealLLMProvider);
+    expect(set.escalationLlm).toBeInstanceOf(RealLLMProvider);
+    expect(set.utilityLlm).toBeInstanceOf(RealLLMProvider);
+    expect(set.tts).toBeInstanceOf(MockTTSProvider);
+    expect(set.asr).toBeInstanceOf(MockASRProvider);
+  });
+
+  it("real mode creates separate LLM instances per role", () => {
+    process.env.OPENAI_API_KEY = "sk-test-not-real";
+    const set = resolveProviders("real");
+    expect(set.llm).not.toBe(set.escalationLlm);
+    expect(set.llm).not.toBe(set.utilityLlm);
+  });
+});
