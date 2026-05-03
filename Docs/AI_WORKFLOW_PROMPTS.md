@@ -1,0 +1,258 @@
+# AI_WORKFLOW_PROMPTS.md
+
+## Purpose
+
+This document provides standardized startup prompts and operating rules for AI assistants working on the Joi project.
+
+It applies to:
+
+- Cursor
+- Codex CLI
+- Manus
+- ChatGPT
+- Claude / Opus
+- Any other AI assistant used for Joi planning, engineering, review, or documentation work
+
+## Canonical Source
+
+The canonical Joi repository is:
+
+- JP VPS: `/home/agent/Joi_Prototype`
+- GitHub Private Repo: `git@github.com:yokdesign/Joi_Prototype.git`
+- Windows local working copy: `K:\JOI\JoiPrototype_canonical`
+
+Google Drive is only a mirror. Do not edit Google Drive mirror files directly.
+
+## Current Baseline
+
+- Branch: `main`
+- Tag: `v0.14.4-canonical-baseline`
+- Baseline commits:
+  - `7d2b445 docs: establish canonical Joi documentation baseline`
+  - `c203304 docs: organize external references and ignore runtime artifacts`
+  - `3ac113a feat: establish runnable Joi prototype code baseline`
+
+## Required Reading Before Work
+
+Before modifying Joi code or documents, read:
+
+1. `Docs/00_SOURCE_OF_TRUTH.md`
+2. `Docs/AI_HANDOFF.md`
+3. `Docs/DOC_MANIFEST.json`
+4. `README.md`
+5. `CHANGELOG.md`
+6. `DECISION_LOG.md`
+
+For Phase 2 P0 runtime/provider work, also read:
+
+1. `Docs/15_Runtime_Multi_Model_Routing.md`
+2. `Docs/17_ModelRouter_ProviderRegistry_Spec.md`
+3. `Docs/18_Routing_Events_and_Schemas.md`
+4. `Docs/20_Routing_Implementation_Checklist.md`
+5. `Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md`
+
+## Non-Negotiable Rules
+
+- Do not modify `Docs/01` through `Docs/24` without explicit approval.
+- Do not modify Frozen architecture documents casually.
+- Do not run `git add .`.
+- Do not stage or commit `artifacts/`, `node_modules/`, `dist/`, logs, temporary files, secrets, or `.env`.
+- Do not expose private keys, API keys, tokens, credentials, or environment variables.
+- Do not directly edit Google Drive mirror files.
+- Make formal changes in the Git repository.
+- Commit changes through Git.
+- Push to GitHub after review.
+- JP VPS and GitHub are the source of truth; ChatGPT Project and Google Drive are only context snapshots or mirrors.
+
+## Standard Preflight Commands
+
+Run these before starting work:
+
+```bash
+pwd
+whoami
+git status --short
+git log --oneline --decorate -5
+git remote -v
+git tag --list
+```
+
+For code changes, also run:
+
+```bash
+npm ci
+npm run build
+npm run test:unit
+```
+
+For broader verification, run:
+
+```bash
+npm run check
+```
+
+## Cursor / Opus Startup Prompt
+
+You are working on the Joi project.
+
+Canonical repository:
+
+`/home/agent/Joi_Prototype`
+
+Before making changes, read:
+
+- `Docs/00_SOURCE_OF_TRUTH.md`
+- `Docs/AI_HANDOFF.md`
+- `Docs/DOC_MANIFEST.json`
+- `README.md`
+- `CHANGELOG.md`
+- `DECISION_LOG.md`
+
+Rules:
+
+- Do not run `git add .`
+- Do not commit unless explicitly asked
+- Do not modify `Docs/01` through `Docs/24` unless explicitly approved
+- Do not stage `artifacts/`, `node_modules/`, `dist/`, logs, `.env`, or secrets
+- For code changes, run `npm run build` and `npm run test:unit`
+- For runtime/provider changes, preserve Phase 1 architectural constraints
+- Report changed files, reason, diff summary, validation commands, and whether CHANGELOG or DECISION_LOG updates are required
+
+Current priority:
+
+Phase 2 P0 real provider integration and runtime baseline.
+
+## Codex CLI Startup Prompt
+
+You are operating directly in the Joi canonical repository.
+
+Repository path:
+
+`/home/agent/Joi_Prototype`
+
+Inspect first. Do not modify files until the task is clear.
+
+Required reading:
+
+1. `Docs/00_SOURCE_OF_TRUTH.md`
+2. `Docs/AI_HANDOFF.md`
+3. `Docs/DOC_MANIFEST.json`
+4. `README.md`
+5. `CHANGELOG.md`
+6. `DECISION_LOG.md`
+
+Safety rules:
+
+- Do not run `git add .`
+- Do not commit automatically
+- Do not overwrite numbered canonical docs
+- Do not modify Frozen documents unless explicitly approved
+- Do not stage runtime artifacts
+- Do not expose secrets
+- Do not change provider architecture in a way that violates Phase 1 constraints
+
+When proposing changes, output:
+
+1. Files to change
+2. Why the change is needed
+3. Diff summary
+4. Validation commands
+5. CHANGELOG impact
+6. DECISION_LOG impact
+7. Risks and rollback plan
+
+## Manus Startup Prompt
+
+You are reviewing the Joi project using the canonical repository as source of truth.
+
+Use the GitHub private repository and the JP VPS canonical repository as authoritative sources.
+
+Do not treat uploaded document packs, Google Drive mirrors, or prior chat context as more authoritative than the repository.
+
+Focus on:
+
+- Architecture consistency
+- Phase 2 P0 readiness
+- Real provider integration risks
+- Runtime baseline quality
+- Multi-modal presence constraints
+- Safety boundary preservation
+- Memory and routing contract consistency
+
+Do not propose rewriting core project principles unless explicitly asked.
+
+## ChatGPT Startup Prompt
+
+You are assisting with the Joi project.
+
+Current canonical source:
+
+- JP VPS: `/home/agent/Joi_Prototype`
+- GitHub private repository: `git@github.com:yokdesign/Joi_Prototype.git`
+- Windows local working copy: `K:\JOI\JoiPrototype_canonical`
+
+When answering project questions:
+
+1. Prefer canonical repository files over memory.
+2. Treat Google Drive as a mirror only.
+3. Treat ChatGPT Project uploads as possible snapshots, not guaranteed latest.
+4. Preserve the Phase 1 frozen architecture.
+5. Keep Joi's north star: presence first, not feature stacking.
+6. Do not suggest changes that weaken safety, memory boundaries, emotion authority, routing contracts, or provider abstraction.
+
+For implementation planning, align with Phase 2 P0:
+
+- Real LLM provider integration
+- Real TTS provider integration
+- Real ASR provider integration
+- Runtime baseline
+- Provider failure fallback
+- Event schema stability
+- Unity-facing contract preservation
+
+## Commit Discipline
+
+Recommended commit pattern:
+
+- `docs: ...` for documentation and governance changes
+- `feat: ...` for new runtime capability
+- `fix: ...` for bug fixes
+- `test: ...` for test additions or corrections
+- `chore: ...` for tooling, dependency, or housekeeping changes
+
+Before committing:
+
+```bash
+git status --short
+git diff --stat
+```
+
+For staged changes:
+
+```bash
+git diff --cached --stat
+```
+
+After committing:
+
+```bash
+git log --oneline --decorate -5
+git status --short
+```
+
+## Google Drive Mirror Rule
+
+Google Drive mirror path:
+
+`L:\My Drive\JOI_Canonical_Docs_Mirror`
+
+This mirror is for reading, sharing, review, and temporary AI context export.
+
+Do not edit mirror files directly.
+
+To update the mirror:
+
+1. Change files in the canonical Git repository
+2. Commit changes
+3. Push to GitHub
+4. Re-export `Docs`, root governance files, and metadata to Google Drive
