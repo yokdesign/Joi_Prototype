@@ -1,13 +1,14 @@
 /**
- * Provider factory tests — verifies resolveProviderMode() and resolveProviders()
- * produce correct ProviderSet for mock and real modes.
+ * Provider factory tests — verifies resolveProviderMode(), resolveProviders(),
+ * and resolveTtsProvider() produce correct ProviderSet for mock and real modes.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { resolveProviderMode, resolveProviders } from "../../src/providers/providerFactory.js";
+import { resolveProviderMode, resolveProviders, resolveTtsProvider } from "../../src/providers/providerFactory.js";
 import { MockASRProvider } from "../../src/providers/mockAsrProvider.js";
 import { MockLLMProvider } from "../../src/providers/mockLlmProvider.js";
 import { MockTTSProvider } from "../../src/providers/mockTtsProvider.js";
+import { OpenRouterTtsProbeProvider } from "../../src/providers/openRouterTtsProbeProvider.js";
 import { RealLLMProvider } from "../../src/providers/realLlmProvider.js";
 
 describe("resolveProviderMode", () => {
@@ -55,8 +56,14 @@ describe("resolveProviders", () => {
   beforeEach(() => {
     savedEnv.OPENAI_API_KEY = process.env.OPENAI_API_KEY;
     savedEnv.LLM_PROVIDER = process.env.LLM_PROVIDER;
+    savedEnv.TTS_PROVIDER = process.env.TTS_PROVIDER;
+    savedEnv.TTS_API_KEY = process.env.TTS_API_KEY;
+    savedEnv.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.LLM_PROVIDER;
+    delete process.env.TTS_PROVIDER;
+    delete process.env.TTS_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
   });
 
   afterEach(() => {
@@ -107,5 +114,115 @@ describe("resolveProviders", () => {
     const set = resolveProviders("real");
     expect(set.llm).not.toBe(set.escalationLlm);
     expect(set.llm).not.toBe(set.utilityLlm);
+  });
+});
+
+describe("resolveTtsProvider", () => {
+  const savedEnv: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    savedEnv.TTS_PROVIDER = process.env.TTS_PROVIDER;
+    savedEnv.TTS_API_KEY = process.env.TTS_API_KEY;
+    savedEnv.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+    delete process.env.TTS_PROVIDER;
+    delete process.env.TTS_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+  });
+
+  afterEach(() => {
+    for (const [key, val] of Object.entries(savedEnv)) {
+      if (val !== undefined) process.env[key] = val;
+      else delete process.env[key];
+    }
+  });
+
+  it("returns MockTTSProvider by default", () => {
+    expect(resolveTtsProvider()).toBeInstanceOf(MockTTSProvider);
+  });
+
+  it("returns MockTTSProvider when TTS_PROVIDER=mock", () => {
+    process.env.TTS_PROVIDER = "mock";
+    expect(resolveTtsProvider()).toBeInstanceOf(MockTTSProvider);
+  });
+
+  it("returns OpenRouterTtsProbeProvider when TTS_PROVIDER=real with TTS_API_KEY", () => {
+    process.env.TTS_PROVIDER = "real";
+    process.env.TTS_API_KEY = "test-key-not-real";
+    expect(resolveTtsProvider()).toBeInstanceOf(OpenRouterTtsProbeProvider);
+  });
+
+  it("returns OpenRouterTtsProbeProvider when TTS_PROVIDER=real with OPENROUTER_API_KEY fallback", () => {
+    process.env.TTS_PROVIDER = "real";
+    process.env.OPENROUTER_API_KEY = "test-key-not-real";
+    expect(resolveTtsProvider()).toBeInstanceOf(OpenRouterTtsProbeProvider);
+  });
+
+  it("throws when TTS_PROVIDER=real without any API key", () => {
+    process.env.TTS_PROVIDER = "real";
+    expect(() => resolveTtsProvider()).toThrow(
+      "TTS_API_KEY or OPENROUTER_API_KEY is required"
+    );
+  });
+
+  it("TTS_API_KEY takes precedence over OPENROUTER_API_KEY", () => {
+    process.env.TTS_PROVIDER = "real";
+    process.env.TTS_API_KEY = "tts-specific-key";
+    process.env.OPENROUTER_API_KEY = "shared-key";
+    const provider = resolveTtsProvider();
+    expect(provider).toBeInstanceOf(OpenRouterTtsProbeProvider);
+  });
+});
+
+describe("resolveProviders — LLM and TTS independent control", () => {
+  const savedEnv: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    savedEnv.OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+    savedEnv.LLM_PROVIDER = process.env.LLM_PROVIDER;
+    savedEnv.TTS_PROVIDER = process.env.TTS_PROVIDER;
+    savedEnv.TTS_API_KEY = process.env.TTS_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.LLM_PROVIDER;
+    delete process.env.TTS_PROVIDER;
+    delete process.env.TTS_API_KEY;
+  });
+
+  afterEach(() => {
+    for (const [key, val] of Object.entries(savedEnv)) {
+      if (val !== undefined) process.env[key] = val;
+      else delete process.env[key];
+    }
+  });
+
+  it("LLM_PROVIDER=real + TTS_PROVIDER=mock → RealLLM + MockTTS", () => {
+    process.env.OPENAI_API_KEY = "sk-test-not-real";
+    process.env.LLM_PROVIDER = "real";
+    const set = resolveProviders("real");
+    expect(set.llm).toBeInstanceOf(RealLLMProvider);
+    expect(set.tts).toBeInstanceOf(MockTTSProvider);
+  });
+
+  it("LLM_PROVIDER=mock + TTS_PROVIDER=real → MockLLM + OpenRouterTtsProbe", () => {
+    process.env.TTS_PROVIDER = "real";
+    process.env.TTS_API_KEY = "test-key-not-real";
+    const set = resolveProviders("mock");
+    expect(set.llm).toBeInstanceOf(MockLLMProvider);
+    expect(set.tts).toBeInstanceOf(OpenRouterTtsProbeProvider);
+  });
+
+  it("both mock → all mock", () => {
+    const set = resolveProviders("mock");
+    expect(set.llm).toBeInstanceOf(MockLLMProvider);
+    expect(set.tts).toBeInstanceOf(MockTTSProvider);
+  });
+
+  it("both real → RealLLM + OpenRouterTtsProbe", () => {
+    process.env.OPENAI_API_KEY = "sk-test-not-real";
+    process.env.LLM_PROVIDER = "real";
+    process.env.TTS_PROVIDER = "real";
+    process.env.TTS_API_KEY = "test-key-not-real";
+    const set = resolveProviders("real");
+    expect(set.llm).toBeInstanceOf(RealLLMProvider);
+    expect(set.tts).toBeInstanceOf(OpenRouterTtsProbeProvider);
   });
 });

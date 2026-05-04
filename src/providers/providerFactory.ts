@@ -5,8 +5,10 @@
  *   resolveProviders("mock")   → all mock (default)
  *   resolveProviders("real")   → real LLM (primary + escalation) + mock ASR/TTS
  *
+ * LLM_PROVIDER and TTS_PROVIDER are independently controlled.
+ *
  * Environment variables:
- *   OPENAI_API_KEY          (required for real mode)
+ *   OPENAI_API_KEY          (required when LLM_PROVIDER=real)
  *   OPENAI_BASE_URL         (default: https://api.openai.com/v1)
  *   LLM_MODEL               (primary model, default: gpt-4o)
  *   LLM_TEMPERATURE         (default: 0.7)
@@ -15,12 +17,24 @@
  *   ESCALATION_BASE_URL     (escalation API base, default: same as OPENAI_BASE_URL)
  *   ESCALATION_API_KEY      (escalation API key, default: same as OPENAI_API_KEY)
  *   UTILITY_MODEL           (utility model, default: gpt-4o-mini)
+ *   TTS_PROVIDER            (mock | real, default: mock)
+ *   TTS_API_KEY             (required when TTS_PROVIDER=real, falls back to OPENROUTER_API_KEY)
+ *   TTS_BASE_URL            (default: https://openrouter.ai/api/v1)
+ *   TTS_ENDPOINT_PATH       (default: /audio/speech)
+ *   TTS_FALLBACK_ENDPOINT_PATH (default: /tts)
+ *   TTS_MODEL               (default: openai/gpt-4o-mini-tts-2025-12-15)
+ *   TTS_VOICE_ID            (default: alloy)
+ *   TTS_RESPONSE_FORMAT     (default: mp3)
+ *   TTS_SPEED               (default: 1)
+ *   TTS_MAX_CHARS           (default: 500)
+ *   TTS_TIMEOUT_MS          (default: 10000)
  */
 
-import type { ProviderSet } from "./interfaces.js";
+import type { ProviderSet, StreamingTTSProvider } from "./interfaces.js";
 import { MockASRProvider } from "./mockAsrProvider.js";
 import { MockLLMProvider } from "./mockLlmProvider.js";
 import { MockTTSProvider } from "./mockTtsProvider.js";
+import { OpenRouterTtsProbeProvider } from "./openRouterTtsProbeProvider.js";
 import { RealLLMProvider } from "./realLlmProvider.js";
 
 export type ProviderMode = "mock" | "real";
@@ -53,7 +67,33 @@ function createRealLLM(envOverrides?: {
   return provider;
 }
 
+export function resolveTtsProvider(): StreamingTTSProvider {
+  if (process.env.TTS_PROVIDER === "real") {
+    const apiKey = process.env.TTS_API_KEY || process.env.OPENROUTER_API_KEY;
+    if (!apiKey) {
+      throw new Error(
+        "TTS_API_KEY or OPENROUTER_API_KEY is required when TTS_PROVIDER=real"
+      );
+    }
+    return new OpenRouterTtsProbeProvider({
+      apiKey,
+      baseUrl: process.env.TTS_BASE_URL,
+      endpointPath: process.env.TTS_ENDPOINT_PATH,
+      fallbackEndpointPath: process.env.TTS_FALLBACK_ENDPOINT_PATH,
+      model: process.env.TTS_MODEL,
+      voiceId: process.env.TTS_VOICE_ID,
+      responseFormat: process.env.TTS_RESPONSE_FORMAT,
+      speed: process.env.TTS_SPEED ? Number(process.env.TTS_SPEED) : undefined,
+      maxCharsPerCall: process.env.TTS_MAX_CHARS ? Number(process.env.TTS_MAX_CHARS) : undefined,
+      timeoutMs: process.env.TTS_TIMEOUT_MS ? Number(process.env.TTS_TIMEOUT_MS) : undefined,
+    });
+  }
+  return new MockTTSProvider();
+}
+
 export function resolveProviders(mode: ProviderMode = "mock"): ProviderSet {
+  const tts = resolveTtsProvider();
+
   if (mode === "real") {
     if (!process.env.OPENAI_API_KEY) {
       throw new Error(
@@ -89,7 +129,7 @@ export function resolveProviders(mode: ProviderMode = "mock"): ProviderSet {
       llm: primaryLlm,
       escalationLlm,
       utilityLlm,
-      tts: new MockTTSProvider(),
+      tts,
     };
   }
 
@@ -99,6 +139,6 @@ export function resolveProviders(mode: ProviderMode = "mock"): ProviderSet {
     llm: mockLlm,
     escalationLlm: mockLlm,
     utilityLlm: mockLlm,
-    tts: new MockTTSProvider(),
+    tts,
   };
 }

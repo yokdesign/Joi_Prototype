@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## [2026-05-04] v0.15.1 — Phase 2 P0: OpenRouter gateway TTS probe provider
+
+- Added `OpenRouterTtsProbeProvider` — a text-chunk compatibility probe that calls real TTS via OpenRouter gateway, validates reachability, measures first-audio latency, records audio byte count, and falls back to mock text chunks on failure.
+- The provider intentionally preserves text-chunk compatibility and does not introduce final audio transport.
+- `TTS_PROVIDER=real` independently activates the probe; `LLM_PROVIDER` and `TTS_PROVIDER` are now independently controlled.
+- Updated `providerFactory.ts` with `resolveTtsProvider()` supporting `TTS_API_KEY` / `OPENROUTER_API_KEY` fallback.
+- Updated `.env.example` with full OpenRouter TTS configuration variables.
+- Added `tests/providers/openRouterTtsProbeProvider.test.ts` covering empty text, char limit, stream success, stop/abort, fallback (HTTP errors, no body, network errors), and text chunk structure.
+- Added TTS provider factory tests covering independent LLM/TTS control.
+- Unity/WebSocket contracts remain unchanged.
+
 ## [2026-05-03] v0.15.0 — Phase 2 P0: wire real provider startup chain
 
 - Wired `src/index.ts` into `resolveProviderMode()` and `resolveProviders()` so `LLM_PROVIDER=real` can activate the existing real LLM provider path.
