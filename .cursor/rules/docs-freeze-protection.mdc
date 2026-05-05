@@ -1,0 +1,21 @@
+---
+description: Protect frozen Joi Markdown documentation from accidental formatting or save-only changes.
+globs: Docs/**/*.md
+alwaysApply: true
+---
+
+# Joi Docs Freeze Protection
+
+Do not save, format, trim whitespace, normalize line endings, or remove final newlines in any Markdown file under Docs/ unless explicitly instructed.
+
+Do not open-and-save Markdown files under Docs/ as a side effect of unrelated work.
+
+Do not run Markdown formatters, Prettier, whitespace cleanup, line-ending normalization, or auto-fix tools against Docs/ unless the task explicitly authorizes editing those files.
+
+Before finishing any task, run:
+
+git status --short
+
+If any file under Docs/ appears modified and the task did not explicitly authorize Docs changes, stop and report it. Do not commit it.
+
+Never modify Docs/00_SOURCE_OF_TRUTH.md or Docs/01–25 unless explicitly instructed.
