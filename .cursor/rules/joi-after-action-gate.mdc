@@ -1,0 +1,55 @@
+---
+description: Joi After-Action Gate — mandatory post-implementation checklist
+globs:
+alwaysApply: true
+---
+
+# Joi After-Action Gate
+
+After every implementation task, the AI assistant MUST run the Joi After-Action Gate before reporting completion.
+
+## Mandatory Steps
+
+1. Run `bash scripts/joi-after-action-gate.sh verify` and confirm PASS.
+2. If verify fails, fix the issue before proceeding.
+3. Never use `git add .` — always stage files explicitly.
+4. Never commit files not explicitly authorized by the current task.
+5. Never commit `.env`, `.env.*`, `*.log`, `artifacts/`, `node_modules/`, `dist/`, `coverage/`.
+6. If `git status --short` shows changes to any of the following without explicit task authorization, STOP and report:
+   - `Docs/00_SOURCE_OF_TRUTH.md`
+   - `Docs/01_*` through `Docs/25_*`
+   - `src/types.ts`
+   - `src/providers/interfaces.ts`
+   - `src/orchestrator/*`
+   - `src/contracts/*`
+   - `src/routing/*`
+   - `src/duplex/*`
+   - `src/emotion/*`
+   - `src/memory/*`
+   - `src/safety/*`
+7. Before committing, `npm run build` and `npm run test:unit` must both pass.
+8. After committing, confirm `git status --short` is empty.
+9. After pushing, output the latest commit hash and message.
+10. Windows Google Drive mirror sync is a LOCAL Windows operation — never attempt to access `K:\` or `L:\` from the JP VPS.
+
+## Commit Workflow
+
+```bash
+# Verify first
+bash scripts/joi-after-action-gate.sh verify
+
+# Commit with explicit file list
+bash scripts/joi-after-action-gate.sh commit "feat(scope): message" file1 file2 ...
+
+# Or just generate a snapshot without committing
+bash scripts/joi-after-action-gate.sh snapshot
+```
+
+## Forbidden Patterns
+
+- `git add .` — NEVER
+- `git add -A` — NEVER
+- Committing without running verify — NEVER
+- Committing secrets or real API keys — NEVER
+- Modifying frozen architecture files without explicit authorization — NEVER
+- Pushing if working tree is dirty — NEVER

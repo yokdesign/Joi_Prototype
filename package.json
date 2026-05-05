@@ -27,7 +27,9 @@
     "report:weekly": "tsx src/tools/weeklyReport.ts",
     "report:failures": "tsx src/tools/failureArchive.ts",
     "memory:dump": "tsx src/tools/memoryDump.ts",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "after:verify": "bash scripts/joi-after-action-gate.sh verify",
+    "after:snapshot": "bash scripts/joi-after-action-gate.sh snapshot"
   },
   "dependencies": {
     "ws": "^8.18.3",
