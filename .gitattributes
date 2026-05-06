@@ -1,0 +1,35 @@
+# .gitattributes — normalize line endings and protect canonical files.
+#
+# This prevents Git from auto-converting CRLF/LF across platforms and keeps
+# Docs/ Markdown files byte-identical regardless of which OS checked them out.
+
+# Default: leave line endings as they are in the repo.
+* -text
+
+# Source code: always LF in the repo, auto-convert on checkout per platform.
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.js   text eol=lf
+*.jsx  text eol=lf
+*.mjs  text eol=lf
+*.cjs  text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.sh   text eol=lf
+
+# PowerShell scripts use CRLF by Windows convention.
+*.ps1  text eol=crlf
+
+# Markdown files: preserve bytes exactly as committed. No auto-conversion.
+# This is what protects Docs/ from cross-platform line-ending drift.
+*.md   -text
+Docs/**/*.md   -text
+
+# Lock files and binaries.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.pdf  binary
+*.zip  binary

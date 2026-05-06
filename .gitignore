@@ -24,8 +24,13 @@ artifacts/
 !.env.example
 
 # editor / OS
-.vscode/
-.cursor/
+# Ignore editor/IDE state, but allow version-controlled templates and rules.
+.vscode/*
+!.vscode/settings.json.example
+.cursor/*
+!.cursor/rules/
+.cursor/rules/*
+!.cursor/rules/*.mdc
 .idea/
 .DS_Store
 Thumbs.db

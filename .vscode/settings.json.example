@@ -1,0 +1,57 @@
+{
+  "//": "Cursor / VS Code workspace settings — prevent accidental reformatting of Joi canonical Markdown.",
+
+  "files.trimTrailingWhitespace": false,
+  "files.insertFinalNewline": false,
+  "files.trimFinalNewlines": false,
+  "files.eol": "\n",
+
+  "editor.formatOnSave": false,
+  "editor.formatOnPaste": false,
+  "editor.formatOnType": false,
+
+  "files.autoSave": "off",
+
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false,
+    "files.insertFinalNewline": false,
+    "files.trimFinalNewlines": false,
+    "editor.formatOnSave": false,
+    "editor.formatOnPaste": false,
+    "editor.formatOnType": false,
+    "editor.defaultFormatter": null,
+    "editor.wordWrap": "on",
+    "editor.renderWhitespace": "all"
+  },
+
+  "[typescript]": {
+    "editor.formatOnSave": false
+  },
+  "[javascript]": {
+    "editor.formatOnSave": false
+  },
+  "[json]": {
+    "editor.formatOnSave": false
+  },
+  "[jsonc]": {
+    "editor.formatOnSave": false
+  },
+  "[shellscript]": {
+    "files.eol": "\n",
+    "editor.formatOnSave": false
+  },
+
+  "prettier.enable": false,
+  "markdownlint.run": "onType",
+  "markdown.extension.list.indentationSize": "inherit",
+  "markdown.extension.orderedList.autoRenumber": false,
+  "markdown.extension.toc.updateOnSave": false,
+
+  "git.suggestSmartCommit": false,
+  "git.autofetch": false,
+
+  "extensions.unwantedRecommendations": [
+    "esbenp.prettier-vscode",
+    "yzhang.markdown-all-in-one"
+  ]
+}

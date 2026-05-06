@@ -177,6 +177,49 @@ check_secrets() {
   pass "No real secrets detected."
 }
 
+# ── Docs whitespace-only diff diagnostic ─────────────────────
+
+check_docs_whitespace_only() {
+  # Scan tracked Markdown files under Docs/ that are modified.
+  # If the diff ignoring all whitespace is empty, the change is cosmetic only —
+  # a strong signal that an editor auto-formatter silently touched a canonical doc.
+  local modified_docs
+  modified_docs=$(git diff --name-only -- 'Docs/*.md' 'Docs/**/*.md' 2>/dev/null || true)
+
+  if [[ -z "$modified_docs" ]]; then
+    return 0
+  fi
+
+  local suspect_files=()
+  while IFS= read -r file; do
+    [[ -z "$file" ]] && continue
+    # Compare normal diff vs diff ignoring all whitespace
+    local normal_diff whitespace_ignored_diff
+    normal_diff=$(git diff --shortstat -- "$file" 2>/dev/null || true)
+    whitespace_ignored_diff=$(git diff --ignore-all-space --ignore-blank-lines --shortstat -- "$file" 2>/dev/null || true)
+
+    if [[ -n "$normal_diff" && -z "$whitespace_ignored_diff" ]]; then
+      suspect_files+=("$file")
+    fi
+  done <<< "$modified_docs"
+
+  if [[ ${#suspect_files[@]} -gt 0 ]]; then
+    warn "Whitespace-only changes detected in canonical Docs/:"
+    for f in "${suspect_files[@]}"; do
+      echo "  - $f"
+    done
+    warn "These diffs contain no semantic changes. Likely cause:"
+    warn "  * An editor auto-formatted the file on open/save"
+    warn "  * A whitespace-trim or final-newline setting is active"
+    warn "If this was not intended, restore with:"
+    for f in "${suspect_files[@]}"; do
+      echo "    git checkout -- '$f'"
+    done
+    fail "Whitespace-only Docs changes must not be committed."
+  fi
+  return 0
+}
+
 # ── Build & Test ─────────────────────────────────────────────
 
 run_build() {
@@ -219,6 +262,7 @@ do_verify() {
 
   check_frozen_files
   check_forbidden_files
+  check_docs_whitespace_only
   check_secrets
   run_build
   run_tests

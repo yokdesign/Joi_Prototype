@@ -1,0 +1,50 @@
+# EditorConfig — cross-IDE file style enforcement
+# https://editorconfig.org
+#
+# This file protects Joi canonical documents from accidental formatting
+# by any editor that honors EditorConfig (Cursor, VS Code, JetBrains, vim, etc.).
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = false
+trim_trailing_whitespace = false
+indent_style = space
+indent_size = 2
+
+# Markdown files under Docs/ are canonical and must NOT be reformatted.
+# Two trailing spaces are semantically significant (hard line breaks), and
+# the absence of a final newline on some files is intentional.
+[Docs/**/*.md]
+trim_trailing_whitespace = false
+insert_final_newline = false
+end_of_line = lf
+
+# Also apply to governance / root Markdown files.
+[{README.md,CHANGELOG.md,DECISION_LOG.md,*.md}]
+trim_trailing_whitespace = false
+insert_final_newline = false
+
+# TypeScript / JavaScript source — allow standard formatting.
+[*.{ts,tsx,js,jsx,mjs,cjs}]
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# JSON / YAML.
+[*.{json,yml,yaml}]
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Shell scripts.
+[*.sh]
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# PowerShell scripts use CRLF by Windows convention.
+[*.ps1]
+end_of_line = crlf

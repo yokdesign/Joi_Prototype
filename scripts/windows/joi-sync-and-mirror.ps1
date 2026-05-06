@@ -108,7 +108,7 @@ Get-ChildItem -Path "$Repo\Docs\*" -Directory | ForEach-Object {
 Write-Info "Docs files copied: $docsCount"
 
 # Root governance files
-$rootFiles = @("README.md", "CHANGELOG.md", "DECISION_LOG.md", "package.json", ".env.example")
+$rootFiles = @("README.md", "CHANGELOG.md", "DECISION_LOG.md", "package.json", ".env.example", ".gitattributes", ".editorconfig")
 $rootCopied = 0
 foreach ($f in $rootFiles) {
     $src = Join-Path $Repo $f
