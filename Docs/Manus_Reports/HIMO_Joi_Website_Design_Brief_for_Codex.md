@@ -10,20 +10,20 @@
 ## 1. Project Overview & Dual-Domain Strategy
 ## 1. 项目概览与双轨域名策略
 
-You are tasked with designing and implementing two distinct but interconnected websites for **HIMO** (the parent company) and **Joi** (the flagship product).
-你的任务是为 **HIMO**（母公司）和 **Joi**（旗舰产品）设计并实现两个独立但相互连接的网站。
+You are tasked with designing and implementing two distinct but interconnected websites for **HIMO** (the parent company) and **Joi** (the flagship C-suite product).
+你的任务是为 **HIMO**（母公司）和 **Joi**（旗舰C端产品）设计并实现两个独立但相互连接的网站。
 
-The architecture follows a strict **Dual-Domain Strategy** to isolate audiences and narratives:
-该架构遵循严格的**双轨域名策略**，以隔离受众和叙事：
+The architecture follows a strict **Dual-Domain Strategy** to isolate audiences and narratives. Crucially, the narrative must clearly separate the **Core Runtime (The Foundation)** from **Joi (The Application)**. The Core Runtime can power multiple use cases beyond just emotional companionship, while Joi serves as the ultimate technical credibility endorsement (Showcase) for this foundation.
+该架构遵循严格的**双轨域名策略**，以隔离受众和叙事。至关重要的是，叙事必须清晰地将 **Core Runtime（底层基座）** 与 **Joi（应用层产品）** 分离开来。Core Runtime 可以赋能情感陪伴之外的多种应用场景，而 Joi 则是这一核心基座最有效的技术可信性背书（Showcase）。
 
 1. **`himoai.co` (HIMO Corporate Site / HIMO 公司官网)**
    - **Audience / 受众**: VCs, Government, B2B Partners, Tech Talent. / 风险投资人、政府、B端合作伙伴、技术人才。
-   - **Narrative / 叙事**: Technology barrier, Emotional Interaction System, Core Runtime, Vision. / 技术壁垒、情感交互系统、底层运行时、愿景。
+   - **Narrative / 叙事**: The HIMO Core Runtime as a versatile infrastructure for Embodied AI and interactive systems, with Joi as its flagship proof-of-concept. / HIMO Core Runtime 作为具身智能和交互系统的通用基础设施，而 Joi 是其旗舰级的概念验证。
    - **Vibe / 氛围**: Deep, tech-driven, restrained, "data-flow" aesthetic. / 深邃、科技驱动、克制、“数据流”美学。
 
 2. **`joi.himoai.co` (Joi Product Site / Joi 产品官网)**
    - **Audience / 受众**: End consumers (C-suite), lonely individuals, creators. / 终端消费者（C端）、孤独感人群、创作者。
-   - **Narrative / 叙事**: Gentle companionship, emotional presence, reducing loneliness. / 温柔陪伴、情感在场感、减少孤独感。
+   - **Narrative / 叙事**: Gentle companionship, emotional presence, reducing loneliness—powered by HIMO. / 温柔陪伴、情感在场感、减少孤独感——由 HIMO 驱动。
    - **Vibe / 氛围**: Warm, immersive, healing, "glassmorphism", heavily visual (3D character). / 温暖、沉浸、治愈、“毛玻璃”效果、重视觉（3D 角色）。
 
 ---
@@ -33,8 +33,8 @@ The architecture follows a strict **Dual-Domain Strategy** to isolate audiences 
 
 HIMO stands for **HeMo (壑沫)** in Eastern philosophy:
 HIMO 代表东方哲学中的 **HeMo (壑沫)**：
-- **He (壑)**: The deep structure, space, and container (Core Runtime, Memory Architecture). / 深层结构、空间与容器（底层运行时、记忆架构）。
-- **Mo (沫)**: The surface ripples, the perceivable moments (Joi's voice, micro-expressions). / 表层涟漪、可感知的瞬间（Joi 的声音、微表情）。
+- **He (壑)**: The deep structure, space, and container (The Core Runtime, Memory Architecture, applicable to any agent). / 深层结构、空间与容器（Core Runtime、记忆架构，适用于任何智能体）。
+- **Mo (沫)**: The surface ripples, the perceivable moments (Joi's voice, micro-expressions, specific persona). / 表层涟漪、可感知的瞬间（Joi 的声音、微表情、特定人设）。
 
 **Brand North Star / 品牌北极星**: *We make AI feel present. (让 AI 具备在场感。)*
 Presence is not just "replying fast." It requires spatial awareness (proximity), temporal awareness (memory), and independent subjectivity (boundaries, not blind pleasing).
@@ -53,19 +53,21 @@ Presence is not just "replying fast." It requires spatial awareness (proximity),
 ### 3.2 Information Architecture (IA) / 信息架构
 1. **Hero Section / 首屏**: 
    - Headline / 标题: *We make AI feel present. / 让 AI 具备在场感。*
-   - Subhead / 副标题: Building the foundational AI Emotional Interaction System. / 专注于构建底层 AI 情感交互系统。
+   - Subhead / 副标题: Building the foundational Core Runtime for the next generation of interactive and embodied AI. / 专注于构建下一代交互与具身智能的底层 Core Runtime。
    - Background / 背景: Abstract particle mesh. / 抽象粒子网格。
-2. **Philosophy / 核心理念**: 
-   - "Emotion is an emergence from deep presence. / 情感是从深层存在中产生的涌现。"
-3. **Core Technology / 核心技术**: 
-   - 4-Layer Memory Architecture / 四层记忆架构 (Working, Episodic, Profile, Relationship, Affective).
-   - 3-Layer Personality State Machine / 三层人格状态机 (Surface Warmth, Growth Challenge, Implicit Boundary).
-   - Multimodal Perception / 多模态感知融合 (Proximity, Audio, Gaze).
-4. **Flagship Showcase (Joi) / 旗舰产品展示 (Joi)**: 
+2. **The Core Runtime (Infrastructure) / 核心基座（基础设施）**: 
+   - Highlight that HIMO's tech is a versatile platform, not just a single app. / 强调 HIMO 的技术是一个通用平台，而不仅仅是一个单一应用。
+   - **4-Layer Memory Architecture / 四层记忆架构**: Working, Episodic, Profile, Relationship, Affective.
+   - **Personality State Machine / 人格状态机**: Dynamic state management for any agent. / 适用于任何智能体的动态状态管理。
+   - **Multimodal Perception / 多模态感知融合**: Proximity, Audio, Gaze integration. / 距离、音频、视线整合。
+3. **Flagship Showcase: Joi / 旗舰级技术背书：Joi**: 
+   - *Narrative*: "To prove the power of our Core Runtime, we built Joi—the ultimate test of emotional presence." / *叙事*：“为了证明 Core Runtime 的力量，我们构建了 Joi——情感在场感的终极测试。”
    - High-fidelity render of Joi. / Joi 的高精度渲染图。
    - CTA: `Experience our Core Runtime via Joi -> joi.himoai.co` / `通过 Joi 体验我们的底层运行时 -> joi.himoai.co`
+4. **Beyond Companionship (Future Applications) / 超越陪伴（未来应用场景）**: 
+   - Teasing B2B applications, robotics (Embodied AI), and spatial computing (AR/VR). / 预告 B2B 应用、机器人（具身智能）和空间计算（AR/VR）场景。
 5. **About / Vision / 关于与愿景**: 
-   - Team, mission, future of Embodied AI. / 团队、使命、具身智能的未来。
+   - Team, mission. / 团队、使命。
 6. **Footer / 页脚**: 
    - Investor Relations, Press Kit, Contact. / 投资者关系、媒体资料包、联系方式。
 
@@ -95,7 +97,7 @@ Presence is not just "replying fast." It requires spatial awareness (proximity),
    - Teasing the future customization engine. / 预告未来的定制引擎。
 5. **Footer / 页脚**: 
    - CTA: `Start your first conversation. / 开始你的第一次对话。`
-   - Watermark / 水印: *Powered by HIMO Emotional Engine* (Links back to `himoai.co` / 链接回 `himoai.co`).
+   - Watermark / 水印: *Powered by HIMO Core Runtime* (Links back to `himoai.co` / 链接回 `himoai.co`).
 
 ---
 
