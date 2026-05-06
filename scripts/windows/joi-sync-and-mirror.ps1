@@ -80,6 +80,8 @@ $mirrorDirs = @(
     "$Mirror\Docs",
     "$Mirror\Root",
     "$Mirror\Root\.cursor\rules",
+    "$Mirror\Root\scripts",
+    "$Mirror\Root\scripts\windows",
     "$Mirror\Source\src\providers",
     "$Mirror\Source\tests\providers",
     "$Mirror\Metadata"
@@ -125,6 +127,32 @@ foreach ($rule in $cursorRules) {
     $rulesCopied++
 }
 Write-Info "Cursor rules copied: $rulesCopied"
+
+# Workflow scripts (governance, mirror, Manus sync)
+$scriptWhitelist = @(
+    "joi-after-action-gate.sh",
+    "manus_push_report.sh",
+    "manus_session_start.sh",
+    "preflight.sh",
+    "deploy-local.sh",
+    "run-demo.sh",
+    "run-pilot.sh"
+)
+$scriptsCopied = 0
+foreach ($name in $scriptWhitelist) {
+    $src = Join-Path $Repo "scripts\$name"
+    if (Test-Path $src) {
+        Copy-Item $src -Destination "$Mirror\Root\scripts\" -Force
+        $scriptsCopied++
+    }
+}
+# Windows mirror script (copy this script itself so recipients can see the source)
+$winScripts = Get-ChildItem -Path "$Repo\scripts\windows\*.ps1" -ErrorAction SilentlyContinue
+foreach ($f in $winScripts) {
+    Copy-Item $f.FullName -Destination "$Mirror\Root\scripts\windows\" -Force
+    $scriptsCopied++
+}
+Write-Info "Scripts copied: $scriptsCopied"
 
 # Provider source
 $providerSrc = Get-ChildItem -Path "$Repo\src\providers\*.ts" -ErrorAction SilentlyContinue
@@ -173,6 +201,7 @@ Git status: clean
 Docs count: $docsCount
 Root files copied: $rootCopied
 Cursor rules copied: $rulesCopied
+Scripts copied: $scriptsCopied
 Provider source files copied: $srcCopied
 Provider test files copied: $testsCopied
 Safety confirmation: No .env, node_modules, dist, coverage, artifacts, or logs in mirror.
