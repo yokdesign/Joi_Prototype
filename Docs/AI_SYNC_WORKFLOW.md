@@ -1,51 +1,119 @@
 # 多 AI 协同工作流与同步规范 (AI_SYNC_WORKFLOW)
 
-**状态**: Active
-**最后更新**: 2026-05-06
+**状态**: Active  
+**最后更新**: 2026-05-06  
 **适用对象**: V (人类主导者), Manus, ChatGPT (含 Codex), Cursor, Windsurf 等所有参与 Joi 项目的 AI 代理。
+
+---
 
 ## 1. 唯一真相源 (Single Source of Truth)
 
-本项目采用 **GitHub 仓库 (`yokdesign/Joi_Prototype`)** 作为绝对的唯一真相源。
-Google Drive、本地文件夹、各个 AI 的上下文历史，均视为**缓存或镜像**，不得作为最终决策的唯一依据。
+本项目的权威来源层级如下，**优先级从高到低**：
+
+| 层级 | 路径 | 角色 |
+|------|------|------|
+| **权威仓库** | `/home/agent/Joi_Prototype` (JP VPS) | Canonical — 唯一真相源 |
+| **GitHub 镜像** | `github.com/yokdesign/Joi_Prototype` | 与 VPS 保持同步的主要分发渠道 |
+| **Manus sandbox** | `/home/ubuntu/Joi_Prototype` | Working copy — 仅供 Manus 读写 |
+| **Cursor / ChatGPT 本地** | 各自工作目录 | Working copy — 仅供各 AI 读写 |
+| **Google Drive** | — | Mirror & Backup only，不得直接编辑 |
+
+> **重要**：`/home/ubuntu/Joi_Prototype` 是 Manus sandbox 的工作副本，**不是** JP VPS 上的权威仓库 `/home/agent/Joi_Prototype`。Manus 的所有操作均在 sandbox 副本上进行，通过 GitHub 与其他 AI 同步。
+
+---
 
 ## 2. 多 AI 协同职责划分
 
-为了避免上下文撕裂和代码冲突，建议按以下方式划分各 AI 的主要职责：
+| AI 代理 | 主要职责 | 产出物位置 |
+|---------|----------|-----------|
+| **Manus** | 深度分析、学术检索、长篇报告、政策与财务测算、First Principles 推演 | `Docs/Manus_Reports/`（External Reference） |
+| **ChatGPT / Codex** | 架构探讨、算法推演、代码审查、交互式设计决策 | `DECISION_LOG.md`、Canonical Docs |
+| **Cursor / Windsurf** | 代码落地、本地运行、Vitest 测试执行、工程重构 | `src/`、`tests/`、`CHANGELOG.md` |
 
-*   **Manus (本代理)**：负责深度的宏观分析、学术检索、长篇报告撰写、政策与财务测算、以及架构级别的“First Principles”推演。产出物主要提交至 `Docs/Manus_Reports/`。
-*   **ChatGPT (5.5 / Codex)**：负责架构方案的探讨、复杂算法逻辑的推演、代码片段的审查、以及与人类进行高频的交互式设计。
-*   **Cursor / Windsurf**：负责实际的代码落地、本地运行、测试执行（Vitest）、以及具体的工程重构。
+---
 
 ## 3. 握手协议 (Handshake Protocol)
 
-当任务在不同 AI 之间交接时，必须遵循以下握手协议：
+### 3.1 Manus 会话启动（从其他 AI 切换到 Manus）
 
-### 3.1 从其他 AI 切换到 Manus
-当 V 需要 Manus 开始新任务时，Manus 的**首个动作**必须是拉取最新仓库状态：
-1.  进入工作区：`cd /home/ubuntu/Joi_Prototype`
-2.  同步最新代码与文档：`git pull origin main`
-3.  检查 `CHANGELOG.md` 和 `DECISION_LOG.md` 的最新条目。
+Manus 的**首个动作**必须是运行会话启动脚本：
 
-### 3.2 从 Manus 切换到其他 AI (ChatGPT / Cursor)
-当 Manus 完成一项分析或报告后，必须：
-1.  将生成的报告（如 `.md` 文件）保存至 `Docs/Manus_Reports/` 目录。
-2.  执行提交：`git add Docs/Manus_Reports/` -> `git commit -m "docs(manus): ..."` -> `git push origin main`。
-3.  **V 的操作**：在 ChatGPT 或 Cursor 中输入提示词：“Manus 刚刚更新了 `Docs/Manus_Reports/xxx.md`，请 pull 最新代码并阅读该报告，然后我们基于此继续开发。”
+```bash
+cd /home/ubuntu/Joi_Prototype
+bash scripts/manus_session_start.sh
+```
+
+该脚本会依次执行：
+1. `git pull origin main` — 拉取最新状态
+2. 展示 `git status --short` — 确认 working tree 干净
+3. 运行 `joi-after-action-gate.sh verify` — 只读检查（frozen files、secrets、build、tests）
+4. 展示 `CHANGELOG.md` 和 `DECISION_LOG.md` 最新条目
+
+若 verify 失败，Manus **必须停止并报告**，不得继续工作。
+
+### 3.2 Manus 推送报告（从 Manus 切换到其他 AI）
+
+当 Manus 完成报告后，**必须且只能**通过以下脚本推送，禁止任何直接的 `git add / git commit / git push` 操作：
+
+```bash
+bash scripts/manus_push_report.sh /home/ubuntu/<报告文件名>.md
+```
+
+该脚本的执行流程：
+1. 检查 `git status --short` — 若 working tree 不干净，**立即停止**
+2. 将报告复制到 `Docs/Manus_Reports/<文件名>.md`（**单文件显式路径**，禁止目录级 add）
+3. 调用 `joi-after-action-gate.sh commit "<msg>" "Docs/Manus_Reports/<文件名>.md"`
+4. Gate 内部执行：verify → `git add` 单文件 → `git commit` → `git push` → snapshot
+5. 若 verify 失败，Gate **自动停止**，不执行 commit 和 push
+
+### 3.3 其他 AI 接手（ChatGPT / Cursor）
+
+在 Cursor 或 ChatGPT 中执行：
+
+```bash
+cd /path/to/Joi_Prototype
+git pull origin main
+# 阅读 Docs/Manus_Reports/ 下的最新报告
+```
+
+---
 
 ## 4. 架构决策的晋升路径
 
-Manus 产出的报告（如 PPR 分析报告）在 `Docs/Manus_Reports/` 中仅作为 **External Reference**（参考资料）。
+`Docs/Manus_Reports/` 中的报告仅为 **External Reference**（参考资料），不具有架构约束力。
 
-如果 ChatGPT 或 V 决定采纳 Manus 报告中的某项建议（例如“将 PPR 作为核心衡量指标”），**必须由 Cursor 或 ChatGPT** 执行以下操作：
-1.  在 `DECISION_LOG.md` 中新增一条 `DEC-XXX` 记录。
-2.  更新受影响的 Canonical 文档（如 `Docs/26_Responsive_Presence_and_PPR_Metrics.md`）。
-3.  提交并 Push 到 GitHub。
+若 V 或 ChatGPT 决定采纳 Manus 报告中的某项建议，必须由 Cursor 或 ChatGPT 通过 After-Action Gate 执行以下操作：
 
-这样，下一次 Manus 启动 `git pull` 时，就会知道该建议已成为正式的架构约束。
+1. 在 `DECISION_LOG.md` 中新增 `DEC-XXX` 条目
+2. 更新受影响的 Canonical 文档（如 `Docs/26_Responsive_Presence_and_PPR_Metrics.md`）
+3. 通过 Gate 提交并 Push
 
-## 5. Manus 自动化脚本
+下次 Manus 执行 `manus_session_start.sh` 时，`git pull` 会自动获取该决策，Manus 将其视为正式架构约束。
 
-为了简化操作，Manus 沙盒环境中已配置以下自动化脚本：
-*   `scripts/manus_session_start.sh`：用于会话开始时自动 pull 并展示最新上下文。
-*   `scripts/manus_push_report.sh <文件路径>`：用于将生成的报告一键推送到 GitHub。
+---
+
+## 5. Git 操作规范（Manus 专项）
+
+以下规则对 Manus 强制生效：
+
+| 规则 | 说明 |
+|------|------|
+| **禁止** `git add .` | 不允许任何形式的全局 add |
+| **禁止** `git add Docs/Manus_Reports/` | 不允许目录级 add，必须显式列出单个文件 |
+| **禁止** 直接 `git commit` | 所有 commit 必须经过 `joi-after-action-gate.sh` |
+| **禁止** 直接 `git push` | 所有 push 必须经过 `joi-after-action-gate.sh` |
+| **禁止** 在 dirty tree 上操作 | push 前必须确认 `git status --short` 为空 |
+| **必须** verify 通过才能 push | verify 失败必须停止并报告，不得继续 |
+| **仅可写入** `Docs/Manus_Reports/` | Manus 不得修改任何 Canonical 文档（`Docs/00_`–`Docs/26_` 等 Frozen 文件） |
+
+---
+
+## 6. 可用脚本索引
+
+| 脚本 | 用途 | 是否修改仓库 |
+|------|------|------------|
+| `scripts/manus_session_start.sh` | 会话启动：pull + verify + 状态展示 | 否（只读） |
+| `scripts/manus_push_report.sh <文件>` | 推送单份报告到 `Docs/Manus_Reports/` | 是（经 Gate） |
+| `scripts/joi-after-action-gate.sh verify` | 运行所有检查，不提交 | 否 |
+| `scripts/joi-after-action-gate.sh commit "<msg>" <文件...>` | 完整 Gate 流程：verify + add + commit + push + snapshot | 是 |
+| `scripts/joi-after-action-gate.sh snapshot` | 生成真相快照到 `/tmp`，不提交 | 否 |
