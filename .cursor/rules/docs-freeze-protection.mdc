@@ -18,4 +18,6 @@ git status --short
 
 If any file under Docs/ appears modified and the task did not explicitly authorize Docs changes, stop and report it. Do not commit it.
 
-Never modify Docs/00_SOURCE_OF_TRUTH.md or Docs/01–25 unless explicitly instructed.
+Never modify Docs/00_SOURCE_OF_TRUTH.md or Docs/01–26 unless explicitly instructed.
+
+Docs/01–26 are canonical strategic and governance documents. Do not automatically freeze Docs/27+ on creation — their freeze status is determined by their document status field and explicit governance decisions.

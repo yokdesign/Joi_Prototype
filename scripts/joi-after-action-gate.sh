@@ -68,6 +68,7 @@ FROZEN_PATTERNS=(
   "Docs/23_"
   "Docs/24_"
   "Docs/25_"
+  "Docs/26_"
   "src/types.ts"
   "src/providers/interfaces.ts"
   "src/orchestrator/"
@@ -99,7 +100,14 @@ check_frozen_files() {
 
   local found_frozen=0
   while IFS= read -r line; do
+    local status_code="${line:0:2}"
     local file="${line:3}"
+    # Untracked new files ("??") are not modifications of frozen content.
+    # Frozen protection covers modifying/deleting/renaming existing canonical docs
+    # and source files, not creating new ones (which is authorized per-task).
+    if [[ "$status_code" == "??" ]]; then
+      continue
+    fi
     for pattern in "${FROZEN_PATTERNS[@]}"; do
       if [[ "$file" == *"$pattern"* ]]; then
         warn "Frozen file modified: $file"

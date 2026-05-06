@@ -17,7 +17,7 @@ After every implementation task, the AI assistant MUST run the Joi After-Action 
 5. Never commit `.env`, `.env.*`, `*.log`, `artifacts/`, `node_modules/`, `dist/`, `coverage/`.
 6. If `git status --short` shows changes to any of the following without explicit task authorization, STOP and report:
    - `Docs/00_SOURCE_OF_TRUTH.md`
-   - `Docs/01_*` through `Docs/25_*`
+   - `Docs/01_*` through `Docs/26_*`
    - `src/types.ts`
    - `src/providers/interfaces.ts`
    - `src/orchestrator/*`
@@ -27,6 +27,8 @@ After every implementation task, the AI assistant MUST run the Joi After-Action 
    - `src/emotion/*`
    - `src/memory/*`
    - `src/safety/*`
+
+   Note: Docs/01–26 are the current canonical strategic/governance set. Docs/27+ are not automatically frozen on creation — freeze status follows the document's declared status field and explicit governance decisions.
 7. Before committing, `npm run build` and `npm run test:unit` must both pass.
 8. After committing, confirm `git status --short` is empty.
 9. After pushing, output the latest commit hash and message.

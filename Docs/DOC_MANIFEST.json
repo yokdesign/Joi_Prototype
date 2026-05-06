@@ -22,7 +22,8 @@
     "Docs/02_Tech_Stack.md",
     "Docs/07_Workspace_Topology.md",
     "Docs/17_ModelRouter_ProviderRegistry_Spec.md",
-    "Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md"
+    "Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md",
+    "Docs/26_Responsive_Presence_and_PPR_Metrics.md"
   ],
   "core_docs": [
     {
@@ -74,6 +75,12 @@
       "file": "Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md",
       "status": "Active",
       "role": "phase_2_p0_runtime_baseline"
+    },
+    {
+      "file": "Docs/26_Responsive_Presence_and_PPR_Metrics.md",
+      "status": "Strategic Extension",
+      "role": "phase_2_mvp_validation_framework",
+      "note": "Internal validation layer beneath presence-first philosophy. Defines PPR (Perceived Partner Responsiveness) metrics for Phase 2 and MVP validation. Does not replace Docs/01–11 or Docs/25."
     }
   ]
 }

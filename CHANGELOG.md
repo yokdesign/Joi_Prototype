@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-05-06] v0.15.2 — Register Doc 26 Responsive Presence Framework
+
+- Added `Docs/26_Responsive_Presence_and_PPR_Metrics.md` as a strategic extension and MVP validation framework.
+- Registered Doc 26 in `Docs/DOC_MANIFEST.json`.
+- Extended frozen strategic/governance docs protection from Docs/01–25 to Docs/01–26.
+- Clarified that Docs/27+ are not automatically frozen unless explicitly governed by document status or project rules.
+
 ## [2026-05-04] v0.15.1 — Phase 2 P0: OpenRouter gateway TTS probe provider
 
 - Added `OpenRouterTtsProbeProvider` — a text-chunk compatibility probe that calls real TTS via OpenRouter gateway, validates reachability, measures first-audio latency, records audio byte count, and falls back to mock text chunks on failure.
