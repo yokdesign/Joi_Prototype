@@ -411,4 +411,281 @@ describe("OpenRouterTtsProbeProvider", () => {
       logSpy.mockRestore();
     });
   });
+
+  // ── Doc 28 GAP-01: emotion-aware instructions ─────────────────────
+  describe("instructions (GAP-01)", () => {
+    /** Extract the JSON request body from a specific fetch call. */
+    function bodyOfCall(callIndex: number): Record<string, unknown> {
+      const call = fetchSpy.mock.calls[callIndex];
+      const init = call?.[1] as RequestInit | undefined;
+      const raw = init?.body;
+      expect(typeof raw).toBe("string");
+      return JSON.parse(String(raw));
+    }
+
+    it("omits instructions when no per-turn context is set", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      const body = bodyOfCall(0);
+      expect(body).not.toHaveProperty("instructions");
+    });
+
+    it("omits instructions when context exists but all fields are neutral/empty", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", {
+        tone: undefined,
+        surface_emotion: "neutral",
+        latent_emotion: [],
+      });
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      const body = bodyOfCall(0);
+      expect(body).not.toHaveProperty("instructions");
+    });
+
+    it("adds instructions when tone is set (soft_uncertain + contact_seeking latent)", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", {
+        tone: "soft_uncertain",
+        surface_emotion: "neutral",
+        latent_emotion: ["contact_seeking"],
+      });
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      const body = bodyOfCall(0);
+      expect(body).toHaveProperty("instructions");
+      expect(typeof body.instructions).toBe("string");
+      // Softness and inviting quality should both appear in the joined clauses
+      expect(body.instructions).toMatch(/soft/i);
+      expect(body.instructions).toMatch(/inviting|room|listen/i);
+    });
+
+    it("adds instructions for surface_emotion sadness (emotional_fatigue companion)", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", {
+        tone: "warm_steady",
+        surface_emotion: "sadness",
+        latent_emotion: [],
+      });
+      await provider.streamSpeak("s1", "t1", "我在这里。", () => {});
+
+      const body = bodyOfCall(0);
+      expect(body.instructions).toMatch(/compassion|slow|low/i);
+    });
+
+    it("adds anger-holding instructions without matching intensity", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", {
+        surface_emotion: "anger",
+      });
+      await provider.streamSpeak("s1", "t1", "听起来你很生气。", () => {});
+
+      const body = bodyOfCall(0);
+      expect(body.instructions).toMatch(/steady|without matching/i);
+    });
+
+    it("clears context automatically at end of turn (next streamSpeak omits instructions)", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", {
+        tone: "soft_uncertain",
+      });
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+      // Second call with same ids should NOT inherit instructions
+      await provider.streamSpeak("s1", "t1", "再说一句。", () => {});
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const secondBody = bodyOfCall(1);
+      expect(secondBody).not.toHaveProperty("instructions");
+    });
+
+    it("clearTurnInstructionsContext manually removes a pending context", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", { tone: "soft_uncertain" });
+      provider.clearTurnInstructionsContext("s1", "t1");
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      const body = bodyOfCall(0);
+      expect(body).not.toHaveProperty("instructions");
+    });
+
+    it("gracefully retries without instructions on HTTP 400, same endpoint", async () => {
+      // 1st call (with instructions) → 400, 2nd call (without) → 200
+      fetchSpy
+        .mockResolvedValueOnce(errorResponse(400))
+        .mockResolvedValueOnce(okAudioResponse(2));
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", { tone: "soft_uncertain" });
+
+      const chunks: Array<{ text: string; isFinal: boolean }> = [];
+      await provider.streamSpeak("s1", "t1", "hello", (text, isFinal) =>
+        chunks.push({ text, isFinal })
+      );
+
+      // Two calls, same URL, second one omits instructions
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const url0 = fetchSpy.mock.calls[0][0];
+      const url1 = fetchSpy.mock.calls[1][0];
+      expect(url0).toBe(url1);
+      expect(bodyOfCall(0)).toHaveProperty("instructions");
+      expect(bodyOfCall(1)).not.toHaveProperty("instructions");
+      // Chunks delivered, terminating isFinal=true
+      expect(chunks.length).toBeGreaterThan(0);
+      expect(chunks[chunks.length - 1].isFinal).toBe(true);
+      // Warning was logged
+      expect(warnSpy).toHaveBeenCalled();
+
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+    });
+
+    it("gracefully retries without instructions on HTTP 422", async () => {
+      fetchSpy
+        .mockResolvedValueOnce(errorResponse(422))
+        .mockResolvedValueOnce(okAudioResponse(2));
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", { tone: "soft_uncertain" });
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(bodyOfCall(1)).not.toHaveProperty("instructions");
+    });
+
+    it("does NOT retry on HTTP 401 (auth), falls through to fallback endpoint", async () => {
+      // 1st primary → 401 (no retry-without-instructions), 2nd fallback → 200
+      fetchSpy
+        .mockResolvedValueOnce(errorResponse(401))
+        .mockResolvedValueOnce(okAudioResponse(2));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", { tone: "soft_uncertain" });
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      // Exactly two calls; second is the fallback endpoint URL
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const url0 = String(fetchSpy.mock.calls[0][0]);
+      const url1 = String(fetchSpy.mock.calls[1][0]);
+      expect(url0).toContain(BASE_CONFIG.endpointPath);
+      expect(url1).toContain(BASE_CONFIG.fallbackEndpointPath);
+      // Instructions should still be attempted on the fallback endpoint (same context)
+      expect(bodyOfCall(1)).toHaveProperty("instructions");
+    });
+
+    it("fallback endpoint also supports instructions + retries on 400", async () => {
+      // Primary 401 → fallback 400 (with instructions) → fallback 200 (without)
+      fetchSpy
+        .mockResolvedValueOnce(errorResponse(401))
+        .mockResolvedValueOnce(errorResponse(400))
+        .mockResolvedValueOnce(okAudioResponse(2));
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", { tone: "soft_uncertain" });
+      await provider.streamSpeak("s1", "t1", "hello", () => {});
+
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      // Call 0: primary endpoint (with instructions)
+      expect(String(fetchSpy.mock.calls[0][0])).toContain(BASE_CONFIG.endpointPath);
+      expect(bodyOfCall(0)).toHaveProperty("instructions");
+      // Call 1: fallback endpoint (with instructions, returned 400)
+      expect(String(fetchSpy.mock.calls[1][0])).toContain(BASE_CONFIG.fallbackEndpointPath);
+      expect(bodyOfCall(1)).toHaveProperty("instructions");
+      // Call 2: fallback endpoint (no instructions, returned 200)
+      expect(String(fetchSpy.mock.calls[2][0])).toContain(BASE_CONFIG.fallbackEndpointPath);
+      expect(bodyOfCall(2)).not.toHaveProperty("instructions");
+    });
+
+    it("abort during streamSpeak does not leak context into the next turn", async () => {
+      fetchSpy.mockResolvedValue(okAudioResponse(2, 1024));
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      const provider = new OpenRouterTtsProbeProvider(BASE_CONFIG);
+      provider.setTurnInstructionsContext("s1", "t1", { tone: "soft_uncertain" });
+
+      // Kick off streamSpeak and abort it immediately via the StreamingTTSProvider.stop contract
+      const p = provider.streamSpeak("s1", "t1", "hello", () => {});
+      provider.stop("s1", "t1");
+      await p;
+
+      // Start a fresh turn without setting context
+      fetchSpy.mockResolvedValue(okAudioResponse(2));
+      await provider.streamSpeak("s2", "t2", "goodbye", () => {});
+
+      // Second call must omit instructions (the stale s1:t1 context must have been cleared)
+      const lastIdx = fetchSpy.mock.calls.length - 1;
+      const body = JSON.parse(String((fetchSpy.mock.calls[lastIdx][1] as RequestInit).body));
+      expect(body).not.toHaveProperty("instructions");
+    });
+  });
+
+  // ── Pure unit tests for the builder functions ─────────────────────
+  describe("buildInstructions (pure)", () => {
+    it("returns undefined for entirely empty context", async () => {
+      const { buildInstructions } = await import(
+        "../../src/providers/openRouterTtsProbeProvider.js"
+      );
+      expect(buildInstructions({})).toBeUndefined();
+      expect(buildInstructions({ tone: undefined, surface_emotion: "neutral" })).toBeUndefined();
+    });
+
+    it("combines tone + surface_emotion + latent_emotion clauses with '. '", async () => {
+      const { buildInstructions } = await import(
+        "../../src/providers/openRouterTtsProbeProvider.js"
+      );
+      const out = buildInstructions({
+        tone: "soft_uncertain",
+        surface_emotion: "sadness",
+        latent_emotion: ["contact_seeking"],
+      });
+      expect(typeof out).toBe("string");
+      expect((out as string).split(". ").length).toBeGreaterThanOrEqual(3);
+      expect(out).toMatch(/\.$/);
+    });
+
+    it("unknown tone/emotion values are skipped, not errored", async () => {
+      const { buildInstructions } = await import(
+        "../../src/providers/openRouterTtsProbeProvider.js"
+      );
+      expect(
+        buildInstructions({
+          tone: "unknown_tone_xyz",
+          surface_emotion: "unknown_emotion_xyz",
+          latent_emotion: ["unknown_latent_xyz"],
+        }),
+      ).toBeUndefined();
+    });
+  });
 });
