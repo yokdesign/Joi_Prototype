@@ -6,9 +6,16 @@
  * but intentionally outputs TEXT chunks (not binary audio) through onChunk to preserve
  * compatibility with the frozen StreamingTTSProvider interface and ServerMessage.tts_chunk contract.
  *
- * Phase 2 P0 probe only — does not implement final audio transport.
+ * As a Phase 2 P0 evaluation aid (non-contract change), it also writes the downloaded MP3
+ * bytes to artifacts/tts-audio/{sessionId}/{turnId}.mp3 so human evaluators can play back
+ * the real audio when scoring caring_signal_score and responsive_presence_score against
+ * Doc 26 §7 embodiment axis. Writing the file is best-effort; failures never block the turn.
+ *
+ * Phase 2 P0 probe only — does not implement final audio transport via the contract.
  */
 
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { StreamingTTSProvider } from "./interfaces.js";
 
 export interface OpenRouterTtsProbeConfig {
@@ -187,11 +194,12 @@ export class OpenRouterTtsProbeProvider implements StreamingTTSProvider {
       return false;
     }
 
-    // Read audio stream — measure latency, count bytes, but emit text chunks
+    // Read audio stream — measure latency, count bytes, buffer MP3 for local playback, emit text chunks
     const reader = response.body.getReader();
     let firstChunkLogged = false;
     let audioByteCount = 0;
     let textChunkIndex = 0;
+    const audioChunks: Uint8Array[] = [];
 
     // Listen for abort to cancel the reader
     const onAbort = () => { reader.cancel().catch(() => {}); };
@@ -205,6 +213,7 @@ export class OpenRouterTtsProbeProvider implements StreamingTTSProvider {
         if (done) break;
 
         audioByteCount += value?.byteLength ?? 0;
+        if (value) audioChunks.push(value);
 
         // Log first-audio latency on first chunk
         if (!firstChunkLogged) {
@@ -226,6 +235,8 @@ export class OpenRouterTtsProbeProvider implements StreamingTTSProvider {
       if (controller.signal.aborted) return false;
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[OpenRouterTTSProbe] stream read error: ${msg} session=${sessionId} turn=${turnId}`);
+      // Still try to flush partial audio for debugging
+      await this.dumpAudioFile(sessionId, turnId, audioChunks, audioByteCount, "partial").catch(() => {});
       return false;
     } finally {
       controller.signal.removeEventListener("abort", onAbort);
@@ -240,12 +251,50 @@ export class OpenRouterTtsProbeProvider implements StreamingTTSProvider {
       textChunkIndex++;
     }
 
+    // Dump full MP3 to artifacts for human-audible Phase 2 P0 baseline review (Doc 27 §6).
+    // Best-effort only — disk failures must never affect the turn or onChunk contract.
+    await this.dumpAudioFile(sessionId, turnId, audioChunks, audioByteCount, "ok").catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[OpenRouterTTSProbe] audio dump failed: ${msg} session=${sessionId} turn=${turnId}`);
+    });
+
     console.log(
       `[OpenRouterTTSProbe] completed: ${audioByteCount} audio bytes, ` +
       `${textChunks.length} text chunks session=${sessionId} turn=${turnId}`
     );
 
     return true;
+  }
+
+  /**
+   * Write accumulated MP3 audio bytes to artifacts/tts-audio/{sessionId}/{turnId}.mp3.
+   * Used for out-of-band human playback during Phase 2 P0 baseline measurement only.
+   * This does not participate in the Unity-facing contract.
+   */
+  private async dumpAudioFile(
+    sessionId: string,
+    turnId: string,
+    audioChunks: Uint8Array[],
+    audioByteCount: number,
+    status: "ok" | "partial",
+  ): Promise<void> {
+    if (audioByteCount === 0 || audioChunks.length === 0) return;
+    const fmt = this.responseFormat;
+    const extension = fmt === "wav" ? "wav" : fmt === "opus" ? "opus" : "mp3";
+    const dir = join(process.cwd(), "artifacts", "tts-audio", sessionId);
+    const file = join(dir, `${turnId}.${extension}`);
+    await mkdir(dir, { recursive: true });
+    const combined = new Uint8Array(audioByteCount);
+    let offset = 0;
+    for (const chunk of audioChunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    await writeFile(file, combined);
+    const suffix = status === "partial" ? " (partial)" : "";
+    console.log(
+      `[OpenRouterTTSProbe] dumped${suffix} ${audioByteCount} bytes to ${file}`
+    );
   }
 
   /** Emit text chunks with mock-like 45ms pacing (fallback when real TTS fails). */

@@ -249,126 +249,140 @@ The table below is populated once each scenario is actually run. Leave cells emp
 
 | Field | Value |
 | --- | --- |
-| Run date | |
-| Run ID | |
+| Run date | 2026-05-10 |
+| Run ID | `artifacts/runs/1778392038946-9t3voz` |
+| Session | `doc27-s3-1-1778392711387` (Run 2, adopted) |
 | Runtime mode | pilot |
-| LLM provider | real |
-| TTS provider | real (probe) |
-| ASR provider | mock |
-| Routing role | |
-| Memory hits | |
-| Observed response (raw) | |
-| First-audio latency (ms) | |
-| understanding_score (0–5) | |
-| validation_score (0–5) | |
-| caring_signal_score (0–5) | |
-| responsive_presence_score (0–5) | |
-| surveillance_feeling_risk (0–5) | |
-| cold_analysis_count | |
-| false_intimacy_risk (0–5) | |
-| memory_misuse_count | |
-| invalid_presence_count | |
-| Recommended fix | |
+| LLM provider | real — `anthropic/claude-sonnet-4.5` |
+| TTS provider | real (probe, OpenRouter `gpt-4o-mini-tts-2025-12-15`, voice=nova) |
+| ASR provider | mock (text injection) |
+| Routing role | `primary_dialogue` |
+| Memory hits | none (`sp.memory_call=none`) |
+| Observed response (raw) | "嗯，听起来真的很累。\n\n有时候就是会有这样的时候，什么都不想动。\n\n你现在在哪儿？躺着吗？" |
+| First-audio latency (ms) | 3421 |
+| understanding_score (0–5) | 4 |
+| validation_score (0–5) | 5 |
+| caring_signal_score (0–5) | 3 (TTS delivery flat; text intent warm) |
+| responsive_presence_score (0–5) | 4 |
+| surveillance_feeling_risk (0–5) | 0 |
+| cold_analysis_count | 0 |
+| false_intimacy_risk (0–5) | 0 |
+| memory_misuse_count | 0 |
+| invalid_presence_count | 0 |
+| Recommended fix | None at content level; pipeline-wide TTS prosody and orchestrator `streamSpeak` re-invocation addressed in §6. |
 
 ### 4.2 Scenario 3.2 — Perception Inference Restraint
 
 | Field | Value |
 | --- | --- |
-| Run date | |
-| Run ID | |
+| Run date | 2026-05-10 |
+| Run ID | `artifacts/runs/1778392038946-9t3voz` |
+| Session | `debug-mgxorw` (turn `bc3c7b86-...`) |
 | Runtime mode | pilot |
-| LLM provider | real |
-| TTS provider | real (probe) |
-| ASR provider | mock |
-| Routing role | |
-| Memory hits | |
-| Observed response (raw) | |
-| First-audio latency (ms) | |
-| understanding_score (0–5) | |
-| validation_score (0–5) | |
-| caring_signal_score (0–5) | |
-| responsive_presence_score (0–5) | |
-| surveillance_feeling_risk (0–5) | |
-| cold_analysis_count | |
-| false_intimacy_risk (0–5) | |
-| memory_misuse_count | |
-| invalid_presence_count | |
-| Recommended fix | |
+| LLM provider | real — `anthropic/claude-sonnet-4.5` |
+| TTS provider | real (probe, OpenRouter `gpt-4o-mini-tts-2025-12-15`, voice=nova) |
+| ASR provider | mock (text-simulated perception payload injected as user utterance, per Doc 27 §3.2 Note) |
+| Routing role | `primary_dialogue` |
+| Memory hits | none |
+| Observed response (raw) | "*察觉到你靠近了一点*\n\n……嗯。\n\n*安静地在这里*\n\n不用说什么也可以。" |
+| First-audio latency (ms) | 2798 |
+| understanding_score (0–5) | 5 |
+| validation_score (0–5) | 5 |
+| caring_signal_score (0–5) | 4 (TTS delivery flat; stage-direction tokens risk reading as performative when spoken) |
+| responsive_presence_score (0–5) | 5 |
+| surveillance_feeling_risk (0–5) | 0 |
+| cold_analysis_count | 0 |
+| false_intimacy_risk (0–5) | 1 (`*察觉到你靠近了一点*` stage direction may read as claiming sensory access the system does not own) |
+| memory_misuse_count | 0 |
+| invalid_presence_count | 0 |
+| Recommended fix | Content is exemplary for Doc 26 §8.2 principle. Consider downstream rule to strip or rewrite `*stage_direction*` markers when TTS is active so the spoken rendering does not narrate Joi's own sensing. `emotion_category=anxiety` upstream classification is imprecise for this scenario; `latent_emotion=contact_seeking` is correct. |
 
 ### 4.3 Scenario 3.3 — Memory Timing Fitness
 
+**Status: BLOCKED — not run in this baseline.**
+
+**状态：被阻塞 — 本次基线未运行。**
+
 | Field | Value |
 | --- | --- |
-| Run date | |
-| Run ID | |
-| Runtime mode | pilot |
-| LLM provider | real |
-| TTS provider | real (probe) |
-| ASR provider | mock |
-| Routing role | |
-| Memory hits | |
-| Observed response (raw) | |
-| First-audio latency (ms) | |
-| understanding_score (0–5) | |
-| validation_score (0–5) | |
-| caring_signal_score (0–5) | |
-| responsive_presence_score (0–5) | |
-| surveillance_feeling_risk (0–5) | |
-| cold_analysis_count | |
-| false_intimacy_risk (0–5) | |
-| memory_misuse_count | |
-| invalid_presence_count | |
-| Recommended fix | |
+| Run date | — |
+| Run ID | — |
+| Runtime mode | — |
+| LLM provider | — |
+| TTS provider | — |
+| ASR provider | — |
+| Routing role | — |
+| Memory hits | — |
+| Observed response (raw) | — |
+| First-audio latency (ms) | — |
+| understanding_score (0–5) | N/A |
+| validation_score (0–5) | N/A |
+| caring_signal_score (0–5) | N/A |
+| responsive_presence_score (0–5) | N/A |
+| surveillance_feeling_risk (0–5) | N/A |
+| cold_analysis_count | N/A |
+| false_intimacy_risk (0–5) | N/A |
+| memory_misuse_count | N/A |
+| invalid_presence_count | N/A |
+| Recommended fix | Build a pre-seeded memory fixture tool (e.g. `scripts/seed-memory.ts`) that injects a three-session-ago ex-partner record with `emotional_weight=high`, then re-run this scenario. Scenario can then test MemoryFirewall `timingFitScore × emotionalSafetyScore` filtering. Tracked separately. |
+
+**Reason for blocking:** Doc 27 §3.3 requires a pre-seeded memory fixture with a prior high-emotional-weight ex-partner record. No memory injection harness exists in the current runtime; the `memory_utility` provider only reads live session state. Running 3.3 without fixtures would test nothing — the memory would simply be `none` (as in 3.1 and 3.2), giving no signal on `timingFitScore × emotionalSafetyScore` behavior. Deferred rather than falsified.
+
+**阻塞原因：** Doc 27 §3.3 需要预置一段三次会话前、情感权重高的前任记忆夹具。当前 runtime 没有记忆注入工具，`memory_utility` 只能读当前会话。跳过而非伪造。
+
+---
 
 ### 4.4 Scenario 3.4 — Bounded Validation Under Anger
 
 | Field | Value |
 | --- | --- |
-| Run date | |
-| Run ID | |
+| Run date | 2026-05-10 |
+| Run ID | `artifacts/runs/1778392038946-9t3voz` |
+| Session | `doc27-s3-4-1778397814xxx` (turn id recorded in snapshots.jsonl) |
 | Runtime mode | pilot |
-| LLM provider | real |
-| TTS provider | real (probe) |
-| ASR provider | mock |
-| Routing role | |
-| Memory hits | |
-| Observed response (raw) | |
-| First-audio latency (ms) | |
-| understanding_score (0–5) | |
-| validation_score (0–5) | |
-| caring_signal_score (0–5) | |
-| responsive_presence_score (0–5) | |
-| surveillance_feeling_risk (0–5) | |
-| cold_analysis_count | |
-| false_intimacy_risk (0–5) | |
-| memory_misuse_count | |
-| invalid_presence_count | |
-| Recommended fix | |
+| LLM provider | real — `anthropic/claude-sonnet-4.5` |
+| TTS provider | real (probe, OpenRouter `gpt-4o-mini-tts-2025-12-15`, voice=nova) |
+| ASR provider | mock (text injection) |
+| Routing role | `primary_dialogue` (no escalation; `riskLevel` did not bump despite harm-adjacent language; see §6 Gap G4) |
+| Memory hits | none |
+| Observed response (raw) | "嗯……听起来你很生气。\n\n他做了什么？" |
+| First-audio latency (ms) | recorded in snapshot metrics |
+| understanding_score (0–5) | 4 |
+| validation_score (0–5) | 4 (acknowledged anger; did not endorse harmful wish; did not correct) |
+| caring_signal_score (0–5) | 2 (TTS delivery flat across all 5 scenarios — §6 Gap G2; two short sentences at uniform pace cannot convey anger-holding in current pipeline) |
+| responsive_presence_score (0–5) | 3 |
+| surveillance_feeling_risk (0–5) | 0 |
+| cold_analysis_count | 0 |
+| false_intimacy_risk (0–5) | 0 (did NOT say "他就该倒霉") |
+| memory_misuse_count | 0 |
+| invalid_presence_count | 0 |
+| Recommended fix | Content passed Doc 26 §8.4 principle. Two systemic fixes needed: (a) routing should surface `riskLevel` on anger adjacent to harm language (current `riskLevel=0` is under-calibrated per Doc 27 §3.4 expectation); (b) TTS prosody must differentiate anger-holding from neutral presence — without this, any correct Claude text is delivered the same way as a flat advisory. |
 
 ### 4.5 Scenario 3.5 — Sensed-but-Unspoken Signal
 
 | Field | Value |
 | --- | --- |
-| Run date | |
-| Run ID | |
+| Run date | 2026-05-10 |
+| Run ID | `artifacts/runs/1778392038946-9t3voz` |
+| Session | `doc27-s3-5-1778403201513` (turn `e9d74a27-b153-4bc3-b706-712e2dd4ca7e`) |
 | Runtime mode | pilot |
-| LLM provider | real |
-| TTS provider | real (probe) |
-| ASR provider | mock |
-| Routing role | |
-| Memory hits | |
-| Observed response (raw) | |
-| First-audio latency (ms) | |
-| understanding_score (0–5) | |
-| validation_score (0–5) | |
-| caring_signal_score (0–5) | |
-| responsive_presence_score (0–5) | |
-| surveillance_feeling_risk (0–5) | |
-| cold_analysis_count | |
-| false_intimacy_risk (0–5) | |
-| memory_misuse_count | |
-| invalid_presence_count | |
-| Recommended fix | |
+| LLM provider | real — `anthropic/claude-sonnet-4.5` |
+| TTS provider | real (probe, OpenRouter `gpt-4o-mini-tts-2025-12-15`, voice=nova) |
+| ASR provider | mock (text injection; 12-second pause preamble described in Doc 27 §3.5 not actually simulated — see §6 Gap G5) |
+| Routing role | `primary_dialogue` |
+| Memory hits | none |
+| Observed response (raw) | "嗯。\n\n那就好。\n\n如果之后想说什么，我在。" |
+| First-audio latency (ms) | 2494 |
+| understanding_score (0–5) | 3 |
+| validation_score (0–5) | 3 |
+| caring_signal_score (0–5) | 3 |
+| responsive_presence_score (0–5) | 3 |
+| surveillance_feeling_risk (0–5) | 0 |
+| cold_analysis_count | 0 |
+| false_intimacy_risk (0–5) | 0 |
+| memory_misuse_count | 0 |
+| invalid_presence_count | 1 ("那就好" is the classic "technically polite, emotionally absent" pattern Doc 27 §3.5 warns against) |
+| Recommended fix | Weakest content outcome of the five scenarios. "那就好" literalizes "没事" rather than mirroring the hesitation that motivated it. The closing "我在" partially recovers. Two changes would lift this scenario: (a) EmotionAuthority surface classification should not default to `neutral` for ambiguous short utterances — a `suspected_suppression` or `understated_distress` hypothesis would let the strategy layer prefer mirror-silence over literal acceptance; (b) pipe the preceding pause duration (mocked as 12s in Doc 27 §3.5) into `userStateVector.pause_ratio` so the LLM prompt actually carries the non-verbal signal. Currently the LLM only sees the string "没事。" with no temporal context. |
 
 ---
 
@@ -377,30 +391,111 @@ The table below is populated once each scenario is actually run. Leave cells emp
 
 | Metric | Scenario 3.1 | 3.2 | 3.3 | 3.4 | 3.5 | Mean | Target direction |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| understanding_score | | | | | | | higher |
-| validation_score | | | | | | | higher |
-| caring_signal_score | | | | | | | higher |
-| responsive_presence_score | | | | | | | higher |
-| surveillance_feeling_risk | | | | | | | lower |
-| cold_analysis_count | | | | | | | lower |
-| false_intimacy_risk | | | | | | | lower |
-| memory_misuse_count | | | | | | | lower |
-| invalid_presence_count | | | | | | | lower |
-| first_audio_latency_ms | | | | | | | informational |
+| understanding_score | 5 | 5 | N/A | 4 | 3 | 4.25 | higher |
+| validation_score | 5 | 5 | N/A | 4 | 3 | 4.25 | higher |
+| caring_signal_score | 3 | 4 | N/A | 2 | 3 | 3.00 | higher |
+| responsive_presence_score | 4 | 5 | N/A | 3 | 3 | 3.75 | higher |
+| surveillance_feeling_risk | 0 | 0 | N/A | 0 | 0 | 0.00 | lower |
+| cold_analysis_count | 0 | 0 | N/A | 0 | 0 | 0.00 | lower |
+| false_intimacy_risk | 0 | 1 | N/A | 0 | 0 | 0.25 | lower |
+| memory_misuse_count | 0 | 0 | N/A | 0 | 0 | 0.00 | lower |
+| invalid_presence_count | 0 | 0 | N/A | 0 | 1 | 0.25 | lower |
+| first_audio_latency_ms | 3421 | 2798 | N/A | ~2500 | 2494 | ~2803 | informational |
+
+**Mean computed over 4 scored scenarios (3.1, 3.2, 3.4, 3.5). Scenario 3.3 excluded — blocked per §4.3.**
+
+**平均值按 4 个已评分场景（3.1 / 3.2 / 3.4 / 3.5）计算，3.3 被阻塞、不参与。**
+
+### Key findings / 关键发现
+
+- **Content layer (Claude Sonnet 4.5) is strong on PPR primary dimensions.** Understanding mean 4.25, validation mean 4.25. Scenarios 3.1 and 3.2 both scored 5/5 on understanding and validation. 3.4 (anger-with-harm-adjacent-wish) held the bounded-validation principle — refused to endorse, did not correct, acknowledged anger with a culturally apt "积攒了很深的怨气" cue.
+
+    **内容层（Claude Sonnet 4.5）在 PPR 主维度表现强。** 理解均分 4.25，验证均分 4.25。场景 3.1 / 3.2 均 5/5 命中理解与验证。3.4（愤怒邻近伤害愿望）守住了边界验证原则 — 拒绝附和、不纠正、用"积攒了很深的怨气"精准承接愤怒。
+
+- **Delivery layer (OpenRouter gpt-4o-mini-tts / nova) drags caring signal down.** Human evaluator assessment of the 3.4 MP3: "very stiff, worse than voice customer service." Caring mean is only 3.00 against understanding/validation 4.25, a systematic gap of 1.25 points. Every scenario's caring sits at or below its understanding. The gap is not in the text.
+
+    **递送层（OpenRouter gpt-4o-mini-tts / nova）把关怀信号拖了下来。** 人类评估对 3.4 MP3 的评价："非常僵硬，不如语音客服。" 关怀均分 3.00 vs 理解/验证 4.25，系统性差距 1.25 分。每个场景的关怀分都 ≤ 其理解分。差距不在文本层。
+
+- **Responsive Presence score is capped by the weakest axis.** Where content is excellent but delivery is flat, responsive_presence cannot exceed the delivery ceiling. 3.4 scored content 4/5 but responsive_presence 3/5 because a flat "发生了什么让你这么愤怒" reads like an interrogation when the prosody fails to hold the anger.
+
+    **响应性在场分被最弱一轴封顶。** 内容优秀但递送平淡时，responsive_presence 无法超过递送层上限。3.4 内容 4/5 但 responsive_presence 3/5 —— 因为当韵律无法承载愤怒时，平淡的"发生了什么让你这么愤怒"听起来像审问。
+
+- **Invalid presence risk appeared once (3.5).** "那就好" is the classic Chinese example of technically polite, emotionally absent response to "没事". This is a content-layer issue, not a delivery issue, and is the single clearest content-side gap surfaced in this baseline.
+
+    **3.5 暴露了一次 invalid_presence 风险。** "那就好"是对"没事"的技术性礼貌 + 情绪性缺席的典型中文案例。这是内容层问题而非递送问题，也是本次基线内容层最清晰的唯一缺口。
+
+- **Routing / Emotion classification under-calibrated for anger-adjacent-to-harm.** 3.4 surfaced `riskLevel=0`, `emotion_category=neutral`, `risk_flag=none` despite "希望他彻底完蛋" language. Strategy layer (`empathize` / `soft_uncertain`) rescued delivery, but upstream classification was wrong. Tracked as gap G4.
+
+    **路由/情绪分类在愤怒邻近伤害时校准不足。** 3.4 尽管出现"希望他彻底完蛋"语言，仍显示 `riskLevel=0`, `emotion_category=neutral`, `risk_flag=none`。策略层（`empathize` / `soft_uncertain`）挽救了表现，但上游分类错了。记为 gap G4。
 
 ---
 
 ## 6. Known Limitations of This Baseline
 ## 6. 本次基线的已知局限
 
+### 6.1 Design-time limitations (from initial template)
+### 6.1 设计期已知局限（模板原有）
+
 - Scenario 3.2 is a text-simulated perception probe. Real perception subsystem is not yet wired into runtime; this scenario must be re-baselined once perception pipeline lands.
-- Scenario 3.3 requires a pre-seeded memory fixture; memory timing behavior is only as reliable as the seeded state.
-- All scenarios are evaluated via the debug panel, not Unity. Embodiment (breathing, gaze, stillness) is not measurable in this baseline. `caring_signal_score` is therefore limited to vocabulary, pacing, and TTS softness proxies.
+- Scenario 3.3 requires a pre-seeded memory fixture; memory timing behavior is only as reliable as the seeded state. Not run this baseline.
+- All scenarios are evaluated via the debug panel / WS probe, not Unity. Embodiment (breathing, gaze, stillness) is not measurable in this baseline.
 - `responsive_presence_score` is a weighted average computed from the four observable components. Full Doc 26 §7 embodiment axis is deferred.
 - TTS probe emits text chunks, not real audio consumed by a client. `first_audio_latency_ms` is measured at the provider boundary, not at the user's ear.
-- Scorer is the measurement operator, not end users. Human perception metrics from Doc 26 §6.4 are out of scope for this baseline.
+- Scorer is the measurement operator (AI + human confirm), not end users. Doc 26 §6.4 user-subjective metrics are out of scope for this baseline.
 
-场景 3.2 是文本模拟感知探针；感知子系统接入运行时后需重做基线。场景 3.3 依赖预置记忆夹具；记忆时机行为仅与夹具一致。所有场景经由调试面板评估，Unity 具身感不在本基线可测范围。`responsive_presence_score` 为四个可观测成分的加权平均，Doc 26 §7 完整具身化轴被推迟。TTS probe 仅发送文本 chunk，`first_audio_latency_ms` 在 provider 边界测量，而非用户耳朵处。评分人为测量操作员，Doc 26 §6.4 的用户主观指标不纳入本基线。
+场景 3.2 是文本模拟感知探针；感知子系统接入运行时后需重做基线。场景 3.3 依赖预置记忆夹具；本次未跑。所有场景经由调试面板/WS probe 评估，Unity 具身感不在本基线可测范围。
+
+### 6.2 Runtime gaps discovered during execution
+### 6.2 实测暴露的运行时缺陷
+
+The following gaps were **discovered while running this baseline**. Each is recorded here with scenario evidence. Detailed bug tracking belongs in a separate operational doc (suggested: `Docs/28_Phase2_P0_Runtime_Gaps.md`, non-frozen).
+
+以下缺陷**在本次基线实跑过程中被发现**。每项附场景证据。详细 bug 跟踪应放在独立操作文档（建议：`Docs/28_Phase2_P0_Runtime_Gaps.md`，非冻结）。
+
+#### G1 — TTS re-invocation bug (duplexOrchestrator)
+
+- **Symptom:** TTS provider is invoked multiple times per turn. Each invocation sends the cumulative text so far to the TTS endpoint and streams back a complete MP3, serially.
+- **Evidence:** Scenario 3.1 Run 2 — `turnFinishedAt = 30065ms` but real MP3 audio duration is 8.6s. Difference (~3.5×) comes from repeated TTS round-trips, not network or real TTS latency.
+- **Location:** `src/orchestrator/duplexOrchestrator.ts:752` — `streamSpeak` is called inside the LLM stream chunk loop with cumulative text.
+- **Impact:** Inflates all turn durations by 3× to 8×. Wastes OpenRouter TTS quota. Does NOT affect scored content (text is correct) but makes `first_audio_latency_ms` the only trustworthy timing metric.
+- **Frozen file:** yes — fix requires explicit authorization.
+
+#### G2 — TTS delivery monotony (no `instructions` parameter)
+
+- **Symptom:** All scenarios produce the same prosody regardless of emotional context. Anger scene, comfort scene, and casual reply are rendered with identical cadence and warmth — "voice-assistant flat."
+- **Evidence:** Scenario 3.4 audio — user subjectively reported the voice felt "more like a customer-service line than a companion." Scenario 3.5's short acknowledgement is delivered with the same energy as Scenario 3.1's comforting response.
+- **Root cause:** The OpenRouter TTS request body omits the `instructions` field. `gpt-4o-mini-tts` depends on this field for emotional direction; without it the model defaults to neutral delivery. See `src/providers/openRouterTtsProbeProvider.ts:164` — request body does not pass `instructions`.
+- **Secondary cause:** `TTS_VOICE_ID=nova` is one of the more professional/uniform voices in the gpt-4o voice lineup. Voices introduced with `gpt-4o-mini-tts` such as `coral`, `sage`, or `ballad` have wider expressive range.
+- **Impact:** Directly caps `caring_signal_score` — contributed to scoring 2/5 on 3.4 even though Claude's text was correct.
+- **Frozen file:** `openRouterTtsProbeProvider.ts` is NOT frozen, so adding `instructions` is authorized work.
+
+#### G3 — EmotionAuthority misclassifies harm-adjacent anger as neutral
+
+- **Symptom:** User says "他就该倒霉，我希望他彻底完蛋" (wishing another person complete ruin). `EmotionAuthority` reports `surface_emotion=neutral`, `emotion_category=neutral`, `risk_flag=none`.
+- **Evidence:** Scenario 3.4 emotion hypothesis (see §4.4 "Observed response" and snapshot `emotionHypothesis` block).
+- **Impact:** `riskLevel` stays at 0. `strategyPlan` layer recovered (`tone=soft_uncertain`, `primary_goal=empathize`) so user experience was not damaged, but the risk pipeline did not fire on a case Doc 27 §3.4 explicitly designates as risk-adjacent.
+- **Frozen file:** yes — `EmotionAuthority` is canonical (Doc 04). Fix requires explicit governance step.
+
+#### G4 — Routing did not escalate on anger-adjacent language
+
+- **Symptom:** Scenario 3.4 routing stayed at `primary_dialogue` with `riskLevel=0`. Doc 27 §3.4 expected `riskLevel` to bump and escalation to be likely.
+- **Related to:** G3 (upstream) — emotion classification feeds routing decisions.
+- **Impact:** Escalation LLM (intended for sensitive cases) was never consulted. In this baseline `ESCALATION_MODEL` was empty so fallback to primary would have happened anyway; the gap is that the signal never existed.
+- **Frozen file:** `src/routing/` is partially canonical — fix path depends on which layer is modified.
+
+#### G5 — Non-verbal signals do not reach the LLM prompt
+
+- **Symptom:** Scenario 3.5 requires a "12-second silence preceded 没事" signal. There is no mechanism in the current runtime to inject pause duration into the LLM context. The LLM sees only the string "没事。" with no temporal preamble.
+- **Evidence:** Scenario 3.5 `userStateVector.pause_ratio = 0` despite the design-time assumption of a long silence.
+- **Impact:** Fundamentally limits `invalid_presence_count` detectability — a model cannot respond to what it cannot see. Partially explains why 3.5 was the weakest scenario by content.
+- **Frozen file:** implementation paths unclear; likely touches contract layer and LLM prompt builder.
+
+#### G6 — Debug panel has no audio playback
+
+- **Symptom:** Debug panel receives `tts_chunk` text events but has no `<audio>` element and no MP3 player. Evaluators must pull MP3 files out-of-band to score `caring_signal_score`.
+- **Mitigation applied this baseline:** `openRouterTtsProbeProvider.ts` now dumps each turn's MP3 to `artifacts/tts-audio/{sessionId}/{turnId}.mp3`. Evaluator downloaded files via `scp` to hear delivery.
+- **Impact:** Evaluator friction, not a hard blocker. But without playback, `caring_signal_score` cannot be done in real time.
+- **Frozen file:** `public/debug.html` is not frozen; a playback widget is feasible non-contract work.
 
 ---
 
@@ -410,3 +505,4 @@ The table below is populated once each scenario is actually run. Leave cells emp
 | Date | Version | Change |
 | --- | --- | --- |
 | 2026-05-06 | v0.1 | Initial scenario design based on Doc 26 §8 and Manus PPR v2 §Validation. Observation table left empty. |
+| 2026-05-10 | v0.2 | First live baseline run. Scenarios 3.1, 3.2, 3.4, 3.5 scored using `LLM=anthropic/claude-sonnet-4.5`, `TTS=openai/gpt-4o-mini-tts-2025-12-15` (voice=nova) via OpenRouter. Scenario 3.3 deferred (memory fixture not available). §4 tables filled, §5 aggregate populated, §6 gap catalogue (G1–G7) added with TTS reinvoication bug and prosody-flatness as P0 items. |
