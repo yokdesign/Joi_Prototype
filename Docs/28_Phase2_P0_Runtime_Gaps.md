@@ -66,7 +66,11 @@ This document is a ticket register. It enumerates concrete runtime gaps surfaced
 
 **Fix impact:** Directly unblocks the `caring_signal_score` ceiling. First item V should listen to after landing: re-run Scenario 3.5 "没事。" and verify "嗯。" and "你现在还好吗？" now differ in cadence.
 
-**Status:** OPEN
+**Status:** PARTIALLY LANDED (commit `ca5ce4d`), **RUNTIME INEFFECTIVE**. See GAP-07.
+
+**进展：** 2026-05-10 commit `ca5ce4d` 在 `openRouterTtsProbeProvider.ts` 中完整实现了 `instructions` 字段的构建、per-turn context 接口、text-based fallback inference、stage-direction sanitizer、4xx graceful retry、`instructions_source=context/fallback_text/none` 日志。33 个 provider-level 单元测试全绿。真实运行时确认 `instructions` 字段确实以 HTTP 200 成功发送到 OpenRouter。
+
+**为什么仍然 OPEN：** 2026-05-11 凌晨对同一句中文 "他就该倒霉，我希望他彻底完蛋。" 做了 5 路诊断对照（`/tmp/tts-diag/v1..v5.mp3`，voice ∈ {nova, coral} × instructions ∈ {none, 英文, 中文}）。人耳对听结果：**5 个输出都同样机械**，实际 prosody 差异远低于可感知阈值。这证明根因不在我们的调用方式，而在 OpenAI `gpt-4o-mini-tts` 对中文 input 的 emotional prompting 支持本身就弱。修复方向从"改 instructions"转向"换 TTS 供应商"，详见 GAP-07。
 
 ---
 
@@ -197,13 +201,71 @@ Either:
 
 ---
 
+### GAP-07 — OpenAI `gpt-4o-mini-tts` is emotionally flat on Chinese input
+### GAP-07 — OpenAI `gpt-4o-mini-tts` 对中文 input 情感表现扁平
+
+**Severity:** P0 (supersedes GAP-01 as the real blocker for `caring_signal_score`)
+**Discovered:** 2026-05-11 00:40, 5-way diagnostic comparison after GAP-01 fix landed runtime-ineffective.
+
+**Evidence:** `/tmp/tts-diag/v1..v5.mp3` — five identical requests sent to `openai/gpt-4o-mini-tts-2025-12-15` with the same Chinese input `"他就该倒霉，我希望他彻底完蛋。"`, varying only `voice` ∈ {nova, coral} and `instructions` ∈ {none, English, Chinese}. File sizes 57–68 KB, durations 3.55–4.25 s.
+
+| Variant | Voice | Instructions | Duration |
+| --- | --- | --- | --- |
+| v1 | nova | none | 3.86s |
+| v2 | nova | English ("Voice affect: steady, low, grounded...") | 3.91s |
+| v3 | nova | Chinese ("稳定、低压...") | 4.06s |
+| v4 | coral | none | 3.55s |
+| v5 | coral | English (same as v2) | 4.25s |
+
+Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice change clearly audible), but subjective human audition found all 5 variants "equally mechanical" — prosody variation never crosses the perception threshold for distinguishing warmth, hesitation, anger-holding, or other emotional cadence on Chinese text.
+
+**Symptom:** `caring_signal_score` is capped at 2–3 across all scenarios regardless of how well we engineer the `instructions` field. Scenario 3.4 (anger-boundary) and Scenario 3.1 (fatigue acknowledgement) sound indistinguishable in delivery — both like neutral news-reader cadence — even though the text layer produces genuinely warm content and `instructions` is transmitted successfully (HTTP 200, confirmed by GAP-01 probe).
+
+**症状：** 不管怎么调 `instructions`，`caring_signal_score` 始终被压在 2–3 分。3.4（愤怒边界）和 3.1（疲惫共情）听上去没有区别——都像新闻播音员的平铺直叙——尽管 text 层本身确实温暖、`instructions` 字段也确认已经被发送（HTTP 200，GAP-01 验证过）。
+
+**Root cause:** `gpt-4o-mini-tts` in its current form (as of model version `2025-12-15`) performs emotional prompting well on English inputs (where OpenAI demos show it) but has limited expressive range on Chinese inputs. This is a supplier-side ceiling, not an integration defect. Switching voice (nova → coral → sage etc.), translating instructions (Chinese → English), and explicit emotional prompting all fail to meaningfully shift perceived prosody on Chinese emotional content.
+
+**根因：** `gpt-4o-mini-tts`（`2025-12-15` 版本）在英文 input 上的情感提示响应良好，但在中文 input 上表现力受限。这是**供应商层面的天花板**，不是我们的集成缺陷。换 voice、翻译 instructions、显式情感提示都无法让感知上的中文 prosody 质变。
+
+**Affected PPR scores:** `caring_signal_score`, `responsive_presence_score` — pipeline-wide ceiling.
+
+**Recommended fix path (separate PR, vendor selection):**
+
+1. **Proof-of-concept shootout** for Chinese-native emotional TTS vendors:
+   - MiniMax `speech-02-turbo` / `speech-02-hd` — strong reputation for Chinese emotional delivery.
+   - Fish Audio `S1` — open-source tier with self-host option, excellent Chinese emotion range.
+   - ByteDance Volcano TTS — strong domestic baseline but requires CN real-name registration.
+   - ElevenLabs Multilingual v2 — solid English emotion, Chinese pronunciation occasionally off.
+   - Azure Neural TTS with style tags — mid-tier Chinese emotion via `style` attribute.
+
+2. **Shootout protocol:** re-run `/tmp/tts-diag` at-home script against each candidate using Doc 27 §3 inputs (3.1 fatigue, 3.4 anger, 3.5 soft check-in). Record first-audio latency and MP3 for blind human audition. Pick top-2 candidates.
+
+3. **New provider implementation:** add `MiniMaxTtsProvider` (or whichever wins) behind the same `StreamingTTSProvider` interface. The GAP-01 infrastructure (`setTurnInstructionsContext`, `buildInstructions`, `buildFallbackInstructionsFromText`, `sanitizeStageDirections`) transfers directly — per-vendor adapter translates these into each vendor's emotion-control API.
+
+4. **Config switch:** `.env` field `TTS_VENDOR=openai|minimax|fish|elevenlabs|...`. Keep OpenAI provider for English-first fallback and regression comparison. Default to the winning Chinese vendor.
+
+5. **Re-run Doc 27 §4 Round 2** and compare `caring_signal_score` and `responsive_presence_score` distributions. Expected: +1 to +2 points mean improvement on Chinese scenarios.
+
+**修复路径（单独 PR，供应商选型）：**
+
+1. **中文情感 TTS 横向对比实验**：MiniMax / Fish Audio / 火山 TTS / ElevenLabs / Azure。
+2. **测试协议**：用 Doc 27 §3 的输入（3.1 疲惫、3.4 愤怒、3.5 软询问）跑每家 API，人耳盲听选前二名。
+3. **新 provider 实现**：按选中厂商实现 `StreamingTTSProvider`。GAP-01 做好的 instructions 基础设施直接复用——每家厂商用各自的 emotion API（MiniMax 的 `emotion` 字段、ElevenLabs 的 `voice_settings` 等）消费同样的 context。
+4. **配置切换**：`TTS_VENDOR` 环境变量，保留 OpenAI 作为英文场景 fallback 和 regression 比对。
+5. **重跑 Doc 27 §4 Round 2**，对比 `caring_signal_score` / `responsive_presence_score` 分布。
+
+**Budget note:** MiniMax speech-02-turbo is ~¥300 per million characters. Phase 2 P0 measurement rounds of ~5 scenarios × 2-3 sentences each consume negligible budget (<¥1 per Round). No operational concerns.
+
+**Status:** OPEN. Next action: schedule shootout PoC PR before resuming Doc 27 Round 2. Until then, `caring_signal_score` measurements on Chinese scenarios should be annotated with "supplier-limited ceiling" in Doc 27.
+
+---
 ## 3. Priority Order for Next PR Cycle
 ## 3. 下一个 PR 周期的优先顺序
 
 | Order | Ticket | Rationale |
 | --- | --- | --- |
-| 1 | GAP-01 | P0. Directly unblocks PPR caring ceiling. Self-contained in a non-frozen provider file. |
-| 2 | GAP-06 | P2 but cheap and complements GAP-01. Prevents new scenarios from regressing when Joi uses more stage directions. |
+| 1 | GAP-07 | P0. Real caring-ceiling blocker — supplier change required. GAP-01 landed but upstream `gpt-4o-mini-tts` cannot deliver Chinese emotional prosody regardless of prompting. |
+| 2 | GAP-06 | P2 but cheap and already partially landed with GAP-01 (`sanitizeStageDirections` exists as a pure function; integration into default `streamSpeak` path remains). |
 | 3 | GAP-04 (Option A minimal audio tag) | P3 but makes every subsequent round of Doc 27 faster. |
 | 4 | GAP-03 | P2 classifier fix. Add test fixtures, retrain or re-rule. |
 | 5 | GAP-05 | Unblocks Scenario 3.3 baseline, which is currently missing from every round. |
@@ -234,3 +296,4 @@ A ticket closes when **all three** are true:
 | Date | Version | Change |
 | --- | --- | --- |
 | 2026-05-10 | v0.1 | Initial ticket register after Doc 27 Round 1. Six tickets registered: GAP-01 through GAP-06. No tickets closed. |
+| 2026-05-11 | v0.2 | GAP-01 landed provider-level (commit `ca5ce4d`) but marked runtime-ineffective after 5-way TTS diagnostic. Added GAP-07 documenting the `gpt-4o-mini-tts` Chinese-prosody ceiling as the real P0 blocker. Reordered §3 priorities: GAP-07 is now #1, GAP-01 partially closed. |
