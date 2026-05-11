@@ -12,6 +12,7 @@ import { buildKpiSummary } from "../tools/reportKpis.js";
 import { buildReplaySummary } from "../tools/replaySession.js";
 import type { ServerMessage } from "../types.js";
 import { EventBus } from "../utils/events.js";
+import { handleAudioRequest } from "./audioRoute.js";
 import {
   audioChunkSchema,
   debugSnapshotSchema,
@@ -25,6 +26,7 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(__dirname, "../../public");
+const audioRootDir = join(__dirname, "../../artifacts/tts-audio");
 
 export type RunningServer = {
   close: () => Promise<void>;
@@ -89,6 +91,13 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
           replay: buildReplaySummary(bundle, sessionId),
           kpis: buildKpiSummary(bundle, sessionId)
         });
+        return;
+      }
+
+      // GAP-04: serve TTS audio artifacts inline for the debug panel playback.
+      // The route validates sessionId/filename against strict regexes and
+      // enforces that the resolved path stays under artifacts/tts-audio.
+      if (await handleAudioRequest(req, res, audioRootDir)) {
         return;
       }
 
