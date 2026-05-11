@@ -260,6 +260,44 @@
         border-radius: 10px;
         background: var(--card-2);
         border: 1px solid var(--line);
+        position: relative;
+      }
+      /* Copy buttons sit on top-right of every output pane. They share a
+       * wrapper class so hover shows them more prominently, and they persist
+       * across vertical scrolling because they are sticky inside the scroll
+       * container, not absolutely positioned relative to the (possibly tall)
+       * content.
+       */
+      .copy-btn {
+        position: sticky;
+        top: 0;
+        float: right;
+        margin-left: 8px;
+        margin-bottom: 6px;
+        padding: 4px 10px;
+        font-size: 11px;
+        line-height: 1.3;
+        color: var(--muted);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        cursor: pointer;
+        letter-spacing: 0.02em;
+        transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+        z-index: 1;
+      }
+      .copy-btn:hover {
+        color: var(--brand);
+        border-color: var(--brand);
+      }
+      .copy-btn.copied {
+        color: var(--ok);
+        border-color: var(--ok);
+        background: rgba(74, 222, 128, 0.08);
+      }
+      .copy-btn.error {
+        color: var(--risk);
+        border-color: var(--risk);
       }
       .log { display: grid; gap: 8px; }
       .event {
@@ -650,6 +688,98 @@
       const formatNum = (value) => typeof value === "number" ? `${value}` : "-";
       const badge = (label, tone = "neutral") => `<span class="badge ${tone}">${escapeHtml(label)}</span>`;
 
+      /**
+       * Wire a small "复制 · Copy" button onto every output pane so evaluators
+       * can grab strategy / freeze / replay / KPI dumps without selecting text.
+       *
+       * Call once at bootstrap. Uses the modern `navigator.clipboard` API when
+       * available, and falls back to the legacy `document.execCommand("copy")`
+       * flow when not — typical on file:// or non-secure contexts.
+       *
+       * The button is injected as the first child of each target pane. Because
+       * the pane has `position: relative` and the button uses `position: sticky`,
+       * it stays in the top-right corner even when the user scrolls the pane.
+       * Label changes briefly to 已复制 / error feedback and auto-reverts.
+       */
+      function wireCopyButtons() {
+        const targets = [
+          "strategyPane",
+          "freezePane",
+          "eventLog",
+          "artifactMetaPane",
+          "artifactSnapshotPane",
+          "replayTimeline",
+          "kpiPane",
+        ];
+        for (const id of targets) {
+          const pane = el(id);
+          if (!pane || pane.dataset.copyWired === "1") continue;
+          pane.dataset.copyWired = "1";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-btn";
+          btn.textContent = "复制 · Copy";
+          btn.setAttribute(
+            "title",
+            "复制此面板内的文本到剪贴板 / Copy this pane's text content to clipboard"
+          );
+          btn.addEventListener("click", async () => {
+            // Prefer `innerText` — it preserves the user-visible line breaks
+            // produced by CSS `white-space: pre-wrap` on our .mono panes.
+            const text = (pane.innerText ?? pane.textContent ?? "").trim();
+            if (!text) {
+              flashCopyBtn(btn, "空 · Empty", "error");
+              return;
+            }
+            const ok = await copyTextToClipboard(text);
+            flashCopyBtn(
+              btn,
+              ok ? "已复制 · Copied" : "失败 · Failed",
+              ok ? "copied" : "error"
+            );
+          });
+          // Insert first so it docks in the pane's top-right corner.
+          pane.insertBefore(btn, pane.firstChild);
+        }
+      }
+
+      async function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (err) {
+            // fall through to legacy path
+          }
+        }
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function flashCopyBtn(btn, text, stateClass) {
+        const original = "复制 · Copy";
+        btn.textContent = text;
+        btn.classList.remove("copied", "error");
+        if (stateClass) btn.classList.add(stateClass);
+        clearTimeout(btn._resetTimer);
+        btn._resetTimer = setTimeout(() => {
+          btn.textContent = original;
+          btn.classList.remove("copied", "error");
+        }, 1400);
+      }
+
       function renderEmpty(id, text) {
         el(id).innerHTML = `<div class="empty">${escapeHtml(text)}</div>`;
       }
@@ -966,6 +1096,10 @@
           });
         }, frameMs);
       }
+
+      // Wire copy buttons onto every output pane (GAP-04 usability addition).
+      // Safe to call before WebSocket connects — DOM is already parsed.
+      wireCopyButtons();
 
       ws.addEventListener("open", async () => {
         send({ type: "start_session", payload: { mode: el("modeSelect").value } });
