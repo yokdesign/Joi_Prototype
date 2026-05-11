@@ -689,58 +689,68 @@
       const badge = (label, tone = "neutral") => `<span class="badge ${tone}">${escapeHtml(label)}</span>`;
 
       /**
-       * Wire a small "复制 · Copy" button onto every output pane so evaluators
-       * can grab strategy / freeze / replay / KPI dumps without selecting text.
-       *
-       * Call once at bootstrap. Uses the modern `navigator.clipboard` API when
-       * available, and falls back to the legacy `document.execCommand("copy")`
-       * flow when not — typical on file:// or non-secure contexts.
-       *
-       * The button is injected as the first child of each target pane. Because
-       * the pane has `position: relative` and the button uses `position: sticky`,
-       * it stays in the top-right corner even when the user scrolls the pane.
-       * Label changes briefly to 已复制 / error feedback and auto-reverts.
+       * Wire a single pane with a floating "复制 · Copy" button.
+       * Idempotent — if the button is already a direct child of the pane,
+       * does nothing. Called both during initial wiring and after every
+       * `innerHTML = ...` rewrite that would have removed the previously
+       * injected button.
        */
-      function wireCopyButtons() {
-        const targets = [
-          "strategyPane",
-          "freezePane",
-          "eventLog",
-          "artifactMetaPane",
-          "artifactSnapshotPane",
-          "replayTimeline",
-          "kpiPane",
-        ];
-        for (const id of targets) {
-          const pane = el(id);
-          if (!pane || pane.dataset.copyWired === "1") continue;
-          pane.dataset.copyWired = "1";
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "copy-btn";
-          btn.textContent = "复制 · Copy";
-          btn.setAttribute(
-            "title",
-            "复制此面板内的文本到剪贴板 / Copy this pane's text content to clipboard"
+      function ensureCopyButton(pane) {
+        if (!pane) return;
+        // The dataset flag tells us we have wired this pane before, but the
+        // child button may have been wiped by a subsequent innerHTML reset.
+        // So always check for an actual .copy-btn child.
+        if (pane.querySelector(":scope > .copy-btn")) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "copy-btn";
+        btn.textContent = "复制 · Copy";
+        btn.setAttribute(
+          "title",
+          "复制此面板内的文本到剪贴板 / Copy this pane's text content to clipboard"
+        );
+        btn.addEventListener("click", async () => {
+          // Prefer innerText — it preserves user-visible line breaks from
+          // CSS `white-space: pre-wrap` on .mono panes. We temporarily hide
+          // the button so its own label never leaks into the copied payload
+          // (regardless of whether it's showing "复制", "已复制", or "失败").
+          btn.style.visibility = "hidden";
+          const text = (pane.innerText ?? pane.textContent ?? "").trim();
+          btn.style.visibility = "";
+          if (!text) {
+            flashCopyBtn(btn, "空 · Empty", "error");
+            return;
+          }
+          const ok = await copyTextToClipboard(text);
+          flashCopyBtn(
+            btn,
+            ok ? "已复制 · Copied" : "失败 · Failed",
+            ok ? "copied" : "error"
           );
-          btn.addEventListener("click", async () => {
-            // Prefer `innerText` — it preserves the user-visible line breaks
-            // produced by CSS `white-space: pre-wrap` on our .mono panes.
-            const text = (pane.innerText ?? pane.textContent ?? "").trim();
-            if (!text) {
-              flashCopyBtn(btn, "空 · Empty", "error");
-              return;
-            }
-            const ok = await copyTextToClipboard(text);
-            flashCopyBtn(
-              btn,
-              ok ? "已复制 · Copied" : "失败 · Failed",
-              ok ? "copied" : "error"
-            );
-          });
-          // Insert first so it docks in the pane's top-right corner.
-          pane.insertBefore(btn, pane.firstChild);
-        }
+        });
+        pane.insertBefore(btn, pane.firstChild);
+        pane.dataset.copyWired = "1";
+      }
+
+      const COPY_TARGETS = [
+        "strategyPane",
+        "freezePane",
+        "eventLog",
+        "artifactMetaPane",
+        "artifactSnapshotPane",
+        "replayTimeline",
+        "kpiPane",
+      ];
+
+      /** Re-attach copy buttons to every copy-target pane. Called after any
+       * innerHTML rewrite could have wiped them. Idempotent and cheap.
+       */
+      function refreshCopyButtons() {
+        for (const id of COPY_TARGETS) ensureCopyButton(el(id));
+      }
+
+      function wireCopyButtons() {
+        refreshCopyButtons();
       }
 
       async function copyTextToClipboard(text) {
@@ -847,6 +857,7 @@
         const events = [...session.events].slice(-30).reverse();
         if (!events.length) {
           renderEmpty("eventLog", "还没有实时事件。先启动会话并触发一次轮次。");
+          refreshCopyButtons();
           return;
         }
         el("eventLog").innerHTML = events.map((evt) => `
@@ -859,6 +870,7 @@
             <div class="mono">${escapeHtml(pretty(evt.payload || {}))}</div>
           </div>
         `).join("");
+        refreshCopyButtons();
       }
 
       function renderRunSelectors() {
@@ -1011,6 +1023,7 @@
         renderKpis(report?.kpis || null);
         renderReplay(report?.replay || null);
         renderArtifactSnapshot(report?.replay?.latestSnapshot || null);
+        refreshCopyButtons();
       }
 
       async function fetchJson(path) {
