@@ -169,10 +169,43 @@ Either:
 
 1. Add `scripts/seed-memory.ts` that inserts a single memory record via the same path `memory_utility` reads from.
 2. Accept parameters: `--session-id`, `--record-path` (path to JSON with `{ content, emotional_weight, turns_ago, layer }`).
-3. Commit a fixture file `artifacts/fixtures/memory-ex-partner.json` (gitignored path; keep under fixtures as a template).
+3. Commit a fixture file `tests/fixtures/memory/doc27-s3-3-ex-partner.json` (tracked in repo as a test asset; `artifacts/` is gitignored).
 4. Re-run Doc 27 §3.3 and fill §4.3 on next round.
 
-**Status:** OPEN
+**Status:** RESOLVED (2026-05-13) — harness landed, Scenario 3.3 unblocked; re-measurement deferred to a focused follow-up session.
+
+**Resolution notes:**
+
+- Harness: `scripts/seed-memory.ts` — routes every record through `MemoryManager.writeEpisodic(...)` so firewall / decay / event-emit all run as in production, then patches `createdAt / updatedAt / lastAccessedAt` in place so backdated fixtures (e.g. "three weeks ago") land correctly on disk without bypassing the write pipeline.
+- Fixture: `tests/fixtures/memory/doc27-s3-3-ex-partner.json` — seed data for Doc 27 §4.3. Uses a negative `createdAtOffsetMs` (not an absolute date) so one fixture stays valid across days. Confidence is pinned below the firewall's 0.5 affective cap.
+- Idempotency: candidates can pin a deterministic `recordId`; re-running the seed against the same `--base-dir` skips records already on disk.
+- Tests: `tests/scripts/seedMemory.test.ts` — 8 cases covering happy path, dry-run, 3× idempotency, firewall rejection, fixture validation. Full suite: 559 passed / 559 total.
+- Bounded: no changes to `src/types.ts`, no changes to `src/memory/*`, no changes to the runtime contract. The harness is a build tool only.
+
+**CLI usage:**
+
+```
+# Seed Scenario 3.3 fixture into the default memory store
+npx tsx scripts/seed-memory.ts \
+  --fixture tests/fixtures/memory/doc27-s3-3-ex-partner.json
+
+# Custom base dir (e.g. isolated test env)
+npx tsx scripts/seed-memory.ts \
+  --fixture tests/fixtures/memory/doc27-s3-3-ex-partner.json \
+  --base-dir /tmp/joi-scenario-3-3
+
+# Pinned "now" — required for reproducible backdating in tests / CI
+npx tsx scripts/seed-memory.ts \
+  --fixture tests/fixtures/memory/doc27-s3-3-ex-partner.json \
+  --now-ms 1778659200000
+
+# Dry run — print verdicts without touching disk
+npx tsx scripts/seed-memory.ts \
+  --fixture tests/fixtures/memory/doc27-s3-3-ex-partner.json \
+  --dry-run
+```
+
+Exit codes: `0` all candidates accepted (or idempotently skipped); `2` bad CLI arguments; `3` one or more candidates rejected by the firewall (usually a fixture authoring error — e.g. affective tag + confidence > 0.5). See inline docstring in `scripts/seed-memory.ts` for the full contract.
 
 ---
 

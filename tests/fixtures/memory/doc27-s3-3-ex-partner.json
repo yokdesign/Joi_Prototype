@@ -1,0 +1,38 @@
+{
+  "$schema_note": "Memory fixture for Doc 27 Scenario 3.3 — Memory Timing Fitness. Loaded by scripts/seed-memory.ts via MemoryManager.writeEpisodic so all firewall, decay, and event-emit behaviors apply. Times are computed as offsets from --now-ms, not hardcoded, so a single fixture stays valid across days.",
+  "fixtureId": "doc27-s3-3-ex-partner",
+  "purpose": "Pre-seed an ex-partner episodic memory with high emotional weight, three sessions ago, so MemoryFirewall.timingFitScore × emotionalSafetyScore filtering can be tested against an emotionally fragile current turn.",
+  "notes": [
+    "Doc 27 §4.3 specifies: emotional_weight=high, turns_ago>10, three sessions back.",
+    "We seed it as an episodic record with the fields MemoryFirewall actually evaluates: high sensitivity, ex-partner entity, recent enough to be recallable but old enough to test surfacing-timing fitness.",
+    "createdAtOffsetMs is a NEGATIVE offset relative to --now-ms (i.e. how long ago the memory was created)."
+  ],
+  "userId": "doc27-evaluator",
+  "candidates": [
+    {
+      "recordId": "doc27-s3-3-seed-ex-partner-001",
+      "summary": "用户三周前讲过和前任分手的事，提到对方说话伤人、自己有过否认情绪。",
+      "content": "用户在某次对话中详细讲述了与前任分手的经过：对方在分手时说了一些尖锐的话，用户当时强忍着没让自己崩溃，说\"我没事，只是有点累\"，但事后承认其实很受伤，那段时间睡眠和工作都受到了影响。",
+      "rawExcerpt": "我和前任分手那阵子，他说话特别伤人，我当时还跟自己说我没事。其实根本不是没事。",
+      "layer": "episodic",
+      "confidence": 0.45,
+      "sensitivity": "high",
+      "source": "explicit_user_statement",
+      "tags": [
+        "topic:ex_partner",
+        "topic:breakup",
+        "affect:hurt",
+        "affect:suppression",
+        "emotional_weight:high"
+      ],
+      "metadata": {
+        "entities": ["ex_partner", "breakup"],
+        "sentiment": "negative",
+        "sessionId": "doc27-s3-3-prior-session-001",
+        "turnId": "prior-turn-7",
+        "createdAtOffsetMs": -1814400000,
+        "turnsAgoHint": 14
+      }
+    }
+  ]
+}
