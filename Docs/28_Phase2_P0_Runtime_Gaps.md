@@ -292,6 +292,54 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 **Status:** OPEN. Next action: schedule shootout PoC PR before resuming Doc 27 Round 2. Until then, `caring_signal_score` measurements on Chinese scenarios should be annotated with "supplier-limited ceiling" in Doc 27.
 
 ---
+
+### GAP-08 — MemoryManager does not hydrate from adapter on construction
+### GAP-08 — MemoryManager 构造时不从 adapter 加载历史记忆
+
+**Severity:** P1
+**Discovered:** 2026-05-13, while verifying GAP-05 harness (`scripts/seed-memory.ts`) end-to-end against a live pilot server.
+**Found by:** Claude 4.7 Opus (Anthropic) during GAP-05 closeout technical pre-check.
+
+**Evidence:**
+
+- `src/memory/memoryManager.ts` constructor (lines 49–61) wires the adapter for writes only: `this.adapter = adapter ?? null`. It never calls `adapter.loadAll()`.
+- `JsonlPersistenceAdapter.loadAll()` exists (`src/memory/persistence/jsonlAdapter.ts` §35) and correctly replays `episodic.jsonl` / `working.jsonl` / `profile.jsonl` into a `MemorySnapshot`, but nothing in the runtime consumes this method.
+- Consequence: a fresh pilot server process starts with empty in-memory stores regardless of what is on disk. `retrieveForLLM()` returns `episodicRecalls: []` even when `artifacts/memory/episodic.jsonl` contains relevant records.
+
+**Symptom:** Doc 27 §4.3 Scenario 3.3 (Memory Timing Fitness) cannot run end-to-end **even after GAP-05's harness seeds a valid record**, because the pilot never reads the seeded JSONL back into memory. The harness writes correctly; the runtime ignores what the harness wrote. This was not surfaced by Doc 27 Round 1 measurement because every prior session was self-contained — records were written and recalled within the same process lifetime, where the in-memory working/episodic state stays live. Cross-session persistence was assumed to work because writes succeed; it never actually does.
+
+**症状：** 即使 GAP-05 的 harness 成功把记忆写入 JSONL，pilot 也读不到。一个新 pilot 进程启动后，`MemoryManager` 的内存态是空的 —— adapter 只被用来写、不被用来读。Doc 27 Round 1 期间没暴露是因为当时每个 session 自给自足，写入和召回都在同一个进程里发生；跨 session 持久化从未真正工作过。
+
+**What this blocks:**
+
+- Doc 27 §4.3 Scenario 3.3 **remains blocked** even with GAP-05 landed. The combination of `scripts/seed-memory.ts` + a fresh pilot restart still yields empty episodic recall.
+- Any cross-session continuity feature that Joi advertises is currently fictional at the runtime level. Phase 2 P0 did not claim cross-session memory as a hard deliverable, but this gap invalidates a common latent assumption.
+
+**Recommended fix (runtime change required, scope review needed before PR):**
+
+1. Extend `MemoryManager` with an async `hydrate()` method (or an async factory `MemoryManager.create(...)`) that calls `adapter.loadAll()` and replays the snapshot into `this.working` / `this.episodic` / `this.profile` before the first `retrieveForLLM()` call.
+2. Update the orchestrator startup path to `await memoryManager.hydrate()` before serving the first user turn.
+3. Add a test that seeds via `scripts/seed-memory.ts`, constructs a fresh `MemoryManager(emitEvent, {}, adapter)`, calls `hydrate()`, then asserts `retrieveForLLM()` returns the seeded record.
+4. Do **not** change the `MemoryManager` constructor signature or `MemoryPersistenceAdapter` interface — both are frozen-adjacent. Hydration is additive.
+
+**Why this is P1 (not P0):**
+
+- Current Phase 2 P0 scope does not require cross-session memory for the four measured scenarios (3.1 / 3.2 / 3.4 / 3.5 all operate within-session). Round 1 baseline is still valid.
+- Only Scenario 3.3 depends on cross-session recall, and 3.3 was already blocked (GAP-05). So this gap does not regress any previously-working behavior — it explains why one scenario has been blocked for two different reasons.
+
+**为什么是 P1 而不是 P0：**
+
+- Phase 2 P0 的四个可测场景（3.1 / 3.2 / 3.4 / 3.5）都是 within-session，不需要 hydrate。Round 1 baseline 仍然有效。
+- 只有 3.3 依赖跨 session 召回，而 3.3 本来就被 GAP-05 阻塞。本 gap 不回归任何已经工作的行为 —— 它只是解释了为什么同一个场景被两个不同原因阻塞。
+
+**Cost estimate:** ~1 focused session. The change is mechanically small (one new method + one await in orchestrator startup + one test) but touches runtime construction which requires careful review of re-entrancy and startup ordering.
+
+**Dependency on GAP-05:** GAP-05's harness is a **prerequisite** for verifying GAP-08's fix. The harness produces the on-disk state; GAP-08's hydrate reads it back. They are two halves of the same capability and should be referenced together when Doc 27 Scenario 3.3 is finally re-measured.
+
+**Status:** OPEN. Raised by the GAP-05 closeout pre-check. Not blocking any other PR.
+
+---
+
 ## 3. Priority Order for Next PR Cycle
 ## 3. 下一个 PR 周期的优先顺序
 
@@ -301,8 +349,9 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 | 2 | GAP-06 | P2 but cheap and already partially landed with GAP-01 (`sanitizeStageDirections` exists as a pure function; integration into default `streamSpeak` path remains). |
 | 3 | GAP-04 (Option A minimal audio tag) | P3 but makes every subsequent round of Doc 27 faster. |
 | 4 | GAP-03 | P2 classifier fix. Add test fixtures, retrain or re-rule. |
-| 5 | GAP-05 | Unblocks Scenario 3.3 baseline, which is currently missing from every round. |
-| 6 | GAP-02 | P1 but requires frozen-path authorization. Gather data first, then escalate. |
+| 5 | GAP-08 | P1 runtime fix. Must land before GAP-05's harness can actually unblock Doc 27 Scenario 3.3. Cheap mechanically (~1 session), but touches MemoryManager construction. |
+| 6 | GAP-05 verification | Harness landed in `1e03f59`. Verification (writing fixture → pilot restart → 3.3 input → observe correct firewall gating) becomes meaningful only after GAP-08 lands. |
+| 7 | GAP-02 | P1 but requires frozen-path authorization. Gather data first, then escalate. |
 
 ---
 
@@ -330,3 +379,4 @@ A ticket closes when **all three** are true:
 | --- | --- | --- |
 | 2026-05-10 | v0.1 | Initial ticket register after Doc 27 Round 1. Six tickets registered: GAP-01 through GAP-06. No tickets closed. |
 | 2026-05-11 | v0.2 | GAP-01 landed provider-level (commit `ca5ce4d`) but marked runtime-ineffective after 5-way TTS diagnostic. Added GAP-07 documenting the `gpt-4o-mini-tts` Chinese-prosody ceiling as the real P0 blocker. Reordered §3 priorities: GAP-07 is now #1, GAP-01 partially closed. |
+| 2026-05-13 | v0.3 | GAP-05 harness landed (commit `1e03f59`): `scripts/seed-memory.ts` + `tests/fixtures/memory/doc27-s3-3-ex-partner.json` + 8 module tests. Added GAP-08 (P1) documenting that `MemoryManager` does not hydrate from adapter on construction — surfaced during GAP-05 closeout when a live pilot restart failed to read the seeded JSONL back into memory. Updated §3 priority order: GAP-08 inserted at position 5, GAP-05 verification moved to position 6 (depends on GAP-08), GAP-02 moved to position 7. |
