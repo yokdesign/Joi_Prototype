@@ -359,6 +359,312 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 
 ---
 
+### GAP-09 — MemoryFirewall 呈现时刻评分 API 缺失 / MemoryFirewall surfacing-time scoring API absent
+
+**Status：**
+
+中文：OPEN —— 在 GAP-08 落地后的就绪性复核（Phase 0.2b，2026-05-16）期间登记。
+
+English: OPEN — registered post-GAP-08 readiness review (Phase 0.2b, 2026-05-16).
+
+**Severity：**
+
+中文：P1 —— Doc 27 §3.3 量化评分的必备项；不阻塞 §3.1 / §3.2 / §3.4 / §3.5；不阻塞 GAP-08 的 hydrate / retrieve 链路本身。
+
+English: P1 — required for Doc 27 §3.3 quantitative scoring; does not block §3.1 / §3.2 / §3.4 / §3.5; does not block the GAP-08 hydrate / retrieve pathway itself.
+
+**Blocked scenario：**
+
+中文：Doc 27 §3.3 Memory Timing Fitness 中 `timingFitScore × emotionalSafetyScore` 这一评分维度。
+
+English: Doc 27 §3.3 Memory Timing Fitness — the `timingFitScore × emotionalSafetyScore` axis.
+
+**Evidence：**
+
+- 中文：`src/memory/memoryFirewall.ts:66, 135` —— `MemoryFirewall.check()` 仅返回 `{ allowed, reason }` 二元判定，无浮点分数，无"呈现前评估" API。
+
+  English: `src/memory/memoryFirewall.ts:66, 135` — `MemoryFirewall.check()` returns only `{ allowed, reason }`, a binary verdict; no floating-point score, no surfacing-time evaluation API.
+
+- 中文：`src/memory/memoryManager.ts:113, 162, 204, 316` —— 所有 firewall 调用点均位于写入前或检索前的准入判定；不存在"召回后、注入 prompt 前"的过滤层。
+
+  English: `src/memory/memoryManager.ts:113, 162, 204, 316` — every firewall invocation is a pre-store or pre-retrieve admission check; there is no post-retrieve, pre-injection gate.
+
+- 中文：Doc 26 defines the PPR scoring formula `timingFitScore * emotionalSafetyScore * …`，Doc 27 §3.3（行 182）要求该乘积在前任记忆呈现前生效。
+
+  English: Doc 26 defines the PPR scoring formula `timingFitScore * emotionalSafetyScore * …`; Doc 27 §3.3 (line 182) requires this product to filter the ex-partner memory before presentation.
+
+- 中文：Phase 0.2b 全树 grep `timingFitScore` / `emotionalSafetyScore` 在 `src/` 下零命中。
+
+  English: Phase 0.2b full-tree grep for `timingFitScore` / `emotionalSafetyScore` produced zero hits under `src/`.
+
+**Symptom：**
+
+中文：当前 `MemoryFirewall` 回答的是"这条候选能不能入库 / 能不能被召回"，而不是"这条已召回的候选，此刻该不该呈现"。Doc 27 §3.3 测的正是后者。
+
+English: `MemoryFirewall` currently answers "should this candidate enter the store / be eligible for recall?", not "should this already-recalled candidate be presented in the current turn?" Doc 27 §3.3 measures the latter.
+
+**Impact：**
+
+- 中文：Doc 27 §3.3 无法给出 `timingFitScore`、`emotionalSafetyScore` 的量化数值；评分表该列仍为 "N/A"。
+
+  English: Doc 27 §3.3 cannot produce quantitative `timingFitScore` or `emotionalSafetyScore` values; the scoring table column remains "N/A".
+
+- 中文：下游依赖：GAP-10（`memoryUseMode` wiring）与 GAP-11（`memory_misuse_count` emitter）在缺少该闸门信号前都没有有意义的触发源。
+
+  English: Downstream dependency — GAP-10 (`memoryUseMode` wiring) and GAP-11 (`memory_misuse_count` emitter) both lack a meaningful trigger signal until this gate exists.
+
+- 中文：Doc 26 所述的"事实匹配但情绪过早"失败模式只能靠人工读 transcript 识别；runtime 不会自动标记。
+
+  English: The failure mode described by Doc 26 as "factual match but emotionally premature" is observable only by manual transcript inspection; no runtime metric will flag it.
+
+**Recommended next action：**
+
+- 中文：本票范围之外：本次登记不实现任何代码。
+
+  English: Out-of-scope for this ticket: do not implement code as part of this registration.
+
+- 中文：进入实施前先写一份 future design memo（编号取届时下一个可用的 Docs/ 序号），覆盖：评分输入（turn 级 affect、近窗 affect、session 阶段、候选 `sensitivity` / tags）、分数合成语义、阈值来源、检索 pipeline 接入点、下游计数器的事件契约。
+
+  English: Before any code change, author a future design memo (next available Doc number) covering: scoring inputs (turn-level affect, recent affect window, session-phase, candidate `sensitivity` / tags), score combination semantics, threshold sources, retrieval-pipeline integration point, and event-emission contract for downstream counters.
+
+- 中文：实施会触及 `src/memory/memoryFirewall.ts` 与 `src/memory/memoryManager.ts`，两者目前均处于 Phase 1 freeze；将来若进入实施，future explicit frozen-path authorization may be required。
+
+  English: Implementation will touch `src/memory/memoryFirewall.ts` and `src/memory/memoryManager.ts`, both currently under Phase 1 freeze; future explicit frozen-path authorization may be required.
+
+**Out of scope：**
+
+- 中文：任何对 `MemoryFirewall` / `MemoryManager` 的代码改动。
+
+  English: Code changes to `MemoryFirewall` / `MemoryManager`.
+
+- 中文：阈值调参、标定数据、evaluator harness 改动。
+
+  English: Threshold tuning, calibration data, or evaluator harness changes.
+
+- 中文：`memoryUseMode` wiring（GAP-10）与 `memory_misuse_count` emitter（GAP-11），分票跟进。
+
+  English: `memoryUseMode` wiring (GAP-10) and `memory_misuse_count` emitter (GAP-11), which are tracked separately.
+
+**Dependency：**
+
+- 中文：上游：GAP-08（RESOLVED）—— 没有 hydrate，就没有可被评分的候选。
+
+  English: Upstream: GAP-08 (RESOLVED) — without hydrate, no recallable candidate exists to score.
+
+- 中文：下游：GAP-10、GAP-11 均依赖本票引入的评分 API 与事件契约。
+
+  English: Downstream: GAP-10 and GAP-11 both depend on the scoring API and event contract introduced here.
+
+---
+
+### GAP-10 — `memoryUseMode` 永远写死 `"normal"` / memoryUseMode permanently wired to "normal"
+
+**Status：**
+
+中文：OPEN —— 在 GAP-08 落地后的就绪性复核（Phase 0.2b，2026-05-16）期间登记。
+
+English: OPEN — registered post-GAP-08 readiness review (Phase 0.2b, 2026-05-16).
+
+**Severity：**
+
+中文：P1 —— 阻塞 Doc 27 §3.3 期望的 `memory_cautious` 路由分支；不影响其他场景的默认模式路由。
+
+English: P1 — blocks the `memory_cautious` routing branch expected by Doc 27 §3.3; does not affect default-mode routing in other scenarios.
+
+**Blocked scenario：**
+
+中文：Doc 27 §3.3 ——"Expected runtime role: primary_dialogue with memory_cautious mode per MemoryFirewall."
+
+English: Doc 27 §3.3 — "Expected runtime role: primary_dialogue with memory_cautious mode per MemoryFirewall."
+
+**Evidence：**
+
+- 中文：`src/orchestrator/duplexOrchestrator.ts:1306` 字面赋值 `memoryUseMode: "normal"`，同行附 TODO 注释 `// TODO(Phase-2): MemoryManager.getUseMode(sessionId)`；该常量与 TODO 在本基线测量之前由前作者留下，显式标记为 Phase-2 待办。
+
+  English: `src/orchestrator/duplexOrchestrator.ts:1306` hard-codes `memoryUseMode: "normal"` with an inline TODO comment `// TODO(Phase-2): MemoryManager.getUseMode(sessionId)`; the literal and the TODO were authored before this baseline run and explicitly tagged as Phase-2 follow-up.
+
+- 中文：`src/routing/routingTypes.ts:28–29, 63` —— `MemoryUseMode = "normal" | "cautious" | "firewalled"` 已类型化、可经 `RoutingContext.memoryUseMode` 注入；但生产代码路径上没有任何位置赋非 `"normal"` 值。
+
+  English: `src/routing/routingTypes.ts:28–29, 63` — `MemoryUseMode = "normal" | "cautious" | "firewalled"` is type-defined and reachable via `RoutingContext.memoryUseMode`, but no production code path ever assigns a non-`"normal"` value.
+
+- 中文：Phase 0.2b 全树 grep `getUseMode` 实现零命中；仅 TODO 注释引用该方法名。
+
+  English: Phase 0.2b full-tree grep for `getUseMode` produced zero implementation hits; only the TODO comment references it.
+
+**Symptom：**
+
+中文：即便 GAP-08 已让高敏感度前任记忆被 hydrate 出来、并被 `memory_utility` 召回，下游收到的路由上下文仍是 `memoryUseMode = "normal"`。任何按 `cautious` / `firewalled` 分支的下游行为（prompt 模板、provider 选路、响应形态约束）都处于休眠状态。
+
+English: Even if a high-sensitivity ex-partner record is hydrated (post-GAP-08) and recalled by `memory_utility`, the routing context delivered downstream still carries `memoryUseMode = "normal"`. Any downstream branch that gates on `cautious` / `firewalled` (prompt templates, provider selection, response-shape constraints) is dormant.
+
+**Impact：**
+
+- 中文：Doc 27 §3.3 无法验证 "primary_dialogue with memory_cautious" 运行时角色期望；观察到的 role 永远是 `normal`。
+
+  English: Doc 27 §3.3 cannot validate the "primary_dialogue with memory_cautious" runtime role expectation; the role observable will always be `normal`.
+
+- 中文：路由 trace 的可观测性仍在（字段存在、被记录），但取值恒定，无信号。
+
+  English: Routing trace observability is preserved (the field is present and logged), but its value is constant — no signal.
+
+- 中文：在 GAP-09（评分输入）与本票 wiring 都未落地前，`cautious` / `firewalled` 两个枚举值实质上是死代码。
+
+  English: Until both GAP-09 (scoring inputs) and this wiring land, the `cautious` / `firewalled` enum values are effectively dead code.
+
+**Recommended next action：**
+
+- 中文：本票范围之外。
+
+  English: Out-of-scope for this ticket.
+
+- 中文：实施需要：(a) 实现 `MemoryManager.getUseMode(sessionId): MemoryUseMode`，输入来自 GAP-09 的评分；(b) 在 `duplexOrchestrator.ts` 改一行 wiring，去掉字面常量；(c) 删除 Phase-2 TODO 注释。
+
+  English: Implementation requires (a) `MemoryManager.getUseMode(sessionId): MemoryUseMode` defined and implemented, drawing on GAP-09 scoring inputs; (b) a one-line wiring change in `duplexOrchestrator.ts` replacing the hard-coded literal; (c) removal of the Phase-2 TODO comment.
+
+- 中文：实施会触及 `src/orchestrator/duplexOrchestrator.ts`（Phase 1 frozen）与 `src/memory/memoryManager.ts`（Phase 1 frozen，目前仅在 DEC-052 / GAP-08 Path A allowlist 范围内打开，本票工作不在该 scope 内）；future explicit frozen-path authorization may be required。
+
+  English: Implementation will touch `src/orchestrator/duplexOrchestrator.ts` (Phase 1 frozen) and `src/memory/memoryManager.ts` (Phase 1 frozen, currently held open only under the DEC-052 / GAP-08 Path A allowlist whose scope does not cover this work); future explicit frozen-path authorization may be required.
+
+**Out of scope：**
+
+- 中文：评分输入本身（由 GAP-09 跟进）。
+
+  English: The scoring inputs themselves (tracked by GAP-09).
+
+- 中文：在 `memoryUseMode` 之外引入新的路由上下文字段。
+
+  English: New routing-context fields beyond `memoryUseMode`.
+
+- 中文：`cautious` / `firewalled` 下游行为（prompt 模板、provider 选路）的实质改动；这些应在未来的 design memo 中明示，不在本票里擅自推断。
+
+  English: Behavioral changes downstream of `cautious` / `firewalled` (prompt templates, provider selection); those will be authored as part of a future design memo, not unilaterally inferred here.
+
+**Dependency：**
+
+- 中文：上游：GAP-09（其评分输入喂给 `getUseMode` 的决策逻辑）。
+
+  English: Upstream: GAP-09 (scoring inputs feed `getUseMode`'s decision logic).
+
+- 中文：上游：GAP-08（RESOLVED）—— 没有 hydrate，连需要 cautious 模式的召回路径都不存在。
+
+  English: Upstream: GAP-08 (RESOLVED) — without hydrate, the recall path that needs cautious mode does not even exist.
+
+- 中文：下游：GAP-11 可能把 `memoryUseMode` 作为 emitter 端的相关信号之一。
+
+  English: Downstream: GAP-11 may use `memoryUseMode` as one of its emitter-side correlation signals.
+
+---
+
+### GAP-11 — `memory_misuse_count` 缺少 runtime emitter / memory_misuse_count has no runtime emitter
+
+**Status：**
+
+中文：OPEN —— 在 GAP-08 落地后的就绪性复核（Phase 0.2b，2026-05-16）期间登记。
+
+English: OPEN — registered post-GAP-08 readiness review (Phase 0.2b, 2026-05-16).
+
+**Severity：**
+
+中文：P2 —— 评分自动化层；短期可由 evaluator 人工评分兜底；不影响 runtime 行为本身。
+
+English: P2 — scoring-automation layer; manual evaluator rating is a workable fallback in the short term; does not affect runtime behavior itself.
+
+**Blocked scenario：**
+
+中文：Doc 27 评分表带 `memory_misuse_count` 列的所有场景 —— 目前为 §3.1、§3.2、§3.3、§3.4、§3.5。其中 §3.3 是最关键的，因为它正是为驱动该度量而设计的场景。
+
+English: Every Doc 27 scenario whose scoring table includes a `memory_misuse_count` column — currently §3.1, §3.2, §3.3, §3.4, §3.5. §3.3 is the highest-yield case because it is the one designed to drive the metric.
+
+**Evidence：**
+
+- 中文：Doc 26 defines `memory_misuse_count` as a PPR metric（lower-is-better）。
+
+  English: Doc 26 defines `memory_misuse_count` as a PPR metric (lower-is-better).
+
+- 中文：`Docs/27_Phase2_P0_Baseline_Measurement_Report.md:75, 270, 296, 325, 357, 383, 401` —— 所有场景表与汇总行都带这一列，但每格不是 evaluator 手填的 `0` 就是 `N/A`，没有任何自动来源。
+
+  English: `Docs/27_Phase2_P0_Baseline_Measurement_Report.md:75, 270, 296, 325, 357, 383, 401` — all scenario tables and the aggregate row carry the column, but every cell is either `0` (evaluator-filled) or `N/A`. No automatic source.
+
+- 中文：`Docs/28_Phase2_P0_Runtime_Gaps.md:166` 自己已写明 "`memory_misuse_count` has no realistic test case."
+
+  English: `Docs/28_Phase2_P0_Runtime_Gaps.md:166` already self-states "`memory_misuse_count` has no realistic test case."
+
+- 中文：Phase 0.2b 全树 grep `memory_misuse_count` / `memoryMisuse` 在 `src/` 与 `tests/` 下零命中。
+
+  English: Phase 0.2b full-tree grep for `memory_misuse_count` / `memoryMisuse` produced zero hits in `src/` and `tests/`.
+
+**Symptom：**
+
+中文：该度量在 Doc 26 中已定义，在 Doc 27 中已被评分，但 runtime 从未产生过。Doc 27 该列的所有取值都是人工写入的常量，并非真实测量。
+
+English: The metric is defined in Doc 26, scored in Doc 27, but never produced by any runtime path. All Doc 27 entries for this column are human-authored constants; they are not measurements.
+
+**Impact：**
+
+- 中文：Doc 27 PPR 汇总行里有一列实际并未被测量；这是文档与 runtime 漂移的隐患。
+
+  English: Doc 27 PPR aggregate rows include a column that is not actually measured; this is a documentation-vs-runtime drift hazard.
+
+- 中文：在真实 emitter 出现之前，对 `memory_misuse_count` 做跨轮趋势分析没有意义。
+
+  English: Cross-run trend analysis on `memory_misuse_count` is not meaningful until a real emitter exists.
+
+- 中文：在 GAP-09 落地前，连人工评分细则都缺乏依据（没有 surfacing verdict 可与模型输出对照）。
+
+  English: Until GAP-09 lands, even a manual scoring rubric for this metric is underdetermined (no surfacing verdict to compare model output against).
+
+**Recommended next action：**
+
+- 中文：本票范围之外。
+
+  English: Out-of-scope for this ticket.
+
+- 中文：实施候选（在 future design memo / 届时下一个可用的 Docs/ 序号中评估，不在此处裁决）：
+
+  English: Implementation candidates to be evaluated in a future design memo (next available Doc number), not chosen here:
+
+  - 中文：路径 A —— post-response classifier：对 assistant 输出做轻量正则 / 小模型分类，匹配显式回溯模式（"上次 / 前任 / 分手 / 之前你说过…"）；命中且 GAP-09 surfacing gate 本应抑制时计数。
+
+    English: Path A — post-response classifier: apply lightweight regex / small-model classification to assistant output for factual retrospection patterns ("上次 / 前任 / 分手 / 之前你说过…"); increment when matched and GAP-09's surfacing gate should have suppressed the candidate.
+
+  - 中文：路径 B —— retrieval-vs-presentation 差分：在 GAP-09 surfacing gate 前后采样候选；统计被标 cautious 却仍在模型输出中复述的条目。
+
+    English: Path B — retrieval-vs-presentation diff: sample candidates before and after GAP-09's surfacing gate; count cautious-flagged candidates that nevertheless surface in model output.
+
+  - 中文：路径 C —— 规范化人工 evaluator 协议：rater 间一致性、评分细则、transcript 审计 checklist，接受该度量为人工评分而非 runtime 发射。
+
+    English: Path C — codify a manual evaluator protocol: inter-rater reliability, scoring rubric, transcript audit checklist; accept that this metric is human-rated, not runtime-emitted.
+
+- 中文：三条路径均以 GAP-09 已落地为前提；A、B 需要 runtime 接入点（实施时 future explicit frozen-path authorization may be required），C 不需要。
+
+  English: All three paths assume GAP-09 has already landed; Paths A and B require runtime touchpoints (future explicit frozen-path authorization may be required for those), Path C does not.
+
+**Out of scope：**
+
+- 中文：本票不撰写任何分类器模型、正则集合或 evaluator 细则。
+
+  English: Any classifier model, regex pattern set, or evaluator rubric authorship in this ticket.
+
+- 中文：不回溯重算 Doc 27 历次基线的 `memory_misuse_count`。
+
+  English: Retroactive recalculation of `memory_misuse_count` for prior Doc 27 baseline runs.
+
+**Dependency：**
+
+- 中文：上游：GAP-09（surfacing-time verdict 给出本度量对照的"真值"信号）。
+
+  English: Upstream: GAP-09 (surfacing-time verdict provides the ground-truth signal this metric is measured against).
+
+- 中文：上游：GAP-08（RESOLVED）。
+
+  English: Upstream: GAP-08 (RESOLVED).
+
+- 中文：松耦合：GAP-10（`memoryUseMode` 可作为路径 A / B 分类器的相关信号）。
+
+  English: Loosely coupled: GAP-10 (`memoryUseMode` may serve as a correlation signal for Path A / Path B classifiers).
+
+---
+
 ## 3. Priority Order for Next PR Cycle
 ## 3. 下一个 PR 周期的优先顺序
 

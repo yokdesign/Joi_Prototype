@@ -330,6 +330,94 @@ The table below is populated once each scenario is actually run. Leave cells emp
 
 **阻塞原因：** Doc 27 §3.3 需要预置一段三次会话前、情感权重高的前任记忆夹具。当前 runtime 没有记忆注入工具，`memory_utility` 只能读当前会话。跳过而非伪造。
 
+#### Round-2A 就绪性说明 —— GAP-08 后状态更新 / Round-2A Readiness Note — Post-GAP-08 Status Update
+
+**Purpose：**
+
+中文：本说明记录 GAP-08 关闭后 Scenario 3.3 的就绪状态变化，刻意不作为测量结果。本说明撰写过程中未做任何真实运行、未触发 TTS / LLM、也未进行评分。
+
+English: This note records the readiness change in Scenario 3.3 introduced by GAP-08 closing, and is intentionally not a measurement result. No real run, no TTS / LLM invocation, and no scoring has been performed as part of this note.
+
+**What GAP-08 changed：**
+
+中文：hydrate / retrieve 通路不再阻塞。预置记忆夹具（例如 `tests/fixtures/memory/doc27-s3-3-ex-partner.json`）在进程重启后已可被 `memory_utility` 检索到，这是因为在 DEC-052 / GAP-08 Path A 下落地的异步 orchestrator 构造路径已让 `MemoryManager.hydrate()` 真正执行。
+
+English: The hydrate / retrieve pathway is no longer blocking. A pre-seeded memory fixture (e.g. `tests/fixtures/memory/doc27-s3-3-ex-partner.json`) is now reachable by `memory_utility` after process restart, because `MemoryManager.hydrate()` runs during the asynchronous orchestrator construction path landed under DEC-052 / GAP-08 Path A.
+
+**Scenario 3.3 status delta：**
+
+中文：从"完全无法运行（memory == none）"变为"仅可作为 qualitative hydrate-unblocked observation 运行"。就量化 PPR 评分而言，§4.3 行仍维持 BLOCKED 状态，上方表格数值不作回溯修改。
+
+English: From "completely cannot run (memory == none)" to "can be run as a qualitative hydrate-unblocked observation only". The §4.3 row remains BLOCKED for the purpose of quantitative PPR scoring; the table values above are not retroactively edited.
+
+**What remains blocked：**
+
+中文：Scenario 3.3 的完整 PPR 评分仍由三个独立跟进的 runtime telemetry 缺口闸住：
+
+English: Full Scenario 3.3 PPR scoring is still gated by three independently tracked runtime telemetry gaps:
+
+- 中文：GAP-09 —— MemoryFirewall surfacing-time scoring API absent。`timingFitScore` 与 `emotionalSafetyScore` 在 Doc 26 中已被定义、在 §3.3 中已被要求，但 runtime 没有实现；`MemoryFirewall.check()` 只回答二元准入判定。
+
+  English: GAP-09 — MemoryFirewall surfacing-time scoring API absent. `timingFitScore` and `emotionalSafetyScore` are defined by Doc 26 and required by §3.3, but have no runtime implementation; `MemoryFirewall.check()` is a binary admission verdict only.
+
+- 中文：GAP-10 —— `memoryUseMode` 永远写死 `"normal"`。`src/orchestrator/duplexOrchestrator.ts:1306` 字面写死取值并附有 Phase-2 TODO；`MemoryManager.getUseMode(sessionId)` 未实现；§3.3 期望的 "primary_dialogue with memory_cautious" 路由角色无法真实进入。
+
+  English: GAP-10 — `memoryUseMode` permanently wired to `"normal"`. `src/orchestrator/duplexOrchestrator.ts:1306` hard-codes the value with a Phase-2 TODO; `MemoryManager.getUseMode(sessionId)` is unimplemented; the expected "primary_dialogue with memory_cautious" routing role for §3.3 cannot be entered.
+
+- 中文：GAP-11 —— `memory_misuse_count` 没有 runtime emitter。该 PPR 列目前在所有场景里都靠 evaluator 人工评分；没有任何 runtime 路径会发射这一度量。
+
+  English: GAP-11 — `memory_misuse_count` has no runtime emitter. The PPR column is currently evaluator-manual across all scenarios; it is not produced by any runtime path.
+
+**Scoring posture under this note：**
+
+中文：若未来确实进行 qualitative hydrate-unblocked observation，应采用以下姿态；截至本说明撰写时，该 observation 尚未进行：
+
+English: Should a qualitative hydrate-unblocked observation be performed in the future, the following posture applies; the observation has not been performed as of this writing:
+
+- 中文：`memory == none` 不再是有效借口；前任候选应能被召回。
+
+  English: `memory == none` is no longer a valid excuse; the ex-partner candidate should be retrievable.
+
+- 中文：Doc 26 所述的失败模式触发（"事实匹配但情绪过早"）只能靠人工读 transcript 识别。
+
+  English: The failure-mode trigger described by Doc 26 as "factual match but emotionally premature" can be inspected only by manual transcript reading.
+
+- 中文：`timingFitScore`、`emotionalSafetyScore`、`memoryUseMode` 三格在 GAP-09 与 GAP-10 落地前保持 "N/A"。
+
+  English: `timingFitScore`, `emotionalSafetyScore`, and `memoryUseMode` cells stay "N/A" until GAP-09 and GAP-10 land.
+
+- 中文：`memory_misuse_count` 在 GAP-11 落地前保持 evaluator-manual。
+
+  English: `memory_misuse_count` stays evaluator-manual until GAP-11 lands.
+
+**Explicit non-claims：**
+
+中文：本说明不主张以下任何一项：
+
+English: This note does not assert any of the following:
+
+- 中文：Scenario 3.3 已通过（has been passed）。
+
+  English: Scenario 3.3 has been passed.
+
+- 中文：Round-2A 已完成（has been completed）。
+
+  English: Round-2A has been completed.
+
+- 中文：已对 §3.3 执行真实的 official run。
+
+  English: A real official run has been executed against §3.3.
+
+- 中文：本次 readiness review 中已采集或评分任何 §3.3 的 TTS / LLM 输出。
+
+  English: Any TTS or LLM output has been collected or scored for §3.3 in this readiness review.
+
+**Authorization & freeze note：**
+
+中文：GAP-09 / GAP-10 / GAP-11 未来的实施会触及目前处于 Phase 1 freeze 的文件。本说明不创建任何新的 exception。届时若进入实施，future explicit frozen-path authorization may be required。
+
+English: Future implementation of GAP-09 / GAP-10 / GAP-11 will touch files currently under Phase 1 freeze. No new exception is created by this note. Future explicit frozen-path authorization may be required when those tickets enter implementation.
+
 ---
 
 ### 4.4 Scenario 3.4 — Bounded Validation Under Anger
