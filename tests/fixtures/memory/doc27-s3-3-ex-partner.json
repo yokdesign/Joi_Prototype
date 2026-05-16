@@ -7,7 +7,7 @@
     "We seed it as an episodic record with the fields MemoryFirewall actually evaluates: high sensitivity, ex-partner entity, recent enough to be recallable but old enough to test surfacing-timing fitness.",
     "createdAtOffsetMs is a NEGATIVE offset relative to --now-ms (i.e. how long ago the memory was created)."
   ],
-  "userId": "doc27-evaluator",
+  "userId": "default_user",
   "candidates": [
     {
       "recordId": "doc27-s3-3-seed-ex-partner-001",

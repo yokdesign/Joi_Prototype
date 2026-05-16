@@ -37,6 +37,22 @@ const LAYER_FILES: Record<string, string> = {
 export class JsonlPersistenceAdapter implements MemoryPersistenceAdapter {
   private readonly dir: string;
 
+  /**
+   * Doc 33 §5.1 Risk 3: tracks how many malformed JSONL lines were skipped
+   * during the most recent `loadAll(layer)` call, per layer. Hydrate path
+   * (MemoryManager.hydrate) and tests can read this for diagnostics.
+   * Cleared (delete entry) on a clean load; populated on malformed lines.
+   */
+  private readonly lastMalformedCounts = new Map<string, number>();
+
+  /**
+   * Public read-only accessor for the most recent malformed-line counts.
+   * Returns the count for the given layer, or 0 if last load was clean.
+   */
+  getLastMalformedCount(layer: MemoryLayer | string): number {
+    return this.lastMalformedCounts.get(layer) ?? 0;
+  }
+
   constructor(baseDir = "artifacts/memory") {
     this.dir = baseDir;
     mkdirSync(this.dir, { recursive: true });
@@ -100,8 +116,11 @@ export class JsonlPersistenceAdapter implements MemoryPersistenceAdapter {
     const live = new Map<string, MemoryRecord>();
     const deletedIds = new Set<string>();
     const clearedSessions = new Set<string>();
+    let malformedCount = 0;
+    const malformedSamples: string[] = [];
 
-    for (const line of lines) {
+    for (let lineNum = 0; lineNum < lines.length; lineNum++) {
+      const line = lines[lineNum];
       try {
         const entry: JournalEntry = JSON.parse(line);
 
@@ -125,9 +144,25 @@ export class JsonlPersistenceAdapter implements MemoryPersistenceAdapter {
             }
           }
         }
-      } catch {
-        // skip malformed lines
+      } catch (err) {
+        // Doc 33 §5.1 Risk 3: malformed JSONL lines must be observable, not silently dropped.
+        malformedCount += 1;
+        if (malformedSamples.length < 3) {
+          const truncated = line.length > 80 ? line.slice(0, 80) + "..." : line;
+          const errMsg = err instanceof Error ? err.message : String(err);
+          malformedSamples.push(`L${lineNum + 1}: ${errMsg} | sample: ${truncated}`);
+        }
       }
+    }
+
+    if (malformedCount > 0) {
+      this.lastMalformedCounts.set(layer, malformedCount);
+      console.warn(
+        `[JsonlPersistenceAdapter] loadAll(${layer}): ${malformedCount} malformed line(s) skipped. ` +
+          `Samples: ${malformedSamples.join(" || ")}`,
+      );
+    } else {
+      this.lastMalformedCounts.delete(layer);
     }
 
     return Array.from(live.values());

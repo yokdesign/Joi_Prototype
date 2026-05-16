@@ -69,7 +69,7 @@ describe("GAP-05 × GAP-08 interop: seed harness → JsonlAdapter.loadAll", () =
     // 3. The record is present in the reconstructed snapshot.
     expect(snapshot.episodic).toHaveLength(1);
     const userGroup = snapshot.episodic[0];
-    expect(userGroup.userId).toBe("doc27-evaluator");
+    expect(userGroup.userId).toBe("default_user");
     expect(userGroup.records).toHaveLength(1);
 
     const rec = userGroup.records[0];

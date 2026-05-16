@@ -6,6 +6,7 @@ import { WebSocketServer } from "ws";
 import { RunRecorder, findLatestRunId, listRunMetas, loadRunArtifactBundle } from "../logging/runRecorder.js";
 import type { RunArtifactBundle } from "../logging/logTypes.js";
 import { DuplexOrchestrator } from "../orchestrator/duplexOrchestrator.js";
+import { JsonlPersistenceAdapter } from "../memory/persistence/jsonlAdapter.js";
 import type { ProviderSet } from "../providers/interfaces.js";
 import { SessionManager } from "../session/sessionManager.js";
 import { buildKpiSummary } from "../tools/reportKpis.js";
@@ -114,60 +115,95 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
   const sessions = new SessionManager();
   const recorder = new RunRecorder();
 
+  // GAP-08 Path A — module-level adapter shared by every connection.
+  // The first call to DuplexOrchestrator.createAsync(...) per connection runs
+  // hydrate(); subsequent connections re-hydrate from the same disk state
+  // (Doc 33 Risk 6 — accepted as Phase 2 P0 baseline cost).
+  const memoryDir = process.env.MEMORY_DIR ?? "artifacts/memory";
+  const memoryAdapter = new JsonlPersistenceAdapter(memoryDir);
+
   wss.on("connection", (ws) => {
-    let currentSessionId = "unknown-session";
-    const send = (msg: ServerMessage) => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
-    };
-    const orchestrator = new DuplexOrchestrator(bus, sessions, send, recorder, providers);
+    // Connection-callback wrapper is sync; the async work runs inside an
+    // immediately-invoked async fn so we can await createAsync before
+    // registering the message handler (Doc 33 Risk 7 mitigation).
+    void (async () => {
+      let currentSessionId = "unknown-session";
+      const send = (msg: ServerMessage) => {
+        if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+      };
 
-    ws.on("close", () => {
-      orchestrator.cleanupSession(currentSessionId);
-    });
+      // ws.on("close") is registered BEFORE createAsync so that a connection
+      // closing mid-hydrate doesn't leak. cleanupSession is null-safe before
+      // the orchestrator exists (we guard on `orchestrator` below).
+      let orchestrator: DuplexOrchestrator | null = null;
+      ws.on("close", () => {
+        if (orchestrator) {
+          orchestrator.cleanupSession(currentSessionId);
+        }
+      });
 
-    ws.on("message", (raw) => {
       try {
-        const parsed = parseClientMessage(raw.toString());
-        currentSessionId = parsed.sessionId;
+        orchestrator = await DuplexOrchestrator.createAsync(
+          bus,
+          sessions,
+          send,
+          recorder,
+          providers,
+          memoryAdapter,
+        );
+      } catch (err) {
+        console.error("[server] DuplexOrchestrator.createAsync failed:", err);
+        ws.close(1011, "orchestrator_init_failed");
+        return;
+      }
 
-        if (parsed.type === "start_session") {
-          const safe = startSessionSchema.parse(parsed);
-          orchestrator.startSession(safe.sessionId, safe.payload?.mode);
-          return;
-        }
+      // Doc 33 Risk 7: register message handler ONLY after createAsync resolves.
+      // ws messages received before this point are buffered by Node and
+      // delivered when the listener is attached.
+      const orch = orchestrator;
+      ws.on("message", (raw) => {
+        try {
+          const parsed = parseClientMessage(raw.toString());
+          currentSessionId = parsed.sessionId;
 
-        if (parsed.type === "audio_chunk") {
-          const safe = audioChunkSchema.parse(parsed);
-          orchestrator.ingestAudio(toAudioFrame(safe));
-          return;
-        }
-
-        if (parsed.type === "inject_text_turn") {
-          const safe = injectTextTurnSchema.parse(parsed);
-          orchestrator.injectTextTurn(safe.sessionId, safe.payload.text, safe.payload.riskFlag);
-          return;
-        }
-
-        if (parsed.type === "set_mode") {
-          const safe = setModeSchema.parse(parsed);
-          orchestrator.setMode(safe.sessionId, safe.payload.mode);
-          return;
-        }
-
-        if (parsed.type === "debug_snapshot") {
-          const safe = debugSnapshotSchema.parse(parsed);
-          const snapshot = orchestrator.getSnapshot(safe.sessionId);
-          if (snapshot.type === "debug_snapshot") {
-            recorder.recordSnapshot(safe.sessionId, "manual_debug_snapshot", snapshot.payload.session);
+          if (parsed.type === "start_session") {
+            const safe = startSessionSchema.parse(parsed);
+            orch.startSession(safe.sessionId, safe.payload?.mode);
+            return;
           }
-          send(snapshot);
-          return;
-        }
 
-        if ((parsed as any).type === "heartbeat") {
-          const safe = heartbeatSchema.parse(parsed);
-          send({
-            type: "event",
+          if (parsed.type === "audio_chunk") {
+            const safe = audioChunkSchema.parse(parsed);
+            orch.ingestAudio(toAudioFrame(safe));
+            return;
+          }
+
+          if (parsed.type === "inject_text_turn") {
+            const safe = injectTextTurnSchema.parse(parsed);
+            orch.injectTextTurn(safe.sessionId, safe.payload.text, safe.payload.riskFlag);
+            return;
+          }
+
+          if (parsed.type === "set_mode") {
+            const safe = setModeSchema.parse(parsed);
+            orch.setMode(safe.sessionId, safe.payload.mode);
+            return;
+          }
+
+          if (parsed.type === "debug_snapshot") {
+            const safe = debugSnapshotSchema.parse(parsed);
+            const snapshot = orch.getSnapshot(safe.sessionId);
+            if (snapshot.type === "debug_snapshot") {
+              recorder.recordSnapshot(safe.sessionId, "manual_debug_snapshot", snapshot.payload.session);
+            }
+            send(snapshot);
+            return;
+          }
+
+          if ((parsed as any).type === "heartbeat") {
+            const safe = heartbeatSchema.parse(parsed);
+            send({
+              type: "event",
             sessionId: safe.sessionId,
             seq: sessions.nextSeq(safe.sessionId),
             timestamp: Date.now(),
@@ -223,6 +259,7 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
         send(errMsg);
       }
     });
+    })();
   });
 
   server.listen(port, () => {

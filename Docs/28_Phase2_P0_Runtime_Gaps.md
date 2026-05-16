@@ -336,7 +336,26 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 
 **Dependency on GAP-05:** GAP-05's harness is a **prerequisite** for verifying GAP-08's fix. The harness produces the on-disk state; GAP-08's hydrate reads it back. They are two halves of the same capability and should be referenced together when Doc 27 Scenario 3.3 is finally re-measured.
 
-**Status:** OPEN. Raised by the GAP-05 closeout pre-check. Not blocking any other PR.
+**Status:** RESOLVED (2026-05-16) — Path A (async factory) implemented per Doc 33 v0.3 §3.3.a and DEC-052.
+
+**Resolution notes:**
+
+- **Path A applied.** `MemoryManager.create(emit, config?, adapter?)` is a new `static async` factory that constructs the manager and `await`s `hydrate()` before returning. Direct synchronous construction (`new MemoryManager(...)`) remains for tests, with hydrate left as a no-op.
+- **Orchestrator wiring.** `DuplexOrchestrator.createAsync(bus, sessions, send, recorder, providers, memoryAdapter?)` is the **runtime entry point**. The synchronous constructor is now annotated `@deprecated · TEST-ONLY` and does not hydrate. `src/websocket/server.ts` was updated so each WebSocket connection awaits `createAsync` before registering the `message` handler — mitigates Doc 33 §5.1 Risk 7 (half-hydrated race).
+- **Layer restore methods.** `WorkingMemory.restore`, `EpisodicMemory.restore`, `ProfileMemory.restore` were added per Doc 33 §3.1. They preserve the original record (id, timestamps, confidence, sensitivity, tags, metadata), do **not** regenerate ids, do **not** run firewall, do **not** apply decay, do **not** emit events, and respect each layer's `maxItems` eviction policy (FIFO for working; `evictLowestValue` for episodic; `evictLowestConfidence` for profile; profile `findDuplicate` merge intentionally bypassed).
+- **Working layer Q1.A skip rule.** Working records lacking `metadata.sessionId` are **skipped** during hydrate and counted in `HydrateResult.skipped`. They are not silently merged into the `""` bucket, which would pollute cross-session retrieval.
+- **Risk 3 silent skip removed.** `JsonlPersistenceAdapter.loadAll` previously had an empty-catch silent skip for malformed JSONL lines. It now records line number, error message, and a sample of the bad payload in a private `lastMalformedCounts` map (cleared per layer on a clean reload), exposes `getLastMalformedCount(layer)` for diagnostics, and emits a `console.warn` per malformed batch.
+- **Risk 1 fixture corrected.** `tests/fixtures/memory/doc27-s3-3-ex-partner.json` `userId` was corrected from `doc27-evaluator` to `default_user` (matching `DuplexOrchestrator`'s default user identity). `tests/scripts/seedMemoryInterop.test.ts` assertion updated.
+- **`MEMORY_DIR` env var.** The pilot `JsonlPersistenceAdapter` now reads its directory from `process.env.MEMORY_DIR` (default `artifacts/memory`). This enables isolated preflights and tests without touching the canonical artifact directory.
+- **Internal observability events.** `MemoryEventEmitter` was extended to recognize `memory_hydrate_complete` / `memory_hydrate_skipped` / `memory_hydrate_failed`. These are **internal** events under `sessionId="__hydrate__"`. They do not enter `src/types.ts`, are not part of the Unity-facing contract, and are not forwarded outside the in-process emitter.
+- **Tests.** 14 new vitest cases landed across three files, all passing in the 576-test suite:
+  - `tests/memory/persistence.malformed.test.ts` (4 tests) — malformed JSONL observability.
+  - `tests/memory/memoryHydrate.test.ts` (8 tests) — hydrate idempotency, no-adapter path, empty-disk path, three-layer restore, Q1.A working-skip, userId isolation, `MemoryManager.create` factory, retrieveForLLM seeing seeded ex-partner record.
+  - `tests/orchestrator/duplexOrchestratorHydrate.smoke.test.ts` (2 tests) — `createAsync` smoke without adapter; `createAsync` race-prevention guarantee (loadAll completes before resolve).
+- **Mock preflight passed (2026-05-16).** A pilot was started on `PORT=8892` with `MEMORY_DIR=/tmp/joi-gap08-preflight-memory` and the Doc 27 Scenario 3.3 fixture seeded via `scripts/seed-memory.ts`. The first WebSocket connection emitted `memory_hydrate_complete` with payload `{ working: 0, episodic: 1, profile: 0, skipped: 0 }` **before** the message handler accepted any client message — confirming Doc 33 Risk 7 mitigation works at runtime. The unrelated client-side schema errors (`seq` / `riskFlag` enum) did not affect the hydrate verdict; the Doc 27 Scenario 3.3 LLM-prompt-level closure is covered by `tests/memory/memoryHydrate.test.ts > retrieveForLLM sees seeded ex-partner record`.
+- **Real-provider preflight not used by design.** Per the Path A scope agreed with the owner, GAP-08 verification stays on the memory-hydrate path only. LLM/TTS quality (which would require real OpenAI/OpenRouter credentials and burn tokens) is out of scope; that path is exercised by Doc 27 Round-N rounds, not by this fix.
+
+**Doc 27 Scenario 3.3 status:** unblocked at the runtime layer. The seeded ex-partner record now reaches the in-memory store on connection startup. Round-2 measurement of Scenario 3.3 against a real provider is the next-step in Doc 27 territory and is **not part of this fix**.
 
 ---
 
@@ -349,7 +368,7 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 | 2 | GAP-06 | P2 but cheap and already partially landed with GAP-01 (`sanitizeStageDirections` exists as a pure function; integration into default `streamSpeak` path remains). |
 | 3 | GAP-04 (Option A minimal audio tag) | P3 but makes every subsequent round of Doc 27 faster. |
 | 4 | GAP-03 | P2 classifier fix. Add test fixtures, retrain or re-rule. |
-| 5 | GAP-08 | P1 runtime fix. Must land before GAP-05's harness can actually unblock Doc 27 Scenario 3.3. Cheap mechanically (~1 session), but touches MemoryManager construction. |
+| 5 | ~~GAP-08~~ | **RESOLVED** 2026-05-16 (Path A applied; see ticket above and §5 change log). |
 | 6 | GAP-05 verification | Harness landed in `1e03f59`. Verification (writing fixture → pilot restart → 3.3 input → observe correct firewall gating) becomes meaningful only after GAP-08 lands. |
 | 7 | GAP-02 | P1 but requires frozen-path authorization. Gather data first, then escalate. |
 
@@ -380,3 +399,4 @@ A ticket closes when **all three** are true:
 | 2026-05-10 | v0.1 | Initial ticket register after Doc 27 Round 1. Six tickets registered: GAP-01 through GAP-06. No tickets closed. |
 | 2026-05-11 | v0.2 | GAP-01 landed provider-level (commit `ca5ce4d`) but marked runtime-ineffective after 5-way TTS diagnostic. Added GAP-07 documenting the `gpt-4o-mini-tts` Chinese-prosody ceiling as the real P0 blocker. Reordered §3 priorities: GAP-07 is now #1, GAP-01 partially closed. |
 | 2026-05-13 | v0.3 | GAP-05 harness landed (commit `1e03f59`): `scripts/seed-memory.ts` + `tests/fixtures/memory/doc27-s3-3-ex-partner.json` + 8 module tests. Added GAP-08 (P1) documenting that `MemoryManager` does not hydrate from adapter on construction — surfaced during GAP-05 closeout when a live pilot restart failed to read the seeded JSONL back into memory. Updated §3 priority order: GAP-08 inserted at position 5, GAP-05 verification moved to position 6 (depends on GAP-08), GAP-02 moved to position 7. |
+| 2026-05-16 | v0.4 | **GAP-08 RESOLVED** via Doc 33 v0.3 §3.3.a Path A (DEC-052). Added `MemoryManager.create` async factory + `MemoryManager.hydrate`, `DuplexOrchestrator.createAsync` (now the runtime entry point; sync constructor demoted to TEST-ONLY), `WorkingMemory.restore` / `EpisodicMemory.restore` / `ProfileMemory.restore`. `JsonlPersistenceAdapter.loadAll` now records malformed-line counts (Doc 33 Risk 3 silent-skip removed). Risk 1 fixture `userId` corrected to `default_user`. `MEMORY_DIR` env var added so preflights and tests don't touch `artifacts/memory/`. 14 new vitest cases land at 576/576 green. Mock preflight on `PORT=8892` confirmed `memory_hydrate_complete` fires before message handler accepts client traffic; real-provider preflight intentionally out of scope. Doc 27 Scenario 3.3 unblocked at runtime layer; Round-2 measurement is a separate Doc 27 follow-up. |

@@ -31,9 +31,42 @@ import type { VectorSearchProvider } from "./memoryTypes.js";
 
 export type MemoryEventEmitter = (
   sessionId: string,
-  eventName: "memory_written" | "memory_blocked" | "memory_consolidated" | "memory_handoff" | "memory_correction",
+  eventName:
+    | "memory_written"
+    | "memory_blocked"
+    | "memory_consolidated"
+    | "memory_handoff"
+    | "memory_correction"
+    // Internal observability events for hydrate path (Doc 33 §3.4).
+    // Emitted only to the in-process MemoryEventEmitter; NOT forwarded to
+    // Unity / WebSocket / src/types.ts contract. sessionId for these events
+    // is the constant "__hydrate__" since hydrate is a server-startup
+    // operation, not bound to any user session.
+    | "memory_hydrate_complete"
+    | "memory_hydrate_skipped"
+    | "memory_hydrate_failed",
   payload: Record<string, unknown>
 ) => void;
+
+/**
+ * Result of `MemoryManager.hydrate()` (Doc 33 §3.2).
+ *
+ * `working` / `episodic` / `profile` are counts of records restored into
+ * each layer. `skipped` is non-zero only when no adapter is configured
+ * (returns 0/0/0/0 with no work performed).
+ */
+export interface HydrateResult {
+  working: number;
+  episodic: number;
+  profile: number;
+  skipped: number;
+}
+
+/**
+ * Internal session id for hydrate-related observability events.
+ * Hydrate is a startup operation, not bound to any user session.
+ */
+const HYDRATE_EVENT_SESSION_ID = "__hydrate__";
 
 export class MemoryManager {
   private readonly working: WorkingMemory;
@@ -45,6 +78,17 @@ export class MemoryManager {
   private readonly adapter: MemoryPersistenceAdapter | null;
   // TODO(Phase-2): Inject real VectorSearchProvider for semantic memory retrieval
   private vectorSearch: VectorSearchProvider | null = null;
+
+  /**
+   * Hydrate guard (Doc 33 §3.2). Once `hydrate()` runs (success, skip, or
+   * fail), this flag flips to true and subsequent `hydrate()` calls become
+   * no-ops that emit `memory_hydrate_skipped` with reason `"already_hydrated"`.
+   *
+   * Note: hydrate failure also flips the flag — we don't retry implicitly.
+   * Callers can react to the `memory_hydrate_failed` event if they want to
+   * abort startup, but a second `hydrate()` won't re-attempt loadAll.
+   */
+  private hydrated = false;
 
   constructor(
     emitEvent: MemoryEventEmitter,
@@ -509,6 +553,134 @@ export class MemoryManager {
 
   getAdapter(): MemoryPersistenceAdapter | null {
     return this.adapter;
+  }
+
+  /**
+   * Hydrate the in-memory layers from the configured persistence adapter
+   * (Doc 33 §3.2). Idempotent and unconditionally safe to call.
+   *
+   * Behavior:
+   * - If `this.adapter === null`: emit `memory_hydrate_skipped` with reason
+   *   `"no_adapter"`, return zeros.
+   * - If `this.hydrated === true`: emit `memory_hydrate_skipped` with reason
+   *   `"already_hydrated"`, return zeros (idempotent).
+   * - If `adapter.loadAll()` throws: emit `memory_hydrate_failed` with the
+   *   error message, return zeros, mark `hydrated = true` (do not retry).
+   *   Caller decides whether to abort startup.
+   * - Otherwise: replay every record into the appropriate layer via its
+   *   `restore()` method (no event emission, no firewall, no decay), emit
+   *   `memory_hydrate_complete`, return per-layer counts.
+   *
+   * Working-layer records that lack a `metadata.sessionId` are skipped and
+   * counted in `skipped` (per owner Q1 decision: don't pollute the "" bucket).
+   */
+  async hydrate(): Promise<HydrateResult> {
+    if (this.hydrated) {
+      this.emitEvent(HYDRATE_EVENT_SESSION_ID, "memory_hydrate_skipped", {
+        reason: "already_hydrated",
+      });
+      return { working: 0, episodic: 0, profile: 0, skipped: 0 };
+    }
+
+    if (!this.adapter) {
+      this.hydrated = true;
+      this.emitEvent(HYDRATE_EVENT_SESSION_ID, "memory_hydrate_skipped", {
+        reason: "no_adapter",
+      });
+      return { working: 0, episodic: 0, profile: 0, skipped: 0 };
+    }
+
+    let snapshot: import("./memoryTypes.js").MemorySnapshot;
+    try {
+      snapshot = await this.adapter.loadAll();
+    } catch (err) {
+      this.hydrated = true;
+      const message = err instanceof Error ? err.message : String(err);
+      this.emitEvent(HYDRATE_EVENT_SESSION_ID, "memory_hydrate_failed", {
+        reason: "load_all_threw",
+        error: message,
+      });
+      console.error("[MemoryManager] hydrate failed during loadAll:", err);
+      return { working: 0, episodic: 0, profile: 0, skipped: 0 };
+    }
+
+    let workingCount = 0;
+    let episodicCount = 0;
+    let profileCount = 0;
+    let skipped = 0;
+
+    // Working layer: each entry is { key: "userId::sessionId", records }.
+    // Working records without a metadata.sessionId are skipped (owner Q1 decision).
+    for (const entry of snapshot.working) {
+      for (const record of entry.records) {
+        const sessionId = (record.metadata?.sessionId as string | undefined) ?? "";
+        if (sessionId.length === 0) {
+          skipped += 1;
+          console.warn(
+            `[MemoryManager] hydrate: skipping working record ${record.id} (userId=${record.userId}) — no metadata.sessionId`,
+          );
+          continue;
+        }
+        this.working.restore(record);
+        workingCount += 1;
+      }
+    }
+
+    // Episodic layer: each entry is { userId, records }.
+    for (const entry of snapshot.episodic) {
+      for (const record of entry.records) {
+        this.episodic.restore(record);
+        episodicCount += 1;
+      }
+    }
+
+    // Profile layer: each entry is { userId, records }.
+    for (const entry of snapshot.profile) {
+      for (const record of entry.records) {
+        const ok = this.profile.restore(record);
+        if (ok) {
+          profileCount += 1;
+        } else {
+          skipped += 1;
+          console.warn(
+            `[MemoryManager] hydrate: skipping profile record ${record.id} — empty userId`,
+          );
+        }
+      }
+    }
+
+    this.hydrated = true;
+    this.emitEvent(HYDRATE_EVENT_SESSION_ID, "memory_hydrate_complete", {
+      working: workingCount,
+      episodic: episodicCount,
+      profile: profileCount,
+      skipped,
+    });
+
+    return { working: workingCount, episodic: episodicCount, profile: profileCount, skipped };
+  }
+
+  /**
+   * Async factory — Path A entry point per Doc 33 v0.3 §3.3.a / DEC-052.
+   *
+   * This is the preferred way to construct a `MemoryManager` in runtime
+   * code. The synchronous constructor is retained for tests and back-compat
+   * but does not perform hydrate.
+   *
+   * Sequence:
+   * 1. Construct via the synchronous constructor.
+   * 2. Await `hydrate()`.
+   * 3. Return the manager. Callers can read `getStats()` to confirm the
+   *    record counts that were restored.
+   */
+  static async create(
+    emitEvent: MemoryEventEmitter,
+    config: Partial<MemoryConfig> = {},
+    adapter?: MemoryPersistenceAdapter,
+  ): Promise<MemoryManager> {
+    const manager = new MemoryManager(emitEvent, config, adapter);
+    await manager.hydrate();
+    return manager;
   }
 
   /**

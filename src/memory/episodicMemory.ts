@@ -167,4 +167,30 @@ export class EpisodicMemory {
 
     bucket.splice(lowestIdx, 1);
   }
+
+  /**
+   * Restore a record from persistence — bypass the write path entirely.
+   *
+   * Doc 33 §3.1: keep the original id, createdAt, updatedAt, lastAccessedAt,
+   * confidence, sensitivity, tags, metadata. Do NOT regenerate id, do NOT
+   * run firewall, do NOT apply decay (decay is applied at retrieve time per
+   * Doc 33 Risk 5). Eviction policy matches `write()` — `evictLowestValue`
+   * (confidence × recency weighted score, lowest evicted).
+   *
+   * Returns `true` on restore. Episodic records are user-scoped (no sessionId
+   * required), so restore always succeeds at the layer level provided
+   * `record.userId` is non-empty.
+   */
+  restore(record: MemoryRecord): boolean {
+    if (typeof record.userId !== "string" || record.userId.length === 0) {
+      return false;
+    }
+    const bucket = this.records.get(record.userId) ?? [];
+    bucket.push(record);
+    if (bucket.length > this.maxItems) {
+      this.evictLowestValue(bucket);
+    }
+    this.records.set(record.userId, bucket);
+    return true;
+  }
 }

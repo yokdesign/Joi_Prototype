@@ -8,6 +8,7 @@ import { EmotionAuthority } from "../emotion/emotionAuthority.js";
 import { EmotionGovernor } from "../emotion/emotionGovernor.js";
 import { RunRecorder } from "../logging/runRecorder.js";
 import { MemoryManager } from "../memory/memoryManager.js";
+import type { MemoryPersistenceAdapter } from "../memory/memoryTypes.js";
 import { MetricsCollector } from "../metrics/metricsCollector.js";
 import { MockASRProvider } from "../providers/mockAsrProvider.js";
 import { MockLLMProvider } from "../providers/mockLlmProvider.js";
@@ -90,12 +91,31 @@ export class DuplexOrchestrator {
     interruptedAt: number;
   }>();
 
+  /**
+   * Synchronous constructor.
+   *
+   * @deprecated for runtime use — runtime / WebSocket server code MUST use
+   * {@link DuplexOrchestrator.createAsync} so that memory hydrate completes
+   * before the orchestrator handles its first message (Doc 33 v0.3 §3.3.a,
+   * DEC-052 Path A).
+   *
+   * The synchronous constructor is retained for unit tests and back-compat.
+   * It does NOT call `MemoryManager.hydrate()`, so any memory adapter passed
+   * here will be wired in for future writes only — historical records on
+   * disk will not be loaded into the in-memory layers.
+   */
   constructor(
     private readonly bus: EventBus,
     private readonly sessions: SessionManager,
     private readonly send: (msg: ServerMessage) => void,
     private readonly recorder?: RunRecorder,
-    providers?: ProviderSet
+    providers?: ProviderSet,
+    /**
+     * Optional persistence adapter for memory layers (GAP-08).
+     * When provided through the synchronous constructor it is wired in for
+     * future writes only — hydrate is NOT triggered (use `createAsync`).
+     */
+    memoryAdapter?: MemoryPersistenceAdapter,
   ) {
     this.stateMachine = new DuplexStateMachine(sessions);
     this.metrics = new MetricsCollector(sessions, send, recorder);
@@ -137,7 +157,7 @@ export class DuplexOrchestrator {
     this.syncClock = new SyncClock(emitEvent);
     this.networkProbe = new NetworkProbe();
     this.silentPresence = new SilentPresenceController(emitEvent);
-    this.memoryManager = new MemoryManager(emitEvent);
+    this.memoryManager = new MemoryManager(emitEvent, undefined, memoryAdapter);
     this.deescalation = new GradientDeescalation(emitEvent);
     this.manipulationDetector = new ManipulationDetector(emitEvent);
     this.interruptionManager = new InterruptionManager(
@@ -159,6 +179,34 @@ export class DuplexOrchestrator {
         payload: event
       });
     });
+  }
+
+  /**
+   * Async factory — Doc 33 §3.3.a Path A entry point for GAP-08.
+   *
+   * Constructs a DuplexOrchestrator AND awaits MemoryManager.hydrate() before
+   * returning. This is the **production / runtime entry point**: the WebSocket
+   * server, pilot, and any code that needs a runtime-correct orchestrator
+   * MUST go through this method. The synchronous constructor is preserved
+   * for tests but does NOT hydrate (see constructor JSDoc).
+   *
+   * Doc 33 §5.1 Risk 7: caller (server.ts) MUST register the WebSocket
+   * `message` handler only AFTER `await DuplexOrchestrator.createAsync(...)`
+   * resolves. This prevents the half-hydrated orchestrator race.
+   */
+  static async createAsync(
+    bus: EventBus,
+    sessions: SessionManager,
+    send: (msg: ServerMessage) => void,
+    recorder: RunRecorder | undefined,
+    providers: ProviderSet | undefined,
+    memoryAdapter?: MemoryPersistenceAdapter
+  ): Promise<DuplexOrchestrator> {
+    const orchestrator = new DuplexOrchestrator(bus, sessions, send, recorder, providers, memoryAdapter);
+    if (memoryAdapter) {
+      await orchestrator.memoryManager.hydrate();
+    }
+    return orchestrator;
   }
 
   /**

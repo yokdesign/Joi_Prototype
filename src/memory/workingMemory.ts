@@ -109,6 +109,38 @@ export class WorkingMemory {
     return count;
   }
 
+  /**
+   * Restore a record from persistence — bypass the write path entirely.
+   *
+   * Doc 33 §3.1: keep the original id, createdAt, updatedAt, lastAccessedAt,
+   * confidence, sensitivity, tags, metadata. Do NOT regenerate id, do NOT
+   * run firewall, do NOT apply decay, do NOT emit event. Eviction policy
+   * matches `write()` — oldest first when `bucket.length > maxItems`.
+   *
+   * Returns `true` if restored, `false` if rejected. Rejection reasons:
+   * - record.metadata.sessionId is missing or not a string
+   *   (working memory is session-scoped per 10_Memory_Architecture §4.1;
+   *   restoring without a sessionId would silently merge cross-session
+   *   records into a "" bucket and pollute retrieval).
+   *
+   * Caller (MemoryManager.hydrate) is expected to count rejections into
+   * `skippedWorking` for diagnostics.
+   */
+  restore(record: MemoryRecord): boolean {
+    const sessionId = record.metadata?.sessionId;
+    if (typeof sessionId !== "string" || sessionId.length === 0) {
+      return false;
+    }
+    const key = this.storageKey(record.userId, sessionId);
+    const bucket = this.records.get(key) ?? [];
+    bucket.push(record);
+    if (bucket.length > this.maxItems) {
+      bucket.splice(0, bucket.length - this.maxItems);
+    }
+    this.records.set(key, bucket);
+    return true;
+  }
+
   private storageKey(userId: string, sessionId: string): string {
     return `${userId}::${sessionId}`;
   }
