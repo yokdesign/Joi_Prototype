@@ -1,0 +1,33 @@
+# DEC-052 — GAP-08 Path A frozen exception allowlist
+# ----------------------------------------------------
+# Authorized by: DEC-052 (DECISION_LOG entry, owner-approved 2026-05-15).
+# Authorized work: GAP-08 Memory Hydrate via Path A explicit async seam
+#                  (Doc 33 v0.3 §3.1 + §3.2 + §3.3.a).
+#
+# Default-off semantics:
+#   This file has NO effect unless the caller explicitly sets
+#     JOI_FROZEN_EXCEPTION=DEC-052_GAP-08_PATH_A
+#   when invoking scripts/joi-after-action-gate.sh.
+#
+# Scope rules (enforced by gate):
+#   - Each line below is an exact file path. No wildcards, no directory
+#     prefixes, no globs. The gate refuses to load this file if it sees one.
+#   - src/types.ts and src/providers/interfaces.ts MAY NOT appear here.
+#     The gate hard-rejects them as permanently frozen (Unity-facing
+#     contract).
+#   - The exception lifts the frozen check ONLY for the listed files.
+#     Any other modification under src/memory/, src/orchestrator/, or any
+#     frozen Doc still triggers the standard FAIL.
+#
+# Lifecycle:
+#   When GAP-08 ships and Doc 28 marks GAP-08 as RESOLVED, this exception
+#   should be retired. Either delete this file or move it to a
+#   scripts/gate/frozen-exceptions/_archive/ directory; the gate will then
+#   no longer recognize the ID and reject any further use.
+
+src/memory/workingMemory.ts
+src/memory/episodicMemory.ts
+src/memory/profileMemory.ts
+src/memory/memoryManager.ts
+src/memory/persistence/jsonlAdapter.ts
+src/orchestrator/duplexOrchestrator.ts

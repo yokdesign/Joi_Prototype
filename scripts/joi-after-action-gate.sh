@@ -80,6 +80,26 @@ FROZEN_PATTERNS=(
   "src/safety/"
 )
 
+# ---- Frozen exception machinery ------------------------------------------------
+# Default behavior is unchanged: every frozen-pattern hit FAILS check_frozen_files.
+#
+# An exception is activated ONLY when the env var JOI_FROZEN_EXCEPTION is set to
+# an exact ID (e.g. DEC-052_GAP-08_PATH_A). The corresponding allowlist file
+# scripts/gate/frozen-exceptions/${JOI_FROZEN_EXCEPTION}.txt MUST exist and list
+# the exact paths permitted to be modified for that exception. Wildcards are NOT
+# allowed in the allowlist; each line is treated as a literal path or a comment.
+#
+# Hard rules:
+#  - src/types.ts and src/providers/interfaces.ts (Unity-facing contract) MUST
+#    NEVER appear in any allowlist. They are permanently frozen.
+#  - Whole-directory bypass (e.g. listing "src/memory/") is NOT permitted.
+#  - Any frozen-pattern hit OUTSIDE the allowlist still FAILS the gate.
+
+PERMANENT_FROZEN_PATHS=(
+  "src/types.ts"
+  "src/providers/interfaces.ts"
+)
+
 FORBIDDEN_FILES=(
   ".env"
   ".env."
@@ -98,6 +118,44 @@ check_frozen_files() {
     return 0
   fi
 
+  # DEC-052 Phase 1: support an explicit, audited frozen exception.
+  # When JOI_FROZEN_EXCEPTION=<ID> is set, load the matching allowlist file
+  # from scripts/gate/frozen-exceptions/<ID>.txt. Each line in that file is
+  # an exact path that is permitted to be modified during this gate run.
+  # The exception is intentionally narrow:
+  #   - paths must be exact (no glob, no prefix matches a whole frozen dir);
+  #   - src/types.ts and src/providers/interfaces.ts MAY NOT appear in any
+  #     allowlist (Unity-facing contract is absolutely frozen);
+  #   - paths outside the FROZEN_PATTERNS set don't need allowlisting at all.
+  local -a frozen_exception_paths=()
+  local exception_id="${JOI_FROZEN_EXCEPTION:-}"
+  if [[ -n "$exception_id" ]]; then
+    local exception_file
+    exception_file="$(dirname "$0")/gate/frozen-exceptions/${exception_id}.txt"
+    if [[ ! -f "$exception_file" ]]; then
+      fail "JOI_FROZEN_EXCEPTION=${exception_id} but allowlist not found: ${exception_file}"
+    fi
+    while IFS= read -r line; do
+      # Skip blank lines and comments.
+      [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+      # Trim leading/trailing whitespace.
+      line="${line#"${line%%[![:space:]]*}"}"
+      line="${line%"${line##*[![:space:]]}"}"
+      # Reject any allowlist entry that targets the absolute frozen contract.
+      if [[ "$line" == "src/types.ts" || "$line" == "src/providers/interfaces.ts" ]]; then
+        fail "Exception ${exception_id} attempts to allowlist absolute-frozen path: $line"
+      fi
+      frozen_exception_paths+=("$line")
+    done < "$exception_file"
+    info "Frozen exception active: ${exception_id}"
+    if [[ ${#frozen_exception_paths[@]} -gt 0 ]]; then
+      info "  Allowed frozen paths (${#frozen_exception_paths[@]}):"
+      for p in "${frozen_exception_paths[@]}"; do
+        info "    - $p"
+      done
+    fi
+  fi
+
   local found_frozen=0
   while IFS= read -r line; do
     local status_code="${line:0:2}"
@@ -110,14 +168,30 @@ check_frozen_files() {
     fi
     for pattern in "${FROZEN_PATTERNS[@]}"; do
       if [[ "$file" == *"$pattern"* ]]; then
-        warn "Frozen file modified: $file"
-        found_frozen=1
+        # Check exception allowlist (exact path match only).
+        local allowed=0
+        for allowed_path in "${frozen_exception_paths[@]}"; do
+          if [[ "$file" == "$allowed_path" ]]; then
+            allowed=1
+            break
+          fi
+        done
+        if [[ $allowed -eq 1 ]]; then
+          info "Frozen exception bypass (${exception_id}): $file"
+        else
+          warn "Frozen file modified: $file"
+          found_frozen=1
+        fi
       fi
     done
   done <<< "$dirty"
 
   if [[ $found_frozen -eq 1 ]]; then
-    fail "Frozen files detected in working tree. Stop and report."
+    if [[ -n "$exception_id" ]]; then
+      fail "Frozen files modified outside exception ${exception_id}. Stop and report."
+    else
+      fail "Frozen files detected in working tree. Stop and report."
+    fi
   fi
   return 0
 }
