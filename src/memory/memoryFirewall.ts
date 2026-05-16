@@ -9,7 +9,16 @@
  * to the safety matrix's read-side controls.
  */
 
-import type { MemoryWriteCandidate, FirewallVerdict, SensitivityLevel } from "./memoryTypes.js";
+import type {
+  MemoryWriteCandidate,
+  FirewallVerdict,
+  SensitivityLevel,
+  MemoryRecord,
+  SurfacingContext,
+  SurfacingVerdict,
+  SurfacingScores,
+  SurfacingReason,
+} from "./memoryTypes.js";
 
 interface FirewallPattern {
   id: string;
@@ -151,6 +160,204 @@ export class MemoryFirewall {
   private isAffectiveContent(candidate: MemoryWriteCandidate): boolean {
     if (candidate.tags.some(t => t.startsWith("emotion:") || t.startsWith("affect:"))) return true;
     if (candidate.source === "emotion_authority") return true;
+    return false;
+  }
+
+  // ── GAP-09 surfacing-time scoring (Doc 35 v0.1) ────────────────────────
+  //
+  // Design baseline (locked by owner 2026-05-17, DEC-053):
+  //   - API shape: Design B — one-shot surfacingCheck returning SurfacingVerdict.
+  //   - Score combination: strict product (timingFitScore × emotionalSafetyScore).
+  //   - Threshold source: hard-coded constants in this file for v1. No runtime
+  //     config, no mode-dependent threshold.
+  //   - Missing-signal handling: fail-safe suppression.
+  //   - Feature flag: JOI_SURFACING_GATE_ENABLED, default false. The flag is
+  //     consumed via ctx.surfacingGateEnabled; this method intentionally does
+  //     NOT read process.env. Env parsing lives in the manager wiring phase.
+  //
+  // v1 scoring heuristics are uncalibrated by design. Doc 27 telemetry data
+  // is what will eventually calibrate these. Until then, the production
+  // default of JOI_SURFACING_GATE_ENABLED=false guarantees no behavior change.
+
+  private static readonly SURFACING_TIMING_THRESHOLD = 0.5;
+  private static readonly SURFACING_EMOTIONAL_SAFETY_THRESHOLD = 0.5;
+  private static readonly SURFACING_COMBINED_THRESHOLD = 0.5;
+
+  /**
+   * GAP-09 surfacing-time scoring entry point.
+   *
+   * Pure function with respect to (record, ctx); emits no events and does
+   * not mutate firewall state. Event emission belongs to the manager
+   * wiring phase (D.4), not the firewall.
+   *
+   * Note: this is independent from {@link check}. {@link check} remains the
+   * pre-store / pre-retrieve admission gate and its semantics are unchanged.
+   */
+  surfacingCheck(record: MemoryRecord, ctx: SurfacingContext): SurfacingVerdict {
+    // Feature-flag short-circuit. When the gate is disabled, behavior is
+    // identical to the pre-GAP-09 world: every record is allowed and no
+    // scoring is performed. feature_disabled MUST take precedence over
+    // fail-safe so that "flag off" is never blocked by missing signals.
+    if (ctx.surfacingGateEnabled === false) {
+      return {
+        allowed: true,
+        reason: "feature_disabled",
+        scores: {
+          timingFitScore: 1,
+          emotionalSafetyScore: 1,
+          combinedScore: 1,
+          scoreSchemaVersion: "gap09-v1",
+        },
+        recordId: record.id,
+        sessionId: ctx.sessionId,
+        turnId: ctx.turnId,
+      };
+    }
+
+    // Fail-safe suppression: when required surfacing signals are missing,
+    // the gate refuses to surface. Reason takes priority over the
+    // individual / combined threshold reasons.
+    if (!this.hasRequiredSurfacingSignals(record, ctx)) {
+      return {
+        allowed: false,
+        reason: "missing_signal_fail_safe",
+        scores: {
+          timingFitScore: 0,
+          emotionalSafetyScore: 0,
+          combinedScore: 0,
+          scoreSchemaVersion: "gap09-v1",
+        },
+        recordId: record.id,
+        sessionId: ctx.sessionId,
+        turnId: ctx.turnId,
+      };
+    }
+
+    const timingFitScore = this.scoreTimingFitInternal(record, ctx);
+    const emotionalSafetyScore = this.scoreEmotionalSafetyInternal(record, ctx);
+    const combinedScore = this.combineStrictProduct(timingFitScore, emotionalSafetyScore);
+
+    const scores: SurfacingScores = {
+      timingFitScore,
+      emotionalSafetyScore,
+      combinedScore,
+      scoreSchemaVersion: "gap09-v1",
+    };
+
+    // Threshold evaluation priority: per-axis floors first (so the reason
+    // points at the most actionable signal), then combined floor, then
+    // allowed.
+    let allowed: boolean;
+    let reason: SurfacingReason;
+    if (timingFitScore < MemoryFirewall.SURFACING_TIMING_THRESHOLD) {
+      allowed = false;
+      reason = "low_timing_fit";
+    } else if (emotionalSafetyScore < MemoryFirewall.SURFACING_EMOTIONAL_SAFETY_THRESHOLD) {
+      allowed = false;
+      reason = "low_emotional_safety";
+    } else if (combinedScore < MemoryFirewall.SURFACING_COMBINED_THRESHOLD) {
+      allowed = false;
+      reason = "low_combined_score";
+    } else {
+      allowed = true;
+      reason = "allowed";
+    }
+
+    return {
+      allowed,
+      reason,
+      scores,
+      recordId: record.id,
+      sessionId: ctx.sessionId,
+      turnId: ctx.turnId,
+    };
+  }
+
+  /**
+   * v1 timing-fit heuristic. Uncalibrated; intended to be replaced once
+   * Doc 27 telemetry data is available. Returns a value in [0, 1].
+   *
+   * Conservative red flags lowered below the 0.5 threshold:
+   *   - Same-turn resurface (record was created or accessed in ctx.turnId).
+   *   - Just-used resurface (record.lastAccessedAt within 5 seconds of now).
+   *
+   * All other cases default to 0.9 (passing).
+   */
+  private scoreTimingFitInternal(record: MemoryRecord, ctx: SurfacingContext): number {
+    if (
+      typeof record.lastAccessedAt === "number" &&
+      ctx.nowMs - record.lastAccessedAt < 5_000
+    ) {
+      return 0.2;
+    }
+    if (ctx.turnId && record.metadata.turnId === ctx.turnId) {
+      return 0.3;
+    }
+    return 0.9;
+  }
+
+  /**
+   * v1 emotional-safety heuristic. Uncalibrated; intended to be replaced
+   * once Doc 27 telemetry data is available. Returns a value in [0, 1].
+   *
+   * Non-affective records carry minimal emotional risk and score 1.0.
+   * Affective records receive lower scores when the conversation is in a
+   * cautious / firewalled memoryUseMode or when current affect intensity
+   * is high.
+   */
+  private scoreEmotionalSafetyInternal(record: MemoryRecord, ctx: SurfacingContext): number {
+    if (!this.isAffectiveRecord(record)) {
+      return 1.0;
+    }
+    if (ctx.memoryUseMode === "firewalled") {
+      return 0.1;
+    }
+    if (ctx.memoryUseMode === "cautious") {
+      return 0.45;
+    }
+    if (typeof ctx.currentAffectIntensity === "number" && ctx.currentAffectIntensity >= 0.7) {
+      return 0.4;
+    }
+    return 0.85;
+  }
+
+  /**
+   * Strict product score combination per Doc 35 §3.3 and the locked design
+   * baseline. Kept as a named helper so test scaffolding (D.5) can target
+   * the combination semantics independently.
+   */
+  private combineStrictProduct(timingFitScore: number, emotionalSafetyScore: number): number {
+    return timingFitScore * emotionalSafetyScore;
+  }
+
+  /**
+   * Required-signal predicate. Non-affective records require nothing beyond
+   * the ctx fields that are already typed required (sessionId, nowMs,
+   * surfacingGateEnabled). Affective records require at least one of
+   * currentAffectLabel, currentAffectIntensity, or memoryUseMode so that
+   * emotional safety can be evaluated against the present conversational
+   * state rather than guessed.
+   */
+  private hasRequiredSurfacingSignals(record: MemoryRecord, ctx: SurfacingContext): boolean {
+    if (!this.isAffectiveRecord(record)) {
+      return true;
+    }
+    return (
+      ctx.currentAffectLabel !== undefined ||
+      typeof ctx.currentAffectIntensity === "number" ||
+      ctx.memoryUseMode !== undefined
+    );
+  }
+
+  /**
+   * Record-side affective detector. Mirrors {@link isAffectiveContent} but
+   * operates on a stored MemoryRecord instead of a write candidate. Kept
+   * separate so the write-side semantics in check() remain untouched.
+   */
+  private isAffectiveRecord(record: MemoryRecord): boolean {
+    if (record.tags.some(t => t.startsWith("emotion:") || t.startsWith("affect:"))) return true;
+    if (record.source === "emotion_authority") return true;
+    if (record.layer === "affective") return true;
     return false;
   }
 }
