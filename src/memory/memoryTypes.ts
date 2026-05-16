@@ -174,3 +174,78 @@ export interface EmbeddingProvider {
   embed(text: string): Promise<number[]>;
   dimensions: number;
 }
+
+// ── GAP-09 MemoryFirewall surfacing-time scoring (Doc 35 v0.1) ───────────
+//
+// Type-only skeleton. No runtime logic, no feature flag parsing, no event
+// emitter, no integration with MemoryFirewall or MemoryManager — those land
+// in later phases (D.3 firewall method, D.4 manager wiring + flag).
+//
+// Design baseline (locked by owner 2026-05-17, recorded in DEC-053):
+//   - API shape: Design B — MemoryFirewall exposes a one-shot
+//     `surfacingCheck(record, ctx): SurfacingVerdict` method.
+//   - Score combination: strict product,
+//     combined = timingFitScore × emotionalSafetyScore.
+//   - Threshold source: hard-coded constants inside memoryFirewall.ts for v1.
+//     No runtime config, no mode-dependent threshold in v1.
+//   - Missing-signal handling: fail-safe suppression (treat missing inputs
+//     as unsafe). First-version safe default; not a long-term substitute
+//     for calibration.
+//   - Feature flag: JOI_SURFACING_GATE_ENABLED, default false. When the
+//     gate is disabled the verdict should always be { allowed: true,
+//     reason: "feature_disabled" } (enforced by the firewall method in D.3).
+//
+// Contract boundary:
+//   - These types are INTERNAL to the memory subsystem. They MUST NOT leak
+//     into src/types.ts or any Unity-facing contract. Field names are final
+//     only for this implementation PR series; treat the verdict payload as
+//     subject to change until GAP-09 ships and is documented in Doc 28.
+//   - `MemorySurfacingVerdictEvent` is reserved as an INTERNAL event shape
+//     for in-process diagnostics. No WebSocket / ServerMessage exposure is
+//     authorized by DEC-053.
+
+export type SurfacingReason =
+  | "allowed"
+  | "low_timing_fit"
+  | "low_emotional_safety"
+  | "low_combined_score"
+  | "missing_signal_fail_safe"
+  | "feature_disabled";
+
+export interface SurfacingScores {
+  timingFitScore: number;
+  emotionalSafetyScore: number;
+  combinedScore: number;
+  scoreSchemaVersion: "gap09-v1";
+}
+
+export type MemoryUseMode = "normal" | "cautious" | "firewalled";
+
+export interface SurfacingContext {
+  sessionId: string;
+  turnId?: string;
+  nowMs: number;
+  currentUserText?: string;
+  currentAffectLabel?: string;
+  currentAffectIntensity?: number;
+  recentAffectWindow?: readonly string[];
+  memoryUseMode?: MemoryUseMode;
+  surfacingGateEnabled: boolean;
+}
+
+export interface SurfacingVerdict {
+  allowed: boolean;
+  reason: SurfacingReason;
+  scores: SurfacingScores;
+  recordId?: string;
+  sessionId: string;
+  turnId?: string;
+}
+
+export interface MemorySurfacingVerdictEvent {
+  type: "memory_surfacing_verdict";
+  recordId?: string;
+  sessionId: string;
+  turnId?: string;
+  verdict: SurfacingVerdict;
+}
