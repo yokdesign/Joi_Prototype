@@ -20,6 +20,31 @@
 
 ---
 
+## 0.1 Errata / Baseline Correction（2026-05-16 增补）
+
+本报告产生的几个时间点需要明确，避免读者误读"审计结论覆盖了所有当前状态"：
+
+| 事件 | Commit / 时点 | 含义 |
+| --- | --- | --- |
+| **审计 reading baseline** | `877cf93`（Doc 33 v0.3 提交后，2026-05-13） | 本报告读取的代码、测试、Doc 范围以此 commit 为准 |
+| **审计本身被提交** | `08adf83`（Doc 34 v0.1 提交，2026-05-15） | 本报告（v0.1）入库的 commit |
+| **审计提交时已存在但未被审计读到的** remote commits | `aa565d1` / `ca5f13a` / `0be95a6` / `5505f5b` / `6fbe0de` 等 8 个 Manus governance commits | 这些 commits 在 audit reading baseline (`877cf93`) **之后**、Doc 34 commit (`08adf83`) **之前**由其他 session push，路径全部在 `Docs/HIMO_*` / `Docs/Article_*`（治理 / 法律 / 期权文档）。**本审计未读到这些文件**，但因为它们不触 `src/` / `tests/` / Doc 01–33 / 治理基线，**不影响本审计的代码层、测试层、技术债层结论** |
+| **本审计之后的 governance sync** | D1-mini commit（CHANGELOG / DECISION_LOG / package.json / AI_HANDOFF / DOC_MANIFEST / FINAL_AUDIT_REPORT 同步） | 本审计 §6.3 / §7-D1 识别的 governance drift，由 D1-mini commit 修复；本 errata 与该 commit 一同入库 |
+
+**结论：** 本报告的代码 / 架构 / 测试 / 技术债结论**截至 audit reading baseline `877cf93`**。Manus governance commits 的内容（HIMO Core Runtime 期权 / 股权 / 法律治理报告）**未被本审计涵盖**，需要由 owner 或专门的法律/治理审计单独处理，**不在 Doc 34 范围内**。
+
+§7 的技术债清单 D1–D10 在 D1-mini commit 之后，D1 的 §6.3 `package.json` / CHANGELOG / DECISION_LOG / DOC_MANIFEST / AI_HANDOFF / FINAL_AUDIT_REPORT 6 项治理同步**已修复**（由 D1-mini governance sync commit 完成）。D2–D10 状态未变。
+
+**§10 致 Owner 的 7 个 ask 中，已收到决策的：**
+
+- **Q1**（D1 启动）：Owner 同意 D1-mini scope，本 errata 即对应该 commit
+- **Q3**（GAP-08 实施授权）：Owner 决定 D1-mini 完成后实施，优先 Path A
+- **Q4**（vendor PoC）：MiniMax + Fish Audio 必备，Azure / Volcengine 为可选项，ElevenLabs 仅作多语言参照
+
+**仍未决策的 Q2 / Q5 / Q6 / Q7** 由 Owner 后续决定。
+
+---
+
 ## 1. 摘要 / Executive Summary
 
 **一句话结论：** Joi_Prototype 在工程基线上是健康的（562/562 tests pass、build 零错、git 历史可读），但**治理层与代码层之间存在 5 周以上的滞后**——`package.json` version、CHANGELOG、DECISION_LOG、FINAL_AUDIT_REPORT、DOC_MANIFEST 全部停留在 v0.14.4 / v0.7.0 / 4 月初状态，而真实代码已经走到 v0.15.x + Phase 2 P0 + 8 个 GAP 票的世界。技术债的核心不是"代码烂"，是"代码跑得比治理快，治理跟不上"。

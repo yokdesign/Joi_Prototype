@@ -579,3 +579,30 @@
   2. 移除 working 层无条件豁免，所有层均执行 pattern 匹配
 - 最终选择：方案 2 + 方案 1 组合 — working 层执行 pattern 匹配（但跳过 affective confidence 检查），affective 内容改为 writeEpisodic（经过完整 firewall）。
 - 理由：排他承诺等危险内容不应出现在任何记忆层；affective 内容的 confidence 规则由 firewall 的 `affective_overconfidence` 规则统一管理。
+
+---
+
+## DEC-050 — Phase 2 P0 GAP triage workflow
+
+- 日期：2026-05-15（v0.15.3）
+- 背景：Phase 2 P0 baseline measurement（Doc 27 Round 1）暴露多个 runtime 偏差，但项目缺乏轻量级登记 / 优先级 / 状态追踪机制。在 `Docs/28_Phase2_P0_Runtime_Gaps.md` 之前，issue 散落在 commit message 与设计 memo 中。
+- 最终选择：以 `Docs/28_Phase2_P0_Runtime_Gaps.md` 为统一 ticket 簿，每个 GAP 编号 P0/P1/P2/P3、记录 evidence、status、severity、resolution path。Doc 28 §3 维护优先级表，§5 维护 change log。
+- 影响：所有 Phase 2 P0 期间的 runtime 偏差需要登记到 Doc 28 后再讨论修复 / 实施 / 推迟；消除"知道有 bug 但没人追踪"的状态。当前 8 个 GAP（GAP-01 ~ GAP-08），1 RESOLVED + 6 OPEN + 1 PARTIALLY LANDED。
+
+---
+
+## DEC-051 — Malaysia Premium becomes primary dev VPS
+
+- 日期：2026-05-15（v0.15.3）
+- 背景：原 JP VPS（旧 IP）作为 canonical working repository host 已使用多月，但近期出现 IP 变更（`108.165.177.182` 之前为不同地址，参见 2026-05-14 SSH tunnel debug session）。同时 owner 启用 Malaysia Premium 节点作为日常开发主力。
+- 最终选择：Malaysia Premium 升格为 primary dev VPS；JP VPS 降为 legacy / fallback；GitHub `origin/main` 仍是 canonical code source；Google Drive mirror 仍是只读 mirror。
+- 影响：`Docs/AI_HANDOFF.md` 同步更新 Primary / Legacy / canonical / mirror 四角色定义。后续 SSH tunnel 调试、pilot 部署、debug panel 默认指向 Malaysia Premium。
+
+---
+
+## DEC-052 — GAP-08 implementation deferred until explicit async seam decision
+
+- 日期：2026-05-15（v0.15.3）
+- 背景：`Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md` v0.3 完成设计审查，揭示 v0.1 推荐的 Path B（在 `DuplexOrchestrator.initialize()` 里 hydrate）依赖一个并不存在的异步 seam，无法 as-is 实施。现有两条候选路径：Path A（`MemoryManager.create` async factory）和 Revised Path B（在 `DuplexOrchestrator` 新增 `initialize()` 方法 + 改 `server.ts` connection handler）。
+- 最终选择：暂不实施 GAP-08，等 owner 显式选择一条路径并在实施 PR 的 commit message 中声明。**禁止 silent fallback**——v0.1 允许的"Path B 搞不下去就回退 Path A"在 v0.2 已撤回，v0.3 沿用此约束。
+- 影响：Doc 27 Scenario 3.3 的 runtime unblock 推迟；`scripts/seed-memory.ts` 与 `tests/scripts/seedMemoryInterop.test.ts` 已就位但 runtime 不读 disk；GAP-05 票虽 RESOLVED，"unblock"仅限 fixture 层，不等于 runtime 可见。

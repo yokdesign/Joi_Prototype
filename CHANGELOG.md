@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## [2026-05-15] v0.15.3 — Phase 2 P0 GAP triage + project audit
+
+- 新增 `Docs/27_Phase2_P0_Baseline_Measurement_Report.md`（Round 1 PPR 测量报告）。
+- 新增 `Docs/28_Phase2_P0_Runtime_Gaps.md`（GAP triage 工作流，登记 GAP-01 ~ GAP-08）。
+- 新增 `scripts/seed-memory.ts`（GAP-05 fixture harness，commit `1e03f59`）。
+- 新增 `tests/scripts/seedMemoryInterop.test.ts`（GAP-08 evidence test，3 个测试证明 JSONL 持久化层端到端可用）。
+- 新增 `Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md`（v0.1 → v0.2 → v0.3 三轮修订）。
+  - v0.2 修正 v0.1 的 Path B 错误前提（DuplexOrchestrator 没有 async initialize seam）。
+  - v0.2 升级 Risk 3（malformed JSONL silent skip）从"requires verification"到 verified。
+  - v0.2 新增 Risk 6（per-connection hydrate cost）和 Risk 7（startup race）。
+  - v0.3 双语补全：每个子节中文段先行、英文紧随；删除 v0.1/v0.2 的 wrapper "中文摘要" 块。
+- 新增 `Docs/34_Project_Audit_2026-05-15_zh.md`（全面审计报告 v0.1，登记 D1–D10 共 10 项技术债 + 4 周清理路线图）。
+- **GAP-05** RESOLVED：fixture harness landed；但 Doc 27 Scenario 3.3 的 runtime unblock **仍等待 GAP-08**。
+- **GAP-08** OPEN：`MemoryManager` 构造时不调用 `adapter.loadAll()`，runtime 持久化读侧不通；设计已成型（Doc 33 v0.3），实施待 owner 显式选择 async seam（Path A 或 Revised Path B）。
+- **GAP-07** OPEN：中文 TTS 情感天花板，Phase 2 P0 caring_signal_score 真实瓶颈；vendor shootout PoC 待启动。
+- 治理文档同步：`package.json` 0.14.4 → 0.15.3 与本 CHANGELOG 顶部对齐。
+
+---
+
 ## [2026-05-06] v0.15.2 — Register Doc 26 Responsive Presence Framework
 
 - Added `Docs/26_Responsive_Presence_and_PPR_Metrics.md` as a strategic extension and MVP validation framework.

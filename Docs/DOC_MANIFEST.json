@@ -82,5 +82,57 @@
       "role": "phase_2_mvp_validation_framework",
       "note": "Internal validation layer beneath presence-first philosophy. Defines PPR (Perceived Partner Responsiveness) metrics for Phase 2 and MVP validation. Does not replace Docs/01–11 or Docs/25."
     }
+  ],
+  "operational_docs": [
+    {
+      "file": "Docs/27_Phase2_P0_Baseline_Measurement_Report.md",
+      "status": "Operational",
+      "role": "phase_2_p0_baseline_measurement_record",
+      "note": "Active baseline measurement record for Phase 2 P0. Round 1 results documented; later rounds depend on GAP-07 (Chinese TTS) and GAP-08 (memory hydrate) resolutions."
+    },
+    {
+      "file": "Docs/28_Phase2_P0_Runtime_Gaps.md",
+      "status": "Operational",
+      "role": "phase_2_p0_gap_register",
+      "note": "Live ticket register for Phase 2 P0 runtime gaps (GAP-01 through GAP-08). Status updates flow into this file; do not freeze."
+    },
+    {
+      "file": "Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md",
+      "status": "Operational · Pre-implementation Design Memo",
+      "role": "gap_08_design_memo",
+      "note": "Pre-implementation design memo for GAP-08. Implementer must explicitly choose Path A or Revised Path B per §8 before writing code (see DEC-052)."
+    },
+    {
+      "file": "Docs/34_Project_Audit_2026-05-15_zh.md",
+      "status": "Operational · Audit Report",
+      "role": "project_audit_2026_05_15",
+      "note": "Full project audit covering code, architecture, governance drift, and tech debt as of 2026-05-15. Operational map, not a frozen specification."
+    }
+  ],
+  "historical_docs": [
+    {
+      "file": "Docs/29_Opus_4_7_Engineering_Worklog_20260511.md",
+      "status": "Historical · Engineering Worklog",
+      "role": "engineering_worklog_20260510_20260511",
+      "note": "Point-in-time engineering worklog for 2026-05-10 → 2026-05-11. Not authoritative for current state; superseded by later commits and Doc 34 audit."
+    },
+    {
+      "file": "Docs/30_WEM_Affective_Architecture_Assessment.md",
+      "status": "Historical · External Architecture Assessment",
+      "role": "wem_architecture_assessment",
+      "note": "Assessment of the WEM affective architecture proposal. Non-authoritative; does not modify Joi canonical architecture unless promoted via DECISION_LOG."
+    },
+    {
+      "file": "Docs/31_WEM_Assessment_Extension_Dual_Track_and_Decay.md",
+      "status": "Historical · External Architecture Assessment",
+      "role": "wem_assessment_extension",
+      "note": "Extension of Doc 30: dual-track async, decay coefficients, MoE fusion deep assessment. Same non-authoritative status as Doc 30."
+    },
+    {
+      "file": "Docs/32_HIMO_Core_Runtime_v1_Architecture_Proposal_Review.md",
+      "status": "Historical · External Proposal Review",
+      "role": "himo_runtime_v1_proposal_review",
+      "note": "Review of the HIMO Core Runtime v1 architecture proposal. Non-authoritative; does not modify Joi canonical architecture unless promoted via DECISION_LOG."
+    }
   ]
 }

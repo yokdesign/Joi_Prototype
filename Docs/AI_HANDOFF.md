@@ -20,7 +20,7 @@ The current engineering priority is:
 
 `/home/agent/Joi_Prototype`
 
-This path is the canonical working repository on the JP VPS.
+This path is the canonical working repository on the **primary dev VPS (Malaysia Premium)**. The previous JP VPS is now **legacy / fallback** only. GitHub `origin/main` remains the canonical code source. The Google Drive mirror remains a read-only mirror.
 
 ## Non-Negotiable Principles
 
@@ -54,6 +54,24 @@ This path is the canonical working repository on the JP VPS.
 - `Docs/18_Routing_Events_and_Schemas.md`
 - `Docs/20_Routing_Implementation_Checklist.md`
 - `Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md`
+- `Docs/27_Phase2_P0_Baseline_Measurement_Report.md`
+- `Docs/28_Phase2_P0_Runtime_Gaps.md`
+- `Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md`
+- `Docs/34_Project_Audit_2026-05-15_zh.md`
+
+## Current GAP State (v0.15.3)
+
+- **GAP-05** RESOLVED — fixture harness `scripts/seed-memory.ts` landed; **but Doc 27 Scenario 3.3 runtime unblock waits on GAP-08**.
+- **GAP-07** OPEN — Chinese TTS emotional ceiling; the real Phase 2 P0 caring_signal_score bottleneck. Vendor shootout PoC pending.
+- **GAP-08** OPEN — `MemoryManager` does not hydrate from adapter on construction. Design memo at `Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md` v0.3. **Implementation deferred until owner explicitly chooses Path A or Revised Path B (see DEC-052).**
+- Other OPEN: GAP-02, GAP-03, GAP-04, GAP-06.
+
+## Recommended Next Sequence
+
+1. **D1-mini** (in progress) — governance docs sync (`package.json`, `CHANGELOG.md`, `DECISION_LOG.md`, this file, `Docs/DOC_MANIFEST.json`, `Docs/FINAL_AUDIT_REPORT.md` deprecation note, `Docs/34_Project_Audit_2026-05-15_zh.md` change log).
+2. **GAP-08 implementation** — owner chooses Path A (`MemoryManager.create` async factory) or Revised Path B (`DuplexOrchestrator.initialize()` + `server.ts` connection-handler change). Choice must be stated in implementation commit message.
+3. **Doc 27 Scenario 3.3 runtime preflight** — only after GAP-08 lands; verifies `retrieveForLLM` sees seeded ex-partner record.
+4. **GAP-07 vendor shootout** — separate track; needs vendor API keys.
 
 ## AI Working Rule
 
