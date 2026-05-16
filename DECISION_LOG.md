@@ -606,3 +606,42 @@
 - 背景：`Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md` v0.3 完成设计审查，揭示 v0.1 推荐的 Path B（在 `DuplexOrchestrator.initialize()` 里 hydrate）依赖一个并不存在的异步 seam，无法 as-is 实施。现有两条候选路径：Path A（`MemoryManager.create` async factory）和 Revised Path B（在 `DuplexOrchestrator` 新增 `initialize()` 方法 + 改 `server.ts` connection handler）。
 - 最终选择：暂不实施 GAP-08，等 owner 显式选择一条路径并在实施 PR 的 commit message 中声明。**禁止 silent fallback**——v0.1 允许的"Path B 搞不下去就回退 Path A"在 v0.2 已撤回，v0.3 沿用此约束。
 - 影响：Doc 27 Scenario 3.3 的 runtime unblock 推迟；`scripts/seed-memory.ts` 与 `tests/scripts/seedMemoryInterop.test.ts` 已就位但 runtime 不读 disk；GAP-05 票虽 RESOLVED，"unblock"仅限 fixture 层，不等于 runtime 可见。
+
+---
+
+## DEC-053 — Authorize GAP-09 surfacing gate frozen-path implementation
+
+- 日期：2026-05-17（GAP-09 phase D.1）
+- Title：Authorize GAP-09 surfacing gate frozen-path implementation
+- Status：Approved for scoped implementation（仅授权 governance scaffolding + 后续受控实施；本 DEC 不标记 GAP-09 RESOLVED）
+- Scope：GAP-09 only。本 DEC 不覆盖 GAP-10、GAP-11，不预分配 DEC-054 / DEC-055。
+- 背景：
+  - `Docs/35_GAP_09_Memory_Surfacing_Time_Scoring_Design_Memo.md` v0.1（commit `c96d3f7`）完成 GAP-09 设计审查，五项 §9.1 初步推荐方向获 owner 明示锁定（API shape = Design B、score combination = strict product、threshold source = hard-coded constants in firewall、missing-signal handling = fail-safe suppression、feature flag = `JOI_SURFACING_GATE_ENABLED` 默认 `false`）。
+  - 实施工作必然触及 Phase 1 frozen 文件（`src/memory/memoryFirewall.ts`、`src/memory/memoryManager.ts`、`src/memory/memoryTypes.ts`），需要按 Doc 35 §9.2 第 1 条要求建立显式 frozen-path 授权与对应 allowlist 文件。
+  - 本 DEC 同时启动 Phase-gated 执行节奏（D.1 → D.7），本次只执行 D.1 governance scaffolding，src 改动留待后续阶段单独批准。
+- Authorized frozen paths（与 `scripts/gate/frozen-exceptions/DEC-053_GAP-09_SURFACING_GATE.txt` 一致）：
+  - `src/memory/memoryFirewall.ts`
+  - `src/memory/memoryManager.ts`
+  - `src/memory/memoryTypes.ts`
+- Design basis（来自 Doc 35 v0.1 §9.1，owner 已锁定）：
+  - API shape：Design B `surfacingCheck` 一站式方法，返回 `SurfacingVerdict`。
+  - Score combination：strict product，`combined = timingFitScore × emotionalSafetyScore`。
+  - Threshold source：v1 使用 firewall 模块内 hard-coded constants；不读 runtime config；不实现 mode-dependent threshold。
+  - Missing-signal handling：fail-safe suppression（缺失信号视为不安全），仅作为首版安全默认，不作为长期 calibration 替代。
+  - Feature flag：`JOI_SURFACING_GATE_ENABLED`，**默认 `false`**（生产默认关闭）；测试与 Doc 27 专项验证时可显式设为 `true`。
+- Non-goals（本 DEC 显式排除）：
+  - 不修改 Unity-facing contract（`src/types.ts`、`src/providers/interfaces.ts`）。
+  - 不实现 GAP-10（`memoryUseMode` 动态切换）。
+  - 不实现 GAP-11（`memory_misuse_count` 运行期发射器）。
+  - 不执行 pilot run，不调用 LLM / TTS / ASR 任何外部 API。
+  - 不声称已完成阈值标定（v1 阈值为未标定的安全默认）。
+- Safety constraints：
+  - 实施必须始终位于 feature flag 后；flag 默认 `false`。
+  - 本 DEC 不授权将 flag 在生产默认置为 `true`；任何"默认打开"的决策需另发 DEC。
+  - 本 DEC 不将 GAP-09 标记为 RESOLVED；Doc 28 GAP-09 状态更新仅在实施与测试落地后由独立 commit 完成。
+  - Doc 27 §4.3 Round-2A Readiness Note 状态更新仅在实施与测试落地后由独立 commit 完成。
+- 影响：
+  - D.1 governance scaffolding（本次）：创建 `scripts/gate/frozen-exceptions/DEC-053_GAP-09_SURFACING_GATE.txt` + 本 DECISION_LOG 条目；不修改 src / tests / Docs/27 / Docs/28 / Docs/35 / CHANGELOG / DOC_MANIFEST / package.json。
+  - 后续 D.2 → D.7 各阶段需 owner 单独批准；commit message 第一段必须显式声明所采纳的 §9.1 五项（API shape / 合成 / 阈值来源 / 缺失信号策略 / feature flag 默认值）。
+- Lifecycle：
+  - GAP-09 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-053_GAP-09_SURFACING_GATE.txt` 删除或移入 `_archive/`，由 gate 自然失效。

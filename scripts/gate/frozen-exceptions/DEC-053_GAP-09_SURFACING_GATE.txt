@@ -1,0 +1,51 @@
+# DEC-053 — GAP-09 MemoryFirewall surfacing gate frozen exception allowlist
+# --------------------------------------------------------------------------
+# Authorized by: DEC-053 (DECISION_LOG entry, owner-approved 2026-05-17).
+# Authorized work: GAP-09 MemoryFirewall surfacing-time scoring
+#                  (Doc 35 v0.1, API shape = Design B `surfacingCheck`,
+#                   score combination = strict product,
+#                   threshold source = hard-coded constants in firewall,
+#                   missing-signal handling = fail-safe suppression,
+#                   feature flag = JOI_SURFACING_GATE_ENABLED, default false).
+#
+# Default-off semantics:
+#   This file has NO effect unless the caller explicitly sets
+#     JOI_FROZEN_EXCEPTION=DEC-053_GAP-09_SURFACING_GATE
+#   when invoking scripts/joi-after-action-gate.sh.
+#
+# Scope rules (enforced by gate):
+#   - Each line below is an exact file path. No wildcards, no directory
+#     prefixes, no globs. The gate refuses to load this file if it sees one.
+#   - src/types.ts and src/providers/interfaces.ts MAY NOT appear here.
+#     The gate hard-rejects them as permanently frozen (Unity-facing
+#     contract). GAP-09 does not change the Unity-facing contract.
+#   - The exception lifts the frozen check ONLY for the listed files.
+#     Any other modification under src/memory/, src/orchestrator/,
+#     src/safety/, or any frozen Doc still triggers the standard FAIL.
+#   - tests/** is NOT listed here. Tests live outside FROZEN_PATTERNS and
+#     therefore do not require allowlisting. If a future gate change moves
+#     tests under a frozen pattern, a separate exception must be issued.
+#
+# Non-goals (explicitly out of scope for this exception):
+#   - No Unity-facing contract change (src/types.ts, src/providers/interfaces.ts).
+#   - No GAP-10 (memoryUseMode wiring) implementation.
+#   - No GAP-11 (memory_misuse_count runtime emitter) implementation.
+#   - No pilot run, no LLM call, no TTS call, no ASR call.
+#   - No threshold calibration claim; v1 thresholds are uncalibrated
+#     hard-coded constants per Doc 35 §3.4.
+#   - This exception does NOT authorize enabling the gate by default.
+#     JOI_SURFACING_GATE_ENABLED defaults to false; production behavior
+#     remains unchanged until owner flips the flag in a separate decision.
+#   - This exception does NOT mark GAP-09 as RESOLVED. Doc 28 / Doc 27
+#     status updates happen only after implementation and tests land
+#     under separate authorized commits.
+#
+# Lifecycle:
+#   When GAP-09 ships and Doc 28 marks GAP-09 as RESOLVED, this exception
+#   should be retired. Either delete this file or move it to a
+#   scripts/gate/frozen-exceptions/_archive/ directory; the gate will then
+#   no longer recognize the ID and reject any further use.
+
+src/memory/memoryFirewall.ts
+src/memory/memoryManager.ts
+src/memory/memoryTypes.ts
