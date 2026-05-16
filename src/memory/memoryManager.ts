@@ -21,6 +21,8 @@ import type {
   FirewallVerdict,
   MemoryLayer,
   MemoryPersistenceAdapter,
+  SurfacingContext,
+  MemorySurfacingVerdictEvent,
 } from "./memoryTypes.js";
 import { DEFAULT_MEMORY_CONFIG } from "./memoryTypes.js";
 import { WorkingMemory } from "./workingMemory.js";
@@ -44,9 +46,34 @@ export type MemoryEventEmitter = (
     // operation, not bound to any user session.
     | "memory_hydrate_complete"
     | "memory_hydrate_skipped"
-    | "memory_hydrate_failed",
+    | "memory_hydrate_failed"
+    // Internal observability event for surfacing-time scoring (Doc 35 v0.1,
+    // GAP-09 phase D.4). Emitted from MemoryManager.retrieve once per
+    // candidate record after MemoryFirewall.surfacingCheck is invoked. The
+    // event is intentionally NOT added to src/types.ts EnvelopeEventName /
+    // ServerMessage; payload carries the full SurfacingVerdict for in-process
+    // diagnostics only. The verdict envelope shape follows
+    // MemorySurfacingVerdictEvent in memoryTypes.ts (D.2).
+    | "memory_surfacing_verdict",
   payload: Record<string, unknown>
 ) => void;
+
+/**
+ * Env var name controlling the GAP-09 surfacing gate. Defaults to disabled.
+ * Anything other than the literal string "true" leaves the gate off so that
+ * production retrieve behavior remains identical to the pre-GAP-09 world.
+ * Parsed per retrieve call (not cached) so D.5 tests can toggle the flag at
+ * runtime without reconstructing the manager.
+ */
+const SURFACING_GATE_ENV_VAR = "JOI_SURFACING_GATE_ENABLED";
+
+/**
+ * Sentinel sessionId used when retrieve() is invoked without a query-level
+ * sessionId. Mirrors HYDRATE_EVENT_SESSION_ID. Keeps the surfacing verdict
+ * event payload type-safe (SurfacingContext.sessionId is required) without
+ * leaking an empty string into downstream consumers.
+ */
+const SURFACING_GATE_SESSION_FALLBACK = "__retrieve__";
 
 /**
  * Result of `MemoryManager.hydrate()` (Doc 33 §3.2).
@@ -250,10 +277,21 @@ export class MemoryManager {
       allRecords.push(...result.records);
     }
 
+    // GAP-09 surfacing gate is feature-flagged off by default. Full
+    // affect-aware scoring depends on later GAP-10 / affect-context wiring.
+    // When the flag is off, MemoryFirewall.surfacingCheck short-circuits to
+    // { allowed: true, reason: "feature_disabled" } per axis-score 1.0, so
+    // every record survives and pre-GAP-09 retrieve behavior is preserved.
+    // The verdict is emitted to the in-process MemoryEventEmitter for every
+    // candidate (allowed or blocked) so D.5 / Doc 27 telemetry can observe
+    // gate decisions without depending on the gate being enforcing.
+    const surfacingCtx = this.buildSurfacingContext(query);
+    const surfaceFiltered = this.applySurfacingGate(allRecords, surfacingCtx);
+
     const limit = query.limit ?? 20;
 
     if (options?.useVectorSearch && this.vectorSearch && options.queryText) {
-      const ranked = this.vectorSearch.search(options.queryText, allRecords, limit);
+      const ranked = this.vectorSearch.search(options.queryText, surfaceFiltered, limit);
       return {
         records: ranked,
         totalMatched: allRecords.length,
@@ -263,13 +301,13 @@ export class MemoryManager {
       };
     }
 
-    allRecords.sort((a, b) => {
+    surfaceFiltered.sort((a, b) => {
       const aRecency = a.lastAccessedAt ?? a.createdAt;
       const bRecency = b.lastAccessedAt ?? b.createdAt;
       return bRecency - aRecency;
     });
 
-    const sliced = allRecords.slice(0, limit);
+    const sliced = surfaceFiltered.slice(0, limit);
 
     return {
       records: sliced,
@@ -278,6 +316,68 @@ export class MemoryManager {
       retrievedAt: Date.now(),
       recall_style: "implicit",
     };
+  }
+
+  /**
+   * Build the SurfacingContext consumed by MemoryFirewall.surfacingCheck.
+   * Only fields that the manager can derive from the query and the env are
+   * populated; affect-side fields (currentUserText / currentAffectLabel /
+   * currentAffectIntensity / recentAffectWindow / turnId) are left undefined
+   * and the firewall's fail-safe path handles their absence.
+   *
+   * memoryUseMode is hard-coded to "normal" in D.4. GAP-10 will replace this
+   * with the runtime-derived mode; do not propagate the literal upward.
+   */
+  private buildSurfacingContext(query: MemoryQuery): SurfacingContext {
+    return {
+      sessionId: query.sessionId ?? SURFACING_GATE_SESSION_FALLBACK,
+      turnId: undefined,
+      nowMs: Date.now(),
+      surfacingGateEnabled: this.isSurfacingGateEnabled(),
+      memoryUseMode: "normal",
+    };
+  }
+
+  /**
+   * Apply MemoryFirewall.surfacingCheck to every candidate record and emit
+   * the verdict event. Returns the subset of records whose verdict is
+   * { allowed: true }. The original record list is not mutated.
+   *
+   * Event payload follows the MemorySurfacingVerdictEvent shape declared in
+   * memoryTypes.ts (D.2). Emission is unconditional (allowed or blocked) so
+   * D.5 tests and Doc 27 telemetry can audit gate decisions independent of
+   * the feature flag state.
+   */
+  private applySurfacingGate(
+    records: MemoryRecord[],
+    ctx: SurfacingContext,
+  ): MemoryRecord[] {
+    const survivors: MemoryRecord[] = [];
+    for (const record of records) {
+      const verdict = this.firewall.surfacingCheck(record, ctx);
+      const payload: MemorySurfacingVerdictEvent = {
+        type: "memory_surfacing_verdict",
+        recordId: verdict.recordId,
+        sessionId: verdict.sessionId,
+        turnId: verdict.turnId,
+        verdict,
+      };
+      this.emitEvent(ctx.sessionId, "memory_surfacing_verdict", payload as unknown as Record<string, unknown>);
+      if (verdict.allowed) {
+        survivors.push(record);
+      }
+    }
+    return survivors;
+  }
+
+  /**
+   * Parse the JOI_SURFACING_GATE_ENABLED feature flag. Only the literal
+   * string "true" enables the gate. Anything else (including undefined,
+   * "false", "1", "TRUE") leaves the gate disabled, which preserves
+   * pre-GAP-09 retrieve behavior.
+   */
+  private isSurfacingGateEnabled(): boolean {
+    return process.env[SURFACING_GATE_ENV_VAR] === "true";
   }
 
   /**
