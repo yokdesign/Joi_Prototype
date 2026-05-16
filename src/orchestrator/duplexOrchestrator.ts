@@ -144,6 +144,15 @@ export class DuplexOrchestrator {
     this.responsePipeline = new ResponsePipeline(llm, tts);
 
     const emitEvent = (sessionId: string, eventName: string, payload: Record<string, unknown>) => {
+      // GAP-09 surfacing verdict is internal observability only and must not
+      // be exposed to Unity/WebSocket. Filter before recordEvent so the event
+      // never reaches the envelope bus, ServerMessage broadcast, or any
+      // recorder downstream. MemoryManager's internal emit behavior is
+      // unaffected (it still calls this closure); only the external bridge
+      // is suppressed. See DEC-054.
+      if (eventName === "memory_surfacing_verdict") {
+        return;
+      }
       this.recordEvent(sessionId, eventName as EnvelopeEventName, payload, eventName.split("_")[0], 0.9);
       // H2: When SyncClock emits a cover action, forward it to the Avatar system
       if (eventName === "timing_cover_action") {

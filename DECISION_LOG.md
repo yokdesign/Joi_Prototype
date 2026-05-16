@@ -645,3 +645,37 @@
   - 后续 D.2 → D.7 各阶段需 owner 单独批准；commit message 第一段必须显式声明所采纳的 §9.1 五项（API shape / 合成 / 阈值来源 / 缺失信号策略 / feature flag 默认值）。
 - Lifecycle：
   - GAP-09 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-053_GAP-09_SURFACING_GATE.txt` 删除或移入 `_archive/`，由 gate 自然失效。
+
+---
+
+## DEC-054 — Filter GAP-09 internal surfacing verdict event from external envelope bus
+
+- 日期：2026-05-17（GAP-09 phase D.4.5）
+- Title：Filter GAP-09 internal surfacing verdict event from external envelope bus
+- Status：Approved for scoped implementation（仅授权 orchestrator emitter 桥过滤；本 DEC 不标记 GAP-09 RESOLVED）
+- Scope：GAP-09 internal event exposure boundary only。本 DEC 不覆盖任何 orchestrator 重构、路由调整、provider 行为变更、契约变更。
+- 背景：
+  - D.4（commit `b11df8e`）将 MemoryManager.retrieve 接入 surfacing gate，并通过既有 MemoryEventEmitter 回调发射 `memory_surfacing_verdict` 事件。
+  - D.4 checkpoint 复核发现：`DuplexOrchestrator` 在 `src/orchestrator/duplexOrchestrator.ts` 中的 `emitEvent` 闭包会将所有未知 eventName 透传到 `recordEvent` → `envelope` bus → WebSocket `send`，与 `memory_hydrate_*` 事件同行为。
+  - 但 owner 对 `memory_surfacing_verdict` 的要求严于 hydrate：必须**完全不暴露**给 WebSocket / Unity envelope bus，仅作 in-process 内部 observability。
+  - 因此需要在 orchestrator emitter 桥添加最小化显式过滤；本 DEC 不扩展到任何其它 orchestrator 行为修改。
+- Authorized frozen path（与 `scripts/gate/frozen-exceptions/DEC-054_GAP-09_ORCHESTRATOR_EMITTER_FILTER.txt` 一致）：
+  - `src/orchestrator/duplexOrchestrator.ts`
+- Non-goals（本 DEC 显式排除）：
+  - 不进行任何 orchestrator 重构（仅在 emitEvent 闭包加最小化 if 守卫）。
+  - 不改变 routing 行为（不动 StateAwareRouter / ProviderRegistry / RoutingEventEmitter）。
+  - 不改变 provider 行为（不动 LLM / TTS / ASR 链路）。
+  - 不修改 Unity-facing contract（`src/types.ts`、`src/providers/interfaces.ts`）。
+  - 不修改 ServerMessage schema。
+  - 不实现 GAP-10（`memoryUseMode` 动态切换）。
+  - 不实现 GAP-11（`memory_misuse_count` 运行期发射器）。
+  - 不改变 `memory_hydrate_complete` / `memory_hydrate_skipped` / `memory_hydrate_failed` 既有转发行为。
+- Safety constraints：
+  - `memory_surfacing_verdict` 保持 internal-only；不进入 envelope bus、不进入 ServerMessage、不进入 WebSocket broadcast。
+  - 必要时事件可以在 in-process 层面被记录（仅当现有基础设施支持），但绝不进入对外转发路径。
+  - 本 DEC 不将 GAP-09 标记为 RESOLVED；Doc 28 GAP-09 状态更新仅在 D.5 测试与 D.6 docs 落地后由独立 commit 完成。
+- 影响：
+  - D.4.5（本次）：在 `src/orchestrator/duplexOrchestrator.ts` 的 `emitEvent` 闭包入口添加 `if (eventName === "memory_surfacing_verdict") return;` 的最小化短路；其它事件名行为保持原样。
+  - 后续阶段：D.5 单测、D.6 文档状态更新仍按既有 Phase-gated 节奏单独批准。
+- Lifecycle：
+  - GAP-09 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-054_GAP-09_ORCHESTRATOR_EMITTER_FILTER.txt` 与 `DEC-053_GAP-09_SURFACING_GATE.txt` 一同删除或移入 `_archive/`，由 gate 自然失效。

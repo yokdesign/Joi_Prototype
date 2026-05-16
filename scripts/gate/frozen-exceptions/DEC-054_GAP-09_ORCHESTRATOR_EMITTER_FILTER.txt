@@ -1,0 +1,43 @@
+# DEC-054 — GAP-09 orchestrator emitter filter frozen exception allowlist
+# ------------------------------------------------------------------------
+# Authorized by: DEC-054 (DECISION_LOG entry, owner-approved 2026-05-17).
+# Authorized work: Filter GAP-09 internal "memory_surfacing_verdict" event
+#                  from the orchestrator's external envelope bus bridge.
+#                  Surgical change inside DuplexOrchestrator only. Doc 35
+#                  v0.1 design baseline (Design B surfacingCheck) is
+#                  unchanged; this DEC concerns the internal-vs-external
+#                  exposure boundary, not the gate semantics themselves.
+#
+# Default-off semantics:
+#   This file has NO effect unless the caller explicitly sets
+#     JOI_FROZEN_EXCEPTION=DEC-054_GAP-09_ORCHESTRATOR_EMITTER_FILTER
+#   when invoking scripts/joi-after-action-gate.sh.
+#
+# Scope rules (enforced by gate):
+#   - Each line below is an exact file path. No wildcards, no directory
+#     prefixes, no globs.
+#   - src/types.ts and src/providers/interfaces.ts MAY NOT appear here.
+#     Permanently frozen Unity-facing contract.
+#   - The exception lifts the frozen check ONLY for the listed file.
+#     Any other modification under src/memory/, src/orchestrator/,
+#     src/routing/, src/duplex/, src/contracts/, src/safety/, src/emotion/
+#     or any frozen Doc still triggers the standard FAIL.
+#
+# Non-goals (explicitly out of scope for this exception):
+#   - No orchestrator refactor.
+#   - No routing behavior change.
+#   - No provider behavior change.
+#   - No Unity-facing contract change (src/types.ts, src/providers/interfaces.ts).
+#   - No ServerMessage schema change.
+#   - No GAP-10 (memoryUseMode wiring) implementation.
+#   - No GAP-11 (memory_misuse_count emitter) implementation.
+#   - No change to memory_hydrate_complete / memory_hydrate_skipped /
+#     memory_hydrate_failed forwarding behavior.
+#   - No state-machine / safety / contracts / routing layer changes.
+#
+# Lifecycle:
+#   When GAP-09 ships and Doc 28 marks GAP-09 as RESOLVED, this exception
+#   should be retired alongside DEC-053. Either delete this file or move
+#   it to a scripts/gate/frozen-exceptions/_archive/ directory.
+
+src/orchestrator/duplexOrchestrator.ts
