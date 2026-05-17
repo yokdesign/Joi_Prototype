@@ -107,6 +107,18 @@
       "status": "Operational · Audit Report",
       "role": "project_audit_2026_05_15",
       "note": "Full project audit covering code, architecture, governance drift, and tech debt as of 2026-05-15. Operational map, not a frozen specification."
+    },
+    {
+      "file": "Docs/37_HIMO_Affective_Runtime_Architecture_vNext.md",
+      "status": "Operational · Architecture Direction Memo",
+      "role": "himo_affective_runtime_vnext_direction",
+      "note": "Five-layer vNext architecture direction memo for HIMO Core Runtime: Affective Signal Layer / HIMO Inner State Layer / Memory & Safety Mediation Layer (with the Runtime Telemetry / Safety Evaluation sub-layer that GAP-11 entered) / Expression Intent Layer / Joi Product Renderer. Direction memo only — not implementation approval. Layer 2 / Layer 3 entry points have landed via GAP-09 / GAP-10 / GAP-11; Layer 1 / Layer 4 / Layer 5 remain out of scope until an authorized design memo + DEC opens them. External references (e.g. Walla WEM analysis under Docs/Manus_Reports) inform but do not authorize implementation."
+    },
+    {
+      "file": "Docs/38_GAP_11_Memory_Misuse_Runtime_Telemetry_Design_Memo.md",
+      "status": "Operational · Implementation Design Memo",
+      "role": "gap_11_design_memo",
+      "note": "Design memo for GAP-11 memory misuse runtime telemetry, repositioned as the entry point of Doc 37 Layer 3 Runtime Telemetry / Safety Evaluation sub-layer. v0.2 records DEC-056 + GAP-11 v1 implementation adoption: Rule A implemented; Rule B / Rule C ship as evaluator-injection seam only (no LLM-as-judge, no product-channel scanning); three sibling counters at per-turn + per-session granularity; in-process collector, never on src/types.ts / ServerMessage / WebSocket / Unity channel; no real-user telemetry (gated on a future independent Data Governance memo)."
     }
   ],
   "historical_docs": [

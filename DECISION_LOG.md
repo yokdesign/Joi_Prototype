@@ -798,3 +798,116 @@
   - Doc 27 PPR `memory_misuse_count` 列在 runtime 层不再 blocked，但 official measurement 仍未执行；Scenario 3.3 仍未 passed；Round-2A 仍未 completed。
 - Lifecycle：
   - GAP-11 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-056_GAP-11_MEMORY_MISUSE_RUNTIME_TELEMETRY.txt` 删除或移入 `_archive/`，由 gate 自然失效。退役由后续单独 governance commit 处理，不在本 DEC 范围。
+
+---
+
+## DEC-057 — Governance cleanup: retire completed GAP-09 / GAP-10 / GAP-11 frozen-path allowlists and sync DOC_MANIFEST
+
+治理清理：退役 GAP-09 / GAP-10 / GAP-11 已完成的冻结路径例外清单，并同步 DOC_MANIFEST
+
+- 日期：2026-05-18
+- 类别：Governance Cleanup / Status Alignment（不修改任何 runtime 行为，不改 frozen source，不重新打开历史 DEC）。
+  Category: Governance Cleanup / Status Alignment (no runtime behavior change, no frozen source modification, no reopening of past DECs).
+- 背景：
+  - GAP-08 / GAP-09 / GAP-10 / GAP-11 已全部 RESOLVED；DEC-053 / DEC-054 / DEC-055 / DEC-056 对应的冻结路径例外清单已完成其设计意图。
+    GAP-08 / GAP-09 / GAP-10 / GAP-11 are all RESOLVED; the frozen-path exception allowlists for DEC-053 / DEC-054 / DEC-055 / DEC-056 have completed their design intent.
+  - `scripts/gate/frozen-exceptions/*.txt` 仅在 owner 显式 `JOI_FROZEN_EXCEPTION=<ID>` 调度时才被 gate 加载；当前 working tree 已 clean，gate verify 不依赖这些 allowlist 即可通过。
+    The gate loads `scripts/gate/frozen-exceptions/*.txt` only when the owner explicitly sets `JOI_FROZEN_EXCEPTION=<ID>`; the working tree is clean and `gate verify` passes without any of these allowlists being active.
+  - 为避免后续 commit 误用已退役 DEC（例如再次拿 DEC-053 当作 GAP-09 的"活" exception），需要把它们物理移出常规检索路径，但保留治理可追溯性。
+    To prevent accidental reuse of retired DECs (e.g. quoting DEC-053 again as a live exception for GAP-09), the files must be physically relocated outside the gate's default lookup path while preserving the audit trail.
+- 备选方案：
+  Options considered:
+  1. 删除已完成的 allowlist 文件。
+     Delete the completed allowlist files outright.
+  2. 把 allowlist 文件移入 `scripts/gate/frozen-exceptions/_archive/` 子目录。
+     Move the completed allowlists into a `scripts/gate/frozen-exceptions/_archive/` subdirectory.
+  3. 不动文件，仅在 DECISION_LOG 中标注"已退役"。
+     Leave the files in place and merely annotate "retired" in DECISION_LOG.
+- 最终选择：方案 2。
+  Chosen: Option 2.
+- 理由：
+  - 方案 1 损失治理审计链条，违背"退役不是删除历史"的治理原则。
+    Option 1 destroys the audit trail and contradicts "retirement is not deletion of history".
+  - 方案 3 在 `scripts/gate/frozen-exceptions/` 顶层留下多个看似"在岗"的 allowlist，后续 commit 仍可能误用。
+    Option 3 leaves multiple seemingly-live allowlists at the top level and invites accidental reuse.
+  - 方案 2 既保留原文，又把它们物理移出 gate 默认加载范围（gate 按 `frozen-exceptions/${ID}.txt` 直接路径检索；`_archive/` 子目录不被自动检索，文件即"自然失效"），同时通过 `bash mv` + `git add` 旧/新两端保持 git rename 检测与历史可追。
+    Option 2 keeps the original text in-repo while physically relocating the files outside the gate's default lookup path (the gate resolves `frozen-exceptions/${ID}.txt` directly; the `_archive/` subdirectory is not auto-searched). Using `bash mv` + `git add` on both old and new paths preserves git rename detection and lineage.
+- 退役路径迁移：
+  Retirement path migration:
+  - `scripts/gate/frozen-exceptions/DEC-053_GAP-09_SURFACING_GATE.txt`
+    → `scripts/gate/frozen-exceptions/_archive/DEC-053_GAP-09_SURFACING_GATE.txt`
+  - `scripts/gate/frozen-exceptions/DEC-054_GAP-09_ORCHESTRATOR_EMITTER_FILTER.txt`
+    → `scripts/gate/frozen-exceptions/_archive/DEC-054_GAP-09_ORCHESTRATOR_EMITTER_FILTER.txt`
+  - `scripts/gate/frozen-exceptions/DEC-055_GAP-10_MEMORY_USE_MODE_DYNAMIC_WIRING.txt`
+    → `scripts/gate/frozen-exceptions/_archive/DEC-055_GAP-10_MEMORY_USE_MODE_DYNAMIC_WIRING.txt`
+  - `scripts/gate/frozen-exceptions/DEC-056_GAP-11_MEMORY_MISUSE_RUNTIME_TELEMETRY.txt`
+    → `scripts/gate/frozen-exceptions/_archive/DEC-056_GAP-11_MEMORY_MISUSE_RUNTIME_TELEMETRY.txt`
+  - 备注：DEC-052（GAP-08）已先于本批退役议题被处理路径不同，本次不重复迁移。
+    Note: DEC-052 (GAP-08) was handled on a separate path earlier and is not part of this batch retirement.
+- 各退役 DEC 的设计/实现状态（截至本 commit）：
+  Per-DEC design / implementation status (as of this commit):
+  - DEC-053：GAP-09 MemoryFirewall surfacing gate（`timing_fit` / `emotional_safety` 评分 + `cautious` / `firewalled` 升级语义）实现已完成，单测 / 集成测 / boundary regression 已落地。
+    DEC-053: GAP-09 MemoryFirewall surfacing gate (`timing_fit` / `emotional_safety` scoring + `cautious` / `firewalled` escalation semantics) implementation completed; unit / integration / boundary regression tests landed.
+  - DEC-054：`memory_surfacing_verdict` 内部诊断事件在 `duplexOrchestrator` 出站 `MemoryEventEmitter` 闭包中的外部信封过滤已落地；该过滤继续生效，仍由 boundary regression 守护。
+    DEC-054: external-envelope filter for the internal `memory_surfacing_verdict` diagnostic event in `duplexOrchestrator`'s outbound `MemoryEventEmitter` closure landed; the filter remains in effect, guarded by the existing boundary regression.
+  - DEC-055：GAP-10 动态 `memoryUseMode` 解析（`MemoryUseModeResolver` + `MemoryManager.retrieve` 接入 + Doc 27 / Doc 28 / Doc 36 状态对齐）已完成；resolver 行为不在本次 commit 中改动。
+    DEC-055: GAP-10 dynamic `memoryUseMode` resolution (`MemoryUseModeResolver` + `MemoryManager.retrieve` integration + Doc 27 / Doc 28 / Doc 36 status alignment) completed; resolver behavior is not modified by this commit.
+  - DEC-056：GAP-11 memory misuse 运行时遥测（`memoryTelemetry` collector + `MemoryManager` 接入 + Rule A 实现 + Rule B / Rule C seam-only + 三类 sibling 计数 + per-turn / per-session 聚合 + no-external-exposure boundary regression + Doc 27 / Doc 28 / Doc 36 / Doc 38 状态对齐）已完成；feature 与计数行为不在本次 commit 中改动。
+    DEC-056: GAP-11 memory misuse runtime telemetry (`memoryTelemetry` collector + `MemoryManager` integration + Rule A implementation + Rule B / Rule C seam-only + three sibling counters + per-turn / per-session aggregation + no-external-exposure boundary regression + Doc 27 / Doc 28 / Doc 36 / Doc 38 status alignment) completed; feature and counter behavior are not modified by this commit.
+- 同步登记（DOC_MANIFEST）：
+  DOC_MANIFEST synchronization:
+  - 在 `Docs/DOC_MANIFEST.json` 的 `operational_docs` 数组末尾插入两条：
+    Two entries appended to the end of `operational_docs` in `Docs/DOC_MANIFEST.json`:
+    - Doc 37 — `Docs/37_HIMO_Affective_Runtime_Architecture_vNext.md`（HIMO 情感运行时 vNext 方向 memo，非 implementation approval / direction memo only, not implementation approval）。
+    - Doc 38 — `Docs/38_GAP_11_Memory_Misuse_Runtime_Telemetry_Design_Memo.md`（GAP-11 实施 design memo，v0.2 已记录实施采纳 / implementation design memo, v0.2 records implementation adoption）。
+  - 不重排 manifest 其它条目，不格式化整文件；只做必要插入。
+    No re-ordering and no reformatting of other manifest entries; insertion only.
+- Manus_Reports 处理（本次 commit 范围）：
+  Manus_Reports handling (scope of this commit):
+  - 既有 `Docs/Manus_Reports/README.md` 保留原文不修改（owner spec：现有 README 即不必新建 / 不改正文）。
+    The pre-existing `Docs/Manus_Reports/README.md` is preserved verbatim (owner spec: an existing README means no new README needed and no body change).
+  - 已被 git 追踪的 Manus 报告全部保留原样，不删除、不改正文、不重命名。
+    All git-tracked Manus reports are preserved as-is; no deletions, no renames, no body edits.
+  - `Docs/Manus_Reports/Walla 情感模型（WEM）在 HIMO Core Runtime 中的技术实现蓝图.md` 保持 untracked，不 add、不 delete、不 rename，留待 owner 后续单独决策。
+    `Docs/Manus_Reports/Walla 情感模型（WEM）在 HIMO Core Runtime 中的技术实现蓝图.md` stays untracked; no add, no delete, no rename, deferred to a future owner decision.
+- 安全约束：
+  Safety constraints:
+  - 本 commit 不修改 `src/**`。
+    This commit does not modify `src/**`.
+  - 本 commit 不修改 `tests/**`。
+    This commit does not modify `tests/**`.
+  - 本 commit 不修改 `scripts/joi-after-action-gate.sh`、`package.json`、`CHANGELOG.md`、任何 fixture / `.env` / `artifacts/` / `logs/`。
+    This commit does not modify `scripts/joi-after-action-gate.sh`, `package.json`, `CHANGELOG.md`, any fixture, `.env`, `artifacts/`, or `logs/`.
+  - 本 commit 不修改 Doc 27 / Doc 28 / Doc 35 / Doc 36 / Doc 37 / Doc 38 正文。
+    This commit does not modify the body of Doc 27 / Doc 28 / Doc 35 / Doc 36 / Doc 37 / Doc 38.
+  - 本 commit 不修改 `src/types.ts` / `src/providers/interfaces.ts` / `src/contracts/**`；不动 Unity / WebSocket / `ServerMessage` 契约。
+    This commit does not modify `src/types.ts` / `src/providers/interfaces.ts` / `src/contracts/**`; the Unity / WebSocket / `ServerMessage` contracts are untouched.
+  - 本 commit 不调用 LLM / TTS / ASR；不跑 pilot；不采集真实用户 telemetry。
+    This commit does not call LLM / TTS / ASR; no pilot is executed; no real-user telemetry is collected.
+  - 本 commit 不重新打开 DEC-053 / DEC-054 / DEC-055 / DEC-056；这些 DEC 进入"已实施 + 已退役"终态，后续若需复用必须由全新 DEC 重新立案。
+    This commit does not reopen DEC-053 / DEC-054 / DEC-055 / DEC-056. They enter the terminal "implemented + retired" state; any future reuse requires a brand-new DEC.
+  - 本 commit 不启动 Rule B / Rule C；不启动 Data Governance memo；不启动 Doc 37 Layer 1 / Layer 4 / Layer 5。
+    This commit does not activate Rule B / Rule C; it does not start the Data Governance memo; it does not open Doc 37 Layer 1 / Layer 4 / Layer 5.
+- 明确不主张（non-claims）：
+  Non-claims (explicit):
+  - 不主张 Doc 27 §3.3（Scenario 3.3）已 passed。
+    Does not claim Doc 27 §3.3 (Scenario 3.3) has passed.
+  - 不主张 Round-2A 已 completed。
+    Does not claim Round-2A has been completed.
+  - 不主张已完成 official measurement 或 quantitative scoring。
+    Does not claim any official measurement or quantitative scoring has been performed.
+  - 不主张已有真实用户 telemetry。
+    Does not claim any real-user telemetry has been collected.
+  - 不主张 Layer 1 / Layer 4 / Layer 5 已实施。
+    Does not claim Layer 1 / Layer 4 / Layer 5 have been implemented.
+- gate / verify 约束：
+  Gate / verify constraints:
+  - 退役完成后，`scripts/gate/frozen-exceptions/` 顶层只剩仍在岗的 allowlist；`_archive/` 子目录仅作历史可追溯保存，gate 不主动加载。
+    After retirement, only still-active allowlists remain at the top level of `scripts/gate/frozen-exceptions/`; the `_archive/` subdirectory exists solely for historical traceability and is not loaded by the gate.
+  - 本 commit 不修改 gate 脚本，不修改 frozen-check 逻辑；退役方式必须保持 `bash scripts/joi-after-action-gate.sh verify` 通过。
+    This commit does not modify gate scripts and does not modify frozen-check logic; the retirement mechanism must keep `bash scripts/joi-after-action-gate.sh verify` passing.
+- Lifecycle：
+  - 本 commit 由 owner 显式 `governance cleanup / status alignment commit` 阶段授权，message：`chore(governance): archive completed GAP exceptions and sync doc manifest`。
+    This commit is explicitly authorized by the owner's `governance cleanup / status alignment commit` stage with the message `chore(governance): archive completed GAP exceptions and sync doc manifest`.
+  - 本 DEC 不为后续任何 runtime 行为变更预留隐含授权；任何对 `src/**` / `tests/**` / `Docs/27` / `Docs/28` 等的后续修改必须由独立 DEC 重新授权。
+    This DEC does not pre-authorize any subsequent runtime behavior change. Any future modification to `src/**` / `tests/**` / `Docs/27` / `Docs/28` etc. must be authorized by a separate DEC.
