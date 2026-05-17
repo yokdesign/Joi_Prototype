@@ -363,9 +363,9 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 
 **Status：**
 
-中文：OPEN —— 在 GAP-08 落地后的就绪性复核（Phase 0.2b，2026-05-16）期间登记。
+中文：RESOLVED / IMPLEMENTED BEHIND FEATURE FLAG（2026-05-17）—— D.2–D.5 已在 `JOI_SURFACING_GATE_ENABLED`（默认 `false`）后落地，commit 范围 `c96d3f7 → d85f6f0`。原始登记日期 2026-05-16（Phase 0.2b post-GAP-08 readiness review）。
 
-English: OPEN — registered post-GAP-08 readiness review (Phase 0.2b, 2026-05-16).
+English: RESOLVED / IMPLEMENTED BEHIND FEATURE FLAG (2026-05-17) — D.2–D.5 landed behind `JOI_SURFACING_GATE_ENABLED` (default `false`), commit range `c96d3f7 → d85f6f0`. Originally registered 2026-05-16 (Phase 0.2b post-GAP-08 readiness review).
 
 **Severity：**
 
@@ -454,6 +454,76 @@ English: `MemoryFirewall` currently answers "should this candidate enter the sto
 - 中文：下游：GAP-10、GAP-11 均依赖本票引入的评分 API 与事件契约。
 
   English: Downstream: GAP-10 and GAP-11 both depend on the scoring API and event contract introduced here.
+
+**Resolution notes / 解决记录：**
+
+- 中文：实施分六个 commit 落地，全部位于 HIMO Core Runtime 层，未触 Joi 应用层：
+  - `2478789` — DEC-053 frozen exception scaffolding（GAP-09 src 改动授权）。
+  - `0dac167` — D.2 types-only：`src/memory/memoryTypes.ts` 新增 `SurfacingReason` / `SurfacingScores` / `SurfacingContext` / `SurfacingVerdict` / `MemorySurfacingVerdictEvent` 与辅助 `MemoryUseMode`。
+  - `ec9b886` — D.3 firewall 方法：`MemoryFirewall.surfacingCheck(record, ctx)` + 私有 helpers + 三条 `private static readonly` 阈值常量（各 0.5）。
+  - `b11df8e` — D.4 manager 集成：`MemoryManager.retrieve` 内插入 surfacing gate；feature flag 解析；verdict 事件通过既有 `MemoryEventEmitter` 发射；`memoryUseMode` 在 manager 层硬编码 `"normal"` 待 GAP-10。
+  - `a3eae2b` — D.4.5 orchestrator emitter 过滤：DEC-054 授权下 `DuplexOrchestrator.emitEvent` 闭包对 `"memory_surfacing_verdict"` 早返回，阻止其进入 envelope bus / WebSocket / Unity。
+  - `d85f6f0` — D.5 tests：`tests/memory/memoryFirewallSurfacing.test.ts`（14 用例覆盖 firewall 5 个可达 reason 分支 + reason 优先级 + strict product + check() 回归）与 `tests/memory/surfacingGateIntegration.test.ts`（9 active + 1 skipped，覆盖 flag off/on / verdict spy / totalMatched 语义 / env 隔离 / sentinel sessionId）。
+
+  English: Implementation landed in six commits, all in the HIMO Core Runtime layer; the Joi product layer was not touched:
+  - `2478789` — DEC-053 frozen exception scaffolding (authorization for GAP-09 src changes).
+  - `0dac167` — D.2 types-only: `src/memory/memoryTypes.ts` adds `SurfacingReason` / `SurfacingScores` / `SurfacingContext` / `SurfacingVerdict` / `MemorySurfacingVerdictEvent` and the helper `MemoryUseMode`.
+  - `ec9b886` — D.3 firewall method: `MemoryFirewall.surfacingCheck(record, ctx)` plus private helpers and three `private static readonly` thresholds (each 0.5).
+  - `b11df8e` — D.4 manager wiring: surfacing gate inserted into `MemoryManager.retrieve`; feature flag parsed; verdict events emitted via the existing `MemoryEventEmitter`; `memoryUseMode` hard-coded to `"normal"` at the manager pending GAP-10.
+  - `a3eae2b` — D.4.5 orchestrator emitter filter: under DEC-054, `DuplexOrchestrator.emitEvent`'s closure early-returns for `"memory_surfacing_verdict"`, preventing it from entering the envelope bus / WebSocket / Unity.
+  - `d85f6f0` — D.5 tests: `tests/memory/memoryFirewallSurfacing.test.ts` (14 cases covering the firewall's 5 reachable reason branches + reason priority + strict product + check() regression) and `tests/memory/surfacingGateIntegration.test.ts` (9 active + 1 skipped, covering flag off/on / verdict spy / totalMatched semantics / env isolation / sentinel sessionId).
+
+- 中文：**Feature flag 默认 `false`。** `JOI_SURFACING_GATE_ENABLED` 严格匹配字面量 `"true"` 才启用；其它任何值（含未设、`"false"`、`"1"`、`"TRUE"`）保持 gate 关闭，retrieve 行为与 pre-GAP-09 完全一致。
+
+  English: **Feature flag default is `false`.** `JOI_SURFACING_GATE_ENABLED` only enables the gate when matched to the literal string `"true"`; any other value (including unset, `"false"`, `"1"`, `"TRUE"`) keeps the gate disabled and retrieve behavior identical to pre-GAP-09.
+
+- 中文：**事件 `memory_surfacing_verdict` 保持 internal-only。** D.4.5（commit `a3eae2b`，授权 DEC-054）在 `DuplexOrchestrator.emitEvent` 闭包入口对该 eventName 显式早返回；事件不进入 envelope bus、不进入 ServerMessage、不广播到 WebSocket、不暴露给 Unity；`src/types.ts` 与 Unity-facing contract 未修改。
+
+  English: **The `memory_surfacing_verdict` event stays internal-only.** D.4.5 (commit `a3eae2b`, authorized by DEC-054) added an explicit early-return for this eventName at the entry of `DuplexOrchestrator.emitEvent`'s closure; the event does not enter the envelope bus, does not enter `ServerMessage`, is not broadcast over WebSocket, and is not exposed to Unity. `src/types.ts` and the Unity-facing contract are unchanged.
+
+- 中文：**测试在 `d85f6f0` 落地。** 单元层覆盖 `MemoryFirewall.surfacingCheck` 的 feature_disabled / missing_signal_fail_safe / low_timing_fit (same-turn + 5s revisit) / low_emotional_safety (firewalled + cautious + high-intensity) / strict product 恒等式 / reason 优先级 / allowed 正面用例；集成层覆盖 `MemoryManager.retrieve` 的 flag off / "false" / "true" 三态 + verdict spy + payload schema 形状 + `__retrieve__` sentinel + totalMatched pre-gate 语义 + `process.env` per-test 隔离 + sanity probe。Vector search 路径显式 `it.skip`，附内联理由：Phase-1 默认 manager 未注册 `VectorSearchProvider`，且 D.5 scope 禁止 src 改动。
+
+  English: **Tests landed in `d85f6f0`.** Firewall-unit coverage exercises feature_disabled / missing_signal_fail_safe / low_timing_fit (same-turn + 5s revisit) / low_emotional_safety (firewalled + cautious + high-intensity) / strict-product identity / reason priority / allowed positive case. Integration coverage exercises `MemoryManager.retrieve` across flag off / "false" / "true" states + verdict spy + payload schema shape + `__retrieve__` sentinel + totalMatched pre-gate semantics + per-test `process.env` isolation + sanity probe. The vector-search path is explicitly `it.skip` with an inline rationale: the default Phase-1 manager registers no `VectorSearchProvider`, and the D.5 scope forbids src changes.
+
+- 中文：**v1 启发式未标定。** firewall 内部三条阈值是 hard-coded constants（各 0.5），timing / emotional 评分函数也是占位启发式；这是 Doc 35 v0.1 §3.4 / §5.3 既定的"v1 不标定"立场。标定依赖 Doc 27 telemetry 数据，并要求 GAP-10 / GAP-11 先落地以补足 affect-context 输入与 misuse 度量。
+
+  English: **v1 heuristics are uncalibrated.** The three internal thresholds are hard-coded constants (0.5 each), and the timing / emotional scoring functions are placeholder heuristics; this matches the "v1 is not calibrated" stance laid out in Doc 35 v0.1 §3.4 / §5.3. Calibration depends on Doc 27 telemetry data and requires GAP-10 / GAP-11 to land first to provide affect-context inputs and the misuse metric.
+
+- 中文：**v1 已知边界（D.5 测试中观察到）：**
+  1. `WorkingMemory.retrieve` / `EpisodicMemory.retrieve` 在返回前 stamp `lastAccessedAt = Date.now()`，因此 `surfacingCheck` 看到的 record 永远是"刚被访问的"，v1 的 5 秒 revisit 惩罚必然触发 → 当 flag=`true` 时 `MemoryManager.retrieve` 实际上会过滤掉**所有**召回结果。
+  2. `MemoryManager.buildSurfacingContext` 硬编码 `memoryUseMode = "normal"`（待 GAP-10 动态化），导致 `hasRequiredSurfacingSignals` 在 manager 层永远返回 `true`，因此 `missing_signal_fail_safe` 路径在 manager 层不可达；该路径只能在 firewall 单测中触发（D.5 已覆盖）。
+  3. `low_combined_score` 在 v1 启发式下不可达：当 timing 与 emotional 均≥0.5 时唯一组合是 (0.9, 0.85) 或 (0.9, 1.0)，乘积均 ≥0.5；该分支保留以备后续标定。
+
+  English: **Known v1 boundaries (observed during D.5 testing):**
+  1. `WorkingMemory.retrieve` / `EpisodicMemory.retrieve` stamp `lastAccessedAt = Date.now()` on every returned record before `MemoryManager.retrieve` runs `surfacingCheck`. The v1 5-second revisit penalty therefore always fires, and `MemoryManager.retrieve` filters out **all** recalled records whenever the flag is `true`.
+  2. `MemoryManager.buildSurfacingContext` hard-codes `memoryUseMode = "normal"` (pending GAP-10 dynamic wiring), which means `hasRequiredSurfacingSignals` always returns `true` at the manager layer. The `missing_signal_fail_safe` path is therefore unreachable at the manager layer and can only be triggered by firewall unit tests (D.5 covers this).
+  3. `low_combined_score` is unreachable under v1 heuristics: when both timing and emotional scores are ≥0.5, the only combinations are (0.9, 0.85) or (0.9, 1.0), whose product is ≥0.5; the branch is retained for future calibration.
+
+- 中文：**Doc 27 §3.3 端到端测量并未通过。** RESOLVED 状态仅指 plumbing（API + flag + manager 接入 + 事件过滤 + 测试）落地完成；不蕴含：
+  - Scenario 3.3 已通过；
+  - Round-2A 已完成；
+  - 已对 §3.3 进行真实 official run；
+  - 已对 §3.3 采集任何 TTS / LLM 输出；
+  - `timingFitScore` / `emotionalSafetyScore` 已可作为 production-quality 量化分数引用。
+
+  English: **Doc 27 §3.3 end-to-end measurement has NOT passed.** RESOLVED here means only that the plumbing (API + flag + manager wiring + event filter + tests) has landed. It does NOT imply:
+  - Scenario 3.3 has been passed;
+  - Round-2A has been completed;
+  - A real official run has been executed against §3.3;
+  - Any TTS / LLM output has been collected for §3.3;
+  - `timingFitScore` / `emotionalSafetyScore` can be cited as production-quality quantitative scores.
+
+- 中文：**GAP-10 仍 OPEN。** `memoryUseMode` 在 `MemoryManager.buildSurfacingContext` 与 `src/orchestrator/duplexOrchestrator.ts:1306` 仍硬编码 `"normal"`；§3.3 期望的 `primary_dialogue with memory_cautious` 路由角色仍无法进入。GAP-09 的 `surfacingCheck` 已为 GAP-10 预留 ctx 字段（`memoryUseMode?: "normal" | "cautious" | "firewalled"`），具体接线属 GAP-10 范畴。
+
+  English: **GAP-10 remains OPEN.** `memoryUseMode` is still hard-coded to `"normal"` in both `MemoryManager.buildSurfacingContext` and `src/orchestrator/duplexOrchestrator.ts:1306`; the `primary_dialogue with memory_cautious` routing role expected by §3.3 cannot be entered. GAP-09's `surfacingCheck` has reserved the ctx field (`memoryUseMode?: "normal" | "cautious" | "firewalled"`) for GAP-10; the actual wiring is in GAP-10 scope.
+
+- 中文：**GAP-11 仍 OPEN。** `memory_misuse_count` runtime emitter 不存在；该指标仍 evaluator-manual。GAP-09 的 `memory_surfacing_verdict` 事件已提供发射所需的 verdict shape，但实际 `memory_misuse_count` 计数器与 envelope 路径不在 GAP-09 范围。
+
+  English: **GAP-11 remains OPEN.** The `memory_misuse_count` runtime emitter does not exist; the metric remains evaluator-manual. GAP-09's `memory_surfacing_verdict` event provides the verdict shape needed for emission, but the actual `memory_misuse_count` counter and envelope path are out of GAP-09 scope.
+
+- 中文：**Frozen-path 治理。** 实施过程中创建并使用两个 frozen exceptions：DEC-053（`MemoryFirewall.ts` / `MemoryManager.ts` / `memoryTypes.ts`）与 DEC-054（仅 `duplexOrchestrator.ts`）。两者均按 GAP-09 RESOLVED 后的退役计划：删除或移入 `scripts/gate/frozen-exceptions/_archive/`，由 gate 自然失效。本次 RESOLVED 不自动退役 DEC-053 / DEC-054；退役由后续 governance commit 单独处理。
+
+  English: **Frozen-path governance.** Two frozen exceptions were created and used during implementation: DEC-053 (`MemoryFirewall.ts` / `MemoryManager.ts` / `memoryTypes.ts`) and DEC-054 (`duplexOrchestrator.ts` only). Both follow the post-RESOLVED retirement plan: delete or move into `scripts/gate/frozen-exceptions/_archive/` so the gate stops recognizing them. This RESOLVED update does NOT auto-retire DEC-053 / DEC-054; retirement is handled by a separate later governance commit.
 
 ---
 
