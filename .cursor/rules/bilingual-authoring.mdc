@@ -1,0 +1,149 @@
+---
+description: Bilingual authoring — Chinese-first paragraph followed by the corresponding English paragraph, no leading language labels. Applies to docs, headings, lists, and code comments authored for this project.
+globs:
+alwaysApply: true
+---
+
+# 中英双语撰写规则
+# Bilingual Authoring Rule
+
+本项目内的所有人类语言书写（包括 Markdown 文档、文档标题、段落、列表项、以及代码注释）必须遵循"中文在先、英文紧随"的双语格式，且不得出现"中文：" / "English:" 这类段落标签。
+All human-language writing inside this project (including Markdown documents, document headings, paragraphs, list items, and code comments) must follow the "Chinese first, English follows" bilingual format, and must NOT use leading labels such as "中文：" or "English:".
+
+## 适用对象
+## Scope
+
+包含但不限于：
+Includes but is not limited to:
+
+- `Docs/**/*.md` 内的全部正文段落
+- `Docs/**/*.md` body paragraphs in full
+- `README.md` / `CHANGELOG.md` / `DECISION_LOG.md` 等仓库级文档
+- Repository-level documents such as `README.md` / `CHANGELOG.md` / `DECISION_LOG.md`
+- 由 AI 生成、需要长期保留的 design memo / 架构方向 memo / GAP 资料
+- AI-authored design memos / architecture-direction memos / GAP artifacts intended for long-term retention
+- 源码内由 AI 新增或重写的注释（block comment / line comment / JSDoc / 类型说明）
+- AI-added or AI-rewritten comments inside source files (block comments, line comments, JSDoc, type-description comments)
+
+## 段落格式
+## Paragraph format
+
+每一段实质性内容（不少于一句话的内容）须先写一段中文，紧接换行写一段对应英文。两段之间为一次空行。
+Every substantive paragraph (at least one sentence of content) must first appear in Chinese, followed by an empty line and then the corresponding English paragraph.
+
+不允许使用以下样式作为段落前导：
+The following are NOT allowed as paragraph leads:
+
+- `中文：` / `English:`
+- `**中文：**` / `**English:**`
+- `中文 — ...` / `English — ...`
+- `[ZH] ...` / `[EN] ...`
+
+不允许只写英文段落、只写中文段落、或只翻译标题但 body 仍是单语。
+It is NOT acceptable to leave a paragraph English-only, Chinese-only, or to translate only headings while the body stays monolingual.
+
+## 标题格式
+## Heading format
+
+每一级 Markdown 标题（`#` / `##` / `###` / ...）必须连续写两行，先中文标题，紧接下一行写对应英文标题，标题等级一致。
+Every Markdown heading (`#` / `##` / `###` / ...) must be written as two consecutive lines: a Chinese heading first, followed immediately by the corresponding English heading at the same heading level.
+
+正例 / Correct:
+
+```markdown
+## 风险评估
+## Risk Assessment
+```
+
+反例 / Incorrect:
+
+```markdown
+## 风险评估 / Risk Assessment
+```
+
+```markdown
+## Risk Assessment
+（中文段落...）
+（English paragraph...）
+```
+
+允许在编号 / 章节锚点保持一致的前提下做最小排版（例如 `## §8 Risk Assessment` 配 `## §8 风险评估`），但中文行必须在前。
+Minor formatting (such as keeping numeric anchors like `§8`) is permitted as long as the Chinese line still comes first and the section identifier is identical.
+
+## 列表项格式
+## List item format
+
+列表项中的实质表述也按段落规则处理：先一行中文表述，紧接一行英文表述，作为同一个列表项的两行。
+List items containing substantive statements follow the paragraph rule: a Chinese line first, immediately followed by the English line, forming one logical list item.
+
+正例 / Correct:
+
+```markdown
+- 必须保持 in-process 内部信号边界。
+  Must keep the in-process internal-signal boundary intact.
+```
+
+仅当列表项是纯标识符 / 纯命令 / 纯 API 名 / 纯文件路径时，可不重复双语（例如 `- src/memory/memoryManager.ts`）。
+A list item may skip the bilingual repetition only if it is a bare identifier / command / API name / file path (for example `- src/memory/memoryManager.ts`).
+
+## 代码注释格式
+## Code-comment format
+
+由 AI 新增或重写的代码注释同样遵循双语原则：在同一段注释块中，先中文，紧接英文。可使用空行或空注释行分隔。
+AI-added or AI-rewritten code comments follow the same bilingual principle: within the same comment block, write Chinese first, then English. Separate the two with a blank line or a blank comment line.
+
+正例（TypeScript 块注释） / Correct (TypeScript block comment):
+
+```ts
+/**
+ * GAP-10：把 record × runtime context 映射为三态 MemoryUseMode。纯函数。
+ *
+ * GAP-10: maps `record × runtime context` to a tri-state MemoryUseMode.
+ * Pure function.
+ */
+```
+
+正例（行注释） / Correct (line comment):
+
+```ts
+// 当前轮的 fragile 信号；缺失时回退到 normal。
+// Fragile signal of the current turn; falls back to `normal` when absent.
+```
+
+反例 / Incorrect:
+
+```ts
+// 中文：当前轮的 fragile 信号
+// English: Fragile signal of the current turn
+```
+
+```ts
+// Fragile signal of the current turn (English-only).
+```
+
+## 例外清单
+## Exceptions
+
+以下情形可保持单语，无需双语化：
+The following may remain monolingual and need not be bilingual:
+
+- 源代码中的标识符、类型名、字段名、函数名、变量名、文件路径、shell 命令、URL、配置 key、环境变量名（保持其原始形式不翻译）。
+- Source-code identifiers, type names, field names, function names, variable names, file paths, shell commands, URLs, configuration keys, and environment-variable names (kept verbatim, never translated).
+- Markdown 表格内的纯数据单元格、ASCII 框图、非自然语言的代码 fence 内容。
+- Pure data cells inside Markdown tables, ASCII diagrams, and non-natural-language content inside code fences.
+- 由用户原文引用的外部文献题名、作者名、参考文献条目（按原始语言保留）。
+- Externally cited literature titles, author names, and bibliography entries (kept in their original language).
+- 现存历史文档（不属于本规则约束）；本规则仅约束规则生效之后由 AI 撰写或重写的内容，不要求 AI 主动回改既有非双语段落，除非任务显式要求。
+- Pre-existing historical documents (out of scope); this rule constrains only content authored or rewritten by AI after the rule takes effect, and does not require AI to retroactively rewrite existing monolingual paragraphs unless the task explicitly asks for it.
+
+## 顺序约束
+## Ordering constraint
+
+任何情况下，中文必须先于英文出现；不允许"先英文后中文"或"交错穿插"。
+In every case, Chinese must appear before English; "English first then Chinese" and "interleaved" orderings are NOT allowed.
+
+## 与既有规则的关系
+## Relation to existing rules
+
+本规则不修改 `docs-freeze-protection.mdc` 与 `joi-after-action-gate.mdc` 已有约束；冻结文档保护、gate 提交流程仍优先生效。本规则与之并行，仅约束撰写格式，不影响是否允许撰写。
+This rule does NOT modify the existing `docs-freeze-protection.mdc` or `joi-after-action-gate.mdc` constraints; frozen-doc protection and the gate commit workflow still take precedence. This rule runs in parallel and constrains only authoring format, not whether authoring is allowed at all.
