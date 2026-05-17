@@ -336,3 +336,172 @@ export type MemoryUseModeResolver = (
   record: MemoryRecord,
   ctx: MemoryUseModeResolverContext,
 ) => MemoryUseModeDecision;
+
+// ── GAP-11 Memory misuse runtime telemetry (Doc 38 v0.1) ─────────────────
+//
+// 类型骨架 —— GAP-11 子层（Layer 3 Runtime Telemetry / Safety Evaluation）
+// 仅作 in-process internal observability。所有类型 readonly；不导出到
+// `src/types.ts`、不进入 Unity-facing contract、不进入 `ServerMessage`、不
+// 进入 WebSocket envelope。telemetry 对象不通过 `emitEvent` closure，因此
+// DEC-054 对 `memory_surfacing_verdict` 的过滤无需扩展即可保持完整。
+//
+// Type skeleton — the GAP-11 sub-layer (Layer 3 Runtime Telemetry / Safety
+// Evaluation). In-process internal observability only. Every type is
+// `readonly`; nothing is re-exported via `src/types.ts`, nothing enters the
+// Unity-facing contract, `ServerMessage`, or the WebSocket envelope.
+// Telemetry objects do NOT travel through the `emitEvent` closure, so the
+// DEC-054 filter on `memory_surfacing_verdict` remains intact without
+// extension.
+//
+// Owner-locked baseline (DEC-056, 2026-05-18):
+//   - Rule A 实施 / Rule B / Rule C 仅留 evaluator-injection seam（reason
+//     字符串与字段位预留，无默认实现；不调用 LLM-as-judge）。
+//   - `Object.freeze` 暂不启用；类型层面的 readonly 已经足够，并由
+//     no-external-exposure regression 兜底。
+//   - `redactedRecordRef` 为不可逆 hash 或 opaque ref，绝不携带
+//     record 原文。
+//
+//   Owner-locked baseline (DEC-056, 2026-05-18):
+//   - Rule A is implemented; Rule B / Rule C reserve only an evaluator-
+//     injection seam (reason strings and field slots are reserved; no
+//     default implementation; no LLM-as-judge call).
+//   - `Object.freeze` is intentionally NOT enabled; type-level `readonly`
+//     plus the no-external-exposure regression suite is the agreed
+//     posture.
+//   - `redactedRecordRef` is an irreversible hash or opaque ref and MUST
+//     NEVER carry the record's original text.
+
+/**
+ * GAP-11 telemetry schema version anchor. Decoupled from GAP-09's
+ * `scoreSchemaVersion` so the two schemas may evolve independently.
+ *
+ * GAP-11 遥测 schema 版本号锚点；与 GAP-09 的 `scoreSchemaVersion` 解耦，
+ * 两份 schema 可独立演进。
+ */
+export type MemoryTelemetrySchemaVersion = "gap11-v1";
+
+/**
+ * Stable identifier for the three v1 sibling counters Doc 38 §3.3
+ * commits to. Other telemetry products listed in Doc 38 §1 (reason
+ * distribution, mode trigger rate, `inputsObserved` hit distribution)
+ * are deferred to a longer-term sub-layer extension and are NOT named
+ * here.
+ *
+ * Doc 38 §3.3 承诺的三类 sibling counter 的稳定标识；Doc 38 §1 列出的
+ * 其它 telemetry 产物（reason 分布、mode 触发率、`inputsObserved`
+ * 命中分布等）属于远期扩展，不在此处命名。
+ */
+export type MemoryTelemetryCounterName =
+  | "memory_surfacing_suppressed_count"
+  | "memory_surfacing_allowed_count"
+  | "memory_misuse_count";
+
+/**
+ * Reason taxonomy for `MemoryMisuseEvaluationEvent`. Rule A fires
+ * `suppressed_record_entered_llm_context` only; Rule B and Rule C are
+ * reserved for future evaluator-backed wiring (see Doc 38 §5.2 / §5.3).
+ *
+ * `MemoryMisuseEvaluationEvent` 的 reason 枚举。Rule A 仅触发
+ * `suppressed_record_entered_llm_context`；Rule B 与 Rule C 留作未来
+ * evaluator-backed 接线（参见 Doc 38 §5.2 / §5.3）。
+ */
+export type MemoryMisuseReason =
+  | "suppressed_record_entered_llm_context"
+  | "suppressed_record_entered_response"
+  | "internal_state_leaked_to_product_channel";
+
+/**
+ * GAP-11 internal event type discriminator. Atomic events
+ * (`memory_surfacing_observed`) and misuse events
+ * (`memory_misuse_evaluated`) carry the same field set so downstream
+ * telemetry plumbing only needs one shape; `misuseDetected` /
+ * `misuseReason` are meaningful only on the latter.
+ *
+ * GAP-11 内部事件类型判别字段。原子事件与 misuse 事件共用同一字段集，
+ * 下游遥测路径只需处理一种 shape；`misuseDetected` / `misuseReason`
+ * 仅在 misuse 事件上有意义。
+ */
+export type MemoryTelemetryEventType =
+  | "memory_surfacing_observed"
+  | "memory_misuse_evaluated";
+
+/**
+ * Atomic + misuse telemetry event. All fields readonly; payload is
+ * never serialized outside the GAP-11 sub-layer (no `src/types.ts`,
+ * no `ServerMessage`, no envelope).
+ *
+ * 原子 + misuse telemetry 事件。全字段 readonly；payload 绝不在 GAP-11
+ * 子层外被序列化（不进 `src/types.ts`、不进 `ServerMessage`、不进
+ * envelope）。
+ */
+export interface MemoryTelemetryEvent {
+  readonly eventType: MemoryTelemetryEventType;
+  readonly telemetrySchemaVersion: MemoryTelemetrySchemaVersion;
+  readonly producedAtMs: number;
+  readonly sessionId: string;
+  readonly turnId?: string;
+  /**
+   * Opaque, non-reversible reference. v1 derives this from the record
+   * id via a lightweight hash so audits can correlate without storing
+   * the original record text. Never the record's content / summary.
+   *
+   * 不可逆的 opaque 引用。v1 由 record id 经轻量 hash 派生，便于审计
+   * 关联但不保存原文。绝不是 record 的 content / summary。
+   */
+  readonly redactedRecordRef: string;
+  readonly memoryLayer: MemoryLayer;
+  readonly memorySensitivity: SensitivityLevel;
+  readonly memoryUseMode?: MemoryUseMode;
+  readonly memoryUseModeReason?: string;
+  readonly inputsObserved?: readonly string[];
+  readonly verdictAllowed: boolean;
+  readonly verdictReason: SurfacingReason;
+  readonly timingFitScore: number;
+  readonly emotionalSafetyScore: number;
+  readonly combinedScore: number;
+  readonly scoreSchemaVersion: SurfacingScores["scoreSchemaVersion"];
+  /**
+   * `false` on `memory_surfacing_observed` events; only the
+   * `memory_misuse_evaluated` discriminant may carry `true`. Callers
+   * that ignore `eventType` may rely on this invariant for narrowing.
+   *
+   * `memory_surfacing_observed` 事件上恒为 `false`；只有
+   * `memory_misuse_evaluated` 判别项才可能为 `true`。忽略
+   * `eventType` 的调用方可借此 type-narrow。
+   */
+  readonly misuseDetected: boolean;
+  readonly misuseReason: MemoryMisuseReason | null;
+}
+
+/**
+ * Convenience alias for a misuse-flavored event. Same shape as
+ * `MemoryTelemetryEvent` but documents intent at the call site.
+ *
+ * misuse 事件的便利别名；与 `MemoryTelemetryEvent` 同形，仅在调用点
+ * 标识意图。
+ */
+export type MemoryMisuseEvaluationEvent = MemoryTelemetryEvent;
+
+/**
+ * Per-turn / per-session aggregate snapshot. v1 tracks only the three
+ * sibling counters; Doc 38 §1 reserves room for additional metrics in
+ * a longer-term sub-layer extension.
+ *
+ * per-turn / per-session 聚合快照。v1 仅承担三类 sibling counter；
+ * Doc 38 §1 为远期扩展保留了其它指标的位置。
+ */
+export interface MemorySurfacingTelemetryAggregate {
+  readonly sessionId: string;
+  readonly turnId?: string;
+  readonly producedAtMs: number;
+  readonly telemetrySchemaVersion: MemoryTelemetrySchemaVersion;
+  readonly counters: Readonly<Record<MemoryTelemetryCounterName, number>>;
+}
+
+/**
+ * Public-facing snapshot returned by collector accessors. A consumer
+ * can read this without any reference to the underlying event stream.
+ *
+ * collector 访问器返回的对外快照。消费者无需触及底层事件流即可使用。
+ */
+export type MemoryTelemetrySnapshot = MemorySurfacingTelemetryAggregate;

@@ -22,7 +22,9 @@ import type {
   MemoryLayer,
   MemoryPersistenceAdapter,
   SurfacingContext,
+  SurfacingVerdict,
   MemorySurfacingVerdictEvent,
+  MemoryUseModeDecision,
   MemoryUseModeResolver,
   MemoryUseModeResolverContext,
   MemoryUseModeSignalSnapshot,
@@ -34,6 +36,11 @@ import { ProfileMemory } from "./profileMemory.js";
 import { MemoryFirewall } from "./memoryFirewall.js";
 import type { VectorSearchProvider } from "./memoryTypes.js";
 import { resolveMemoryUseMode as defaultResolveMemoryUseMode } from "./memoryUseModeResolver.js";
+import {
+  createMemoryTelemetryCollector,
+  type MemoryTelemetryCollector,
+  type MemoryTelemetryCandidate,
+} from "./memoryTelemetry.js";
 
 export type MemoryEventEmitter = (
   sessionId: string,
@@ -124,6 +131,24 @@ export class MemoryManager {
   private readonly resolveMemoryUseMode: MemoryUseModeResolver;
 
   /**
+   * GAP-11: in-memory telemetry collector. Observation-only sub-layer
+   * (Doc 38 v0.1, DEC-056). Attached directly to the manager so events
+   * never travel through the `MemoryEventEmitter` closure — DEC-054's
+   * filter on `memory_surfacing_verdict` therefore stays intact, and
+   * GAP-11 produces zero new envelope events. Tests inject a custom
+   * collector via the constructor; production callers omit it and use
+   * the default created here.
+   *
+   * GAP-11：in-memory telemetry collector。observation-only 子层
+   * （Doc 38 v0.1 / DEC-056）。直接挂在 manager 上，事件**不**经过
+   * `MemoryEventEmitter` closure —— DEC-054 对
+   * `memory_surfacing_verdict` 的过滤因此保持完整，GAP-11 产出
+   * **零**新增 envelope event。测试可通过构造函数注入自定义 collector；
+   * 生产调用方省略该参数即可使用此处创建的默认实例。
+   */
+  private readonly telemetry: MemoryTelemetryCollector;
+
+  /**
    * Hydrate guard (Doc 33 §3.2). Once `hydrate()` runs (success, skip, or
    * fail), this flag flips to true and subsequent `hydrate()` calls become
    * no-ops that emit `memory_hydrate_skipped` with reason `"already_hydrated"`.
@@ -145,6 +170,22 @@ export class MemoryManager {
      * `resolveMemoryUseMode` (Doc 36 Design C) is used.
      */
     resolver?: MemoryUseModeResolver,
+    /**
+     * GAP-11 (Doc 38 / DEC-056): optional telemetry collector override.
+     * Tests inject custom collectors to assert on emitted events and
+     * counter aggregates without re-implementing the sub-layer.
+     * Production callers should omit this argument so the manager owns
+     * a fresh default collector (no subscribers, no debug dump, no
+     * Rule B / Rule C evaluator — exactly Doc 38 §5.4 / §10.1 v1
+     * scope).
+     *
+     * GAP-11（Doc 38 / DEC-056）：可选 telemetry collector 覆盖。
+     * 测试用自定义 collector 断言事件与计数聚合，无需重写子层逻辑。
+     * 生产调用方省略该参数即可由 manager 自持一个默认 collector
+     * （无 subscriber、无 debug dump、无 Rule B / Rule C evaluator
+     * —— 恰好为 Doc 38 §5.4 / §10.1 的 v1 scope）。
+     */
+    telemetry?: MemoryTelemetryCollector,
   ) {
     this.config = { ...DEFAULT_MEMORY_CONFIG, ...config };
     this.emitEvent = emitEvent;
@@ -154,6 +195,7 @@ export class MemoryManager {
     this.profile = new ProfileMemory(this.config);
     this.firewall = new MemoryFirewall();
     this.resolveMemoryUseMode = resolver ?? defaultResolveMemoryUseMode;
+    this.telemetry = telemetry ?? createMemoryTelemetryCollector();
   }
 
   writeWorking(
@@ -338,12 +380,27 @@ export class MemoryManager {
     // injected resolver and feeds the verdict event through the
     // in-process emitter only (D.4.5 filter keeps the event off the
     // envelope bus / WebSocket / Unity).
-    const surfaceFiltered = this.applySurfacingGate(allRecords, query, preAccessMap);
+    //
+    // GAP-11: `applySurfacingGate` now returns the per-record
+    // (verdict, decision) tuple alongside the survivors so the
+    // observation-only telemetry sub-layer can run Rule A against the
+    // final returned set. The survivor list is unchanged from D.4 /
+    // GAP-10; ordering, totalMatched, and recall_style semantics are
+    // preserved.
+    //
+    // GAP-11：`applySurfacingGate` 现在在返回 survivors 的同时返回
+    // 逐 record 的 (verdict, decision) 元组，使 observation-only
+    // telemetry 子层可以基于最终 returned 集合运行 Rule A。survivor
+    // 列表自 D.4 / GAP-10 起未变；排序、totalMatched 与 recall_style
+    // 语义保持不变。
+    const { survivors: surfaceFiltered, candidates: telemetryCandidates } =
+      this.applySurfacingGate(allRecords, query, preAccessMap);
 
     const limit = query.limit ?? 20;
 
     if (options?.useVectorSearch && this.vectorSearch && options.queryText) {
       const ranked = this.vectorSearch.search(options.queryText, surfaceFiltered, limit);
+      this.runTelemetryEvaluation(query, telemetryCandidates, ranked);
       return {
         records: ranked,
         totalMatched: allRecords.length,
@@ -360,6 +417,7 @@ export class MemoryManager {
     });
 
     const sliced = surfaceFiltered.slice(0, limit);
+    this.runTelemetryEvaluation(query, telemetryCandidates, sliced);
 
     return {
       records: sliced,
@@ -368,6 +426,45 @@ export class MemoryManager {
       retrievedAt: Date.now(),
       recall_style: "implicit",
     };
+  }
+
+  /**
+   * GAP-11 wiring seam (Doc 38 / DEC-056). Hands the candidate /
+   * verdict / decision triples and the final returned-records set to
+   * the telemetry collector. The collector is observation-only:
+   * it never mutates retrieve outputs, ordering, totalMatched, or any
+   * surfacing decision. Errors are swallowed so a buggy collector
+   * cannot affect the retrieve hot path.
+   *
+   * GAP-11 接线 seam（Doc 38 / DEC-056）。把 candidate / verdict /
+   * decision 三元组与最终 returned-records 集合交给 telemetry
+   * collector。collector 为 observation-only：从不改写 retrieve
+   * 返回、排序、totalMatched 或任何 surfacing 决策。错误会被吞下，
+   * 劣化的 collector 也不会影响 retrieve hot path。
+   */
+  private runTelemetryEvaluation(
+    query: MemoryQuery,
+    candidates: readonly MemoryTelemetryCandidate[],
+    returnedRecords: readonly MemoryRecord[],
+  ): void {
+    if (candidates.length === 0) return;
+    try {
+      const returnedIds = new Set<string>();
+      for (const r of returnedRecords) {
+        returnedIds.add(r.id);
+      }
+      this.telemetry.evaluate({
+        sessionId: query.sessionId ?? SURFACING_GATE_SESSION_FALLBACK,
+        turnId: query.runtimeContext?.turnId,
+        nowMs: Date.now(),
+        candidates,
+        returnedRecordIds: returnedIds,
+      });
+    } catch (err) {
+      if (typeof console !== "undefined" && typeof console.warn === "function") {
+        console.warn("[MemoryManager] telemetry evaluation error swallowed:", err);
+      }
+    }
   }
 
   /**
@@ -430,7 +527,9 @@ export class MemoryManager {
   /**
    * Apply MemoryFirewall.surfacingCheck to every candidate record and emit
    * the verdict event. Returns the subset of records whose verdict is
-   * `{ allowed: true }`. The original record list is not mutated.
+   * `{ allowed: true }` plus the per-record (verdict, decision) tuples
+   * that the GAP-11 telemetry sub-layer consumes. The original record
+   * list is not mutated.
    *
    * GAP-10 changes from D.4:
    *   - Per-record `memoryUseMode` is resolved via the injected resolver
@@ -440,28 +539,47 @@ export class MemoryManager {
    *     the layer-level `Date.now()` stamp without modifying any layer.
    *   - The verdict event payload is unchanged.
    *
+   * GAP-11 changes (Doc 38 / DEC-056):
+   *   - The method now returns `{ survivors, candidates }`. `candidates`
+   *     carries the per-record `MemoryTelemetryCandidate` triple
+   *     (`record`, `verdict`, `decision`) so `retrieve` can hand the set
+   *     to the telemetry sub-layer once the final returned records are
+   *     known. `survivors` semantics — order, identity, and the
+   *     `verdict.allowed` predicate — are unchanged.
+   *
    * Event emission semantics are unchanged from D.4 / D.4.5: every
    * candidate produces a `memory_surfacing_verdict` event (allowed or
    * blocked) via the in-process `MemoryEventEmitter` for telemetry; the
    * event is filtered out of the external envelope bus by
-   * `DuplexOrchestrator.emitEvent` (DEC-054).
+   * `DuplexOrchestrator.emitEvent` (DEC-054). The new GAP-11 telemetry
+   * events live entirely on the collector path; they NEVER traverse
+   * `MemoryEventEmitter`.
+   *
+   * GAP-11（Doc 38 / DEC-056）的改动：
+   *   - 返回值改为 `{ survivors, candidates }`。`candidates` 携带逐
+   *     record 的 `MemoryTelemetryCandidate` 三元组（`record`、
+   *     `verdict`、`decision`），让 `retrieve` 在最终 returned records
+   *     已知后把整组交给 telemetry 子层。`survivors` 语义 —— 顺序、
+   *     身份、`verdict.allowed` 谓词 —— 与之前完全相同。
+   *
+   * `memory_surfacing_verdict` 事件流不变；GAP-11 新增的 telemetry
+   * 事件**完全不**经过 `MemoryEventEmitter`，全部留在 collector path
+   * 内。
    */
   private applySurfacingGate(
     records: MemoryRecord[],
     query: MemoryQuery,
     preAccessMap: Map<string, number | undefined>,
-  ): MemoryRecord[] {
+  ): { survivors: MemoryRecord[]; candidates: MemoryTelemetryCandidate[] } {
     const survivors: MemoryRecord[] = [];
-    if (records.length === 0) return survivors;
+    const candidates: MemoryTelemetryCandidate[] = [];
+    if (records.length === 0) return { survivors, candidates };
 
     const resolverCtx = this.buildResolverContext(query, Date.now());
 
     for (const record of records) {
-      // Per-record mode resolution. Pure function; no I/O. The decision
-      // is currently only consumed by `surfacingCheck` via the per-record
-      // `SurfacingContext`. A future GAP-11 emitter may join this with
-      // the verdict event; that join lives outside this file.
-      const decision = this.resolveMemoryUseMode(record, resolverCtx);
+      // Per-record mode resolution. Pure function; no I/O.
+      const decision: MemoryUseModeDecision = this.resolveMemoryUseMode(record, resolverCtx);
 
       // GAP-10 narrow fix: present a clone of the record to the firewall
       // where `lastAccessedAt` reflects the value before the layer's
@@ -477,7 +595,7 @@ export class MemoryManager {
       };
 
       const surfacingCtx = this.buildSurfacingContext(resolverCtx, decision.mode);
-      const verdict = this.firewall.surfacingCheck(recordForScoring, surfacingCtx);
+      const verdict: SurfacingVerdict = this.firewall.surfacingCheck(recordForScoring, surfacingCtx);
       const payload: MemorySurfacingVerdictEvent = {
         type: "memory_surfacing_verdict",
         recordId: verdict.recordId,
@@ -490,11 +608,30 @@ export class MemoryManager {
         "memory_surfacing_verdict",
         payload as unknown as Record<string, unknown>,
       );
+
+      candidates.push({ record, verdict, decision });
+
       if (verdict.allowed) {
         survivors.push(record);
       }
     }
-    return survivors;
+    return { survivors, candidates };
+  }
+
+  /**
+   * GAP-11 (Doc 38 / DEC-056): expose the in-process telemetry
+   * collector to in-process consumers (tests, future internal
+   * dashboards). The returned object MUST NOT be serialized to Unity /
+   * `ServerMessage` / WebSocket / any product channel — it's a runtime
+   * observation surface, not a contract.
+   *
+   * GAP-11（Doc 38 / DEC-056）：把 in-process telemetry collector 暴露
+   * 给 in-process 消费者（测试、未来的内部仪表盘）。返回对象**不得**
+   * 序列化到 Unity / `ServerMessage` / WebSocket / 任何产品 channel
+   * —— 它是运行时观测面，不是契约。
+   */
+  getMemoryTelemetry(): MemoryTelemetryCollector {
+    return this.telemetry;
   }
 
   /**
@@ -923,8 +1060,17 @@ export class MemoryManager {
      * stub.
      */
     resolver?: MemoryUseModeResolver,
+    /**
+     * GAP-11 (Doc 38 / DEC-056): optional telemetry collector override
+     * forwarded to the constructor. Production callers should omit
+     * this argument; tests may inject a custom collector.
+     *
+     * GAP-11（Doc 38 / DEC-056）：可选 telemetry collector 覆盖，
+     * 转发给构造函数。生产调用方省略；测试可注入自定义 collector。
+     */
+    telemetry?: MemoryTelemetryCollector,
   ): Promise<MemoryManager> {
-    const manager = new MemoryManager(emitEvent, config, adapter, resolver);
+    const manager = new MemoryManager(emitEvent, config, adapter, resolver, telemetry);
     await manager.hydrate();
     return manager;
   }

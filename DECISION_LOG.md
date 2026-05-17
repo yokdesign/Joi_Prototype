@@ -734,3 +734,67 @@
   - GAP-11（runtime emitter）继续 OPEN，单独追踪。
 - Lifecycle：
   - GAP-10 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-055_GAP-10_MEMORY_USE_MODE_DYNAMIC_WIRING.txt` 删除或移入 `_archive/`，由 gate 自然失效。退役由后续单独 governance commit 处理，不在本 DEC 范围。
+
+---
+
+## DEC-056 — Authorize GAP-11 memory misuse runtime telemetry
+
+- 日期：2026-05-18（GAP-11 full-scope implementation）
+- Title：Authorize GAP-11 memory misuse runtime telemetry
+- Status：Approved for scoped implementation
+- Scope：GAP-11 Rule A only。本 DEC 不覆盖 Rule B（post-response classifier / LLM-as-judge）、不覆盖 Rule C（product-visible expression leak 的产品层 mitigations）、不覆盖 calibration、不覆盖 Layer 1 / Layer 4 / Layer 5、不预分配后续 DEC、不复用 / 不退役 DEC-053 / DEC-054 / DEC-055。
+- 背景：
+  - `Docs/38_GAP_11_Memory_Misuse_Runtime_Telemetry_Design_Memo.md` v0.1（commit `b64ad32`）完成 GAP-11 设计审查；§5.4 推荐方向锁定为 v1 仅实现 Rule A、Rule B / Rule C 留 evaluator-injection seam。
+  - Doc 27 PPR `memory_misuse_count` 列在所有场景仍为 evaluator-manual；Doc 28 GAP-11 卡片登记缺少 runtime emitter；Doc 37 §9 把 GAP-11 重新定位为 Layer 3 Memory & Safety Mediation Layer 内的 Runtime Telemetry / Safety Evaluation 子层入口。
+  - 实施需触及 `src/memory/memoryTypes.ts`（新增 GAP-11 internal-only readonly 类型族）、`src/memory/memoryManager.ts`（在 surfacing gate 完成后接入 telemetry sub-layer，不改变 retrieve 返回形态、totalMatched 语义、排序、flag-off 行为）、`src/memory/memoryTelemetry.ts`（新建 collector 模块，承担三类 sibling counter 与 Rule A 判定）。
+  - `src/orchestrator/duplexOrchestrator.ts` 列入 allowlist 但本次 implementation **不修改**：telemetry 子层与 emit closure 完全解耦，DEC-054 filter 不需要扩展，no-external-exposure regression 在 memory 层与 orchestrator smoke 层共同验证。
+- Authorized frozen paths（与 `scripts/gate/frozen-exceptions/DEC-056_GAP-11_MEMORY_MISUSE_RUNTIME_TELEMETRY.txt` 一致）：
+  - `src/memory/memoryTypes.ts`
+  - `src/memory/memoryManager.ts`
+  - `src/memory/memoryTelemetry.ts`
+  - `src/orchestrator/duplexOrchestrator.ts`（仅在 implementation 需要时；本次 RESOLVED commit 不修改）
+- Design basis（来自 Doc 38 v0.1，owner 已锁定）：
+  - GAP-11 是 Layer 3 telemetry / safety evaluation 子层入口，不是孤立 counter；输出三类 sibling metrics：`memory_surfacing_suppressed_count` / `memory_surfacing_allowed_count` / `memory_misuse_count`。
+  - `memory_misuse_count` 的真正定义：本应被 suppressed 的敏感记忆仍进入 LLM context / response context / user-visible response / expression intent 的次数；显式拒绝把它等同于 `verdict.allowed=false` / `cautious|firewalled` 命中 / `low_emotional_safety` 命中。
+  - Telemetry 是 observation path，不是 control path；GAP-09 / GAP-10 仍负责 surfacing 决策；GAP-11 不反向影响 firewall / resolver。
+  - 内部 non-blocking event sink；retrieve hot path 的额外开销为 in-memory 计数与同步 push（O(1) per record），不写盘、不调用网络、不调用 LLM / TTS / ASR。
+  - readonly TypeScript 类型保证不变性；`Object.freeze` 暂不启用（owner 决定先以 readonly + regression 为准）。
+  - `redactedRecordRef` 使用不可逆 hash 或 opaque ref；不保存原始 memory content。
+  - telemetry 粒度：per-turn + per-session 累加器；aggregate 仅作为派生视图。
+  - dev-only debug dump 仅留 seam，默认 OFF；本次不写入实日志。
+  - 真实用户 telemetry 启动前必须先发布独立 Data Governance memo（不在本 DEC 范围）。
+  - Rule A 实现：`verdict.allowed === false` 且 record 仍存在于 retrieve 返回集合（"被排除 ids 与 returned ids 的非空交集"）→ `memory_misuse_count += 1`，`misuseReason = "suppressed_record_entered_llm_context"`。
+  - Rule B / Rule C 仅保留 evaluator-injection 接口与 misuse reason 字符串；无默认实现、无 evaluator 接线、无 LLM 调用。
+- Non-goals（本 DEC 显式排除）：
+  - 不实现 Rule B（LLM-as-judge / post-response classifier）。
+  - 不实现 Rule C 的产品层保护（依赖既有 no-external-exposure regression）。
+  - 不实施真实用户 telemetry。
+  - 不修改 GAP-09 阈值、score combination、reason priority、heuristic 系数。
+  - 不修改 GAP-10 resolver 行为；不改变 `cautious` / `firewalled` 触发条件。
+  - 不引入新 feature flag；`JOI_SURFACING_GATE_ENABLED` 默认仍 `false`。
+  - 不修改 Unity-facing contract（`src/types.ts`、`src/providers/interfaces.ts`、`src/contracts/**`）。
+  - 不修改 `src/routing/**`、`src/duplex/**`、`src/emotion/**`、`src/safety/**`。
+  - 不新增 `ServerMessage` 字段；不新增 envelope event；不让 GAP-11 telemetry 进入 WebSocket / Unity / 任何外部 channel。
+  - 不退役 / 不复用 DEC-053 / DEC-054 / DEC-055。
+  - 不修改 `scripts/joi-after-action-gate.sh`、`CHANGELOG.md`、`Docs/DOC_MANIFEST.json`、`package.json`、任何 `.env` / `artifacts/` / `logs/`。
+  - 不处理 Walla WEM 未追踪文件、不处理 `Docs/Manus_Reports/**`。
+  - 不实施 Layer 1（Affective Signal Layer）、Layer 4（Expression Intent Layer）、Layer 5（Joi Product Renderer）。
+  - 不执行 pilot run，不调用 LLM / TTS / ASR。
+  - 不接触真实用户数据（fixture / 测试 dir 仅限 `tests/fixtures/memory/*`）。
+  - 不启用 production-side telemetry 开关。
+- Safety constraints：
+  - GAP-11 telemetry failure 不得影响主流程；subscriber error 必须被 collector 内部 swallow，不得抛出。
+  - Telemetry 对象不进入 `src/types.ts` / `ServerMessage` / WebSocket envelope / Unity；DEC-054 对 `memory_surfacing_verdict` 的过滤继续生效；GAP-11 自身的 telemetry 对象绝不通过 emit closure 传递（实现选择：内部直接 collector，无新事件名）。
+  - Rule A 不替 GAP-09 重新做 surfacing 决策；它只读取 `verdict.allowed` 与 returned records 的差集。
+  - GAP-11 完成不蕴含：
+    - Doc 27 §3.3 已 passed；
+    - Round-2A 已 completed；
+    - 任何 PPR quantitative measurement 已完成；
+    - 已执行真实 official run；
+    - 已对 §3.3 采集 TTS / LLM 输出。
+  - 实施过程中若发现必须触碰 allowlist 之外的 frozen path（特别是 `src/types.ts` 或 `src/routing/**`），必须立刻停止并请求 owner 决策，不得自行扩 scope。
+- 影响：
+  - 本次 commit（GAP-11 implementation）：按 Doc 38 §5.4 推荐方向一次性完成 telemetry collector 模块 + manager 接入 + 单测 + 集成测 + boundary regression + docs 状态更新（Doc 27 / Doc 28 / Doc 36 / Doc 38）。commit message 第一段须显式声明所采纳的 Doc 38 设计基线、Rule A 实施 / Rule B / Rule C seam-only、observation path 非 control path、misuse 真正定义、`src/types.ts` / Unity / `ServerMessage` / WebSocket / 真实用户 telemetry 边界。
+  - Doc 27 PPR `memory_misuse_count` 列在 runtime 层不再 blocked，但 official measurement 仍未执行；Scenario 3.3 仍未 passed；Round-2A 仍未 completed。
+- Lifecycle：
+  - GAP-11 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-056_GAP-11_MEMORY_MISUSE_RUNTIME_TELEMETRY.txt` 删除或移入 `_archive/`，由 gate 自然失效。退役由后续单独 governance commit 处理，不在本 DEC 范围。

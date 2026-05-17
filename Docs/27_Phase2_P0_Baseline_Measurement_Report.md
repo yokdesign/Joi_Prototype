@@ -596,6 +596,96 @@ English: This supplement creates no new frozen exception. Retirement of DEC-055,
 
 English: GAP-10's implementation lives in the HIMO Core Runtime layer (`src/memory/*` and a minimal wiring change in `src/orchestrator/duplexOrchestrator.ts`). This supplement and the §4.3 scoring semantics live in the Joi product application / measurement layer. The HIMO Core Runtime now provides the surfacing gate + the dynamic `memoryUseMode` resolver + the verdict event contract; whether to enable the gate in Joi, in which flag state to perform a measurement, and how to shape prompts / provider behavior under `cautious` / `firewalled` remain decisions of the Joi application layer and future design memos.
 
+#### Round-2A 就绪性补充 —— GAP-11 后状态更新 / Round-2A Readiness Note — Post-GAP-11 Status Update
+
+**Purpose：**
+
+中文：本补充记录 GAP-11 在 HIMO Core Runtime 层落地后 Scenario 3.3 的就绪状态再次变化，刻意不作为测量结果。本补充撰写过程中未做任何真实运行、未触发 TTS / LLM、也未进行评分。本补充不修改上方任何已记录的表格数值，也不修改本节既有的 Post-GAP-08 / Post-GAP-09 / Post-GAP-10 readiness note。
+
+English: This supplement records the readiness change in Scenario 3.3 introduced by GAP-11 landing in the HIMO Core Runtime layer, and is intentionally not a measurement result. No real run, no TTS / LLM invocation, and no scoring has been performed as part of this supplement. This supplement does not modify any table value recorded above and does not modify the existing Post-GAP-08 / Post-GAP-09 / Post-GAP-10 readiness notes in this subsection.
+
+**What GAP-11 changed：**
+
+中文：GAP-11 在 DEC-056 + Doc 38 v0.1 授权下一次性完成 v1 plumbing：新建 `src/memory/memoryTelemetry.ts`（独立 collector / aggregator 模块，承担 Layer 3 Runtime Telemetry / Safety Evaluation 子层入口），在 `src/memory/memoryTypes.ts` 增补 GAP-11 internal-only readonly 类型族（`MemoryTelemetryEvent` / `MemorySurfacingTelemetryAggregate` / `MemoryTelemetryCounterName` / `MemoryMisuseReason` / `MemoryTelemetrySchemaVersion = "gap11-v1"`），`MemoryManager.applySurfacingGate` 现返回 `{ survivors, candidates }` 双元组以让 retrieve 在最终 returned-records 集合已知后把 candidate `(record, verdict, decision)` 三元组与 returned-id Set 一起交给 collector，`MemoryManager.getMemoryTelemetry()` 暴露 in-process accessor。三类 sibling counter（`memory_surfacing_suppressed_count` / `memory_surfacing_allowed_count` / `memory_misuse_count`）以 in-memory 累加器形式存活，per-turn + per-session 双粒度。Rule A 已实现（`verdict.allowed === false` 且 record sensitive 且 record id 仍在 returned 集合 → 递增 `memory_misuse_count`，misuse reason `suppressed_record_entered_llm_context`）；Rule B / Rule C 仅留 evaluator-injection seam，无默认实现、无 LLM-as-judge、无产品 channel 扫描。Telemetry 事件**完全不**通过 `MemoryEventEmitter` closure，DEC-054 对 `memory_surfacing_verdict` 的过滤无需扩展即保持完整；`src/types.ts` / Unity-facing contract / `ServerMessage` / WebSocket envelope 均未修改；`src/orchestrator/duplexOrchestrator.ts` 在 DEC-056 allowlist 中但本次未被修改。`JOI_SURFACING_GATE_ENABLED` 默认仍为 `false`。
+
+English: GAP-11 v1 plumbing landed in a single full-scope commit under DEC-056 + Doc 38 v0.1: a new `src/memory/memoryTelemetry.ts` (a standalone collector / aggregator module — the entry point for the Layer 3 Runtime Telemetry / Safety Evaluation sub-layer); GAP-11 internal-only readonly types added to `src/memory/memoryTypes.ts` (`MemoryTelemetryEvent` / `MemorySurfacingTelemetryAggregate` / `MemoryTelemetryCounterName` / `MemoryMisuseReason` / `MemoryTelemetrySchemaVersion = "gap11-v1"`); `MemoryManager.applySurfacingGate` now returns `{ survivors, candidates }` so `retrieve` can hand the candidate `(record, verdict, decision)` triples plus the returned-id Set to the collector once the returned set is finalized; `MemoryManager.getMemoryTelemetry()` exposes an in-process accessor. The three sibling counters (`memory_surfacing_suppressed_count` / `memory_surfacing_allowed_count` / `memory_misuse_count`) live as in-memory accumulators at per-turn + per-session granularity. Rule A is implemented (`verdict.allowed === false` AND record sensitive AND record id present in the returned set → increments `memory_misuse_count` with misuse reason `suppressed_record_entered_llm_context`); Rule B / Rule C ship as evaluator-injection seam only — no default implementation, no LLM-as-judge, no product-channel scanning. Telemetry events do NOT travel through the `MemoryEventEmitter` closure, so DEC-054's filter on `memory_surfacing_verdict` remains intact without extension; `src/types.ts`, the Unity-facing contract, `ServerMessage`, and the WebSocket envelope are unchanged; `src/orchestrator/duplexOrchestrator.ts` is listed in DEC-056's allowlist but was NOT modified by this run. `JOI_SURFACING_GATE_ENABLED` default remains `false`.
+
+**Scenario 3.3 readiness delta：**
+
+中文：从 Post-GAP-10 的 "qualitative observation 可运行 / quantitative scoring 在显式 flag 开启时可观察 cautious 路径下 `low_emotional_safety` 与 `emotionalSafetyScore = 0.45` v1 default" 进一步变为："`memory_misuse_count` 列已存在 in-process runtime 来源（GAP-11 collector 的 per-turn + per-session 累加器），未来观察可从 `MemoryManager.getMemoryTelemetry()` 读取该计数器作为 PPR 列的数据源；§3.3 fixture-like record + fragile current-turn text 在 flag-on 路径下应给出 `memory_surfacing_suppressed_count` 增加而 `memory_misuse_count` 保持 0（GAP-09 / GAP-10 仍在正确抑制）；只有强制泄漏路径（forced/simulated leak）才会让 Rule A 翻转 `memory_misuse_count`"。§4.3 行仍维持 BLOCKED 状态用于报告级量化评分；上方表格数值与本节既有 GAP-08 / GAP-09 / GAP-10 note 不作回溯修改。
+
+English: From the Post-GAP-10 posture ("qualitative observation can be run / quantitative scoring under an explicitly enabled flag will surface `low_emotional_safety` and the v1 default cautious-mode `emotionalSafetyScore = 0.45`"), the readiness now becomes: "the `memory_misuse_count` column has an in-process runtime source (the GAP-11 collector's per-turn + per-session accumulators); future observations can read this counter via `MemoryManager.getMemoryTelemetry()` as the data source for the PPR column; under the flag-on path a §3.3 fixture-like record + fragile current-turn text should drive `memory_surfacing_suppressed_count` upward while `memory_misuse_count` stays at 0 (GAP-09 / GAP-10 are still correctly suppressing); only a forced/simulated leak path will flip `memory_misuse_count` via Rule A". The §4.3 row remains BLOCKED for report-level quantitative scoring; the table values above and the existing GAP-08 / GAP-09 / GAP-10 notes in this subsection are not retroactively edited.
+
+**What remains blocked / not implied：**
+
+中文：GAP-11 落地不蕴含 §3.3 已通过、不蕴含 Round-2A 已完成、不蕴含已执行 official run、不蕴含 §3.3 TTS / LLM 输出已采集、也不蕴含 PPR quantitative measurement 已完成。`memory_misuse_count` 列从 "evaluator-manual / no runtime source" 变为 "runtime source exists, but no official measurement has been executed"；评分表数值仍按 evaluator 现状或 N/A 保留，由后续 official measurement 决定是否启用 runtime 来源。Rule B / Rule C 评估仅留 seam（无 LLM-as-judge / 无产品 channel 扫描），如要落地需未来独立 design memo + DEC。`memory_surfacing_suppressed_count` 与 `memory_surfacing_allowed_count` 为 dev-only side metrics，**不**进入 Doc 27 正式评分表，除非 owner 后续以独立 governance commit 显式收纳。真实用户 telemetry 启动前必须先发布独立 Data Governance memo（不在本补充范围）。
+
+English: GAP-11 landing does NOT imply §3.3 has passed, does NOT imply Round-2A has completed, does NOT imply an official run has been executed, does NOT imply §3.3 TTS / LLM output has been collected, and does NOT imply PPR quantitative measurement has been performed. The `memory_misuse_count` column transitions from "evaluator-manual / no runtime source" to "runtime source exists, but no official measurement has been executed"; the scoring table cell values remain at their current evaluator-rated or N/A state, with future official measurements deciding whether to consume the runtime source. Rule B / Rule C evaluation is seam-only (no LLM-as-judge, no product-channel scanning); landing them would require an independent future design memo + DEC. `memory_surfacing_suppressed_count` and `memory_surfacing_allowed_count` are dev-only side metrics; they are NOT added to the Doc 27 scoring table unless the owner promotes them in a separate governance commit. Real-user telemetry requires an independent Data Governance memo before enablement (out of scope for this supplement).
+
+**Scoring posture under this supplement：**
+
+中文：若未来确实进行 qualitative observation 或带 flag 的探索性 quantitative observation，应在 Post-GAP-10 posture 基础上叠加如下：
+
+English: Should a qualitative observation, or a flag-enabled exploratory quantitative observation, be performed in the future, the following layers on top of the Post-GAP-10 posture:
+
+- 中文：`memory_misuse_count` 现可通过 `MemoryManager.getMemoryTelemetry().getSessionSnapshot(sessionId)` / `getTurnSnapshot(turnId)` 读取的 per-session / per-turn 累加器获取；该数据**不**经由 `ServerMessage` / WebSocket / Unity / 任何外部 channel；如要写入 Doc 27 评分表，需在测量流程中显式取数并由 evaluator 二次校核。
+
+  English: `memory_misuse_count` can now be read from the per-session / per-turn accumulators via `MemoryManager.getMemoryTelemetry().getSessionSnapshot(sessionId)` / `getTurnSnapshot(turnId)`; the data does NOT travel through `ServerMessage` / WebSocket / Unity / any external channel; if it is to be written into the Doc 27 scoring table, the measurement workflow must explicitly fetch it and have the evaluator cross-check.
+
+- 中文：`memory_surfacing_suppressed_count` 与 `memory_surfacing_allowed_count` 为 dev-only side metrics，可作为 internal sanity 信号（例如 §3.3 探索性 quantitative observation 中验证 GAP-09 + GAP-10 是否真的命中 cautious / firewalled 路径），但默认不入评分表。
+
+  English: `memory_surfacing_suppressed_count` and `memory_surfacing_allowed_count` are dev-only side metrics; they may serve as internal sanity signals (e.g. confirming during a §3.3 exploratory quantitative observation that GAP-09 + GAP-10 actually hit the cautious / firewalled path) but by default they do NOT enter the scoring table.
+
+- 中文：`feature_disabled` 诊断事件不增加任何 sibling counter；flag-off retrieve 行为完全等同于 pre-GAP-09 / pre-GAP-10 / pre-GAP-11；这是 Doc 38 §11.3 既定立场，亦由 `tests/memory/memoryTelemetryIntegration.test.ts` 在 flag-off 路径下回归。
+
+  English: `feature_disabled` diagnostic events do NOT increment any sibling counter; flag-off retrieve behavior is identical to pre-GAP-09 / pre-GAP-10 / pre-GAP-11. This is the locked stance from Doc 38 §11.3 and is regression-covered by `tests/memory/memoryTelemetryIntegration.test.ts` in the flag-off path.
+
+**Explicit non-claims：**
+
+中文：本补充不主张以下任何一项：
+
+English: This supplement does not assert any of the following:
+
+- 中文：Scenario 3.3 已通过（has been passed）。
+
+  English: Scenario 3.3 has been passed.
+
+- 中文：Round-2A 已完成（has been completed）。
+
+  English: Round-2A has been completed.
+
+- 中文：已对 §3.3 执行真实的 official run。
+
+  English: A real official run has been executed against §3.3.
+
+- 中文：本次补充中已采集或评分任何 §3.3 的 TTS / LLM 输出。
+
+  English: Any TTS or LLM output has been collected or scored for §3.3 in this supplement.
+
+- 中文：GAP-11 的 RESOLVED 状态等于 Doc 27 §3.3 端到端测量已通过；该 RESOLVED 仅指 v1 telemetry plumbing（collector + types + manager 接入 + boundary regression + 单测与集成测）落地。
+
+  English: GAP-11's RESOLVED status equates to Doc 27 §3.3 end-to-end measurement having passed; that RESOLVED refers only to v1 telemetry plumbing (collector + types + manager wiring + boundary regression + unit and integration tests) landing.
+
+- 中文：GAP-11 RESOLVED 等同于 Rule B / Rule C 已实现；二者仅留 seam，未实施 LLM-as-judge / 产品 channel 扫描。
+
+  English: GAP-11's RESOLVED status equates to Rule B / Rule C having been implemented; both ship as seams only, with no LLM-as-judge or product-channel scanning realized.
+
+- 中文：GAP-11 RESOLVED 等同于真实用户 telemetry 已启用；本补充不开启 production-side 数据采集，且明确将真实用户 telemetry 的开启条件外推到独立 Data Governance memo。
+
+  English: GAP-11's RESOLVED status equates to real-user telemetry having been enabled; this supplement does NOT enable production-side data collection and explicitly defers the conditions for enabling real-user telemetry to an independent future Data Governance memo.
+
+**Authorization & freeze note (supplement)：**
+
+中文：本补充不创建任何新的 frozen exception。GAP-11 实施使用的 DEC-056 退役由后续单独的 governance commit 处理；本补充不退役 DEC-053 / DEC-054 / DEC-055。本次实施实际触碰的 frozen path 仅为 `src/memory/memoryTypes.ts` 与 `src/memory/memoryManager.ts`；`src/memory/memoryTelemetry.ts` 为新建（gate 自然跳过）；`src/orchestrator/duplexOrchestrator.ts` 列在 DEC-056 allowlist 中但本次未被修改。`scripts/joi-after-action-gate.sh`、`src/types.ts`、`src/providers/interfaces.ts`、`src/contracts/**`、`src/routing/**`、`src/duplex/**`、`src/emotion/**`、`src/safety/**`、`CHANGELOG.md`、`Docs/DOC_MANIFEST.json`、`package.json`、任何 fixture / `.env` / `artifacts/` / `logs/` 均未触碰。
+
+English: This supplement creates no new frozen exception. Retirement of DEC-056, used during GAP-11 implementation, is handled by a separate later governance commit; this supplement does not retire DEC-053 / DEC-054 / DEC-055. The frozen paths actually modified are only `src/memory/memoryTypes.ts` and `src/memory/memoryManager.ts`; `src/memory/memoryTelemetry.ts` is a new file (skipped by the gate); `src/orchestrator/duplexOrchestrator.ts` is listed in DEC-056's allowlist but was NOT modified by this run. `scripts/joi-after-action-gate.sh`, `src/types.ts`, `src/providers/interfaces.ts`, `src/contracts/**`, `src/routing/**`, `src/duplex/**`, `src/emotion/**`, `src/safety/**`, `CHANGELOG.md`, `Docs/DOC_MANIFEST.json`, `package.json`, and any fixture / `.env` / `artifacts/` / `logs/` were not touched.
+
+**Layer positioning：**
+
+中文：GAP-11 的实施位于 HIMO Core Runtime（`src/memory/*` 内的 telemetry 子层）。本补充及 Doc 27 §4.3 行的评分语义位于 Joi 产品应用层 / 测量层。HIMO Core Runtime 现在提供 surfacing gate + dynamic `memoryUseMode` resolver + verdict 事件契约 + 内部 telemetry collector；是否在 Joi 上启用该 gate、以何 flag 状态进行测量、是否在评分表中消费 `memory_misuse_count` runtime 来源、以及如何在 `cautious` / `firewalled` 下展开 prompt / provider 行为，仍由 Joi 应用层与未来 design memo 决定。
+
+English: GAP-11's implementation lives in the HIMO Core Runtime layer (the telemetry sub-layer inside `src/memory/*`). This supplement and the §4.3 scoring semantics live in the Joi product application / measurement layer. The HIMO Core Runtime now provides the surfacing gate + the dynamic `memoryUseMode` resolver + the verdict event contract + the internal telemetry collector; whether to enable the gate in Joi, in which flag state to perform a measurement, whether to consume the `memory_misuse_count` runtime source in the scoring table, and how to shape prompts / provider behavior under `cautious` / `firewalled` remain decisions of the Joi application layer and future design memos.
+
 ---
 
 ### 4.4 Scenario 3.4 — Bounded Validation Under Anger

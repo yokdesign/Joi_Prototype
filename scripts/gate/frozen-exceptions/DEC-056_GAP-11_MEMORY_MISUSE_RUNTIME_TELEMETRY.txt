@@ -1,0 +1,41 @@
+# DEC-056 — GAP-11 memory misuse runtime telemetry frozen exception allowlist
+# Authorized by: DEC-056 (DECISION_LOG entry, owner-approved 2026-05-18).
+# Authorized work: GAP-11 Rule A implementation per Doc 38 v0.1 (Layer 3
+#                  Runtime Telemetry / Safety Evaluation sub-layer entry
+#                  point). Adds an internal, non-blocking telemetry sub-layer
+#                  that consumes GAP-09 SurfacingVerdict + GAP-10
+#                  MemoryUseModeDecision and emits in-memory counters
+#                  (memory_surfacing_suppressed_count /
+#                  memory_surfacing_allowed_count / memory_misuse_count). The
+#                  sub-layer is observation-only and never reverse-feeds
+#                  surfacing control.
+# Scope: GAP-11 Rule A only. Rule B (post-response classifier / LLM-as-judge)
+#        and Rule C (product-visible expression leak) are seam-only — only
+#        types and reason strings are reserved; no default implementation,
+#        no evaluator wiring, no LLM call. Does NOT extend / retire DEC-053
+#        / DEC-054 / DEC-055. Does NOT modify the Unity-facing contract,
+#        ServerMessage, or WebSocket envelope. Does NOT change GAP-09
+#        thresholds, score combination, or reason priority. Does NOT change
+#        MemoryUseModeResolver behavior or cautious / firewalled triggers.
+#        JOI_SURFACING_GATE_ENABLED default remains "false". No real-user
+#        telemetry; no production-side enablement; no provider calls; no
+#        multimodal data collection.
+# Note on scope minimization: only paths actually modified by this run are
+#   strictly required by the gate (newly created files have status "??" and
+#   are skipped by check_frozen_files). The list below mirrors the full
+#   work-set from Doc 38 §13 / owner spec for governance traceability;
+#   src/orchestrator/duplexOrchestrator.ts is NOT modified by this run
+#   (telemetry sub-layer attaches directly to MemoryManager and never
+#   travels through the emit closure, so DEC-054 filter is unaffected and
+#   no-external-exposure regression is enforced at the memory level).
+src/memory/memoryTypes.ts
+src/memory/memoryManager.ts
+src/memory/memoryTelemetry.ts
+src/orchestrator/duplexOrchestrator.ts
+tests/memory/memoryTelemetry.test.ts
+tests/memory/memoryTelemetryIntegration.test.ts
+tests/orchestrator/memoryTelemetryBoundary.test.ts
+Docs/27_Phase2_P0_Baseline_Measurement_Report.md
+Docs/28_Phase2_P0_Runtime_Gaps.md
+Docs/36_GAP_10_MemoryUseMode_Dynamic_Wiring_Design_Memo.md
+Docs/38_GAP_11_Memory_Misuse_Runtime_Telemetry_Design_Memo.md
