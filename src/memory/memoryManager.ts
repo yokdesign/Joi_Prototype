@@ -23,6 +23,9 @@ import type {
   MemoryPersistenceAdapter,
   SurfacingContext,
   MemorySurfacingVerdictEvent,
+  MemoryUseModeResolver,
+  MemoryUseModeResolverContext,
+  MemoryUseModeSignalSnapshot,
 } from "./memoryTypes.js";
 import { DEFAULT_MEMORY_CONFIG } from "./memoryTypes.js";
 import { WorkingMemory } from "./workingMemory.js";
@@ -30,6 +33,7 @@ import { EpisodicMemory } from "./episodicMemory.js";
 import { ProfileMemory } from "./profileMemory.js";
 import { MemoryFirewall } from "./memoryFirewall.js";
 import type { VectorSearchProvider } from "./memoryTypes.js";
+import { resolveMemoryUseMode as defaultResolveMemoryUseMode } from "./memoryUseModeResolver.js";
 
 export type MemoryEventEmitter = (
   sessionId: string,
@@ -107,6 +111,19 @@ export class MemoryManager {
   private vectorSearch: VectorSearchProvider | null = null;
 
   /**
+   * GAP-10: per-record memoryUseMode resolver. Injected via constructor
+   * for testability; defaults to the built-in `resolveMemoryUseMode`
+   * from `memoryUseModeResolver.ts`. The resolver decision is consumed
+   * by `applySurfacingGate` to build a per-record `SurfacingContext`.
+   *
+   * DEC-055 boundary: the resolver runs entirely in-process. Its inputs
+   * are drawn from `query.runtimeContext` (forwarded by the caller, e.g.
+   * `DuplexOrchestrator`) plus per-record fields. Outputs never leave
+   * the in-process call boundary.
+   */
+  private readonly resolveMemoryUseMode: MemoryUseModeResolver;
+
+  /**
    * Hydrate guard (Doc 33 §3.2). Once `hydrate()` runs (success, skip, or
    * fail), this flag flips to true and subsequent `hydrate()` calls become
    * no-ops that emit `memory_hydrate_skipped` with reason `"already_hydrated"`.
@@ -121,6 +138,13 @@ export class MemoryManager {
     emitEvent: MemoryEventEmitter,
     config: Partial<MemoryConfig> = {},
     adapter?: MemoryPersistenceAdapter,
+    /**
+     * GAP-10: optional resolver override. Tests may inject a stub to
+     * force a specific mode without recreating the runtime context.
+     * Production callers should omit this argument so the default
+     * `resolveMemoryUseMode` (Doc 36 Design C) is used.
+     */
+    resolver?: MemoryUseModeResolver,
   ) {
     this.config = { ...DEFAULT_MEMORY_CONFIG, ...config };
     this.emitEvent = emitEvent;
@@ -129,6 +153,7 @@ export class MemoryManager {
     this.episodic = new EpisodicMemory(this.config);
     this.profile = new ProfileMemory(this.config);
     this.firewall = new MemoryFirewall();
+    this.resolveMemoryUseMode = resolver ?? defaultResolveMemoryUseMode;
   }
 
   writeWorking(
@@ -262,6 +287,34 @@ export class MemoryManager {
     const layers = query.layers ?? ["working", "episodic", "profile"];
     const allRecords: MemoryRecord[] = [];
 
+    // GAP-10 narrow fix: capture each record's `lastAccessedAt` BEFORE
+    // each layer's `retrieve` overwrites it with `Date.now()`. The layer
+    // mutation is necessary for the layer's own recency bookkeeping, but
+    // it fooled GAP-09's `MemoryFirewall.scoreTimingFitInternal` (which
+    // penalizes records accessed within the last 5 seconds): every
+    // retrieve looked like a "just-revisited" event. We snapshot via the
+    // layers' non-mutating `getAll(...)` accessors so the surfacing gate
+    // can score against pre-access timestamps. Map values are primitives
+    // (captured by value); the later layer-side mutation does not affect
+    // the snapshot. The fix is local to MemoryManager — workingMemory /
+    // episodicMemory / profileMemory remain unchanged.
+    const preAccessMap = new Map<string, number | undefined>();
+    if (layers.includes("working") && query.sessionId) {
+      for (const r of this.working.getAll(query.userId, query.sessionId)) {
+        preAccessMap.set(r.id, r.lastAccessedAt);
+      }
+    }
+    if (layers.includes("episodic")) {
+      for (const r of this.episodic.getAll(query.userId)) {
+        preAccessMap.set(r.id, r.lastAccessedAt);
+      }
+    }
+    if (layers.includes("profile")) {
+      for (const r of this.profile.getAll(query.userId)) {
+        preAccessMap.set(r.id, r.lastAccessedAt);
+      }
+    }
+
     if (layers.includes("working") && query.sessionId) {
       const result = this.working.retrieve(query);
       allRecords.push(...result.records);
@@ -277,16 +330,15 @@ export class MemoryManager {
       allRecords.push(...result.records);
     }
 
-    // GAP-09 surfacing gate is feature-flagged off by default. Full
-    // affect-aware scoring depends on later GAP-10 / affect-context wiring.
-    // When the flag is off, MemoryFirewall.surfacingCheck short-circuits to
-    // { allowed: true, reason: "feature_disabled" } per axis-score 1.0, so
-    // every record survives and pre-GAP-09 retrieve behavior is preserved.
-    // The verdict is emitted to the in-process MemoryEventEmitter for every
-    // candidate (allowed or blocked) so D.5 / Doc 27 telemetry can observe
-    // gate decisions without depending on the gate being enforcing.
-    const surfacingCtx = this.buildSurfacingContext(query);
-    const surfaceFiltered = this.applySurfacingGate(allRecords, surfacingCtx);
+    // GAP-09 surfacing gate (feature-flagged off by default) plus GAP-10
+    // dynamic memoryUseMode wiring. When the flag is off, surfacingCheck
+    // short-circuits to feature_disabled and every record survives, so
+    // pre-GAP-09 retrieve behavior is preserved. When the flag is on,
+    // `applySurfacingGate` resolves `memoryUseMode` per record via the
+    // injected resolver and feeds the verdict event through the
+    // in-process emitter only (D.4.5 filter keeps the event off the
+    // envelope bus / WebSocket / Unity).
+    const surfaceFiltered = this.applySurfacingGate(allRecords, query, preAccessMap);
 
     const limit = query.limit ?? 20;
 
@@ -319,42 +371,113 @@ export class MemoryManager {
   }
 
   /**
-   * Build the SurfacingContext consumed by MemoryFirewall.surfacingCheck.
-   * Only fields that the manager can derive from the query and the env are
-   * populated; affect-side fields (currentUserText / currentAffectLabel /
-   * currentAffectIntensity / recentAffectWindow / turnId) are left undefined
-   * and the firewall's fail-safe path handles their absence.
-   *
-   * memoryUseMode is hard-coded to "normal" in D.4. GAP-10 will replace this
-   * with the runtime-derived mode; do not propagate the literal upward.
+   * GAP-10: build the `MemoryUseModeResolverContext` once per retrieve.
+   * Pulls runtime-internal signals exclusively from `query.runtimeContext`
+   * (forwarded by the caller; e.g. `DuplexOrchestrator.buildMemoryContext`
+   * passes `currentUserText` from the live turn). Returns a snapshot;
+   * mode resolution itself happens per-record inside `applySurfacingGate`.
    */
-  private buildSurfacingContext(query: MemoryQuery): SurfacingContext {
+  private buildResolverContext(query: MemoryQuery, nowMs: number): MemoryUseModeResolverContext {
+    const ctxIn = query.runtimeContext;
+    const signals: MemoryUseModeSignalSnapshot = {
+      currentUserText: ctxIn?.currentUserText,
+      currentAffectLabel: ctxIn?.currentAffectLabel,
+      currentAffectIntensity: ctxIn?.currentAffectIntensity,
+      recentAffectWindow: ctxIn?.recentAffectWindow,
+      riskLevel: ctxIn?.riskLevel,
+      riskMode: ctxIn?.riskMode,
+      turnType: ctxIn?.turnType,
+      runProfile: ctxIn?.runProfile,
+      consent: ctxIn?.consent,
+    };
     return {
       sessionId: query.sessionId ?? SURFACING_GATE_SESSION_FALLBACK,
-      turnId: undefined,
-      nowMs: Date.now(),
+      turnId: ctxIn?.turnId,
+      nowMs,
+      signals,
+    };
+  }
+
+  /**
+   * GAP-10: build a per-record `SurfacingContext` for
+   * `MemoryFirewall.surfacingCheck`. `memoryUseMode` is sourced from the
+   * resolver decision (instead of D.4's hard-coded `"normal"`). The
+   * affect-side fields (`currentUserText` / `currentAffectLabel` /
+   * `currentAffectIntensity` / `recentAffectWindow`) are forwarded from
+   * the resolver's runtime signal snapshot so the firewall sees the
+   * same view the resolver saw. `turnId` is forwarded too.
+   *
+   * The `surfacingGateEnabled` flag is parsed per call (not cached) so
+   * tests can toggle `JOI_SURFACING_GATE_ENABLED` at runtime.
+   */
+  private buildSurfacingContext(
+    resolverCtx: MemoryUseModeResolverContext,
+    mode: SurfacingContext["memoryUseMode"],
+  ): SurfacingContext {
+    return {
+      sessionId: resolverCtx.sessionId,
+      turnId: resolverCtx.turnId,
+      nowMs: resolverCtx.nowMs,
+      currentUserText: resolverCtx.signals.currentUserText,
+      currentAffectLabel: resolverCtx.signals.currentAffectLabel,
+      currentAffectIntensity: resolverCtx.signals.currentAffectIntensity,
+      recentAffectWindow: resolverCtx.signals.recentAffectWindow,
+      memoryUseMode: mode,
       surfacingGateEnabled: this.isSurfacingGateEnabled(),
-      memoryUseMode: "normal",
     };
   }
 
   /**
    * Apply MemoryFirewall.surfacingCheck to every candidate record and emit
    * the verdict event. Returns the subset of records whose verdict is
-   * { allowed: true }. The original record list is not mutated.
+   * `{ allowed: true }`. The original record list is not mutated.
    *
-   * Event payload follows the MemorySurfacingVerdictEvent shape declared in
-   * memoryTypes.ts (D.2). Emission is unconditional (allowed or blocked) so
-   * D.5 tests and Doc 27 telemetry can audit gate decisions independent of
-   * the feature flag state.
+   * GAP-10 changes from D.4:
+   *   - Per-record `memoryUseMode` is resolved via the injected resolver
+   *     (Doc 36 Design C) instead of the hard-coded `"normal"`.
+   *   - The record passed to `surfacingCheck` is a shallow clone with
+   *     `lastAccessedAt` restored from `preAccessMap`. This neutralises
+   *     the layer-level `Date.now()` stamp without modifying any layer.
+   *   - The verdict event payload is unchanged.
+   *
+   * Event emission semantics are unchanged from D.4 / D.4.5: every
+   * candidate produces a `memory_surfacing_verdict` event (allowed or
+   * blocked) via the in-process `MemoryEventEmitter` for telemetry; the
+   * event is filtered out of the external envelope bus by
+   * `DuplexOrchestrator.emitEvent` (DEC-054).
    */
   private applySurfacingGate(
     records: MemoryRecord[],
-    ctx: SurfacingContext,
+    query: MemoryQuery,
+    preAccessMap: Map<string, number | undefined>,
   ): MemoryRecord[] {
     const survivors: MemoryRecord[] = [];
+    if (records.length === 0) return survivors;
+
+    const resolverCtx = this.buildResolverContext(query, Date.now());
+
     for (const record of records) {
-      const verdict = this.firewall.surfacingCheck(record, ctx);
+      // Per-record mode resolution. Pure function; no I/O. The decision
+      // is currently only consumed by `surfacingCheck` via the per-record
+      // `SurfacingContext`. A future GAP-11 emitter may join this with
+      // the verdict event; that join lives outside this file.
+      const decision = this.resolveMemoryUseMode(record, resolverCtx);
+
+      // GAP-10 narrow fix: present a clone of the record to the firewall
+      // where `lastAccessedAt` reflects the value before the layer's
+      // mutation. If the record is brand-new (no pre-access entry), we
+      // fall back to the layer-mutated value, which preserves the
+      // pre-GAP-10 timing behaviour for fresh writes.
+      const preAccess = preAccessMap.has(record.id)
+        ? preAccessMap.get(record.id)
+        : record.lastAccessedAt;
+      const recordForScoring: MemoryRecord = {
+        ...record,
+        lastAccessedAt: preAccess,
+      };
+
+      const surfacingCtx = this.buildSurfacingContext(resolverCtx, decision.mode);
+      const verdict = this.firewall.surfacingCheck(recordForScoring, surfacingCtx);
       const payload: MemorySurfacingVerdictEvent = {
         type: "memory_surfacing_verdict",
         recordId: verdict.recordId,
@@ -362,7 +485,11 @@ export class MemoryManager {
         turnId: verdict.turnId,
         verdict,
       };
-      this.emitEvent(ctx.sessionId, "memory_surfacing_verdict", payload as unknown as Record<string, unknown>);
+      this.emitEvent(
+        surfacingCtx.sessionId,
+        "memory_surfacing_verdict",
+        payload as unknown as Record<string, unknown>,
+      );
       if (verdict.allowed) {
         survivors.push(record);
       }
@@ -509,7 +636,19 @@ export class MemoryManager {
    *
    * Returns { recentTurns, episodicRecalls, profileFacts, handoffSummary }.
    */
-  retrieveForLLM(userId: string, sessionId: string): {
+  retrieveForLLM(
+    userId: string,
+    sessionId: string,
+    /**
+     * GAP-10: optional runtime-internal context forwarded from the
+     * caller (e.g. `DuplexOrchestrator.buildMemoryContext` passes the
+     * live turn's `userText` here). Consumed by the resolver via
+     * `MemoryQuery.runtimeContext`. Omitting it preserves pre-GAP-10
+     * behaviour — the resolver lands on `mode = "normal"` via the
+     * `missing_signal_fallback` branch.
+     */
+    runtimeContext?: import("./memoryTypes.js").MemoryUseModeSignalSnapshot & { turnId?: string },
+  ): {
     recentTurns: string[];
     episodicRecalls: string[];
     profileFacts: string[];
@@ -522,6 +661,7 @@ export class MemoryManager {
       minConfidence: 0.2,
       limit: 10,
       recencyBias: true,
+      runtimeContext,
     });
 
     const recentTurns: string[] = [];
@@ -777,8 +917,14 @@ export class MemoryManager {
     emitEvent: MemoryEventEmitter,
     config: Partial<MemoryConfig> = {},
     adapter?: MemoryPersistenceAdapter,
+    /**
+     * GAP-10: optional resolver override forwarded to the constructor.
+     * Production callers should omit this argument; tests may pass a
+     * stub.
+     */
+    resolver?: MemoryUseModeResolver,
   ): Promise<MemoryManager> {
-    const manager = new MemoryManager(emitEvent, config, adapter);
+    const manager = new MemoryManager(emitEvent, config, adapter, resolver);
     await manager.hydrate();
     return manager;
   }

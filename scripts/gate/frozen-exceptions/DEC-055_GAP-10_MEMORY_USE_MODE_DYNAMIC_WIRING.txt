@@ -1,0 +1,14 @@
+# DEC-055 — GAP-10 memoryUseMode dynamic wiring frozen exception allowlist
+# Authorized by: DEC-055 (DECISION_LOG entry, owner-approved 2026-05-17).
+# Authorized work: GAP-10 dynamic memoryUseMode wiring per Doc 36 v0.1 Design C
+#                  (dedicated MemoryUseModeResolver). memoryUseMode remains
+#                  runtime-internal; no Unity-facing contract change; no
+#                  src/types.ts change; no ServerMessage change; no WebSocket
+#                  envelope exposure; no GAP-11 memory_misuse_count emitter.
+# Scope: GAP-10 only. Does NOT extend DEC-053 / DEC-054. Does NOT retire
+#        DEC-053 / DEC-054. Any frozen path outside this allowlist requires a
+#        separate owner-approved DEC; do not expand unilaterally.
+src/memory/memoryTypes.ts
+src/memory/memoryManager.ts
+src/memory/memoryUseModeResolver.ts
+src/orchestrator/duplexOrchestrator.ts

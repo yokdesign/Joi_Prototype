@@ -1312,7 +1312,14 @@ export class DuplexOrchestrator {
       personaDriftRisk,
       // H2: Real values from SyncClock + NetworkProbe instead of hardcoded defaults
       latencyBudgetRemainingMs: this.syncClock.getRemainingBudget(sessionId, turnId),
-      memoryUseMode: "normal", // TODO(Phase-2): MemoryManager.getUseMode(sessionId)
+      // GAP-10 / DEC-055: GAP-10 wires dynamic memoryUseMode at the
+      // MemoryManager surfacing-gate path. The RoutingContext slot below
+      // is a typed contract field that no consumer in src/routing/**
+      // currently reads (verified at HEAD b3d80e8), so leaving it
+      // hard-coded here keeps routing behaviour invariant. Wiring this
+      // slot is deferred to a future ticket that may touch src/routing/**
+      // and therefore lies outside the DEC-055 allowlist.
+      memoryUseMode: "normal",
       networkHealth: this.networkProbe.getHealth(sessionId),
       routingInertiaState: inertiaSnapshot,
     };
@@ -1331,13 +1338,27 @@ export class DuplexOrchestrator {
 
   /**
    * S3: Delegated to MemoryManager.retrieveForLLM (§10 §9).
+   *
+   * GAP-10: forward the live turn's `userText` (and routing-side risk
+   * snapshot, where stably available) into MemoryManager so the GAP-10
+   * `MemoryUseModeResolver` can decide per-record `memoryUseMode`. The
+   * forwarded snapshot is INTERNAL to the in-process call boundary —
+   * the orchestrator never serializes `memoryUseMode` itself onto any
+   * `ServerMessage` / envelope event / WebSocket payload. Affect labels
+   * and intensities are intentionally left undefined: the runtime does
+   * not yet expose a centralized affect classifier (Doc 36 §5.2), and
+   * the resolver falls back safely when those signals are missing.
    */
   private buildMemoryContext(
     userId: string,
     sessionId: string,
-    _userText: string
+    userText: string,
   ): MemoryContextForLLM {
-    return this.memoryManager.retrieveForLLM(userId, sessionId);
+    const safety = this.sessions.snapshot(sessionId).safetyFallbackState;
+    return this.memoryManager.retrieveForLLM(userId, sessionId, {
+      currentUserText: userText,
+      riskMode: typeof safety === "string" ? safety : undefined,
+    });
   }
 
   private ensureAvatarController(sessionId: string): AvatarRuntimeController {

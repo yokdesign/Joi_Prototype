@@ -679,3 +679,58 @@
   - 后续阶段：D.5 单测、D.6 文档状态更新仍按既有 Phase-gated 节奏单独批准。
 - Lifecycle：
   - GAP-09 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-054_GAP-09_ORCHESTRATOR_EMITTER_FILTER.txt` 与 `DEC-053_GAP-09_SURFACING_GATE.txt` 一同删除或移入 `_archive/`，由 gate 自然失效。
+
+---
+
+## DEC-055 — Authorize GAP-10 memoryUseMode dynamic wiring
+
+- 日期：2026-05-17（GAP-10 full-scope implementation）
+- Title：Authorize GAP-10 memoryUseMode dynamic wiring
+- Status：Approved for scoped implementation
+- Scope：GAP-10 only. 本 DEC 不覆盖 GAP-11、不覆盖 calibration、不预分配后续 DEC、不复用 / 不退役 DEC-053 / DEC-054。
+- 背景：
+  - `Docs/36_GAP_10_MemoryUseMode_Dynamic_Wiring_Design_Memo.md` v0.1（commit `b3d80e8`）完成 GAP-10 设计审查；§7 推荐方向锁定为 Design C —— 独立的 `MemoryUseModeResolver`。
+  - Round-2A qualitative observation（2026-05-17，commit `f540a62`）验证 GAP-09 plumbing 已生效，但 Doc 27 §3.3 fixture 被 `low_timing_fit` 抑制（v1 已知边界：layer-level `lastAccessedAt = Date.now()` 抢戳），而非 `low_emotional_safety`；后者需要 `memoryUseMode` 真实接线（GAP-10）。
+  - 实施需触及 `src/memory/memoryManager.ts`（移除硬编码 `memoryUseMode: "normal"`、接入 resolver、窄修 `lastAccessedAt` 抢戳副作用以让 surfacing scoring 看到 pre-access 时间戳）、`src/memory/memoryTypes.ts`（新增 resolver 内部类型 + `MemoryQuery.runtimeContext` 可选槽位）、`src/memory/memoryUseModeResolver.ts`（新建）、`src/orchestrator/duplexOrchestrator.ts`（移除硬编码 `memoryUseMode: "normal"`，把已有的 `userText` 传入 `retrieveForLLM`）。
+- Authorized frozen paths（与 `scripts/gate/frozen-exceptions/DEC-055_GAP-10_MEMORY_USE_MODE_DYNAMIC_WIRING.txt` 一致）：
+  - `src/memory/memoryTypes.ts`
+  - `src/memory/memoryManager.ts`
+  - `src/memory/memoryUseModeResolver.ts`
+  - `src/orchestrator/duplexOrchestrator.ts`
+- Design basis（来自 Doc 36 v0.1，owner 已锁定）：
+  - Design C：dedicated `MemoryUseModeResolver` 作为 target architecture。
+  - `memoryUseMode` 仍为 runtime-internal control signal；不进入 Unity-facing contract、不进入 `src/types.ts`、不进入 `ServerMessage`、不进入 WebSocket envelope。
+  - `MemoryUseMode = "normal" | "cautious" | "firewalled"` 三态不变。
+  - GAP-09 阈值（三条 0.5）与 strict-product 合成与 reason priority 不变；本 DEC 不授权修改 `src/memory/memoryFirewall.ts`。
+  - `JOI_SURFACING_GATE_ENABLED` 默认仍 `false`；本 DEC 不引入新 feature flag。
+  - `cautious` 触发条件：sensitive/affective memory + (fragile current user text 或 high affect intensity 或 fragile/sad/anxious affect label)；不因单一信号触发。
+  - `firewalled` 触发条件：仅由明确 safety state 升级 / 显式 unsafe condition 触发，**保留 seam 但不为非 safety 信号开放 trigger**。
+  - 窄修 `lastAccessedAt` 抢戳：在 `MemoryManager.retrieve` 内对 surfacing 候选保留 pre-access timestamp snapshot；不修改 `src/memory/workingMemory.ts` / `src/memory/episodicMemory.ts` / `src/memory/profileMemory.ts`、不修改 GAP-09 阈值与启发式。
+- Non-goals（本 DEC 显式排除）：
+  - 不实现 GAP-11（`memory_misuse_count` runtime emitter）。
+  - 不引入任何 runtime counter。
+  - 不修改 GAP-09 阈值、score combination、reason priority、heuristic 系数。
+  - 不引入新 feature flag。
+  - 不修改 Unity-facing contract（`src/types.ts`、`src/providers/interfaces.ts`、`src/contracts/**`）。
+  - 不修改 `src/routing/**`、`src/duplex/**`、`src/emotion/**`、`src/safety/**`。
+  - 不新增 `ServerMessage` 或 envelope event type。
+  - 不让 `memoryUseMode` 进入 WebSocket envelope / Unity / ServerMessage / 外部日志或 metrics 报表。
+  - 不执行 pilot run，不调用 LLM / TTS / ASR 任何外部 API。
+  - 不接触真实用户数据（fixture / 测试 dir 仅限 `/tmp` 与既有 `tests/fixtures/memory/*`）。
+  - 不处理 Walla WEM 未追踪文件。
+  - 不退役 / 不复用 DEC-053 / DEC-054。
+- Safety constraints：
+  - `firewalled` mode 严格保留给 safety boundary。普通 fragile / sad / numbness 文本只能进入 `cautious`。
+  - `memoryUseMode` 不暴露给前端 / Unity / WebSocket。
+  - GAP-10 完成不蕴含：
+    - Doc 27 §3.3 已 passed；
+    - Round-2A 已 completed；
+    - 任何 PPR quantitative measurement 已完成；
+    - 已执行真实 official run；
+    - 已对 §3.3 采集 TTS / LLM 输出。
+  - 实施过程中若发现必须触碰 allowlist 之外的 frozen path，必须立刻停止并请求 owner 决策，不得自行扩 scope。
+- 影响：
+  - 本次 commit（GAP-10 implementation）：按 §7 推荐方向一次性完成 resolver 模块 + manager 接入 + orchestrator seam + 单测 + 集成测 + docs 状态更新（Doc 28 / Doc 36 / Doc 27）。commit message 第一段须显式声明所采纳的 Doc 36 Design C / runtime-internal boundary / `src/types.ts` / `ServerMessage` / WebSocket / GAP-11 边界。
+  - GAP-11（runtime emitter）继续 OPEN，单独追踪。
+- Lifecycle：
+  - GAP-10 RESOLVED 之后，应将 `scripts/gate/frozen-exceptions/DEC-055_GAP-10_MEMORY_USE_MODE_DYNAMIC_WIRING.txt` 删除或移入 `_archive/`，由 gate 自然失效。退役由后续单独 governance commit 处理，不在本 DEC 范围。

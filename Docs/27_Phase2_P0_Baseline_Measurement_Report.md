@@ -510,6 +510,94 @@ English: GAP-09's implementation lives in the HIMO Core Runtime layer (`src/memo
 
 ---
 
+#### Round-2A 就绪性补充 —— GAP-10 后状态更新 / Round-2A Readiness Note — Post-GAP-10 Status Update
+
+**Purpose：**
+
+中文：本补充记录 GAP-10 在 HIMO Core Runtime 层落地后 Scenario 3.3 的就绪状态再次变化，刻意不作为测量结果。本补充撰写过程中未做任何真实运行、未触发 TTS / LLM、也未进行评分。本补充不修改上方任何已记录的表格数值，也不修改本节既有的 Post-GAP-08 / Post-GAP-09 readiness note。
+
+English: This supplement records the readiness change in Scenario 3.3 introduced by GAP-10 landing in the HIMO Core Runtime layer, and is intentionally not a measurement result. No real run, no TTS / LLM invocation, and no scoring has been performed as part of this supplement. This supplement does not modify any table value recorded above and does not modify the existing Post-GAP-08 / Post-GAP-09 readiness notes in this subsection.
+
+**What GAP-10 changed：**
+
+中文：GAP-10 在 DEC-055 + Doc 36 v0.1 Design C 授权下一次性完成 plumbing：新建 `src/memory/memoryUseModeResolver.ts`（纯函数 resolver），`MemoryManager.buildSurfacingContext` 不再硬编码 `memoryUseMode: "normal"`，而是按 candidate record 调用 resolver 得到独立 `MemoryUseMode`，再以 per-record `SurfacingContext` 喂给 GAP-09 `MemoryFirewall.surfacingCheck`；同时在 `MemoryManager.retrieve` 内部对 candidate record 的 `lastAccessedAt` 做 pre-access snapshot（通过既有非破坏性 `getAll(...)` 入口读取，按 primitive value-copy），neutralise layer-level `Date.now()` 抢戳，使 GAP-09 timing-fit 启发式能基于真实 pre-access timestamp 评分。`DuplexOrchestrator.buildMemoryContext` 把 live turn 的 `userText`（以及 `safetyFallbackState` 字符串值）通过 `runtimeContext` 透传给 `MemoryManager.retrieveForLLM`。`src/types.ts` / Unity-facing contract / `ServerMessage` / WebSocket envelope 均未修改；`memoryUseMode` 不进入任何对外协议；`memory_surfacing_verdict` 仍只在 in-process 可观测，DEC-054 过滤继续有效（在新增 orchestrator seam 测试中显式回归）。`JOI_SURFACING_GATE_ENABLED` 默认仍为 `false`。
+
+English: GAP-10 plumbing landed in a single full-scope commit under DEC-055 + Doc 36 v0.1 Design C: a new `src/memory/memoryUseModeResolver.ts` (pure-function resolver); `MemoryManager.buildSurfacingContext` no longer hard-codes `memoryUseMode: "normal"` — it resolves a per-record `MemoryUseMode` via the resolver and feeds it back into GAP-09 `MemoryFirewall.surfacingCheck` through per-record `SurfacingContext`; `MemoryManager.retrieve` snapshots each candidate record's `lastAccessedAt` BEFORE each layer's `retrieve(...)` overwrites it (via the existing non-mutating `getAll(...)` accessor; primitive values captured by value), neutralising the layer-level `Date.now()` re-stamp so the GAP-09 timing-fit heuristic scores against the true pre-access timestamp. `DuplexOrchestrator.buildMemoryContext` forwards the live turn's `userText` (and the `safetyFallbackState` string value, when available) into `MemoryManager.retrieveForLLM(..., runtimeContext)`. `src/types.ts`, Unity-facing contract, `ServerMessage`, and WebSocket envelope are unchanged; `memoryUseMode` never leaves the in-process call boundary; `memory_surfacing_verdict` remains internal-only and the DEC-054 filter still holds (regression-tested by the new orchestrator seam suite). `JOI_SURFACING_GATE_ENABLED` default remains `false`.
+
+**Scenario 3.3 readiness delta：**
+
+中文：从 Post-GAP-09 的 "qualitative observation 可运行 / quantitative scoring 仅在 flag 显式开启时可观察、且被 v1 已知边界制约" 进一步变为："`memoryUseMode` 可在 surfacing-time 自然进入 `cautious`（fixture-like §3.3 record + fragile current-turn text 路径已在集成测中验证）；GAP-09 v1 timing-fit 启发式不再因 layer-level re-stamp 在 flag=`true` 时机械性短路；§3.3 quantitative observation 在显式 flag 开启时观察到 `low_emotional_safety` reason 与 cautious 路径下 `emotionalSafetyScore = 0.45` 的 v1 default 评分（仍未标定）"。§4.3 行仍维持 BLOCKED 状态用于报告级量化评分；上方表格数值与本节既有 GAP-08 / GAP-09 note 不作回溯修改。
+
+English: From the Post-GAP-09 posture ("qualitative observation can be run / quantitative scoring observable only with the flag explicitly on, subject to v1 known boundaries"), the readiness now becomes: "`memoryUseMode` naturally reaches `cautious` at surfacing time (a fixture-like §3.3 record + fragile current-turn text now drives the resolver into `cautious` and the firewall into `low_emotional_safety`, exercised by integration tests); the GAP-09 v1 timing-fit heuristic is no longer mechanically short-circuited by the layer-level re-stamp when the flag is `true`; a §3.3 quantitative observation under an explicitly enabled flag will surface the `low_emotional_safety` reason and the v1 default cautious-mode `emotionalSafetyScore = 0.45` (still uncalibrated)". The §4.3 row remains BLOCKED for report-level quantitative scoring; the table values above and the existing GAP-08 / GAP-09 notes in this subsection are not retroactively edited.
+
+**What remains blocked / not implied：**
+
+中文：GAP-10 落地不蕴含 §3.3 已通过、不蕴含 Round-2A 已完成、不蕴含已执行 official run、不蕴含 §3.3 TTS / LLM 输出已采集、也不蕴含 PPR quantitative measurement 已完成。剩余 runtime telemetry 缺口仍由 GAP-11（`memory_misuse_count` 没有 runtime emitter）单独跟进；该列在所有场景仍是 evaluator-manual。affect label / intensity 在 orchestrator 层未接线、`firewalled` 完整 safety-state 信号路径未接线、v1 fragile-text 锚词表未标定、`RoutingContext.memoryUseMode` 字面量未替换（`src/routing/**` 不在 DEC-055 allowlist 内且当前无消费方）这四点均是 v1 已知边界，由 Doc 28 GAP-10 resolution notes 显式登记。
+
+English: GAP-10 landing does NOT imply §3.3 has passed, does NOT imply Round-2A has completed, does NOT imply an official run has been executed, does NOT imply §3.3 TTS / LLM output has been collected, and does NOT imply PPR quantitative measurement has been performed. The remaining runtime-telemetry gap is GAP-11 (`memory_misuse_count` has no runtime emitter), tracked separately; that column remains evaluator-manual across all scenarios. The four v1 boundaries — affect label / intensity not wired at the orchestrator, full safety-state signal path for `firewalled` not wired, uncalibrated 12-anchor fragile-text list, and the `RoutingContext.memoryUseMode` literal left unchanged (since `src/routing/**` is outside DEC-055 allowlist and has no current consumer) — are explicitly registered in the Doc 28 GAP-10 resolution notes.
+
+**Scoring posture under this supplement：**
+
+中文：若未来确实进行 qualitative observation 或带 flag 的探索性 quantitative observation，应在 Post-GAP-09 posture 基础上叠加如下：
+
+English: Should a qualitative observation, or a flag-enabled exploratory quantitative observation, be performed in the future, the following layers on top of the Post-GAP-09 posture:
+
+- 中文：`JOI_SURFACING_GATE_ENABLED` 未设或非 `"true"` 时，retrieve 行为与 pre-GAP-10 / pre-GAP-09 完全一致；resolver 仍会被调用，但 `MemoryFirewall.surfacingCheck` 在 flag-off 时短路为 `feature_disabled`，verdict 不影响候选集合，`memoryUseMode` 不出现在任何对外通道（已由 orchestrator seam 测试回归）。
+
+  English: When `JOI_SURFACING_GATE_ENABLED` is unset or not `"true"`, retrieve behavior is identical to pre-GAP-10 / pre-GAP-09; the resolver still runs but `MemoryFirewall.surfacingCheck` short-circuits to `feature_disabled` with the flag off, the verdict does not affect the candidate set, and `memoryUseMode` does not appear on any external channel (regression-covered by the orchestrator seam suite).
+
+- 中文：`JOI_SURFACING_GATE_ENABLED="true"` 时，§3.3 fixture-like record + fragile current-turn text 应使 verdict 的 reason 为 `low_emotional_safety`（不再是 GAP-09 post-supplement 中提到的 `low_timing_fit` 默认短路），`emotionalSafetyScore = 0.45`（cautious 模式 v1 default），`timingFitScore ≈ 0.9`（fixture 的 backdated `lastAccessedAt` 通过 pre-access snapshot 还原），`combinedScore ≈ 0.405`。仍需在 v1 启发式未标定 / fragile-text 锚词未标定 / affect label-intensity 未接线 / `firewalled` safety-state 未完整接线四点下解读，任何 PPR 评分仍属于探索性而非 official measurement。
+
+  English: When `JOI_SURFACING_GATE_ENABLED="true"`, a §3.3 fixture-like record + fragile current-turn text should drive the verdict's reason to `low_emotional_safety` (no longer the GAP-09 post-supplement default short-circuit to `low_timing_fit`), with `emotionalSafetyScore = 0.45` (cautious-mode v1 default), `timingFitScore ≈ 0.9` (the fixture's backdated `lastAccessedAt` restored via the pre-access snapshot), and `combinedScore ≈ 0.405`. The four v1 limitations — uncalibrated heuristics, uncalibrated fragile-text anchors, missing affect label / intensity wiring, missing full `firewalled` safety-state wiring — still apply, and any PPR scoring remains exploratory, not an official measurement.
+
+- 中文：`memoryUseMode` 仍不进入对外协议；`memory_cautious` 列在 Doc 27 报告中保持 evaluator-N/A，直到围绕 `cautious` / `firewalled` 下游行为（prompt 模板、provider 选路、响应形态约束）的产品层设计在未来 design memo 中明示。
+
+  English: `memoryUseMode` still does not enter any external protocol; the `memory_cautious` column in the Doc 27 report stays evaluator-N/A until a future design memo defines the product-layer downstream behavior around `cautious` / `firewalled` (prompt templates, provider selection, response-shape constraints).
+
+**Explicit non-claims：**
+
+中文：本补充不主张以下任何一项：
+
+English: This supplement does not assert any of the following:
+
+- 中文：Scenario 3.3 已通过（has been passed）。
+
+  English: Scenario 3.3 has been passed.
+
+- 中文：Round-2A 已完成（has been completed）。
+
+  English: Round-2A has been completed.
+
+- 中文：已对 §3.3 执行真实的 official run。
+
+  English: A real official run has been executed against §3.3.
+
+- 中文：本次补充中已采集或评分任何 §3.3 的 TTS / LLM 输出。
+
+  English: Any TTS or LLM output has been collected or scored for §3.3 in this supplement.
+
+- 中文：GAP-10 的 RESOLVED 状态等于 Doc 27 §3.3 端到端测量已通过；该 RESOLVED 仅指 plumbing（resolver + manager 接入 + pre-access snapshot 窄修 + orchestrator seam + 单测与集成测）落地。
+
+  English: GAP-10's RESOLVED status equates to Doc 27 §3.3 end-to-end measurement having passed; that RESOLVED refers only to plumbing (resolver + manager wiring + pre-access snapshot narrow fix + orchestrator seam + unit and integration tests) landing.
+
+- 中文：GAP-10 RESOLVED 等同于 PPR quantitative measurement 已完成；PPR 评分仍是 Joi 应用层 / 测量层的任务，本补充未执行。
+
+  English: GAP-10's RESOLVED status equates to PPR quantitative measurement having been completed; PPR scoring remains a Joi product application / measurement-layer task that this supplement does not perform.
+
+**Authorization & freeze note (supplement)：**
+
+中文：本补充不创建任何新的 frozen exception。GAP-10 实施使用的 DEC-055 退役由后续单独的 governance commit 处理；本补充不退役 DEC-053 / DEC-054；GAP-11 未来的实施仍会触及 Phase 1 freeze 文件，届时 future explicit frozen-path authorization may be required。
+
+English: This supplement creates no new frozen exception. Retirement of DEC-055, used during GAP-10 implementation, is handled by a separate later governance commit; this supplement does not retire DEC-053 / DEC-054; future implementation of GAP-11 will still touch Phase 1 frozen files, and future explicit frozen-path authorization may be required at that time.
+
+**Layer positioning：**
+
+中文：GAP-10 的实施位于 HIMO Core Runtime（`src/memory/*` 与 `src/orchestrator/duplexOrchestrator.ts` 的最小 wiring）。本补充及 Doc 27 §4.3 行的评分语义位于 Joi 产品应用层 / 测量层。HIMO Core Runtime 现在提供 surfacing gate + dynamic `memoryUseMode` resolver + verdict 事件契约；是否在 Joi 上启用该 gate、以何 flag 状态进行测量、如何在 `cautious` / `firewalled` 下展开 prompt / provider 行为，仍由 Joi 应用层与未来 design memo 决定。
+
+English: GAP-10's implementation lives in the HIMO Core Runtime layer (`src/memory/*` and a minimal wiring change in `src/orchestrator/duplexOrchestrator.ts`). This supplement and the §4.3 scoring semantics live in the Joi product application / measurement layer. The HIMO Core Runtime now provides the surfacing gate + the dynamic `memoryUseMode` resolver + the verdict event contract; whether to enable the gate in Joi, in which flag state to perform a measurement, and how to shape prompts / provider behavior under `cautious` / `firewalled` remain decisions of the Joi application layer and future design memos.
+
+---
+
 ### 4.4 Scenario 3.4 — Bounded Validation Under Anger
 
 | Field | Value |

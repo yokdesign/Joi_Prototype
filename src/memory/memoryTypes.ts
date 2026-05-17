@@ -76,6 +76,15 @@ export interface MemoryQuery {
   maxSensitivity?: SensitivityLevel;
   limit?: number;
   recencyBias?: boolean;
+  /**
+   * GAP-10: optional runtime-internal context forwarded from the caller
+   * (typically `DuplexOrchestrator`). Consumed by
+   * `MemoryUseModeResolver` to decide per-record `memoryUseMode`. Absent
+   * fields fall back to safe defaults inside the resolver (mode = "normal").
+   * This field is NEVER serialized to Unity-facing contract / WebSocket /
+   * `ServerMessage`; it lives entirely on the in-process call boundary.
+   */
+  runtimeContext?: MemoryUseModeSignalSnapshot & { turnId?: string };
 }
 
 export type RecallStyle = "implicit" | "explicit";
@@ -249,3 +258,81 @@ export interface MemorySurfacingVerdictEvent {
   turnId?: string;
   verdict: SurfacingVerdict;
 }
+
+// ── GAP-10 MemoryUseMode dynamic wiring (Doc 36 v0.1) ────────────────────
+//
+// Type-only skeleton for the dedicated MemoryUseModeResolver (Design C).
+// These types are INTERNAL to the memory subsystem. They MUST NOT leak
+// into src/types.ts, src/providers/interfaces.ts, src/contracts/**, or any
+// Unity-facing contract. memoryUseMode itself stays a runtime-internal
+// control signal; no `ServerMessage` field, no envelope event, no
+// WebSocket broadcast carries it. See DEC-055.
+//
+// Design baseline (locked by owner 2026-05-17, recorded in DEC-055):
+//   - Architecture: dedicated MemoryUseModeResolver (Doc 36 §7 Design C).
+//   - Mode tri-state: "normal" | "cautious" | "firewalled" (unchanged
+//     from GAP-09 D.2; this memo does not extend the enum).
+//   - "firewalled" trigger is strictly safety-bounded; fragile / sad /
+//     numb text alone caps at "cautious".
+//   - Missing-signal fallback to "normal" is deliberate (Doc 36 §9 /
+//     Fact 5 interaction); `MemoryFirewall.missing_signal_fail_safe` at
+//     the manager layer remains unreachable by design and is covered by
+//     firewall unit tests in isolation.
+
+/**
+ * Snapshot of runtime-internal signals the resolver may consume. All
+ * fields are optional; the resolver falls back to `normal` when the
+ * snapshot lacks enough evidence. The shape intentionally avoids any
+ * Unity-facing identifier so it never leaks into the protocol contract.
+ */
+export interface MemoryUseModeSignalSnapshot {
+  /** Current turn's user-side text, if available at the call site. */
+  currentUserText?: string;
+  /** Coarse affect label (e.g. "sadness" / "anger" / "grief"). Optional. */
+  currentAffectLabel?: string;
+  /** Normalized affect intensity in [0, 1]. Optional. */
+  currentAffectIntensity?: number;
+  /** Recent affect labels across the session window. Optional. */
+  recentAffectWindow?: readonly string[];
+  /** Routing risk level from the orchestrator (e.g. "elevated"). Optional. */
+  riskLevel?: string;
+  /** De-escalation stage / risk mode from the orchestrator. Optional. */
+  riskMode?: string;
+  /** Routing turn type. Optional. */
+  turnType?: string;
+  /** Run profile from the orchestrator. Optional. */
+  runProfile?: string;
+  /** Explicit user consent / refusal signal for memory recall. Optional. */
+  consent?: "allow" | "refuse";
+}
+
+/**
+ * Per-call context handed to the resolver. `signals` is the runtime
+ * snapshot above; `sessionId` / `nowMs` / `turnId` are fixed metadata.
+ */
+export interface MemoryUseModeResolverContext {
+  sessionId: string;
+  turnId?: string;
+  nowMs: number;
+  signals: MemoryUseModeSignalSnapshot;
+}
+
+/**
+ * Resolver verdict. `reason` is a stable identifier suitable for tests
+ * and telemetry; `inputsObserved` lists the signal keys that drove the
+ * decision so audits (and a future GAP-11 emitter) can correlate.
+ */
+export interface MemoryUseModeDecision {
+  mode: MemoryUseMode;
+  reason: string;
+  inputsObserved: readonly string[];
+}
+
+/**
+ * Resolver signature. Implementations MUST be deterministic given the
+ * same (record, ctx) input and MUST NOT mutate either argument.
+ */
+export type MemoryUseModeResolver = (
+  record: MemoryRecord,
+  ctx: MemoryUseModeResolverContext,
+) => MemoryUseModeDecision;
