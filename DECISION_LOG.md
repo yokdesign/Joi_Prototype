@@ -975,3 +975,102 @@
     This DEC is authorized by the owner's `Doc 39 manifest registration / governance alignment commit` stage with the message `chore(governance): register Doc 39 in doc manifest`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
   - 本 DEC 不预授权后续任何 runtime 行为变更；后续涉及 `src/**` / `tests/**` / Doc 27 / Doc 28 / Doc 37 等改动必须由独立 DEC 重新立案。
     This DEC does not pre-authorize any subsequent runtime behavior change; future modifications to `src/**` / `tests/**` / Doc 27 / Doc 28 / Doc 37 etc. must be re-authorized by a separate DEC.
+
+---
+
+## DEC-059 — Implement Layer 1 AffectiveSignalSnapshot v1 synthetic/dev-only seam
+
+实施 Layer 1 AffectiveSignalSnapshot v1 synthetic/dev-only 接缝
+
+- 日期：2026-05-18
+- 类别：Implementation / Layer 1 / Synthetic-only（不修改 runtime 行为，不接真实用户数据，不接多模态采集，不接 vendor，不构建 classifier，不构建训练数据集）。
+  Category: Implementation / Layer 1 / Synthetic-only (no runtime behavior change, no real-user data, no multimodal capture, no vendor integration, no classifier, no training dataset).
+- 状态：Approved for scoped implementation。
+  Status: Approved for scoped implementation.
+- 范围：
+  Scope:
+  - 新建 `src/affect/` 目录（HIMO Core Runtime vNext Layer 1 Affective Signal Layer 的工程归属，与 `src/memory/` 解耦）。
+    Create a new `src/affect/` directory (engineering home for HIMO Core Runtime vNext Layer 1 Affective Signal Layer, decoupled from `src/memory/`).
+  - 新建 `src/affect/affectiveSignalSnapshot.ts`（v1 类型族：常量、字面量枚举、`AffectiveSignalCapabilities` 全 false 标志位、`AffectiveSignalSnapshot` 接口）。
+    Add `src/affect/affectiveSignalSnapshot.ts` (v1 type family: constants, literal enums, the all-false `AffectiveSignalCapabilities` flags, the `AffectiveSignalSnapshot` interface).
+  - 新建 `src/affect/affectiveSignalSnapshotBuilder.ts`（synthetic / dev-only builder + 禁词清单 + derived-only adapter）。
+    Add `src/affect/affectiveSignalSnapshotBuilder.ts` (synthetic / dev-only builder + forbidden-key list + derived-only adapter).
+  - 新建 `src/affect/index.ts`（最小公共 re-export）。
+    Add `src/affect/index.ts` (minimal public re-exports).
+  - 新建 `tests/affect/affectiveSignalSnapshot.test.ts`、`tests/affect/affectiveSignalSnapshotBuilder.test.ts`、`tests/affect/affectiveSignalSnapshotBoundary.test.ts`（shape、builder、static-text 不外泄三类回归）。
+    Add `tests/affect/affectiveSignalSnapshot.test.ts`, `tests/affect/affectiveSignalSnapshotBuilder.test.ts`, `tests/affect/affectiveSignalSnapshotBoundary.test.ts` (three regression families: shape, builder, static-text non-exposure).
+  - 不修改 `src/types.ts`、`src/providers/interfaces.ts`、`src/contracts/**`、`src/orchestrator/**`、`src/routing/**`、`src/duplex/**`、`src/emotion/**`、`src/safety/**`、`src/memory/**`、`scripts/**`、`package.json`、`CHANGELOG.md`、`Docs/DOC_MANIFEST.json`、Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 / 40 正文、任何 fixture / `.env` / `artifacts/` / `logs/`。
+    Do not modify `src/types.ts`, `src/providers/interfaces.ts`, `src/contracts/**`, `src/orchestrator/**`, `src/routing/**`, `src/duplex/**`, `src/emotion/**`, `src/safety/**`, `src/memory/**`, `scripts/**`, `package.json`, `CHANGELOG.md`, `Docs/DOC_MANIFEST.json`, Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 / 40 bodies, or any fixture / `.env` / `artifacts/` / `logs/`.
+  - 不处理 `Docs/Manus_Reports/Walla 情感模型（WEM）在 HIMO Core Runtime 中的技术实现蓝图.md`（保持 untracked）。
+    Do not handle `Docs/Manus_Reports/Walla 情感模型（WEM）在 HIMO Core Runtime 中的技术实现蓝图.md` (stays untracked).
+- 引用文档：
+  References:
+  - Doc 37（HIMO Affective Runtime vNext direction memo）—— 五层架构、Layer 1 / Layer 2 / Layer 3 / Layer 4 / Layer 5 边界、Layer 1 →Layer 2 契约方向。
+    Doc 37 (HIMO Affective Runtime vNext direction memo) — five-layer architecture, the boundaries of Layer 1 / Layer 2 / Layer 3 / Layer 4 / Layer 5, and the Layer 1 → Layer 2 contract direction.
+  - Doc 39（HIMO Data Governance and Collection Readiness）—— D0–D6 数据分类、§15 readiness gate、§10 多模态采集分级约束、§11 vendor governance。
+    Doc 39 (HIMO Data Governance and Collection Readiness) — D0–D6 data classes, §15 readiness gates, §10 multimodal collection tiering, §11 vendor governance.
+  - Doc 40（Layer 1 AffectiveSignalSnapshot design memo）—— v1 字段候选、非分类器原则、schema 版本策略、与 GAP-10 / GAP-11 / Layer 4 关系、§15 真实信号前置门槛。
+    Doc 40 (Layer 1 AffectiveSignalSnapshot design memo) — v1 field candidates, non-classifier principle, schema-versioning policy, relationships to GAP-10 / GAP-11 / Layer 4, and §15 real-signal preconditions.
+- Owner 决定（DEC-059）：
+  Owner decisions (DEC-059):
+  - 实施目录：`src/affect/`；不放 `src/memory/`，因为 Layer 1 不是 memory-specific。
+    Implementation directory: `src/affect/`; not under `src/memory/`, because Layer 1 is not memory-specific.
+  - 不接 resolver 生产路径；不修改 `MemoryUseModeResolver`；不修改 `MemoryManager`；不修改 `MemoryFirewall`；不修改 `MemoryTelemetryCollector`。
+    Do not wire into the resolver production path; do not modify `MemoryUseModeResolver`; do not modify `MemoryManager`; do not modify `MemoryFirewall`; do not modify `MemoryTelemetryCollector`.
+  - `currentTextFragility` 保留在 v1，枚举 `"none" | "soft" | "fragile"`，必须由 synthetic / dev_mock 显式提供，不读取任何真实用户原文。
+    `currentTextFragility` stays in v1 with the literal set `"none" | "soft" | "fragile"`; it must be supplied explicitly by synthetic / dev_mock inputs and must never read any real-user raw text.
+  - v1 不声明 `voiceProsodyPlaceholder` / `visualSignalPlaceholder` 这两个永远为 `undefined` 的字段；以 `capabilities` 全 false 的 readonly literal 标志位代替（`realUserText` / `realProsody` / `realVisual` / `realProximity` / `trainingData` 五项）。
+    v1 declares no `voiceProsodyPlaceholder` / `visualSignalPlaceholder` (fields always `undefined` add no value); instead the all-false readonly literal `capabilities` flags carry the same information (`realUserText` / `realProsody` / `realVisual` / `realProximity` / `trainingData`, five entries).
+  - schema 版本字面量保持必填：`AFFECTIVE_SIGNAL_SCHEMA_VERSION = "affective-signal-v1"`。
+    Schema-version literal stays mandatory: `AFFECTIVE_SIGNAL_SCHEMA_VERSION = "affective-signal-v1"`.
+  - `sourceMode` 在 v1 runtime 类型只允许 `"synthetic" | "dev_mock" | "runtime_heuristic"`；不在 v1 类型中放 `"future_real_user"`。
+    `sourceMode` in v1 runtime types only allows `"synthetic" | "dev_mock" | "runtime_heuristic"`; the v1 type does not include `"future_real_user"`.
+  - `dataClass` v1 只允许 `"D0" | "D1" | "D2"`。
+    `dataClass` in v1 only allows `"D0" | "D1" | "D2"`.
+  - `governanceMode` v1 只允许 `"synthetic_only" | "dev_only"`。
+    `governanceMode` in v1 only allows `"synthetic_only" | "dev_only"`.
+  - builder 必须拒绝以下任一禁词 key：`currentUserText` / `rawUserText` / `userText` / `rawText` / `transcript` / `rawTranscript` / `userMessage` / `messageText` / `rawAudio` / `audioBuffer` / `rawVideo` / `videoFrame` / `imageFrame` / `faceEmbedding` / `gazeVector`。
+    The builder must reject any of the forbidden raw-content keys: `currentUserText` / `rawUserText` / `userText` / `rawText` / `transcript` / `rawTranscript` / `userMessage` / `messageText` / `rawAudio` / `audioBuffer` / `rawVideo` / `videoFrame` / `imageFrame` / `faceEmbedding` / `gazeVector`.
+  - 提供 pure adapter `toMemoryUseModeAffectiveInputs(snapshot)`，仅输出 derived-only 视图（包含 `safetyStateHint` / `riskLevelHint` / `riskModeHint` / `fragileTextAnchorsHit` / `currentTextFragility` / `inputsObserved`），不调用 resolver、不依赖 `src/memory/**` 类型、不伪造 raw text；resolver wiring 推迟到独立 DEC-060。
+    Provide a pure adapter `toMemoryUseModeAffectiveInputs(snapshot)` that emits a derived-only view (containing `safetyStateHint` / `riskLevelHint` / `riskModeHint` / `fragileTextAnchorsHit` / `currentTextFragility` / `inputsObserved`); the adapter does not call the resolver, does not depend on `src/memory/**` types, does not fabricate raw text; resolver wiring is deferred to a separate DEC-060.
+  - 不导出到 `src/types.ts`；不进入 `ServerMessage`；不进入 WebSocket envelope；不进入 Unity-facing contract；以 static-text regression 兜底（`tests/affect/affectiveSignalSnapshotBoundary.test.ts`）。
+    Not re-exported via `src/types.ts`; never enters `ServerMessage`; never enters the WebSocket envelope; never enters the Unity-facing contract; backed by a static-text regression (`tests/affect/affectiveSignalSnapshotBoundary.test.ts`).
+- Frozen-path 影响：本次 commit 仅触动 `src/affect/**`、`tests/affect/**`、`DECISION_LOG.md`，无一在 gate `FROZEN_PATTERNS` 列表中；不需要新建 frozen-exceptions allowlist 文件，不需要设置 `JOI_FROZEN_EXCEPTION`。
+  Frozen-path impact: this commit touches only `src/affect/**`, `tests/affect/**`, and `DECISION_LOG.md`; none of these are in the gate's `FROZEN_PATTERNS`; no new frozen-exceptions allowlist file is needed and `JOI_FROZEN_EXCEPTION` need not be set.
+- 安全约束：
+  Safety constraints:
+  - 实现严格 internal-only；不导出到 `src/types.ts` / `src/providers/interfaces.ts` / `src/contracts/**`。
+    Implementation is strictly internal-only; no re-export through `src/types.ts` / `src/providers/interfaces.ts` / `src/contracts/**`.
+  - 不调用 LLM / TTS / ASR；不发起任何网络请求；不写盘；不读写 fixture 以外的文件。
+    No LLM / TTS / ASR call; no network request; no disk write; no file read or write outside fixtures.
+  - 不收集真实用户数据；不接入麦克风 / 摄像头 / 表情 / 视线 / 姿态 / 距离 / 设备运动。
+    No real-user data collection; no microphone / camera / facial / gaze / posture / proximity / device-motion ingestion.
+  - 不构建 classifier、不构建 VAD / MoE、不构建训练数据集。
+    No classifier; no VAD / MoE; no training dataset.
+  - 不改变 GAP-10 resolver 行为、不改变 GAP-09 firewall 行为、不改变 GAP-11 telemetry 行为；现有 unit tests 必须全部继续通过且数量与 `7aa6896` 持平或仅在 `tests/affect/**` 范围内增加。
+    Do not change GAP-10 resolver behavior, do not change the GAP-09 firewall behavior, do not change GAP-11 telemetry behavior; all existing unit tests must continue to pass, with the test count unchanged relative to `7aa6896` except for additions confined to `tests/affect/**`.
+  - 任何 v2+ 升级（接收真实多模态信号 / 引入 classifier / 改 `sourceMode` 集合 / 改 `dataClass` 集合 / 升级 schema version）必须先关闭 Doc 39 §15 相应 readiness gate 并由独立 DEC 立案。
+    Any v2+ upgrade (real multimodal ingestion / classifier introduction / `sourceMode` set change / `dataClass` set change / schema-version bump) must first close the relevant Doc 39 §15 readiness gates and be authorized by a separate DEC.
+- 非主张（non-claims）：
+  Non-claims:
+  - 不主张已采集真实用户 telemetry；GAP-11 仍 in-process only。
+    Does not claim real-user telemetry has been collected; GAP-11 remains in-process only.
+  - 不主张已开始多模态采集（mic / camera / facial / gaze / posture / proximity 全部未接入）。
+    Does not claim multimodal collection has begun (mic / camera / facial / gaze / posture / proximity all uningested).
+  - 不主张已构建训练数据集（D6 不存在）。
+    Does not claim a training dataset has been built (D6 does not exist).
+  - 不主张已实现 classifier、VAD、MoE 或任何 affective ML 模型。
+    Does not claim implementation of a classifier, VAD, MoE, or any affective ML model.
+  - 不主张 resolver 行为发生变化；resolver wiring 推迟到 DEC-060。
+    Does not claim resolver behavior has changed; resolver wiring is deferred to DEC-060.
+  - 不主张 Doc 27 §3.3 已 passed；不主张 Round-2A 已 completed；不主张已完成 official measurement。
+    Does not claim Doc 27 §3.3 has passed; does not claim Round-2A has been completed; does not claim any official measurement has been performed.
+  - 不主张已满足 PIPL / DSL / CSL / 生成式 AI 服务管理暂行办法；本 DEC 不是法律意见。
+    Does not claim PIPL / DSL / CSL / Generative-AI Interim Measures compliance; this DEC is not legal advice.
+  - 不主张 Layer 1 已进入生产 wiring；本 DEC 仅落地 synthetic / dev-only seam。
+    Does not claim Layer 1 has entered production wiring; this DEC lands only the synthetic / dev-only seam.
+- Lifecycle：
+  - 本 DEC 由 owner `DEC-059 + Layer 1 AffectiveSignalSnapshot v1 synthetic/dev-only implementation` 阶段授权，commit message：`feat(affect): implement synthetic affective signal snapshot seam`，由 `bash scripts/joi-after-action-gate.sh commit` 内部 push，无手动 git add / commit / push / amend / force。
+    Authorized by the owner's `DEC-059 + Layer 1 AffectiveSignalSnapshot v1 synthetic/dev-only implementation` stage with the message `feat(affect): implement synthetic affective signal snapshot seam`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
+  - 本 DEC 不预授权后续任何 runtime wiring 改动；DEC-060 将单独覆盖 `MemoryUseModeResolver` 替代输入面与 GAP-11 correlation 接入（如需启动，必须发布新设计 memo + 新 DEC）。
+    This DEC does not pre-authorize any subsequent runtime wiring change; DEC-060 will separately cover the `MemoryUseModeResolver` input-surface replacement and the GAP-11 correlation hookup (if launched, requires a new design memo plus a new DEC).
