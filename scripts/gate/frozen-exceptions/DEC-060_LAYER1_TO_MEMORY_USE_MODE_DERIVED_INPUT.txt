@@ -1,0 +1,19 @@
+# DEC-060 — Layer 1 → MemoryUseModeResolver derived input frozen exception allowlist
+# Authorized by: DEC-060 (DECISION_LOG entry, owner-approved 2026-05-18) + Doc 41 §9.
+# Authorized work: additively expose three optional derived-input fields on
+#                  MemoryUseModeSignalSnapshot (currentTextFragility,
+#                  fragileTextAnchorsHit, safetyStateHint) and have the
+#                  MemoryUseModeResolver consume them per Doc 41 §5 semantics,
+#                  while preserving the raw currentUserText path byte-equivalent
+#                  when the derived fields are absent.
+# Scope: DEC-060 only. Does NOT modify MemoryManager / MemoryFirewall /
+#        MemoryTelemetry / orchestrator / routing / WebSocket / Unity-facing
+#        contract / src/types.ts / src/providers/interfaces.ts / src/affect/**.
+#        Does NOT wire snapshot into production MemoryManager (deferred to
+#        DEC-061 by separate owner decision). Test files are listed here for
+#        audit only; tests/** is outside FROZEN_PATTERNS and the gate would
+#        otherwise not require them in the allowlist.
+src/memory/memoryTypes.ts
+src/memory/memoryUseModeResolver.ts
+tests/memory/memoryUseModeResolver.test.ts
+tests/memory/memoryUseModeIntegration.test.ts

@@ -1125,3 +1125,82 @@
     Authorized by the owner's `Doc 40 / Doc 41 manifest registration governance commit` stage with the message `chore(governance): register Doc 40 and Doc 41 in doc manifest`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
   - 本治理记录于撰写阶段先行执行一次 `git pull --ff-only origin main`，把本地 HEAD 从 `a3b3225` 快进到 owner 声明的基线 `5692261`（Manus 公司名修正系列 commit），未引入任何新本地 commit，未修改任何 canonical 文件。
     During its drafting stage this governance record first runs `git pull --ff-only origin main` to fast-forward the local HEAD from `a3b3225` to the owner-declared baseline `5692261` (the Manus company-name correction commit series); no new local commit is introduced and no canonical file is modified by that step.
+
+---
+
+## DEC-060 — Implement Layer 1 derived inputs for MemoryUseModeResolver
+
+为 MemoryUseModeResolver 实施 Layer 1 派生输入字段
+
+- 日期：2026-05-18
+- 类别：Implementation / Frozen-path / Layer 3 resolver input-surface extension（触碰 `src/memory/**` frozen path；由 Doc 41 锁定的 Approach B 授权）。
+  Category: Implementation / Frozen-path / Layer 3 resolver input-surface extension (touches the `src/memory/**` frozen path; authorized by the Doc 41-locked Approach B).
+- 状态：Approved for scoped implementation。
+  Status: Approved for scoped implementation.
+- 范围：
+  Scope:
+  - 在 `src/memory/memoryTypes.ts` 的 `MemoryUseModeSignalSnapshot` 接口上 additively 增加三个 optional 字段：`currentTextFragility?: "none" | "soft" | "fragile"`、`fragileTextAnchorsHit?: readonly string[]`、`safetyStateHint?: "none" | "active"`；同时在同一文件中新增本地字面量类型别名 `MemoryUseModeTextFragility` 与 `MemoryUseModeSafetyStateHint`（与 `src/affect/affectiveSignalSnapshot.ts` 的 `CurrentTextFragility` / `SafetyStateHint` 结构兼容、但不形成模块依赖）。
+    Additively add three optional fields to `MemoryUseModeSignalSnapshot` in `src/memory/memoryTypes.ts`: `currentTextFragility?: "none" | "soft" | "fragile"`, `fragileTextAnchorsHit?: readonly string[]`, `safetyStateHint?: "none" | "active"`. Also add the local literal aliases `MemoryUseModeTextFragility` and `MemoryUseModeSafetyStateHint` in the same file (structurally compatible with `CurrentTextFragility` / `SafetyStateHint` in `src/affect/affectiveSignalSnapshot.ts` but with no module dependency).
+  - 在 `src/memory/memoryUseModeResolver.ts` 实施 Doc 41 §5 派生输入语义：派生 `currentTextFragility` 存在时优先采用（`"fragile"` 视 fragile 真；`"soft"` 仅与 sensitive / affective / relational record 共现时计 cautious-side 证据且永不 firewalled；`"none"` 派生假且不回退 raw text）；派生缺省时走与今天 byte-equivalent 的 `hasFragileText(currentUserText)` 锚词扫描；`safetyStateHint === "active"` 与既有 `riskLevel` / `riskMode` safety 集合 OR-merge 触发 `firewalled` / `safety_state_escalation`；`consent === "refuse"` 仍是最高优先级 firewalled 触发条件，永远先于 safety state；`fragileTextAnchorsHit` 仅记入 `inputsObserved` 审计，不参与决策。
+    Implement the Doc 41 §5 derived-input semantics in `src/memory/memoryUseModeResolver.ts`: when derived `currentTextFragility` is present it takes precedence (`"fragile"` ⇒ fragile evidence true; `"soft"` counts as cautious-side evidence only when paired with a sensitive / affective / relational record and never escalates to firewalled; `"none"` ⇒ derived fragility false and no fallback to raw-text scanning); when derived is absent the resolver follows today's `hasFragileText(currentUserText)` anchor scan byte-equivalently; `safetyStateHint === "active"` OR-merges with the existing `riskLevel` / `riskMode` safety sets to trigger `firewalled` / `safety_state_escalation`; `consent === "refuse"` stays the highest-priority firewalled trigger, always before safety-state checks; `fragileTextAnchorsHit` is audit-only via `inputsObserved` and does not participate in decision logic.
+  - 新增 `inputsObserved` 键：`signals.currentTextFragility`、`signals.fragileTextAnchorsHit`、`signals.safetyStateHint`；既有键名一字不动。
+    Add new `inputsObserved` keys: `signals.currentTextFragility`, `signals.fragileTextAnchorsHit`, `signals.safetyStateHint`; existing keys remain byte-equivalent.
+  - 扩展 `tests/memory/memoryUseModeResolver.test.ts` 与 `tests/memory/memoryUseModeIntegration.test.ts`：新增派生 fragility 三档、`"none"` 不回退 raw、`fragileTextAnchorsHit` 空允许、`safetyStateHint="active"` 单独触发、`safetyStateHint="none"` 不抑制既有 safety、`consent="refuse"` 优于 `safetyStateHint="active"`、`inputsObserved` 新键名、adapter→resolver direct integration 等 case；既有 case 一字不动。
+    Extend `tests/memory/memoryUseModeResolver.test.ts` and `tests/memory/memoryUseModeIntegration.test.ts` with new cases: derived fragility three tiers, `"none"` does not fall back to raw, empty `fragileTextAnchorsHit` allowed, `safetyStateHint="active"` alone triggers firewalled, `safetyStateHint="none"` does not suppress existing safety, `consent="refuse"` outranks `safetyStateHint="active"`, `inputsObserved` new keys, plus adapter→resolver direct integration; all existing cases remain byte-equivalent.
+  - 不修改 `src/memory/memoryManager.ts`、`src/memory/memoryTelemetry.ts`、`src/memory/memoryFirewall.ts`、`src/orchestrator/**`、`src/routing/**`、`src/duplex/**`、`src/emotion/**`、`src/safety/**`、`src/contracts/**`、`src/types.ts`、`src/providers/interfaces.ts`、`src/affect/**`、`Docs/DOC_MANIFEST.json`、Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 / 40 / 41 正文、`tests/affect/**`、`tests/orchestrator/**`、`package.json`、`CHANGELOG.md`、任何 fixture / `.env` / `artifacts/` / `logs/`、untracked Walla WEM 文件。
+    Does not modify `src/memory/memoryManager.ts`, `src/memory/memoryTelemetry.ts`, `src/memory/memoryFirewall.ts`, `src/orchestrator/**`, `src/routing/**`, `src/duplex/**`, `src/emotion/**`, `src/safety/**`, `src/contracts/**`, `src/types.ts`, `src/providers/interfaces.ts`, `src/affect/**`, `Docs/DOC_MANIFEST.json`, Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 / 40 / 41 bodies, `tests/affect/**`, `tests/orchestrator/**`, `package.json`, `CHANGELOG.md`, any fixture / `.env` / `artifacts/` / `logs/`, or the untracked Walla WEM file.
+- 引用文档：
+  References:
+  - Doc 36（GAP-10 MemoryUseMode dynamic wiring design memo）—— v1 锚词清单与 cautious / firewalled 决策树锁定来源。
+    Doc 36 (GAP-10 MemoryUseMode dynamic wiring design memo) — locked source for the v1 anchor list and the cautious / firewalled decision tree.
+  - Doc 37（HIMO Affective Runtime Architecture vNext）—— Layer 1 / Layer 3 边界。
+    Doc 37 (HIMO Affective Runtime Architecture vNext) — Layer 1 / Layer 3 boundaries.
+  - Doc 39（HIMO Data Governance and Collection Readiness）—— D0–D6 + 14 项 readiness gate。
+    Doc 39 (HIMO Data Governance and Collection Readiness) — D0–D6 + 14 readiness gates.
+  - Doc 40（Layer 1 AffectiveSignalSnapshot Design Memo）—— 派生字段语义源头。
+    Doc 40 (Layer 1 AffectiveSignalSnapshot Design Memo) — semantic source of the derived fields.
+  - Doc 41（Layer 1 → MemoryUseModeResolver Derived Input Migration Design Memo）—— Approach B 直接授权来源；本 DEC 严格执行 Doc 41 §3 / §4 / §5 / §6 / §7 / §8 / §9 / §10 锁定。
+    Doc 41 (Layer 1 → MemoryUseModeResolver Derived Input Migration Design Memo) — direct authorization source for Approach B; this DEC strictly executes the locks in Doc 41 §3 / §4 / §5 / §6 / §7 / §8 / §9 / §10.
+- Owner 决策（DEC-060）：
+  Owner decisions (DEC-060):
+  - 类型策略：`src/memory/memoryTypes.ts` 不 import `src/affect/**`；复制 compatible local literal unions；由测试断言两侧字面量集合相等。
+    Type strategy: `src/memory/memoryTypes.ts` does not import from `src/affect/**`; it duplicates compatible local literal unions; a test asserts equality of both literal sets.
+  - 测试范围：仅 resolver unit + adapter→resolver direct integration；不修改 `MemoryManager`；不修改 `DuplexOrchestrator`；不修改 routing；不接 production wiring。
+    Test scope: resolver unit + adapter→resolver direct integration only; no `MemoryManager` modification; no `DuplexOrchestrator` modification; no routing modification; no production wiring.
+  - `currentTextFragility="soft"` 纳入 cautious-side evidence；必须与 sensitive / affective / relational record 共现；永远不可 firewalled。
+    `currentTextFragility="soft"` counts as cautious-side evidence; must be paired with a sensitive / affective / relational record; can never escalate to firewalled.
+  - `fragileTextAnchorsHit` 空数组 + `currentTextFragility="fragile"` 允许；fragility 由 `currentTextFragility` 字段本身决定；`fragileTextAnchorsHit` 仅审计证据。
+    Empty `fragileTextAnchorsHit` with `currentTextFragility="fragile"` is allowed; fragility is decided by the `currentTextFragility` field itself; `fragileTextAnchorsHit` is audit-only evidence.
+  - `safetyStateHint="active"` OR-merge：等价"任一 safety axis 触发"→ `firewalled` / `safety_state_escalation`；`safetyStateHint="none"` 不抑制既有 `riskLevel` / `riskMode`；`safetyStateHint === undefined` 时 safety 分支字节级不变。
+    `safetyStateHint="active"` OR-merges with the existing safety axes ⇒ `firewalled` / `safety_state_escalation`; `safetyStateHint="none"` does not suppress existing `riskLevel` / `riskMode`; when `safetyStateHint === undefined` the safety branch stays byte-equivalent.
+  - Production `MemoryManager` wiring 推迟到 DEC-061；本 DEC 禁止接入 production path；adapter→resolver 端到端仅以 direct-call integration test 形式存在。
+    Production `MemoryManager` wiring is deferred to DEC-061; this DEC forbids production-path wiring; adapter→resolver end-to-end exists only as a direct-call integration test.
+- Frozen-path 影响：本次 commit 修改两个 frozen path 文件（`src/memory/memoryTypes.ts` 与 `src/memory/memoryUseModeResolver.ts`），必须通过 `JOI_FROZEN_EXCEPTION=DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT` 走 gate；allowlist 文件 `scripts/gate/frozen-exceptions/DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT.txt` 仅含四项允许路径，永不包含 `src/types.ts` / `src/providers/interfaces.ts`。
+  Frozen-path impact: this commit modifies two frozen-path files (`src/memory/memoryTypes.ts` and `src/memory/memoryUseModeResolver.ts`); the gate must run with `JOI_FROZEN_EXCEPTION=DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT`; the allowlist file `scripts/gate/frozen-exceptions/DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT.txt` lists only the four allowed paths and never includes `src/types.ts` / `src/providers/interfaces.ts`.
+- 安全约束：
+  Safety constraints:
+  - 不修改 `src/types.ts` / `src/providers/interfaces.ts`（永久冻结）；不修改 `ServerMessage` / WebSocket envelope / Unity-facing contract；不外泄派生字段到 product channel。
+    No modification of `src/types.ts` / `src/providers/interfaces.ts` (permanently frozen); no modification of `ServerMessage` / WebSocket envelope / Unity-facing contract; no derived-field exposure to any product channel.
+  - 不调用 LLM / TTS / ASR / vendor / 任何外部服务；不发起任何网络请求；不写盘外资源；不访问 `process.env`。
+    No LLM / TTS / ASR / vendor / external-service call; no network request; no disk write beyond local fixtures; no `process.env` access.
+  - 不接收真实用户数据；resolver 现有 raw `currentUserText` 来源、寿命、redaction 完全沿用今天的路径不变。
+    No real-user data ingestion; the resolver's existing raw `currentUserText` source, lifetime, and redaction stay byte-equivalent.
+  - 不启动多模态采集（mic / camera / facial / gaze / posture / proximity 全部未接入）；不构建 classifier / VAD / MoE；不构建训练数据集（D6 不存在）。
+    No multimodal capture (mic / camera / facial / gaze / posture / proximity uningested); no classifier / VAD / MoE; no training dataset (D6 does not exist).
+  - 不改变 GAP-09 firewall 行为；不改变 GAP-11 telemetry 行为；现有 unit / integration / boundary 测试必须全部继续通过，回归 zero。
+    Does not change GAP-09 firewall behavior; does not change GAP-11 telemetry behavior; all existing unit / integration / boundary tests must keep passing with zero regression.
+  - 任何后续接入 real-user signal、引入 classifier、改 `sourceMode` / `dataClass` 集合的改动必须先关闭 Doc 39 §15 对应 readiness gate 并由独立 DEC 立案。
+    Any subsequent move to ingest real-user signal, introduce a classifier, or change the `sourceMode` / `dataClass` set must first close the corresponding Doc 39 §15 readiness gate and be authorized by a separate DEC.
+- 非主张（non-claims）：
+  Non-claims:
+  - 不主张 production `MemoryManager` 已接入 Layer 1 派生输入；adapter→resolver wiring 仍仅以 direct-call integration test 形式存在。
+    Does not claim that the production `MemoryManager` has been wired to Layer 1 derived inputs; the adapter→resolver wiring still exists only as a direct-call integration test.
+  - 不主张已采集真实用户 telemetry；不主张已开始多模态采集；不主张已构建训练数据集；不主张已实现 classifier / VAD / MoE。
+    Does not claim real-user telemetry has been collected; does not claim multimodal collection has begun; does not claim a training dataset has been built; does not claim a classifier / VAD / MoE has been implemented.
+  - 不主张 Doc 27 §3.3 已 passed；不主张 Round-2A 已 completed；不主张已完成 official measurement；不主张满足 PIPL / DSL / CSL / 生成式 AI 服务管理暂行办法；本 DEC 不是法律意见。
+    Does not claim Doc 27 §3.3 has passed; does not claim Round-2A has been completed; does not claim any official measurement has been performed; does not claim PIPL / DSL / CSL / Generative-AI Interim Measures compliance; this DEC is not legal advice.
+- Lifecycle：
+  - 本 DEC 由 owner `DEC-060 + Layer 1 → MemoryUseModeResolver derived input implementation` 阶段授权，commit message：`feat(memory): implement derived affective inputs for memory use mode`，由 `bash scripts/joi-after-action-gate.sh commit` 内部 push（带 `JOI_FROZEN_EXCEPTION=DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT`），无手动 git add / commit / push / amend / force。
+    Authorized by the owner's `DEC-060 + Layer 1 → MemoryUseModeResolver derived input implementation` stage with the message `feat(memory): implement derived affective inputs for memory use mode`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit` (with `JOI_FROZEN_EXCEPTION=DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT`), with no manual git add / commit / push / amend / force.
+  - 本 DEC 不预授权后续任何 production wiring 改动；DEC-061 将单独覆盖 `MemoryManager.buildSurfacingContext` / `DuplexOrchestrator.runtimeContext` 接入 Layer 1 派生输入（如需启动，必须发布新设计 memo + 新 DEC）。
+    This DEC does not pre-authorize any subsequent production-wiring change; DEC-061 will separately cover wiring of `MemoryManager.buildSurfacingContext` / `DuplexOrchestrator.runtimeContext` to Layer 1 derived inputs (if launched, requires a new design memo plus a new DEC).

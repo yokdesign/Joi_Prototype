@@ -280,6 +280,35 @@ export interface MemorySurfacingVerdictEvent {
 //     firewall unit tests in isolation.
 
 /**
+ * Local literal union for derived current-turn text fragility.
+ *
+ * DEC-060 / Doc 41 §4: structurally compatible with
+ * `CurrentTextFragility` in `src/affect/affectiveSignalSnapshot.ts`
+ * but intentionally duplicated to avoid a compile-time Layer-3 →
+ * Layer-1 module dependency. A resolver unit test (DEC-060) asserts
+ * exact literal equality on both sides.
+ *
+ * DEC-060 / Doc 41 §4：与 `src/affect/affectiveSignalSnapshot.ts`
+ * 中的 `CurrentTextFragility` 结构兼容，但故意复制以避免 Layer 3
+ * 对 Layer 1 形成编译期依赖。两侧字面量完全相等由 DEC-060 resolver
+ * 单元测试断言。
+ */
+export type MemoryUseModeTextFragility = "none" | "soft" | "fragile";
+
+/**
+ * Local literal union for derived safety-state hint.
+ *
+ * DEC-060 / Doc 41 §4: structurally compatible with `SafetyStateHint`
+ * in `src/affect/affectiveSignalSnapshot.ts`; same duplication
+ * rationale as `MemoryUseModeTextFragility`.
+ *
+ * DEC-060 / Doc 41 §4：与 `src/affect/affectiveSignalSnapshot.ts`
+ * 中的 `SafetyStateHint` 结构兼容；复制理由同
+ * `MemoryUseModeTextFragility`。
+ */
+export type MemoryUseModeSafetyStateHint = "none" | "active";
+
+/**
  * Snapshot of runtime-internal signals the resolver may consume. All
  * fields are optional; the resolver falls back to `normal` when the
  * snapshot lacks enough evidence. The shape intentionally avoids any
@@ -304,6 +333,62 @@ export interface MemoryUseModeSignalSnapshot {
   runProfile?: string;
   /** Explicit user consent / refusal signal for memory recall. Optional. */
   consent?: "allow" | "refuse";
+  /**
+   * DEC-060 / Doc 41 §4: optional derived current-turn fragility
+   * verdict produced by Layer 1 (`AffectiveSignalSnapshot`-derived
+   * input). When present it takes precedence over the raw
+   * `currentUserText` anchor scan: `"fragile"` ⇒ fragile turn
+   * evidence true; `"soft"` ⇒ cautious-side fragile evidence only
+   * when paired with a sensitive / affective / relational record,
+   * never firewalled; `"none"` ⇒ derived fragility false and the
+   * resolver does NOT fall back to raw-text scanning. When absent
+   * the resolver behaves byte-equivalently to GAP-10 baseline.
+   *
+   * DEC-060 / Doc 41 §4：来自 Layer 1（`AffectiveSignalSnapshot`
+   * adapter 输出）的派生 current-turn fragility 判定，optional。
+   * 存在时优先于 raw `currentUserText` 锚词扫描：`"fragile"` 视
+   * fragile turn 证据真；`"soft"` 仅在与 sensitive / affective /
+   * relational record 共现时计 cautious-side fragile 证据，永远
+   * 不可 firewalled；`"none"` 视派生 fragility 假，resolver
+   * 不回退至 raw text 扫描。缺省时 resolver 行为与 GAP-10 基线
+   * 字节级一致。
+   */
+  currentTextFragility?: MemoryUseModeTextFragility;
+  /**
+   * DEC-060 / Doc 41 §4 / §5.D: optional audit-only list of fragile
+   * anchor strings reported by Layer 1. The resolver MUST NOT use
+   * this field to decide the mode; it only enters `inputsObserved`
+   * when supplied (including the empty-array case). Never holds raw
+   * user text outside the anchor whitelist. Acceptable to be empty
+   * even when `currentTextFragility === "fragile"`; fragility is
+   * decided by `currentTextFragility` alone.
+   *
+   * DEC-060 / Doc 41 §4 / §5.D：Layer 1 报告的 fragile 锚词审计
+   * 数组，optional。resolver 不可用此字段决定 mode；提供时（即便
+   * 空数组）仅记入 `inputsObserved`。绝不携带锚词白名单外的 raw
+   * user text。即使 `currentTextFragility === "fragile"`，也允许
+   * 此字段为空数组；fragility 仅由 `currentTextFragility` 字段
+   * 本身决定。
+   */
+  fragileTextAnchorsHit?: readonly string[];
+  /**
+   * DEC-060 / Doc 41 §4 / §5: optional derived safety-state hint
+   * from Layer 1. `"active"` OR-merges with the existing
+   * `riskLevel` / `riskMode` safety axes — any one being true
+   * triggers `firewalled` / `safety_state_escalation`. `"none"`
+   * does NOT suppress existing `riskLevel` / `riskMode` paths;
+   * it only serves as a derived-side "no safety escalation"
+   * audit statement. When absent the existing safety branches
+   * stay byte-equivalent.
+   *
+   * DEC-060 / Doc 41 §4 / §5：Layer 1 派生的 safety-state hint，
+   * optional。`"active"` 与既有 `riskLevel` / `riskMode` safety
+   * 轴 OR 合并 —— 任一为真即触发 `firewalled` /
+   * `safety_state_escalation`。`"none"` 不抑制既有 `riskLevel` /
+   * `riskMode` 路径，仅作派生侧"无安全升级"声明。缺省时既有
+   * safety 分支字节级不变。
+   */
+  safetyStateHint?: MemoryUseModeSafetyStateHint;
 }
 
 /**

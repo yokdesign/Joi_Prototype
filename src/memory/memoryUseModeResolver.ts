@@ -17,6 +17,34 @@
  *   - Provides `{ mode, reason, inputsObserved }` so a future GAP-11
  *     emitter can correlate without touching this file.
  *
+ * Scope extension (DEC-060, Doc 41 §5):
+ *   - Additively consume three optional derived inputs from Layer 1
+ *     `AffectiveSignalSnapshot`-driven callers — `currentTextFragility`,
+ *     `fragileTextAnchorsHit`, `safetyStateHint` — without removing or
+ *     reshaping any existing field on `MemoryUseModeSignalSnapshot`.
+ *   - When `currentTextFragility !== undefined` the derived verdict
+ *     takes precedence over the raw `currentUserText` anchor scan;
+ *     when it is undefined the resolver follows the GAP-10 raw-text
+ *     path byte-equivalently (same 12 anchors, same
+ *     `String.prototype.includes` matching).
+ *   - `safetyStateHint === "active"` OR-merges with the existing
+ *     `riskLevel` / `riskMode` safety axes (any one triggers
+ *     `firewalled` / `safety_state_escalation`); `"none"` does NOT
+ *     suppress existing safety axes; absent ⇒ existing branches stay
+ *     byte-equivalent.
+ *   - `fragileTextAnchorsHit` is audit-only: it enters
+ *     `inputsObserved` when supplied but never participates in the
+ *     decision logic. An empty array remains valid even when
+ *     `currentTextFragility === "fragile"`.
+ *   - `consent === "refuse"` stays the highest-priority firewalled
+ *     trigger, always evaluated before any safety-state check.
+ *   - Reason taxonomy is unchanged: `fragile_turn_over_sensitive_memory`
+ *     / `explicit_refusal` / `safety_state_escalation` / `default_safe`
+ *     / `missing_signal_fallback` / `partial_evidence_no_escalation`.
+ *   - Does NOT wire production `MemoryManager` to derived inputs;
+ *     adapter→resolver wiring exists only as a direct-call test
+ *     (DEC-061 will cover production wiring if ever launched).
+ *
  * Mode semantics (Doc 36 §4):
  *   - "firewalled": strictly safety-bounded — only fires when routing
  *     signals indicate a safety boundary or the user explicitly refuses
@@ -211,14 +239,21 @@ function makeDecision(
 /**
  * Pure-function resolver. See file header for full semantics.
  *
- * Decision order (Doc 36 §6.3 / §7):
- *   1. Explicit user refusal → `firewalled` (safety-bounded by intent).
- *   2. Safety-state escalation (`riskLevel` / `riskMode`) → `firewalled`.
- *   3. Sensitive / affective record + fragile current-turn signal
- *      → `cautious`. Fragile signal = fragile text OR fragile affect
- *      label OR high affect intensity OR fragile recent affect window.
- *   4. Otherwise → `normal`. Missing-signal cases also land here, with
- *      `reason` annotating "fallback".
+ * Decision order (Doc 36 §6.3 / §7 + Doc 41 §5):
+ *   1. Explicit user refusal → `firewalled` (safety-bounded by intent;
+ *      outranks every safety-state check, including
+ *      `safetyStateHint="active"`).
+ *   2. Safety-state escalation OR-merge over the three axes
+ *      (`riskLevel` / `riskMode` / `safetyStateHint==="active"`) →
+ *      `firewalled`.
+ *   3. Sensitive / affective / relational record + fragile current-turn
+ *      signal → `cautious`. Fragile signal = derived
+ *      `currentTextFragility ∈ {"fragile","soft"}` (when supplied) OR
+ *      raw fragile text (GAP-10 fallback when derived absent) OR
+ *      fragile affect label OR high affect intensity OR fragile recent
+ *      affect window.
+ *   4. Otherwise → `normal`. Partial-evidence and missing-signal cases
+ *      also land here with explicit `reason` annotation.
  */
 export const resolveMemoryUseMode: (
   record: MemoryRecord,
@@ -233,10 +268,20 @@ export const resolveMemoryUseMode: (
     return makeDecision("firewalled", "explicit_refusal", inputsObserved);
   }
 
-  // ── 2. Safety-state escalation ──────────────────────────────────────
-  if (hasSafetyRiskLevel(s.riskLevel) || hasSafetyRiskMode(s.riskMode)) {
-    if (hasSafetyRiskLevel(s.riskLevel)) inputsObserved.push("signals.riskLevel");
-    if (hasSafetyRiskMode(s.riskMode)) inputsObserved.push("signals.riskMode");
+  // ── 2. Safety-state escalation (OR-merge over three axes) ───────────
+  //
+  // DEC-060 / Doc 41 §5: `safetyStateHint === "active"` participates
+  // in the same OR-merge as `riskLevel` / `riskMode`. `"none"` does
+  // NOT suppress the existing axes and is recorded later as an audit
+  // input. `undefined` keeps the existing safety branch byte-
+  // equivalent to GAP-10.
+  const safetyByLevel = hasSafetyRiskLevel(s.riskLevel);
+  const safetyByMode = hasSafetyRiskMode(s.riskMode);
+  const safetyByHint = s.safetyStateHint === "active";
+  if (safetyByLevel || safetyByMode || safetyByHint) {
+    if (safetyByLevel) inputsObserved.push("signals.riskLevel");
+    if (safetyByMode) inputsObserved.push("signals.riskMode");
+    if (safetyByHint) inputsObserved.push("signals.safetyStateHint");
     return makeDecision("firewalled", "safety_state_escalation", inputsObserved);
   }
 
@@ -249,15 +294,58 @@ export const resolveMemoryUseMode: (
   if (affective) inputsObserved.push("record.tags.affective");
   if (relational) inputsObserved.push("record.tags.relational");
 
-  const fragileText = hasFragileText(s.currentUserText);
+  // Derived fragility precedence (Doc 41 §5):
+  //   - `"fragile"` ⇒ fragile turn evidence true.
+  //   - `"soft"`    ⇒ fragile turn evidence true; the
+  //                   composite-evidence requirement (recordHasRisk
+  //                   ∧ turnHasFragility) on its own keeps `"soft"`
+  //                   from escalating without a sensitive / affective
+  //                   / relational record, so the owner-locked
+  //                   "soft ⇒ never firewalled" invariant holds.
+  //   - `"none"`    ⇒ derived fragility false AND no raw-text
+  //                   fallback (caller has explicitly declared the
+  //                   derived result).
+  //   - absent      ⇒ raw-text path runs exactly as in GAP-10.
+  let derivedFragilityConsumed = false;
+  let derivedFragileTrue = false;
+  if (s.currentTextFragility !== undefined) {
+    derivedFragilityConsumed = true;
+    inputsObserved.push("signals.currentTextFragility");
+    if (
+      s.currentTextFragility === "fragile" ||
+      s.currentTextFragility === "soft"
+    ) {
+      derivedFragileTrue = true;
+    }
+  }
+
+  let rawFragileTrue = false;
+  if (!derivedFragilityConsumed && hasFragileText(s.currentUserText)) {
+    rawFragileTrue = true;
+    inputsObserved.push("signals.currentUserText");
+  }
+
+  const fragileText = derivedFragileTrue || rawFragileTrue;
   const fragileLabel = hasFragileAffectLabel(s.currentAffectLabel);
   const highIntensity = hasHighAffectIntensity(s.currentAffectIntensity);
   const fragileWindow = hasFragileRecentWindow(s.recentAffectWindow);
 
-  if (fragileText) inputsObserved.push("signals.currentUserText");
   if (fragileLabel) inputsObserved.push("signals.currentAffectLabel");
   if (highIntensity) inputsObserved.push("signals.currentAffectIntensity");
   if (fragileWindow) inputsObserved.push("signals.recentAffectWindow");
+
+  // Audit-only inputs (Doc 41 §5.D): present but never participate in
+  // the decision. `fragileTextAnchorsHit` is recorded whenever the
+  // caller supplied it (including the empty-array case). A
+  // `safetyStateHint === "none"` declaration is recorded so audits can
+  // see Layer 1 explicitly asserted "no safety escalation"; the
+  // `"active"` variant already exited above via the safety branch.
+  if (s.fragileTextAnchorsHit !== undefined) {
+    inputsObserved.push("signals.fragileTextAnchorsHit");
+  }
+  if (s.safetyStateHint === "none") {
+    inputsObserved.push("signals.safetyStateHint");
+  }
 
   const recordHasRisk = sensitive || affective || relational;
   const turnHasFragility =
@@ -287,7 +375,10 @@ export const resolveMemoryUseMode: (
     s.currentAffectIntensity === undefined &&
     !s.recentAffectWindow &&
     !s.riskLevel &&
-    !s.riskMode
+    !s.riskMode &&
+    s.currentTextFragility === undefined &&
+    s.safetyStateHint === undefined &&
+    s.fragileTextAnchorsHit === undefined
   ) {
     return makeDecision("normal", "missing_signal_fallback", inputsObserved);
   }

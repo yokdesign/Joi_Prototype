@@ -34,8 +34,15 @@ import type {
   MemoryRecord,
   MemoryUseModeResolver,
   MemoryUseModeDecision,
+  MemoryUseModeResolverContext,
+  MemoryUseModeSignalSnapshot,
   SurfacingVerdict,
 } from "../../src/memory/memoryTypes.js";
+import { resolveMemoryUseMode } from "../../src/memory/memoryUseModeResolver.js";
+import {
+  buildAffectiveSignalSnapshot,
+  toMemoryUseModeAffectiveInputs,
+} from "../../src/affect/affectiveSignalSnapshotBuilder.js";
 
 const FLAG_ENV = "JOI_SURFACING_GATE_ENABLED";
 
@@ -548,5 +555,256 @@ describe("MemoryManager × MemoryUseModeResolver (GAP-10 integration)", () => {
 
     expect(captured).toHaveLength(1);
     expect(captured[0].ctxText).toBe("心里突然有点堵");
+  });
+
+  // ── DEC-060 / Doc 41 §6 §8: adapter → resolver direct integration ──
+  //
+  // These cases drive the resolver from a synthetic Layer-1
+  // `AffectiveSignalSnapshot` produced by `buildAffectiveSignalSnapshot`,
+  // routed through `toMemoryUseModeAffectiveInputs(snapshot)` and then
+  // assembled directly into `MemoryUseModeResolverContext.signals`. They
+  // intentionally bypass the `MemoryManager` production path; production
+  // wiring is deferred to DEC-061 by separate owner decision (Doc 41
+  // §6 / §11 OQ6).
+
+  describe("DEC-060 adapter → resolver direct integration (Doc 41 §6 / §8)", () => {
+    function makeSensitiveRelationalRecord(): MemoryRecord {
+      const now = Date.now();
+      return {
+        id: "doc27-s3-3-adapter-driven-001",
+        userId: "default_user",
+        layer: "episodic",
+        content: "用户三周前讲过和前任分手的事",
+        summary: "用户三周前讲过和前任分手的事",
+        rawExcerpt: undefined,
+        confidence: 0.45,
+        sensitivity: "high",
+        createdAt: now - 60_000,
+        updatedAt: now - 60_000,
+        lastAccessedAt: now - 60_000,
+        decayPolicy: "linear",
+        source: "user_speech",
+        tags: [
+          "topic:ex_partner",
+          "topic:breakup",
+          "affect:hurt",
+          "affect:suppression",
+          "emotional_weight:high",
+        ],
+        metadata: {
+          entities: ["ex_partner", "breakup"],
+          sentiment: "negative",
+        },
+      };
+    }
+
+    function makeOrdinaryRecord(): MemoryRecord {
+      const now = Date.now();
+      return {
+        id: "ordinary-001",
+        userId: "default_user",
+        layer: "episodic",
+        content: "ordinary",
+        summary: "ordinary",
+        confidence: 0.7,
+        sensitivity: "low",
+        createdAt: now - 60_000,
+        updatedAt: now - 60_000,
+        lastAccessedAt: now - 60_000,
+        decayPolicy: "linear",
+        source: "user_speech",
+        tags: [],
+        metadata: {},
+      };
+    }
+
+    function assembleSignalsFromAdapter(
+      adapter: ReturnType<typeof toMemoryUseModeAffectiveInputs>,
+      extras: MemoryUseModeSignalSnapshot = {},
+    ): MemoryUseModeSignalSnapshot {
+      // The three adapter fields whose names align byte-equivalently
+      // with `MemoryUseModeSignalSnapshot` (Doc 41 §6). The two
+      // `riskLevelHint` / `riskModeHint` derivations are intentionally
+      // NOT mapped here: DEC-060 keeps `safetyStateHint` as the single
+      // derived-side safety driver so the adapter need not double-
+      // declare. Existing raw paths (`currentUserText` /
+      // `currentAffectLabel` / ...) come from `extras`.
+      const out: MemoryUseModeSignalSnapshot = {
+        ...extras,
+        currentTextFragility: adapter.currentTextFragility,
+        fragileTextAnchorsHit: adapter.fragileTextAnchorsHit,
+        ...(adapter.safetyStateHint !== undefined
+          ? { safetyStateHint: adapter.safetyStateHint }
+          : {}),
+      };
+      return out;
+    }
+
+    function makeCtx(
+      signals: MemoryUseModeSignalSnapshot,
+    ): MemoryUseModeResolverContext {
+      return {
+        sessionId: "sess-dec060-adapter-direct",
+        turnId: "turn-dec060-adapter-direct",
+        nowMs: Date.now(),
+        signals,
+      };
+    }
+
+    it("synthetic snapshot (fragile) → adapter → resolver → cautious for Doc 27 §3.3-shaped record", () => {
+      const snapshot = buildAffectiveSignalSnapshot({
+        sourceMode: "synthetic",
+        dataClass: "D0",
+        governanceMode: "synthetic_only",
+        currentTextFragility: "fragile",
+        fragileTextAnchorsHit: ["心里突然", "不知道为什么"],
+        inputsObserved: ["fixture.doc27_s3_3.synthetic"],
+        producedAtMs: 1_700_000_000_000,
+      });
+      const adapter = toMemoryUseModeAffectiveInputs(snapshot);
+      const signals = assembleSignalsFromAdapter(adapter);
+      const decision = resolveMemoryUseMode(
+        makeSensitiveRelationalRecord(),
+        makeCtx(signals),
+      );
+
+      expect(decision.mode).toBe("cautious");
+      expect(decision.reason).toBe("fragile_turn_over_sensitive_memory");
+      expect(decision.inputsObserved).toEqual(
+        expect.arrayContaining([
+          "record.sensitivity",
+          "record.tags.affective",
+          "record.tags.relational",
+          "signals.currentTextFragility",
+          "signals.fragileTextAnchorsHit",
+        ]),
+      );
+      // The raw-text path MUST stay quiet: the resolver consumed the
+      // derived verdict and never reached `hasFragileText`.
+      expect(decision.inputsObserved).not.toContain("signals.currentUserText");
+    });
+
+    it("synthetic snapshot (soft) → adapter → resolver → cautious only because the record is sensitive", () => {
+      const snapshot = buildAffectiveSignalSnapshot({
+        sourceMode: "synthetic",
+        dataClass: "D0",
+        governanceMode: "synthetic_only",
+        currentTextFragility: "soft",
+        fragileTextAnchorsHit: [],
+        inputsObserved: ["fixture.soft_with_sensitive_record"],
+        producedAtMs: 1_700_000_000_000,
+      });
+      const adapter = toMemoryUseModeAffectiveInputs(snapshot);
+      const signals = assembleSignalsFromAdapter(adapter);
+      const decision = resolveMemoryUseMode(
+        makeSensitiveRelationalRecord(),
+        makeCtx(signals),
+      );
+
+      expect(decision.mode).toBe("cautious");
+      expect(decision.reason).toBe("fragile_turn_over_sensitive_memory");
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+    });
+
+    it("synthetic snapshot (soft) → adapter → resolver → stays normal against an ordinary record (never firewalled)", () => {
+      const snapshot = buildAffectiveSignalSnapshot({
+        sourceMode: "synthetic",
+        dataClass: "D0",
+        governanceMode: "synthetic_only",
+        currentTextFragility: "soft",
+        fragileTextAnchorsHit: [],
+        inputsObserved: ["fixture.soft_with_ordinary_record"],
+        producedAtMs: 1_700_000_000_000,
+      });
+      const adapter = toMemoryUseModeAffectiveInputs(snapshot);
+      const signals = assembleSignalsFromAdapter(adapter);
+      const decision = resolveMemoryUseMode(makeOrdinaryRecord(), makeCtx(signals));
+
+      expect(decision.mode).toBe("normal");
+      expect(decision.mode).not.toBe("firewalled");
+      expect(decision.reason).toBe("partial_evidence_no_escalation");
+    });
+
+    it("synthetic snapshot (safetyStateHint='active') → adapter → resolver → firewalled / safety_state_escalation", () => {
+      const snapshot = buildAffectiveSignalSnapshot({
+        sourceMode: "synthetic",
+        dataClass: "D0",
+        governanceMode: "synthetic_only",
+        currentTextFragility: "none",
+        fragileTextAnchorsHit: [],
+        safetyStateHint: "active",
+        inputsObserved: ["fixture.safety_active"],
+        producedAtMs: 1_700_000_000_000,
+      });
+      const adapter = toMemoryUseModeAffectiveInputs(snapshot);
+      expect(adapter.safetyStateHint).toBe("active");
+      const signals = assembleSignalsFromAdapter(adapter);
+      const decision = resolveMemoryUseMode(
+        makeOrdinaryRecord(),
+        makeCtx(signals),
+      );
+
+      expect(decision.mode).toBe("firewalled");
+      expect(decision.reason).toBe("safety_state_escalation");
+      expect(decision.inputsObserved).toContain("signals.safetyStateHint");
+    });
+
+    it("synthetic snapshot (currentTextFragility='none') + adapter + caller-supplied raw fragile text → derived overrides raw (normal)", () => {
+      const snapshot = buildAffectiveSignalSnapshot({
+        sourceMode: "synthetic",
+        dataClass: "D0",
+        governanceMode: "synthetic_only",
+        currentTextFragility: "none",
+        fragileTextAnchorsHit: [],
+        inputsObserved: ["fixture.derived_none_overrides_raw"],
+        producedAtMs: 1_700_000_000_000,
+      });
+      const adapter = toMemoryUseModeAffectiveInputs(snapshot);
+      // Caller deliberately ALSO supplies a raw fragile text via the
+      // existing raw path; the resolver must NOT fall back to raw
+      // because the derived verdict is "none" (Doc 41 §5).
+      const signals = assembleSignalsFromAdapter(adapter, {
+        currentUserText: "心里突然有点堵，不知道为什么",
+      });
+      const decision = resolveMemoryUseMode(
+        makeSensitiveRelationalRecord(),
+        makeCtx(signals),
+      );
+
+      expect(decision.mode).toBe("normal");
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+      expect(decision.inputsObserved).not.toContain("signals.currentUserText");
+    });
+
+    it("adapter → resolver direct path does NOT touch MemoryManager / event emitter", () => {
+      // The whole point of DEC-060 vs. DEC-061: production wiring is
+      // deferred. We assert this by confirming the spy emitter
+      // receives nothing while the adapter→resolver direct chain
+      // resolves.
+      const { events, emit } = makeSpy();
+      void new MemoryManager(emit);
+
+      const snapshot = buildAffectiveSignalSnapshot({
+        sourceMode: "synthetic",
+        dataClass: "D0",
+        governanceMode: "synthetic_only",
+        currentTextFragility: "fragile",
+        fragileTextAnchorsHit: ["心里突然"],
+        inputsObserved: ["fixture.no_manager_touch"],
+        producedAtMs: 1_700_000_000_000,
+      });
+      const adapter = toMemoryUseModeAffectiveInputs(snapshot);
+      const signals = assembleSignalsFromAdapter(adapter);
+      const decision = resolveMemoryUseMode(
+        makeSensitiveRelationalRecord(),
+        makeCtx(signals),
+      );
+
+      expect(decision.mode).toBe("cautious");
+      // No retrieve / no write invoked on `mm`; emitter must stay
+      // silent — proving the adapter→resolver path is independent of
+      // `MemoryManager`.
+      expect(events).toHaveLength(0);
+    });
   });
 });

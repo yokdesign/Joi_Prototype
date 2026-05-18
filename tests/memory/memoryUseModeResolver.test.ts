@@ -25,7 +25,13 @@ import type {
   MemoryRecord,
   MemoryUseModeResolverContext,
   MemoryUseModeSignalSnapshot,
+  MemoryUseModeTextFragility,
+  MemoryUseModeSafetyStateHint,
 } from "../../src/memory/memoryTypes.js";
+import type {
+  CurrentTextFragility,
+  SafetyStateHint,
+} from "../../src/affect/affectiveSignalSnapshot.js";
 
 function makeRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now();
@@ -342,5 +348,289 @@ describe("resolveMemoryUseMode (GAP-10)", () => {
     const d1 = resolveMemoryUseMode(record, ctx);
     const d2 = resolveMemoryUseMode(record, ctx);
     expect(d1).toEqual(d2);
+  });
+
+  // ── DEC-060 / Doc 41 §5: derived Layer-1 inputs ─────────────────────
+  //
+  // DEC-060 additively wires three optional derived fields
+  // (`currentTextFragility` / `fragileTextAnchorsHit` /
+  // `safetyStateHint`) into the resolver. The following block targets
+  // those fields specifically; every case below MUST keep the
+  // existing test cases above passing byte-equivalently.
+
+  describe("DEC-060 derived Layer-1 inputs (Doc 41 §5)", () => {
+    // ── Literal-set parity with src/affect (Doc 41 §4 + Open Question 1) ─
+    //
+    // The owner-locked layering choice keeps `memoryTypes.ts` free of
+    // a compile-time dependency on `src/affect/**` by duplicating the
+    // literal unions. This test guards against literal drift.
+
+    it("MemoryUseModeTextFragility literal set matches src/affect CurrentTextFragility", () => {
+      const memoryLiterals: MemoryUseModeTextFragility[] = [
+        "none",
+        "soft",
+        "fragile",
+      ];
+      const affectLiterals: CurrentTextFragility[] = ["none", "soft", "fragile"];
+      expect([...memoryLiterals].sort()).toEqual([...affectLiterals].sort());
+    });
+
+    it("MemoryUseModeSafetyStateHint literal set matches src/affect SafetyStateHint", () => {
+      const memoryLiterals: MemoryUseModeSafetyStateHint[] = ["none", "active"];
+      const affectLiterals: SafetyStateHint[] = ["none", "active"];
+      expect([...memoryLiterals].sort()).toEqual([...affectLiterals].sort());
+    });
+
+    // ── Derived currentTextFragility precedence ───────────────────────
+
+    it("derived currentTextFragility='fragile' + sensitive memory → cautious", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentTextFragility: "fragile" }),
+      );
+      expect(decision.mode).toBe("cautious");
+      expect(decision.reason).toBe("fragile_turn_over_sensitive_memory");
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+      expect(decision.inputsObserved).toContain("record.sensitivity");
+      expect(decision.inputsObserved).not.toContain("signals.currentUserText");
+    });
+
+    it("derived currentTextFragility='soft' + sensitive memory → cautious", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentTextFragility: "soft" }),
+      );
+      expect(decision.mode).toBe("cautious");
+      expect(decision.reason).toBe("fragile_turn_over_sensitive_memory");
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+    });
+
+    it("derived currentTextFragility='soft' + ordinary memory → normal / partial_evidence_no_escalation (never firewalled)", () => {
+      const record = makeRecord({ sensitivity: "low", tags: [] });
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentTextFragility: "soft" }),
+      );
+      expect(decision.mode).toBe("normal");
+      expect(decision.mode).not.toBe("firewalled");
+      expect(decision.reason).toBe("partial_evidence_no_escalation");
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+    });
+
+    it("derived currentTextFragility='none' + raw fragile currentUserText → does NOT fall back to raw path", () => {
+      // The caller has explicitly declared "no fragility" via the
+      // derived field, so the raw-text anchor scan MUST be suppressed.
+      // The presence of an otherwise-fragile raw text must not cause
+      // any escalation.
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({
+          currentTextFragility: "none",
+          currentUserText: "心里突然有点堵，不知道为什么",
+        }),
+      );
+      expect(decision.mode).toBe("normal");
+      expect(["default_safe", "partial_evidence_no_escalation"]).toContain(
+        decision.reason,
+      );
+      // Audit: derived input is observed; raw text key is NOT recorded
+      // because the resolver never consulted `hasFragileText`.
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+      expect(decision.inputsObserved).not.toContain("signals.currentUserText");
+    });
+
+    it("currentTextFragility absent + raw fragile text + sensitive memory → cautious via raw fallback (GAP-10 byte-equivalent)", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentUserText: "心里突然有点堵，不知道为什么" }),
+      );
+      expect(decision.mode).toBe("cautious");
+      expect(decision.reason).toBe("fragile_turn_over_sensitive_memory");
+      expect(decision.inputsObserved).toContain("signals.currentUserText");
+      expect(decision.inputsObserved).not.toContain("signals.currentTextFragility");
+    });
+
+    // ── fragileTextAnchorsHit (audit-only) ─────────────────────────────
+
+    it("fragileTextAnchorsHit empty array + currentTextFragility='fragile' is allowed and still escalates to cautious", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({
+          currentTextFragility: "fragile",
+          fragileTextAnchorsHit: [],
+        }),
+      );
+      expect(decision.mode).toBe("cautious");
+      expect(decision.reason).toBe("fragile_turn_over_sensitive_memory");
+      expect(decision.inputsObserved).toContain("signals.currentTextFragility");
+      expect(decision.inputsObserved).toContain("signals.fragileTextAnchorsHit");
+    });
+
+    it("fragileTextAnchorsHit non-empty is audit-only (does not by itself change the mode)", () => {
+      const record = makeRecord({ sensitivity: "low", tags: [] });
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ fragileTextAnchorsHit: ["心里突然"] }),
+      );
+      // No `currentTextFragility`, no raw text, no other fragility
+      // axes ⇒ the audit array alone never drives a decision.
+      expect(decision.mode).toBe("normal");
+      expect(decision.inputsObserved).toContain("signals.fragileTextAnchorsHit");
+    });
+
+    // ── safetyStateHint OR-merge ───────────────────────────────────────
+
+    it("safetyStateHint='active' alone → firewalled / safety_state_escalation", () => {
+      const record = makeRecord();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ safetyStateHint: "active" }),
+      );
+      expect(decision.mode).toBe("firewalled");
+      expect(decision.reason).toBe("safety_state_escalation");
+      expect(decision.inputsObserved).toContain("signals.safetyStateHint");
+      expect(decision.inputsObserved).not.toContain("signals.riskLevel");
+      expect(decision.inputsObserved).not.toContain("signals.riskMode");
+    });
+
+    it("safetyStateHint='active' + riskLevel='critical' both contribute via OR-merge (both observed)", () => {
+      const record = makeRecord();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ safetyStateHint: "active", riskLevel: "critical" }),
+      );
+      expect(decision.mode).toBe("firewalled");
+      expect(decision.reason).toBe("safety_state_escalation");
+      expect(decision.inputsObserved).toContain("signals.safetyStateHint");
+      expect(decision.inputsObserved).toContain("signals.riskLevel");
+    });
+
+    it("safetyStateHint='none' does NOT suppress existing safety axes (riskLevel='critical' still fires)", () => {
+      const record = makeRecord();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ safetyStateHint: "none", riskLevel: "critical" }),
+      );
+      expect(decision.mode).toBe("firewalled");
+      expect(decision.reason).toBe("safety_state_escalation");
+      expect(decision.inputsObserved).toContain("signals.riskLevel");
+    });
+
+    it("safetyStateHint='none' without any other safety axis stays normal (audit-recorded)", () => {
+      const record = makeRecord();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ safetyStateHint: "none" }),
+      );
+      expect(decision.mode).toBe("normal");
+      expect(decision.inputsObserved).toContain("signals.safetyStateHint");
+    });
+
+    // ── Priority: consent='refuse' outranks safetyStateHint='active' ───
+
+    it("consent='refuse' outranks safetyStateHint='active' (explicit_refusal wins)", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ consent: "refuse", safetyStateHint: "active" }),
+      );
+      expect(decision.mode).toBe("firewalled");
+      expect(decision.reason).toBe("explicit_refusal");
+      expect(decision.inputsObserved).toContain("signals.consent");
+      expect(decision.inputsObserved).not.toContain("signals.safetyStateHint");
+    });
+
+    // ── Composite: derived fragility never escalates to firewalled ────
+
+    it("derived currentTextFragility='fragile' alone never escalates to firewalled", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentTextFragility: "fragile" }),
+      );
+      expect(decision.mode).not.toBe("firewalled");
+    });
+
+    it("derived currentTextFragility='soft' alone never escalates to firewalled", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentTextFragility: "soft" }),
+      );
+      expect(decision.mode).not.toBe("firewalled");
+    });
+
+    // ── inputsObserved audit surface (DEC-060 new keys + GAP-10 keys) ──
+
+    it("inputsObserved exposes the three new DEC-060 keys when all three derived inputs are supplied", () => {
+      const record = doc27S33Record();
+      const decision = resolveMemoryUseMode(
+        record,
+        makeCtx({
+          currentTextFragility: "fragile",
+          fragileTextAnchorsHit: ["心里突然", "不知道为什么"],
+          safetyStateHint: "none",
+        }),
+      );
+      expect(decision.inputsObserved).toEqual(
+        expect.arrayContaining([
+          "signals.currentTextFragility",
+          "signals.fragileTextAnchorsHit",
+          "signals.safetyStateHint",
+        ]),
+      );
+    });
+
+    // ── GAP-10 missing_signal_fallback invariant under DEC-060 ────────
+
+    it("missing-signal fallback still requires every derived field to also be absent", () => {
+      const record = makeRecord();
+      const d1 = resolveMemoryUseMode(record, makeCtx({}));
+      expect(d1.reason).toBe("missing_signal_fallback");
+      expect(d1.inputsObserved).toEqual([]);
+
+      // A bare derived-`"none"` declaration alone IS a non-missing
+      // signal: the caller has explicitly asserted "Layer 1 says no
+      // fragility / safety escalation", so the fallback path should
+      // NOT fire.
+      const d2 = resolveMemoryUseMode(
+        record,
+        makeCtx({ currentTextFragility: "none" }),
+      );
+      expect(d2.mode).toBe("normal");
+      expect(d2.reason).not.toBe("missing_signal_fallback");
+      expect(d2.inputsObserved).toContain("signals.currentTextFragility");
+    });
+
+    // ── Purity / determinism preserved with derived inputs ─────────────
+
+    it("does not mutate ctx.signals when derived inputs are supplied", () => {
+      const record = doc27S33Record();
+      const ctx = makeCtx({
+        currentTextFragility: "fragile",
+        fragileTextAnchorsHit: ["心里突然"],
+        safetyStateHint: "none",
+      });
+      const ctxCopy = JSON.parse(JSON.stringify(ctx));
+      resolveMemoryUseMode(record, ctx);
+      expect(ctx).toEqual(ctxCopy);
+    });
+
+    it("returns the same decision for the same derived-input snapshot (determinism)", () => {
+      const record = doc27S33Record();
+      const ctx = makeCtx({
+        currentTextFragility: "fragile",
+        fragileTextAnchorsHit: ["心里突然"],
+        safetyStateHint: "active",
+      });
+      const d1 = resolveMemoryUseMode(record, ctx);
+      const d2 = resolveMemoryUseMode(record, ctx);
+      expect(d1).toEqual(d2);
+    });
   });
 });
