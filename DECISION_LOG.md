@@ -1074,3 +1074,54 @@
     Authorized by the owner's `DEC-059 + Layer 1 AffectiveSignalSnapshot v1 synthetic/dev-only implementation` stage with the message `feat(affect): implement synthetic affective signal snapshot seam`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
   - 本 DEC 不预授权后续任何 runtime wiring 改动；DEC-060 将单独覆盖 `MemoryUseModeResolver` 替代输入面与 GAP-11 correlation 接入（如需启动，必须发布新设计 memo + 新 DEC）。
     This DEC does not pre-authorize any subsequent runtime wiring change; DEC-060 will separately cover the `MemoryUseModeResolver` input-surface replacement and the GAP-11 correlation hookup (if launched, requires a new design memo plus a new DEC).
+
+---
+
+## Governance Record — Register Doc 40 and Doc 41 in DOC_MANIFEST
+
+治理记录 —— 将 Doc 40 与 Doc 41 登记进 DOC_MANIFEST
+
+- 日期：2026-05-18
+- 类型：Governance Record（非 DEC）。
+  Type: Governance Record (non-DEC).
+- 本条目**不是 DEC**；本条目**不消费 DEC-060**；DEC-060 仍保留给 Layer 1 → `MemoryUseModeResolver` 派生输入面实施（参见 Doc 41 §11 OQ6 与 §9 frozen-path 计划）。
+  This entry is NOT a DEC; this entry does NOT consume DEC-060; DEC-060 remains reserved for the Layer 1 → `MemoryUseModeResolver` derived-input-surface implementation (see Doc 41 §11 OQ6 and §9 frozen-path plan).
+- 新流程约定（owner 锁定，2026-05-18）：DECISION_LOG 中 `## DEC-NNN — …` 编号条目仅用于 architecture / implementation / runtime / frozen-path 决定；manifest 登记、文档索引、housekeeping 等不授权 runtime 行为的治理动作可使用 `## Governance Record — …` 非 DEC 条目，前提是条目必须显式声明它不是 DEC、不预授权 runtime 行为、不预占任何保留 DEC 编号。
+  New process convention (owner-locked 2026-05-18): `## DEC-NNN — …` numbered entries in DECISION_LOG are reserved for architecture / implementation / runtime / frozen-path decisions; manifest registration, doc-index updates, and housekeeping that authorize no runtime behavior may use non-DEC `## Governance Record — …` entries, provided the entry explicitly states that it is not a DEC, pre-authorizes no runtime behavior, and pre-consumes no reserved DEC number.
+- 范围：
+  Scope:
+  - 仅 `Docs/DOC_MANIFEST.json` 与 `DECISION_LOG.md` 两文件改动。
+    Touches only `Docs/DOC_MANIFEST.json` and `DECISION_LOG.md`.
+  - 在 `Docs/DOC_MANIFEST.json` `operational_docs` 数组中追加两项：`Docs/40_Layer_1_AffectiveSignalSnapshot_Design_Memo.md`（status `Operational · Design Memo`、role `layer1_affective_signal_snapshot_design`）与 `Docs/41_Layer_1_to_MemoryUseModeResolver_Derived_Input_Migration.md`（status `Operational · Implementation Design Memo`、role `layer1_to_memory_use_mode_resolver_migration_design`）。
+    Appends two entries to `Docs/DOC_MANIFEST.json` `operational_docs`: `Docs/40_Layer_1_AffectiveSignalSnapshot_Design_Memo.md` (status `Operational · Design Memo`, role `layer1_affective_signal_snapshot_design`) and `Docs/41_Layer_1_to_MemoryUseModeResolver_Derived_Input_Migration.md` (status `Operational · Implementation Design Memo`, role `layer1_to_memory_use_mode_resolver_migration_design`).
+  - 本条目不修改 Doc 40 / Doc 41 正文，也不修改 Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 任意正文。
+    Modifies neither the Doc 40 / Doc 41 bodies, nor any Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 body.
+  - 不触动 `src/**`、`tests/**`、`scripts/**`、`package.json`、`CHANGELOG.md`、`Docs/Manus_Reports/**`、任何 fixture、`.env`、`artifacts/`、`logs/`、untracked Walla WEM 文件。
+    Touches no `src/**`, `tests/**`, `scripts/**`, `package.json`, `CHANGELOG.md`, `Docs/Manus_Reports/**`, fixture, `.env`, `artifacts/`, `logs/`, or untracked Walla WEM file.
+- 引用文档（仅为定位，未做正文修改）：
+  References (for locating context only, no body edits):
+  - Doc 39（HIMO Data Governance and Collection Readiness）—— D0–D6 数据分类与 §15 readiness gate；Doc 40 / Doc 41 均受其门槛约束。
+    Doc 39 (HIMO Data Governance and Collection Readiness) — D0–D6 data classes and §15 readiness gates; both Doc 40 and Doc 41 sit behind those gates.
+  - Doc 40（Layer 1 AffectiveSignalSnapshot Design Memo）—— DEC-059 已实施的 v1 synthetic / dev-only 接缝的契约源文档。
+    Doc 40 (Layer 1 AffectiveSignalSnapshot Design Memo) — contract-source document for the v1 synthetic / dev-only seam already implemented under DEC-059.
+  - Doc 41（Layer 1 → MemoryUseModeResolver Derived Input Migration Design Memo）—— DEC-060 实施的前置设计 memo。
+    Doc 41 (Layer 1 → MemoryUseModeResolver Derived Input Migration Design Memo) — pre-implementation design memo for DEC-060.
+- 非主张（non-claims）：
+  Non-claims:
+  - 本治理记录不预授权任何 `src/**` / `tests/**` / `scripts/**` 改动；任何此类改动必须由独立 DEC 重新立案。
+    This governance record pre-authorizes no `src/**` / `tests/**` / `scripts/**` change; any such change must be re-authorized by a separate DEC.
+  - 本治理记录不预授权 DEC-060；DEC-060 仍保留为未来 Layer 1 → resolver 派生输入实施编号；任何对 `src/memory/memoryTypes.ts` / `src/memory/memoryUseModeResolver.ts` 的改动必须先发布 DEC-060。
+    This governance record does not pre-authorize DEC-060; DEC-060 remains the reserved number for the future Layer 1 → resolver derived-input implementation; any change to `src/memory/memoryTypes.ts` / `src/memory/memoryUseModeResolver.ts` must first publish DEC-060.
+  - 本治理记录不创建任何 frozen-exception 文件；不修改 `scripts/joi-after-action-gate.sh`；不修改 `scripts/gate/frozen-exceptions/**`。
+    This governance record creates no frozen-exception file; it modifies neither `scripts/joi-after-action-gate.sh` nor `scripts/gate/frozen-exceptions/**`.
+  - 不接入真实用户 telemetry；不启动多模态采集（mic / camera / facial / gaze / posture / proximity 全未接）；不构建训练数据集（D6 不存在）；不实施 classifier / VAD / MoE。
+    Does not enable real-user telemetry; does not start multimodal collection (mic / camera / facial / gaze / posture / proximity all uningested); does not build a training dataset (D6 does not exist); does not implement a classifier / VAD / MoE.
+  - 不主张 Doc 27 §3.3 已 passed；不主张 Round-2A 已 completed；不主张已进行 official measurement；不主张满足 PIPL / DSL / CSL / 生成式 AI 服务管理暂行办法；本治理记录不是法律意见。
+    Does not claim Doc 27 §3.3 has passed; does not claim Round-2A has been completed; does not claim any official measurement has been performed; does not claim PIPL / DSL / CSL / Generative-AI Interim Measures compliance; this governance record is not legal advice.
+  - 不主张 runtime 行为发生任何变化；GAP-09 / GAP-10 / GAP-11 行为保持锁定。
+    Does not claim any runtime behavior change; GAP-09 / GAP-10 / GAP-11 behavior remains locked.
+- Lifecycle：
+  - 本治理记录由 owner `Doc 40 / Doc 41 manifest registration governance commit` 阶段授权，commit message：`chore(governance): register Doc 40 and Doc 41 in doc manifest`，由 `bash scripts/joi-after-action-gate.sh commit` 内部 push，无手动 git add / commit / push / amend / force。
+    Authorized by the owner's `Doc 40 / Doc 41 manifest registration governance commit` stage with the message `chore(governance): register Doc 40 and Doc 41 in doc manifest`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
+  - 本治理记录于撰写阶段先行执行一次 `git pull --ff-only origin main`，把本地 HEAD 从 `a3b3225` 快进到 owner 声明的基线 `5692261`（Manus 公司名修正系列 commit），未引入任何新本地 commit，未修改任何 canonical 文件。
+    During its drafting stage this governance record first runs `git pull --ff-only origin main` to fast-forward the local HEAD from `a3b3225` to the owner-declared baseline `5692261` (the Manus company-name correction commit series); no new local commit is introduced and no canonical file is modified by that step.

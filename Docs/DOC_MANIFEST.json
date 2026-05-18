@@ -125,6 +125,18 @@
       "status": "Operational · Data Governance Memo",
       "role": "himo_data_governance_collection_readiness",
       "note": "Data governance and collection readiness memo at the intersection of HIMO Core Runtime and HIMO company governance. Pre-implementation. NOT implementation approval. NOT legal advice. Defines data classes D0–D6 (no-user-data / operational metadata / interaction telemetry / user-provided content / biometric & multimodal raw / sensitive affective-relational / training dataset). Establishes hard rules excluding real-user D3 / D4 / D5 raw content from GitHub / Google Drive mirror / overseas VPS unless legal review + owner DEC. Establishes consent separation: product-use ≠ telemetry ≠ memory ≠ multimodal ≠ training ≠ cross-border ≠ minor-guardian. Establishes 14 readiness gates that must all close before any real-user telemetry / multimodal collection / training data / Rule B / Rule C evaluator / Doc 37 Layer 1 signal collection / TTS-ASR shootout with real data / roadshow real-data capture may begin. No real-user telemetry enabled. No multimodal collection started. No training-data pipeline. No legal compliance claim (PIPL / DSL / CSL / Generative-AI Interim Measures review by qualified counsel required before any external release)."
+    },
+    {
+      "file": "Docs/40_Layer_1_AffectiveSignalSnapshot_Design_Memo.md",
+      "status": "Operational · Design Memo",
+      "role": "layer1_affective_signal_snapshot_design",
+      "note": "Pre-implementation design memo for the Doc 37 Layer 1 Affective Signal Layer. Non-frozen. NOT implementation approval. Gated by Doc 39. Defines the AffectiveSignalSnapshot contract: low-dimensional, versioned, readonly, internal-only signal bundle that feeds Layer 2 (Feeling / Policy State). v1 is limited to D0 / D1 / D2 synthetic / dev-only inputs with capability flags all readonly false (realUserText / realProsody / realVisual / realProximity / trainingData). No D3 / D4 / D5 real-user raw content. No multimodal capture (mic / camera / facial / gaze / posture / proximity all uningested). No classifier (Layer 1 emits no affect label, no ML probability). No training data. No external exposure (never enters src/types.ts / ServerMessage / WebSocket envelope / Unity-facing contract). Implementation later landed under DEC-059 as the src/affect/ synthetic / dev-only seam; this memo itself authorizes no runtime change."
+    },
+    {
+      "file": "Docs/41_Layer_1_to_MemoryUseModeResolver_Derived_Input_Migration.md",
+      "status": "Operational · Implementation Design Memo",
+      "role": "layer1_to_memory_use_mode_resolver_migration_design",
+      "note": "Pre-implementation design memo for the DEC-060 Layer 1 → MemoryUseModeResolver derived-input migration. Non-frozen. NOT implementation approval. Gated by Doc 39 / Doc 40. Locks DEC-060 Approach B: additively add three optional derived-input fields (currentTextFragility?: 'none' | 'soft' | 'fragile', fragileTextAnchorsHit?: readonly string[], safetyStateHint?: 'none' | 'active') to MemoryUseModeSignalSnapshot in src/memory/memoryTypes.ts while preserving the raw currentUserText path byte-equivalent when derived fields are absent. Preserves consent / currentAffectLabel / currentAffectIntensity / recentAffectWindow paths unchanged. No production MemoryManager wiring; production wiring deferred to DEC-061 or later only by separate owner decision. DEC-060 frozen-exception allowlist expected to cover src/memory/memoryTypes.ts and src/memory/memoryUseModeResolver.ts only. No telemetry enablement. No multimodal capture. No training data. No external exposure. No legal compliance claim."
     }
   ],
   "historical_docs": [
