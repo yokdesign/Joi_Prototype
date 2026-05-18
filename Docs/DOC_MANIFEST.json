@@ -119,6 +119,12 @@
       "status": "Operational · Implementation Design Memo",
       "role": "gap_11_design_memo",
       "note": "Design memo for GAP-11 memory misuse runtime telemetry, repositioned as the entry point of Doc 37 Layer 3 Runtime Telemetry / Safety Evaluation sub-layer. v0.2 records DEC-056 + GAP-11 v1 implementation adoption: Rule A implemented; Rule B / Rule C ship as evaluator-injection seam only (no LLM-as-judge, no product-channel scanning); three sibling counters at per-turn + per-session granularity; in-process collector, never on src/types.ts / ServerMessage / WebSocket / Unity channel; no real-user telemetry (gated on a future independent Data Governance memo)."
+    },
+    {
+      "file": "Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md",
+      "status": "Operational · Data Governance Memo",
+      "role": "himo_data_governance_collection_readiness",
+      "note": "Data governance and collection readiness memo at the intersection of HIMO Core Runtime and HIMO company governance. Pre-implementation. NOT implementation approval. NOT legal advice. Defines data classes D0–D6 (no-user-data / operational metadata / interaction telemetry / user-provided content / biometric & multimodal raw / sensitive affective-relational / training dataset). Establishes hard rules excluding real-user D3 / D4 / D5 raw content from GitHub / Google Drive mirror / overseas VPS unless legal review + owner DEC. Establishes consent separation: product-use ≠ telemetry ≠ memory ≠ multimodal ≠ training ≠ cross-border ≠ minor-guardian. Establishes 14 readiness gates that must all close before any real-user telemetry / multimodal collection / training data / Rule B / Rule C evaluator / Doc 37 Layer 1 signal collection / TTS-ASR shootout with real data / roadshow real-data capture may begin. No real-user telemetry enabled. No multimodal collection started. No training-data pipeline. No legal compliance claim (PIPL / DSL / CSL / Generative-AI Interim Measures review by qualified counsel required before any external release)."
     }
   ],
   "historical_docs": [

@@ -911,3 +911,67 @@
     This commit is explicitly authorized by the owner's `governance cleanup / status alignment commit` stage with the message `chore(governance): archive completed GAP exceptions and sync doc manifest`.
   - 本 DEC 不为后续任何 runtime 行为变更预留隐含授权；任何对 `src/**` / `tests/**` / `Docs/27` / `Docs/28` 等的后续修改必须由独立 DEC 重新授权。
     This DEC does not pre-authorize any subsequent runtime behavior change. Any future modification to `src/**` / `tests/**` / `Docs/27` / `Docs/28` etc. must be authorized by a separate DEC.
+
+---
+
+## DEC-058 — Register Doc 39 data governance readiness memo in DOC_MANIFEST
+
+登记 Doc 39 数据治理与采集准备度备忘录进 DOC_MANIFEST
+
+- 日期：2026-05-18
+- 类别：Governance Alignment / Manifest Sync（不修改任何 runtime 行为，不改 frozen source，不创建实施授权）。
+  Category: Governance Alignment / Manifest Sync (no runtime behavior change, no frozen source modification, no implementation authorization created).
+- 状态：Recorded。
+  Status: Recorded.
+- 背景：
+  - `Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md` 已于 `2b2d035` commit 落地，但尚未登记进 `Docs/DOC_MANIFEST.json`；本 DEC 仅为登记动作做治理留痕。
+    `Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md` was landed at commit `2b2d035` but had not yet been registered in `Docs/DOC_MANIFEST.json`; this DEC records only the registration step for governance traceability.
+  - 既往实践（DEC-057）已表明 governance alignment commit 入 DECISION_LOG 有利于审计连续性。
+    Prior practice (DEC-057) showed that recording governance-alignment commits in DECISION_LOG benefits audit continuity.
+- 范围：
+  Scope:
+  - 仅修改 `Docs/DOC_MANIFEST.json`，在 `operational_docs` 数组末尾插入 Doc 39 条目；不重排、不格式化其它条目。
+    Modify only `Docs/DOC_MANIFEST.json` by appending a Doc 39 entry to the end of the `operational_docs` array; no reordering, no reformatting of other entries.
+  - 不修改 `src/**`、`tests/**`、`scripts/**`、`package.json`、`CHANGELOG.md`、Doc 27 / 28 / 35 / 36 / 37 / 38 / 39 正文、任何 fixture / `.env` / `artifacts/` / `logs/`。
+    No modification to `src/**`, `tests/**`, `scripts/**`, `package.json`, `CHANGELOG.md`, the body of Doc 27 / 28 / 35 / 36 / 37 / 38 / 39, or any fixture / `.env` / `artifacts/` / `logs/`.
+  - 不接触 `Docs/Manus_Reports/**`；不处理未追踪的 Walla WEM 文件。
+    No touch to `Docs/Manus_Reports/**`; no handling of the untracked Walla WEM file.
+  - 不启用任何 telemetry；不批准任何采集；不批准任何 vendor 接入；不创建 frozen exception。
+    No telemetry enabled; no collection authorized; no vendor onboarded; no frozen exception created.
+- 登记条目要点（须与 `Docs/DOC_MANIFEST.json` 中实际写入保持一致）：
+  Registration entry highlights (must match what is actually written into `Docs/DOC_MANIFEST.json`):
+  - status：`Operational · Data Governance Memo`。
+    status: `Operational · Data Governance Memo`.
+  - role：`himo_data_governance_collection_readiness`。
+    role: `himo_data_governance_collection_readiness`.
+  - note：标注 pre-implementation、NOT implementation approval、NOT legal advice；定义数据类别 D0–D6；明确 GitHub / Google Drive mirror / 海外 VPS 的硬性排除；建立 product-use / telemetry / memory / multimodal / training / cross-border / minor-guardian 同意分离；建立 14 道 readiness gate，覆盖真实用户 telemetry、多模态采集、训练数据、Rule B / Rule C evaluator、Doc 37 Layer 1 信号采集、TTS / ASR shootout 真实数据测试、roadshow demo 真实采集；声明未启用任何真实用户 telemetry，未主张合规结论。
+    note: marks pre-implementation, NOT implementation approval, NOT legal advice; defines data classes D0–D6; pins down hard exclusions for GitHub / Google Drive mirror / overseas VPS; establishes consent separation for product-use / telemetry / memory / multimodal / training / cross-border / minor-guardian; establishes 14 readiness gates covering real-user telemetry, multimodal collection, training data, Rule B / Rule C evaluator, Doc 37 Layer 1 signal collection, TTS / ASR shootout with real data, and roadshow real-data capture; states that no real-user telemetry is enabled and no legal compliance is claimed.
+- 关系：
+  Relationship:
+  - 任何未来工作（Doc 37 Layer 1 Affective Signal Layer 真实信号采集、Rule B / Rule C evaluator、real-user telemetry 上行、TTS / ASR 真实数据 shootout、roadshow demo 真实采集等）启动时，相应 design memo + DEC 必须显式引用并满足 Doc 39 §15 的 14 道 readiness gate。
+    Any future workstream (Doc 37 Layer 1 Affective Signal Layer real-signal collection, Rule B / Rule C evaluators, real-user telemetry upstream, TTS / ASR real-data shootout, roadshow real-data capture, etc.) must, when it launches, explicitly cite and satisfy the 14 readiness gates in Doc 39 §15 within its own design memo and DEC.
+  - Doc 39 不批准上述任何工作；本 DEC 也不批准上述任何工作；本 DEC 仅完成 manifest 登记。
+    Doc 39 authorizes none of the above; this DEC authorizes none of the above; this DEC only completes the manifest registration.
+- 非主张（non-claims）：
+  Non-claims:
+  - Doc 39 不是法律意见；本 DEC 不蕴含已获得任何 PIPL / DSL / CSL / 生成式 AI 服务管理暂行办法的合规结论。
+    Doc 39 is not legal advice; this DEC does not imply that any PIPL / DSL / CSL / Generative-AI Interim Measures compliance conclusion has been obtained.
+  - 不主张已启用真实用户 telemetry；GAP-11 仍 in-process only。
+    Does not claim that real-user telemetry has been enabled; GAP-11 remains in-process only.
+  - 不主张已开始真实用户数据采集。
+    Does not claim that real-user data collection has begun.
+  - 不主张已开启生产日志（production logging）。
+    Does not claim that production logging has been turned on.
+  - 不主张已授权训练数据使用。
+    Does not claim that training-data use has been authorized.
+  - 不主张 Doc 27 §3.3 已 passed。
+    Does not claim Doc 27 §3.3 has passed.
+  - 不主张 Round-2A 已 completed。
+    Does not claim Round-2A has been completed.
+  - 不主张已完成 official measurement 或 quantitative scoring。
+    Does not claim any official measurement or quantitative scoring has been performed.
+- Lifecycle：
+  - 本 DEC 由 owner `Doc 39 manifest registration / governance alignment commit` 阶段授权，commit message：`chore(governance): register Doc 39 in doc manifest`，由 `bash scripts/joi-after-action-gate.sh commit` 内部 push，无手动 git add / commit / push / amend / force。
+    This DEC is authorized by the owner's `Doc 39 manifest registration / governance alignment commit` stage with the message `chore(governance): register Doc 39 in doc manifest`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
+  - 本 DEC 不预授权后续任何 runtime 行为变更；后续涉及 `src/**` / `tests/**` / Doc 27 / Doc 28 / Doc 37 等改动必须由独立 DEC 重新立案。
+    This DEC does not pre-authorize any subsequent runtime behavior change; future modifications to `src/**` / `tests/**` / Doc 27 / Doc 28 / Doc 37 etc. must be re-authorized by a separate DEC.
