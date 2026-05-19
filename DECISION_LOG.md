@@ -1204,3 +1204,60 @@
     Authorized by the owner's `DEC-060 + Layer 1 → MemoryUseModeResolver derived input implementation` stage with the message `feat(memory): implement derived affective inputs for memory use mode`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit` (with `JOI_FROZEN_EXCEPTION=DEC-060_LAYER1_TO_MEMORY_USE_MODE_DERIVED_INPUT`), with no manual git add / commit / push / amend / force.
   - 本 DEC 不预授权后续任何 production wiring 改动；DEC-061 将单独覆盖 `MemoryManager.buildSurfacingContext` / `DuplexOrchestrator.runtimeContext` 接入 Layer 1 派生输入（如需启动，必须发布新设计 memo + 新 DEC）。
     This DEC does not pre-authorize any subsequent production-wiring change; DEC-061 will separately cover wiring of `MemoryManager.buildSurfacingContext` / `DuplexOrchestrator.runtimeContext` to Layer 1 derived inputs (if launched, requires a new design memo plus a new DEC).
+
+---
+
+## Governance Record — Register Doc 42 in DOC_MANIFEST
+
+治理记录 —— 将 Doc 42 登记进 DOC_MANIFEST
+
+- 日期：2026-05-19
+- 类型：Governance Record（非 DEC）。
+  Type: Governance Record (non-DEC).
+- 本条目**不是 DEC**；本条目**不消费 DEC-061**；DEC-061 仍保留给 Layer 1 → `MemoryManager` production wiring 实施（参见 Doc 42 §1 / §3 / §9 / §11 与 §13 changelog v0.2）。
+  This entry is NOT a DEC; this entry does NOT consume DEC-061; DEC-061 remains reserved for the Layer 1 → `MemoryManager` production-wiring implementation (see Doc 42 §1 / §3 / §9 / §11 and §13 changelog v0.2).
+- 沿用 2026-05-18 owner 锁定的流程约定：DECISION_LOG 中 `## DEC-NNN — …` 编号条目仅用于 architecture / implementation / runtime / frozen-path 决定；manifest 登记、文档索引、housekeeping 等不授权 runtime 行为的治理动作可使用 `## Governance Record — …` 非 DEC 条目，前提是条目必须显式声明它不是 DEC、不预授权 runtime 行为、不预占任何保留 DEC 编号。
+  Continues the owner-locked 2026-05-18 process convention: `## DEC-NNN — …` numbered entries in DECISION_LOG are reserved for architecture / implementation / runtime / frozen-path decisions; manifest registration, doc-index updates, and housekeeping that authorize no runtime behavior may use non-DEC `## Governance Record — …` entries, provided the entry explicitly states that it is not a DEC, pre-authorizes no runtime behavior, and pre-consumes no reserved DEC number.
+- 范围：
+  Scope:
+  - 仅 `Docs/DOC_MANIFEST.json` 与 `DECISION_LOG.md` 两文件改动。
+    Touches only `Docs/DOC_MANIFEST.json` and `DECISION_LOG.md`.
+  - 在 `Docs/DOC_MANIFEST.json` `operational_docs` 数组中追加一项：`Docs/42_Layer_1_to_MemoryManager_Production_Wiring_Design_Memo.md`（status `Operational · Implementation Design Memo`、role `layer1_to_memory_manager_production_wiring_design`、note 显式记录 pre-implementation / non-frozen / NOT implementation approval / 不授权 DEC-061 implementation / 不消费 DEC-061 编号 / gated by Doc 39 / Doc 40 / Doc 41 / TML 仍 out of scope / SurfacingContext v1 不扩展）。
+    Appends one entry to `Docs/DOC_MANIFEST.json` `operational_docs`: `Docs/42_Layer_1_to_MemoryManager_Production_Wiring_Design_Memo.md` (status `Operational · Implementation Design Memo`, role `layer1_to_memory_manager_production_wiring_design`, note explicitly recording pre-implementation / non-frozen / NOT implementation approval / does not authorize DEC-061 implementation / does not consume the DEC-061 number / gated by Doc 39 / Doc 40 / Doc 41 / TML stays out of scope / SurfacingContext not extended in v1).
+  - 本条目不修改 Doc 42 正文（已于 commit `1a6ca0c` 由 `docs(memo): add Doc 42 Layer 1 production wiring design` 落地），也不修改 Doc 00–41 任意正文。
+    Modifies neither the Doc 42 body (already landed in commit `1a6ca0c` via `docs(memo): add Doc 42 Layer 1 production wiring design`), nor any Doc 00–41 body.
+  - 不触动 `src/**`、`tests/**`、`scripts/**`、`package.json`、`CHANGELOG.md`、`Docs/Manus_Reports/**`、任何 fixture、`.env`、`artifacts/`、`logs/`、untracked Walla WEM 文件。
+    Touches no `src/**`, `tests/**`, `scripts/**`, `package.json`, `CHANGELOG.md`, `Docs/Manus_Reports/**`, fixture, `.env`, `artifacts/`, `logs/`, or untracked Walla WEM file.
+- 引用文档（仅为定位，未做正文修改）：
+  References (for locating context only, no body edits):
+  - Doc 37（HIMO Affective Runtime Architecture vNext）—— Layer 1 / Layer 3 边界 + Doc 42 所属架构层位。
+    Doc 37 (HIMO Affective Runtime Architecture vNext) — Layer 1 / Layer 3 boundaries and the architectural layer Doc 42 belongs to.
+  - Doc 39（HIMO Data Governance and Collection Readiness）—— D0–D6 数据分类与 §15 readiness gate；Doc 42 v1 锁定 helper 在 production 路径产出 `dataClass="D2"` internal-only runtime metadata，严禁 D3 / D4 / D5 / D6。
+    Doc 39 (HIMO Data Governance and Collection Readiness) — D0–D6 data classes and §15 readiness gates; Doc 42 v1 locks the helper-built `AffectiveSignalSnapshot` on the production path at `dataClass="D2"` internal-only runtime metadata, with D3 / D4 / D5 / D6 strictly forbidden.
+  - Doc 40（Layer 1 AffectiveSignalSnapshot Design Memo）—— DEC-059 已实施 v1 synthetic / dev-only 接缝；Doc 42 直接消费其 derived-only adapter `toMemoryUseModeAffectiveInputs`。
+    Doc 40 (Layer 1 AffectiveSignalSnapshot Design Memo) — DEC-059-implemented v1 synthetic / dev-only seam; Doc 42 directly consumes its derived-only adapter `toMemoryUseModeAffectiveInputs`.
+  - Doc 41（Layer 1 → MemoryUseModeResolver Derived Input Migration Design Memo）—— DEC-060 已锁定 Approach B；Doc 41 §6 / §11 OQ6 把 `MemoryManager` production wiring 推迟至 DEC-061。
+    Doc 41 (Layer 1 → MemoryUseModeResolver Derived Input Migration Design Memo) — DEC-060 already locked Approach B; Doc 41 §6 / §11 OQ6 deferred `MemoryManager` production wiring to DEC-061.
+  - Doc 42（Layer 1 → MemoryManager Production Wiring Design Memo）—— DEC-061 实施的前置设计 memo；v0.2 owner-approved，已 commit `1a6ca0c`。
+    Doc 42 (Layer 1 → MemoryManager Production Wiring Design Memo) — pre-implementation design memo for DEC-061; v0.2 owner-approved, landed in commit `1a6ca0c`.
+- 非主张（non-claims）：
+  Non-claims:
+  - 本治理记录不预授权任何 `src/**` / `tests/**` / `scripts/**` 改动；任何此类改动必须由独立 DEC 重新立案。
+    This governance record pre-authorizes no `src/**` / `tests/**` / `scripts/**` change; any such change must be re-authorized by a separate DEC.
+  - 本治理记录不预授权 DEC-061；DEC-061 仍保留为未来 Layer 1 → `MemoryManager` production wiring 实施编号；任何对 `src/orchestrator/duplexOrchestrator.ts`、`src/memory/memoryManager.ts`、`src/memory/memoryTypes.ts` 的 production wiring 改动必须先发布 DEC-061，并对 Doc 42 §11 OQ1-OQ6 中影响数据治理边界的升级路径先关闭 Doc 39 §15 对应 readiness gate。
+    This governance record does not pre-authorize DEC-061; DEC-061 remains the reserved number for the future Layer 1 → `MemoryManager` production-wiring implementation; any production-wiring change to `src/orchestrator/duplexOrchestrator.ts`, `src/memory/memoryManager.ts`, or `src/memory/memoryTypes.ts` must first publish DEC-061, and any upgrade path under Doc 42 §11 OQ1-OQ6 that crosses the data-governance boundary must first close the corresponding Doc 39 §15 readiness gate.
+  - 本治理记录不创建任何 frozen-exception 文件；不修改 `scripts/joi-after-action-gate.sh`；不修改 `scripts/gate/frozen-exceptions/**`。
+    This governance record creates no frozen-exception file; it modifies neither `scripts/joi-after-action-gate.sh` nor `scripts/gate/frozen-exceptions/**`.
+  - 本治理记录不引入任何 feature flag；Doc 42 中提及的 `JOI_LAYER1_PRODUCTION_WIRING_ENABLED` 仅为设计层面 placeholder，未在 runtime 出现，未读取 `process.env`。
+    This governance record introduces no feature flag; the `JOI_LAYER1_PRODUCTION_WIRING_ENABLED` mentioned in Doc 42 is a design-level placeholder only, not present in runtime, never reads `process.env`.
+  - 不接入真实用户 telemetry；不启动多模态采集（mic / camera / facial / gaze / posture / proximity 全未接）；不构建训练数据集（D6 不存在）；不实施 classifier / VAD / MoE；不扩展 `SurfacingContext`；TML interaction model 仍 out of DEC-061 scope。
+    Does not enable real-user telemetry; does not start multimodal collection (mic / camera / facial / gaze / posture / proximity all uningested); does not build a training dataset (D6 does not exist); does not implement a classifier / VAD / MoE; does not extend `SurfacingContext`; the TML interaction model stays out of DEC-061 scope.
+  - 不主张 Doc 27 §3.3 已 passed；不主张 Round-2A 已 completed；不主张已进行 official measurement；不主张满足 PIPL / DSL / CSL / 生成式 AI 服务管理暂行办法；本治理记录不是法律意见。
+    Does not claim Doc 27 §3.3 has passed; does not claim Round-2A has been completed; does not claim any official measurement has been performed; does not claim PIPL / DSL / CSL / Generative-AI Interim Measures compliance; this governance record is not legal advice.
+  - 不主张 runtime 行为发生任何变化；GAP-09 / GAP-10 / GAP-11 / DEC-059 / DEC-060 行为保持锁定。
+    Does not claim any runtime behavior change; GAP-09 / GAP-10 / GAP-11 / DEC-059 / DEC-060 behavior remains locked.
+- Lifecycle：
+  - 本治理记录由 owner `Work Package A — Doc 42 stabilization and registration / Commit 2 — Governance registration for Doc 42` 阶段授权，commit message：`chore(governance): register Doc 42 in doc manifest`，由 `bash scripts/joi-after-action-gate.sh commit` 内部 push，无手动 git add / commit / push / amend / force。
+    Authorized by the owner's `Work Package A — Doc 42 stabilization and registration / Commit 2 — Governance registration for Doc 42` stage with the message `chore(governance): register Doc 42 in doc manifest`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
+  - 本治理记录在 Work Package A 内的父提交是 `1a6ca0c`（`docs(memo): add Doc 42 Layer 1 production wiring design`，作为 Commit 1 由更早一轮已落地）；本治理记录是 Commit 2，仅追加 manifest 登记与本条目；与 Commit 1 严格分离，不混合 Doc 42 正文改动。
+    The parent commit of this governance record inside Work Package A is `1a6ca0c` (`docs(memo): add Doc 42 Layer 1 production wiring design`, already landed in an earlier turn as Commit 1); this governance record is Commit 2, appending only the manifest registration and this entry; strictly separated from Commit 1 with no Doc 42 body change mixed in.
