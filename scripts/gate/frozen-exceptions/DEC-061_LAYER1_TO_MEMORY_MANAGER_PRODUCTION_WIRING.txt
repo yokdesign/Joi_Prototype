@@ -1,0 +1,55 @@
+# DEC-061 — Layer 1 → MemoryManager production wiring frozen exception allowlist
+# Authorized by: DEC-061 (DECISION_LOG entry, owner-approved 2026-05-19) + Doc 42 v0.2 §3 / §5 / §9.
+# Authorized work: in `src/orchestrator/duplexOrchestrator.ts`, additively
+#                  introduce the feature-flagged Layer 1 helper-snapshot
+#                  production wiring path (per-call `JOI_LAYER1_PRODUCTION_
+#                  WIRING_ENABLED` parse, `dataClass="D2"` /
+#                  `sourceMode="runtime_heuristic"` /
+#                  `governanceMode="dev_only"` / capabilities all-false
+#                  helper-built `AffectiveSignalSnapshot`, derived
+#                  `safetyStateHint="active"` additive merge into
+#                  `runtimeContext`, raw `currentUserText` fallback path
+#                  preserved by NEVER propagating `currentTextFragility` or
+#                  `fragileTextAnchorsHit` into `runtimeContext`), and add
+#                  one new orchestrator integration test file covering
+#                  flag-off byte-equivalence, flag-on additive merge,
+#                  raw-fallback invariance, helper-snapshot governance,
+#                  flag-enable semantics, and the no-external-exposure
+#                  boundary.
+# Scope: DEC-061 only. Does NOT modify `src/types.ts` / `src/providers/
+#        interfaces.ts` (permanently frozen); does NOT modify
+#        `src/memory/**` (`MemoryManager` / `MemoryUseModeResolver` /
+#        `MemoryFirewall` / `MemoryTelemetry` / `memoryTypes.ts` all
+#        unchanged); does NOT modify `src/affect/**` (DEC-059 locked;
+#        consumes existing `buildAffectiveSignalSnapshot` and
+#        `toMemoryUseModeAffectiveInputs` via `src/affect/index.js`); does
+#        NOT modify `src/routing/**` / `src/duplex/**` / `src/emotion/**` /
+#        `src/safety/**` / `src/contracts/**`; does NOT extend
+#        `SurfacingContext`; does NOT modify `MemoryManager.buildSurfacing
+#        Context`; does NOT introduce TML wiring; does NOT introduce a
+#        raw-text-derived helper (DEC-060 12-anchor scan stays
+#        resolver-side); does NOT introduce real-user telemetry,
+#        multimodal capture, classifier, VAD, MoE, or training data. Test
+#        files are listed here for audit only; tests/** is outside
+#        FROZEN_PATTERNS and the gate would otherwise not require their
+#        allowlist entries (DEC-060 audit convention).
+# Doc 42 v0.3 boundary-test exception (commit f868f78, owner-locked):
+#   tests/affect/affectiveSignalSnapshotBoundary.test.ts is permitted a
+#   MINIMAL revision that authorises `src/orchestrator/duplexOrchestrator.ts`
+#   as the sole DEC-061 specified consumer of `src/affect/index.js`,
+#   carrying exactly four restricted Layer 1 tokens (`AffectiveSignalSnap
+#   shot` / `currentTextFragility` / `fragileTextAnchorsHit` /
+#   `V1_CAPABILITIES_DEFAULT`) plus the single import statement. The
+#   amendment MUST NOT: (a) widen `ALLOWED_OWNERS_PREFIXES` to all of
+#   `src/orchestrator/**` or to `src/contracts/**` / `src/routing/**` /
+#   `src/duplex/**` / `src/emotion/**` / `src/safety/**`; (b) delete any
+#   existing boundary case; (c) relax the absolute boundary on `src/
+#   types.ts` / `src/providers/interfaces.ts`; (d) permit any Layer 1
+#   token to enter `ServerMessage` / WebSocket envelope / Unity-facing
+#   contract. Every other affect-boundary case (the 8 other static-text
+#   scan cases + the dynamic envelope payload scan + the manually-injected
+#   snapshot pollution-detection case) must continue passing byte-equiv
+#   alent. Every other file under `tests/affect/**` stays UNTOUCHED.
+src/orchestrator/duplexOrchestrator.ts
+tests/orchestrator/memoryUseModeLayer1WiringIntegration.test.ts
+tests/affect/affectiveSignalSnapshotBoundary.test.ts

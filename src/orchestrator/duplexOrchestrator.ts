@@ -9,6 +9,12 @@ import { EmotionGovernor } from "../emotion/emotionGovernor.js";
 import { RunRecorder } from "../logging/runRecorder.js";
 import { MemoryManager } from "../memory/memoryManager.js";
 import type { MemoryPersistenceAdapter } from "../memory/memoryTypes.js";
+import {
+  buildAffectiveSignalSnapshot,
+  toMemoryUseModeAffectiveInputs,
+  V1_CAPABILITIES_DEFAULT,
+  type AffectiveSignalSnapshot,
+} from "../affect/index.js";
 import { MetricsCollector } from "../metrics/metricsCollector.js";
 import { MockASRProvider } from "../providers/mockAsrProvider.js";
 import { MockLLMProvider } from "../providers/mockLlmProvider.js";
@@ -57,6 +63,34 @@ import {
   buildSessionSummary,
   buildUserStateVector
 } from "./localStateExtractor.js";
+
+/**
+ * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
+ * `riskMode` strings the safety stack publishes when a session is in
+ * an active safety / de-escalation / boundary posture. Used ONLY by
+ * `buildLayer1HelperSnapshot` to decide whether the Layer 1
+ * `safetyStateHint` should be `"active"`. Kept as a file-local
+ * literal Set so this DEC introduces no new module dependency
+ * between `src/orchestrator/**` and `src/memory/**` (the memory
+ * resolver owns the symmetric set in `src/memory/memoryUseModeResolver.ts`
+ * and that file is NOT modified by DEC-061; equality of the two sets
+ * is a manual governance invariant, not a runtime import).
+ */
+const LAYER1_SAFETY_MODES: ReadonlySet<string> = new Set([
+  "safety",
+  "deescalation",
+  "boundary",
+]);
+
+/**
+ * DEC-061 feature-flag env var name. Per-call parsed by
+ * `isLayer1ProductionWiringEnabled()`; only the literal string `"true"`
+ * enables the Layer 1 → MemoryManager production wiring path. Any
+ * other value (unset / `"false"` / `"FALSE"` / `"True"` / `"1"` / `""` /
+ * any other string) disables it. Keeping the name as a module-scope
+ * constant lets tests reference the same string without re-typing.
+ */
+const LAYER1_PRODUCTION_WIRING_FLAG_ENV = "JOI_LAYER1_PRODUCTION_WIRING_ENABLED";
 
 export class DuplexOrchestrator {
   private readonly stateMachine: DuplexStateMachine;
@@ -1355,9 +1389,106 @@ export class DuplexOrchestrator {
     userText: string,
   ): MemoryContextForLLM {
     const safety = this.sessions.snapshot(sessionId).safetyFallbackState;
+    const riskMode = typeof safety === "string" ? safety : undefined;
+
+    // DEC-061 / Doc 42 §5.B: flag-off path is byte-equivalent to today's
+    // behaviour — only `currentUserText` + `riskMode` reach the resolver.
+    // The resolver then drives GAP-10 `memoryUseMode` via its existing
+    // raw `currentUserText` anchor scan (DEC-060 §5 fallback).
+    if (!this.isLayer1ProductionWiringEnabled()) {
+      return this.memoryManager.retrieveForLLM(userId, sessionId, {
+        currentUserText: userText,
+        riskMode,
+      });
+    }
+
+    // DEC-061 / Doc 42 §5.C–D: flag-on path additively merges ONLY the
+    // derived `safetyStateHint === "active"` signal into `runtimeContext`.
+    // The helper-built `AffectiveSignalSnapshot` carries
+    // `currentTextFragility="none"` and `fragileTextAnchorsHit=[]` internally
+    // to satisfy the snapshot type contract (OQ-A Option 1), but those two
+    // fields are EXPLICITLY DROPPED at merge time and never enter
+    // `runtimeContext`. This preserves the GAP-10 raw `currentUserText`
+    // anchor fallback path (DEC-060 §5): a future separate DEC is required
+    // before the resolver may see derived `currentTextFragility`.
+    const snapshot = this.buildLayer1HelperSnapshot(sessionId, riskMode);
+    const derived = toMemoryUseModeAffectiveInputs(snapshot);
     return this.memoryManager.retrieveForLLM(userId, sessionId, {
       currentUserText: userText,
-      riskMode: typeof safety === "string" ? safety : undefined,
+      riskMode,
+      ...(derived.safetyStateHint === "active"
+        ? { safetyStateHint: "active" as const }
+        : {}),
+    });
+  }
+
+  /**
+   * DEC-061 / Doc 42 §5.A / OQ2: per-call feature-flag parse for the
+   * Layer 1 → MemoryManager production wiring path. Only the literal
+   * string `"true"` enables; every other value (unset / `"false"` /
+   * `"FALSE"` / `"True"` / `"1"` / `""` / any other string) disables.
+   * Parsed per-call (never cached on `this`, never cached in module scope)
+   * so integration tests can toggle the flag inside a single Node process
+   * via save/restore patterns identical to the GAP-09 `JOI_SURFACING_GATE_
+   * ENABLED` test suite. This is the ONLY `process.env` read introduced
+   * by DEC-061.
+   */
+  private isLayer1ProductionWiringEnabled(): boolean {
+    return process.env[LAYER1_PRODUCTION_WIRING_FLAG_ENV] === "true";
+  }
+
+  /**
+   * DEC-061 / Doc 42 §5.C / OQ3 / OQ-A: build the v1 helper-only
+   * `AffectiveSignalSnapshot` consumed by the flag-on branch of
+   * `buildMemoryContext`. Governance fields are locked at:
+   *
+   *   - `dataClass="D2"` — internal-only runtime metadata, process-local,
+   *     GCed after the call returns. Doc 39 §15 D3–D6 readiness gates
+   *     remain closed.
+   *   - `sourceMode="runtime_heuristic"` — derived from orchestrator
+   *     turn metadata only; the helper reads NO raw `userText`, performs
+   *     NO DEC-060 12-anchor scan, ingests NO multimodal signal, calls
+   *     NO LLM / TTS / ASR / vendor / external service.
+   *   - `governanceMode="dev_only"` — no real-user telemetry, no
+   *     training dataset (D6 does not exist).
+   *   - `capabilities=V1_CAPABILITIES_DEFAULT` — every capability flag
+   *     literal `false`, enforced by the builder.
+   *
+   * `currentTextFragility="none"` and `fragileTextAnchorsHit=[]` are
+   * carried inside the snapshot to satisfy the `AffectiveSignalSnapshot`
+   * type contract (OQ-A Option 1) but are EXPLICITLY DROPPED at the
+   * `buildMemoryContext` merge step so the resolver continues to see
+   * both fields as `=== undefined` and the raw `currentUserText` fallback
+   * path stays available.
+   *
+   * `safetyStateHint` is set to `"active"` only when `riskMode` is in
+   * the OQ-B-locked local set `{ "safety", "deescalation", "boundary" }`;
+   * otherwise the field is omitted from the snapshot (and therefore
+   * absent from the adapter output, and therefore not merged into
+   * `runtimeContext`). The helper does NOT modify
+   * `src/memory/memoryUseModeResolver.ts` and does NOT import any
+   * resolver constant; the duplicated literal set above is the OQ-B
+   * boundary.
+   */
+  private buildLayer1HelperSnapshot(
+    sessionId: string,
+    riskMode: string | undefined,
+  ): AffectiveSignalSnapshot {
+    const safetyHint =
+      riskMode !== undefined && LAYER1_SAFETY_MODES.has(riskMode)
+        ? ("active" as const)
+        : undefined;
+
+    return buildAffectiveSignalSnapshot({
+      sourceMode: "runtime_heuristic",
+      dataClass: "D2",
+      governanceMode: "dev_only",
+      currentTextFragility: "none",
+      fragileTextAnchorsHit: [],
+      ...(safetyHint !== undefined ? { safetyStateHint: safetyHint } : {}),
+      sessionId,
+      inputsObserved: ["orchestrator.runtimeContext.riskMode"],
+      capabilities: V1_CAPABILITIES_DEFAULT,
     });
   }
 
