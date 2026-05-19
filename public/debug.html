@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Joi Phase 1 Debug Panel</title>
+    <title>HIMO Core Runtime / JOI Roadshow Debug Console</title>
     <style>
       /*
        * Phase 2 P0 redesign — dark base, information-priority color layers.
@@ -442,8 +442,8 @@
     <div class="page">
       <section class="hero">
         <div>
-          <h1>Joi Phase 1 Prototype Debug Panel</h1>
-          <p class="subtitle">Phase 1 原型调试面板 · Joi Engineering</p>
+          <h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>
+          <p class="subtitle">Phase 2 roadshow-oriented runtime debug surface · simulator-only · no real camera/mic</p>
           <p>
             上半部分用于 <strong>实时调试统一状态对象</strong>，观察每轮 Joi 的情绪假设、策略、avatar、metrics、TTS 音频；
             下半部分是 <strong>Artifact Explorer</strong>，可以翻阅历史 run 的 replay 时间线、最终快照与 KPI，
@@ -453,6 +453,20 @@
             <span class="pill" title="当前 WebSocket 会话 ID / Current live session">Live session · 实时会话：<strong id="liveSessionId">-</strong></span>
             <span class="pill" title="Artifact Explorer 当前选中的 run ID / Selected run in explorer">Run：<strong id="selectedRunBadge">-</strong></span>
             <span class="pill" title="Artifact Explorer 当前选中的 session ID / Selected session in explorer">Session：<strong id="selectedSessionBadge">-</strong></span>
+          </div>
+          <!-- Roadshow panel toggle (DEC-062 follow-up UI patch): always rendered;
+               switches visibility between disabled-state and enabled-state widgets
+               based on localStorage.JOI_ROADSHOW_PANEL_ENABLED. Pure client-side;
+               no network / no WebSocket / no simulator preload. -->
+          <div class="summary" style="margin-top:8px">
+            <span id="roadshowToggleDisabled" style="display:none">
+              <span class="pill" title="Roadshow simulator panel is hidden by default">Roadshow panel is disabled. Click to enable simulator panel.</span>
+              <button id="roadshowEnableBtn" title="设置 localStorage.JOI_ROADSHOW_PANEL_ENABLED = 'true' 后刷新页面">Enable Roadshow Panel · 启用 Roadshow 调试面板</button>
+            </span>
+            <span id="roadshowToggleEnabled" style="display:none">
+              <span class="pill" title="Roadshow simulator panel is currently visible · demo-only">Roadshow simulator panel is active · demo-only.</span>
+              <button id="roadshowDisableBtn" title="移除 localStorage.JOI_ROADSHOW_PANEL_ENABLED 后刷新页面">Disable Roadshow Panel · 关闭 Roadshow 调试面板</button>
+            </span>
           </div>
         </div>
         <div class="actions">
@@ -1224,6 +1238,40 @@
         } catch (_err) {
           enabled = false;
         }
+
+        // Always-visible toggle widget: switches the disabled/enabled hint and
+        // wires the enable/disable buttons. Runs whether or not the panel is
+        // enabled. Pure client-side: no network, no WebSocket, no simulator
+        // preload before the gate flips.
+        const toggleDisabled = document.getElementById("roadshowToggleDisabled");
+        const toggleEnabled = document.getElementById("roadshowToggleEnabled");
+        if (toggleDisabled && toggleEnabled) {
+          toggleDisabled.style.display = enabled ? "none" : "";
+          toggleEnabled.style.display = enabled ? "" : "none";
+        }
+        const enableBtn = document.getElementById("roadshowEnableBtn");
+        if (enableBtn) {
+          enableBtn.addEventListener("click", () => {
+            try {
+              window.localStorage.setItem("JOI_ROADSHOW_PANEL_ENABLED", "true");
+            } catch (_err) {
+              /* localStorage may be unavailable in private mode; ignore */
+            }
+            window.location.reload();
+          });
+        }
+        const disableBtn = document.getElementById("roadshowDisableBtn");
+        if (disableBtn) {
+          disableBtn.addEventListener("click", () => {
+            try {
+              window.localStorage.removeItem("JOI_ROADSHOW_PANEL_ENABLED");
+            } catch (_err) {
+              /* localStorage may be unavailable in private mode; ignore */
+            }
+            window.location.reload();
+          });
+        }
+
         const section = document.getElementById("roadshowSection");
         if (!enabled || !section) return;
         section.style.display = "";

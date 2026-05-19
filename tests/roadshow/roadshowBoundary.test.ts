@@ -258,3 +258,74 @@ describe("Roadshow v1 boundary regression — ClientMessage / ServerMessage / Un
     expect(body).not.toContain('"roadshow_signal"');
   });
 });
+
+/* ────────────────────────────────────────────────────────────────────────
+ * DEC-062 follow-up UI patch — public/debug.html naming + gate assertions.
+ * Locks the post-DEC-062 console rename ("HIMO Core Runtime / JOI Roadshow
+ * Debug Console") and the localStorage gate, and ensures the patch did not
+ * smuggle in any roadshow-specific WebSocket / HTTP-ingest path.
+ *
+ * DEC-062 follow-up UI patch —— public/debug.html 命名 + gate 断言。
+ * 锁定 console 改名 + localStorage gate，确保改动未引入任何 roadshow 专属
+ * WebSocket / HTTP-ingest 路径。
+ * ──────────────────────────────────────────────────────────────────────── */
+
+describe("DEC-062 follow-up UI patch — public/debug.html naming + gate (no protocol extension)", () => {
+  it("public/debug.html carries the new console title in <title> and <h1>", () => {
+    const body = readSafe("public/debug.html");
+    expect(body.length).toBeGreaterThan(0);
+    expect(body).toContain(
+      "<title>HIMO Core Runtime / JOI Roadshow Debug Console</title>",
+    );
+    expect(body).toContain(
+      "<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>",
+    );
+  });
+
+  it("public/debug.html carries the new Phase 2 roadshow-oriented subtitle", () => {
+    const body = readSafe("public/debug.html");
+    expect(body).toContain(
+      "Phase 2 roadshow-oriented runtime debug surface · simulator-only · no real camera/mic",
+    );
+  });
+
+  it("public/debug.html no longer contains the legacy 'Joi Phase 1 Prototype Debug Panel' / 'Joi Phase 1 Debug Panel' titles", () => {
+    const body = readSafe("public/debug.html");
+    expect(body).not.toContain("Joi Phase 1 Prototype Debug Panel");
+    expect(body).not.toContain("Joi Phase 1 Debug Panel");
+  });
+
+  it("public/debug.html keeps the Roadshow panel gated on localStorage.JOI_ROADSHOW_PANEL_ENABLED", () => {
+    const body = readSafe("public/debug.html");
+    expect(body).toContain('"JOI_ROADSHOW_PANEL_ENABLED"');
+    expect(body).toContain(
+      'localStorage.getItem("JOI_ROADSHOW_PANEL_ENABLED") === "true"',
+    );
+    // Enable / disable buttons must wire to the same localStorage key.
+    // Enable / disable 按钮必须接同一个 localStorage 键。
+    expect(body).toContain('id="roadshowEnableBtn"');
+    expect(body).toContain('id="roadshowDisableBtn"');
+    expect(body).toContain(
+      'localStorage.setItem("JOI_ROADSHOW_PANEL_ENABLED", "true")',
+    );
+    expect(body).toContain(
+      'localStorage.removeItem("JOI_ROADSHOW_PANEL_ENABLED")',
+    );
+  });
+
+  it("public/debug.html introduces no roadshow-specific WebSocket / HTTP-ingest protocol extension", () => {
+    const body = readSafe("public/debug.html");
+    // Owner OQ Q2: WebSocket typeguard-bypass discriminant explicitly
+    // rejected; Doc 43 §9 endpoint NOT implemented in C1 v1; this UI patch
+    // must not introduce either path.
+    // Owner OQ Q2：显式拒绝 WebSocket typeguard-bypass discriminant；
+    // Doc 43 §9 endpoint 在 C1 v1 不实施；本 UI 补丁不得引入任一路径。
+    expect(body).not.toContain("roadshow_signal_v1");
+    expect(body).not.toContain('"roadshow_signal"');
+    expect(body).not.toContain("/api/dev/roadshow/signal");
+    expect(body).not.toContain("/api/dev/roadshow");
+    // Catch any future ws.send / WebSocket-level roadshow message smuggling.
+    // 兜底捕捉未来 ws.send("roadshow…") 走 WS 协议的偷渡。
+    expect(body).not.toMatch(/ws\.send\([^)]*roadshow/i);
+  });
+});
