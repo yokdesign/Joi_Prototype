@@ -1,8 +1,10 @@
 /**
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
+ * + DEC-065 / C4-C (Roadshow visual signal board)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
+ * + DEC-065 / C4-C (Roadshow visual signal board)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Strategy:
@@ -413,26 +415,33 @@ describe("DEC-064 / C4-B visual primitives — CSS class definitions + Layer 6 v
   });
 });
 
-describe("DEC-064 / C4-B JS stubs — window.__joiDebugConsole__ surface", () => {
-  it("declares the C4-B shell version anchor", () => {
+describe("DEC-064 / C4-B + DEC-065 / C4-C JS surface — window.__joiDebugConsole__", () => {
+  it("declares the C4-C shell version anchor (DEC-064 surface upgraded by DEC-065)", () => {
     const body = readDebugHtml();
-    expect(body).toContain('window.__joiDebugConsole__');
-    expect(body).toContain('version: "C4-B"');
+    expect(body).toContain("window.__joiDebugConsole__");
+    expect(body).toContain('version: "C4-C"');
   });
 
   it.each([
+    // C4-B placeholders (still no-op in C4-C; C4-D will wire them):
     "renderPipelineFlow",
     "observeRuntimeFlow",
+    "renderRawDebugJson",
+    // C4-B backwards-compatible aliases (still exposed):
     "setSourceBadgeMode",
     "setIngestHealth",
-    "renderRawDebugJson",
-  ])("exposes stub function %s", (name) => {
+    // C4-C / DEC-065 new functional renderers:
+    "renderSourceBadge",
+    "renderIngestHealth",
+    "renderRoadshowSignalCards",
+    "renderRoadshowSparkline",
+  ])("exposes function %s on the console surface", (name) => {
     const body = readDebugHtml();
     expect(body).toContain(`function ${name}`);
     expect(body).toContain(`${name}: ${name}`);
   });
 
-  it("stubs are read-only no-ops in C4-B — must NOT perform fetch / ws.send / localStorage writes from inside __joiDebugConsole__ block", () => {
+  it("the __joiDebugConsole__ IIFE block performs NO fetch / ws.send / localStorage writes (additive UI only)", () => {
     const body = readDebugHtml();
     // Carve out the IIFE that defines __joiDebugConsole__.
     // 切出定义 __joiDebugConsole__ 的 IIFE 块。
@@ -445,6 +454,254 @@ describe("DEC-064 / C4-B JS stubs — window.__joiDebugConsole__ surface", () =>
     expect(block).not.toContain("ws.send(");
     expect(block).not.toContain("localStorage.setItem");
     expect(block).not.toContain("localStorage.removeItem");
+    expect(block).not.toContain("setInterval(");
+    expect(block).not.toContain("XMLHttpRequest");
+    expect(block).not.toContain("WebSocket(");
+  });
+});
+
+describe("DEC-065 / C4-C Roadshow visual board — IA anchors + signal cards + sparkline + scenario grouping + raw collapsible", () => {
+  const NEW_ROADSHOW_BOARD_IDS = [
+    'id="roadshowBoardOverview"',
+    'id="roadshowSourceBadge"',
+    'id="roadshowIngestHealthCard"',
+    'id="roadshowIngestHealthEndpoint"',
+    'id="roadshowIngestHealthDetail"',
+    'id="roadshowIngestHealthMeta"',
+    'id="roadshowActiveScenarioChip"',
+    'id="roadshowSignalCards"',
+    'id="roadshowSparkline"',
+    'id="roadshowSparklineEmpty"',
+    'id="roadshowSparklineValues"',
+    'id="roadshowScenarioGrouping"',
+    'id="roadshowConfidenceFill"',
+    'id="roadshowRawDetails"',
+  ];
+
+  const NEW_SIGNAL_CARD_DATA_ATTRS = [
+    'data-roadshow-card="source"',
+    'data-roadshow-card="proximity"',
+    'data-roadshow-card="gaze"',
+    'data-roadshow-card="posture"',
+    'data-roadshow-card="speechPace"',
+    'data-roadshow-card="voiceEnergy"',
+    'data-roadshow-card="silence"',
+    'data-roadshow-card="interactionState"',
+    'data-roadshow-card="confidence"',
+  ];
+
+  const NEW_SIGNAL_CARD_VALUE_IDS = [
+    'id="roadshowSignalCardSourceValue"',
+    'id="roadshowSignalCardProximityValue"',
+    'id="roadshowSignalCardGazeValue"',
+    'id="roadshowSignalCardPostureValue"',
+    'id="roadshowSignalCardSpeechPaceValue"',
+    'id="roadshowSignalCardVoiceEnergyValue"',
+    'id="roadshowSignalCardSilenceValue"',
+    'id="roadshowSignalCardInteractionStateValue"',
+    'id="roadshowSignalCardConfidenceValue"',
+  ];
+
+  const NEW_SIGNAL_CARD_CHIP_IDS = [
+    'id="roadshowSignalCardSourceChip"',
+    'id="roadshowSignalCardProximityChip"',
+    'id="roadshowSignalCardGazeChip"',
+    'id="roadshowSignalCardPostureChip"',
+    'id="roadshowSignalCardSpeechPaceChip"',
+    'id="roadshowSignalCardVoiceEnergyChip"',
+    'id="roadshowSignalCardSilenceChip"',
+    'id="roadshowSignalCardInteractionStateChip"',
+  ];
+
+  const SCENARIO_GROUPING_TOKENS = [
+    'data-scenario-group="proximity"',
+    'data-scenario-group="silence"',
+    'data-scenario-group="pace"',
+    'data-scenario-group="memory"',
+    'data-scenario-group="frame"',
+    'data-scenario-group="reset"',
+  ];
+
+  it.each(NEW_ROADSHOW_BOARD_IDS)("introduces Roadshow board ID %s", (anchor) => {
+    const body = readDebugHtml();
+    expect(body).toContain(anchor);
+  });
+
+  it.each(NEW_SIGNAL_CARD_DATA_ATTRS)("introduces 9-dim signal card %s", (attr) => {
+    const body = readDebugHtml();
+    expect(body).toContain(attr);
+  });
+
+  it.each(NEW_SIGNAL_CARD_VALUE_IDS)("provides signal-card value write target %s", (id) => {
+    const body = readDebugHtml();
+    expect(body).toContain(id);
+  });
+
+  it.each(NEW_SIGNAL_CARD_CHIP_IDS)("provides signal-card chip target %s", (id) => {
+    const body = readDebugHtml();
+    expect(body).toContain(id);
+  });
+
+  it.each(SCENARIO_GROUPING_TOKENS)("introduces scenario grouping anchor %s", (token) => {
+    const body = readDebugHtml();
+    expect(body).toContain(token);
+  });
+
+  it("the Roadshow board uses each new C4-C visual primitive at least once inside #roadshowSection", () => {
+    const body = readDebugHtml();
+    const sectionStart = body.indexOf('id="roadshowSection"');
+    expect(sectionStart).toBeGreaterThan(-1);
+    // We slice until the matching close of the outer #roadshowBoard wrapper.
+    const sectionEnd = body.indexOf('id="strategySnapshot"', sectionStart);
+    expect(sectionEnd).toBeGreaterThan(sectionStart);
+    const roadshowBlock = body.slice(sectionStart, sectionEnd);
+
+    // 视觉基元在 Roadshow 板块内必须各出现至少一次。
+    // Each visual primitive must appear at least once inside the Roadshow
+    // board (sourced from C4-B's primitives or new C4-C structures).
+    expect(roadshowBlock).toContain('class="source-badge"');
+    expect(roadshowBlock).toContain('class="ingest-card"');
+    expect(roadshowBlock).toContain('class="signal-cards-grid"');
+    expect(roadshowBlock).toContain('class="signal-card"');
+    expect(roadshowBlock).toContain('class="conf-bar"');
+    expect(roadshowBlock).toContain('class="conf-fill"');
+    expect(roadshowBlock).toContain('class="signal-chip"');
+    expect(roadshowBlock).toContain('class="roadshow-sparkline"');
+    expect(roadshowBlock).toContain('class="scenario-group"');
+    expect(roadshowBlock).toContain('class="scenario-groups"');
+  });
+
+  it("the raw Roadshow stat-grid lives inside the default-collapsed <details id=\"roadshowRawDetails\">", () => {
+    const body = readDebugHtml();
+    const detailsIdx = body.indexOf('id="roadshowRawDetails"');
+    expect(detailsIdx).toBeGreaterThan(-1);
+    // The <details> opener must be class="collapsible" with NO `open` attribute.
+    // <details> 开头必须带 class="collapsible" 且无 open 属性。
+    const detailsTag = body.slice(detailsIdx - 64, detailsIdx + 100);
+    expect(detailsTag).toContain('<details class="collapsible"');
+    expect(detailsTag).not.toContain(" open");
+    // The summary must announce the raw-values purpose.
+    // summary 文本必须明确标注 raw values。
+    expect(body).toContain("Show raw Roadshow values");
+    // Inside the <details> body, all 9 raw stat IDs must be present so the
+    // existing wireRoadshowPanel.render() write path continues to function.
+    // <details> body 内必须保留 9 项 raw stat ID，原 render() 写入路径不变。
+    const detailsEnd = body.indexOf("</details>", detailsIdx);
+    expect(detailsEnd).toBeGreaterThan(detailsIdx);
+    const detailsBlock = body.slice(detailsIdx, detailsEnd);
+    const rawIds = [
+      'id="roadshowSource"',
+      'id="roadshowProximity"',
+      'id="roadshowGaze"',
+      'id="roadshowPosture"',
+      'id="roadshowSpeechPace"',
+      'id="roadshowVoiceEnergy"',
+      'id="roadshowSilence"',
+      'id="roadshowInteractionState"',
+      'id="roadshowConfidence"',
+      'id="roadshowDec061Flag"',
+      'id="roadshowSafetyHint"',
+      'id="roadshowCautious"',
+      'id="roadshowHistory"',
+    ];
+    for (const id of rawIds) {
+      expect(
+        detailsBlock,
+        `expected ${id} to live inside the collapsed raw details`,
+      ).toContain(id);
+    }
+  });
+
+  it("the scenario-grouping retains all five DEC-062 scenario buttons + the reset button (IDs + data-roadshow-scenario byte-equivalent)", () => {
+    const body = readDebugHtml();
+    const groupingIdx = body.indexOf('id="roadshowScenarioGrouping"');
+    expect(groupingIdx).toBeGreaterThan(-1);
+    // The 5 scenario buttons + 1 reset button must all live inside the
+    // new grouping (not duplicated elsewhere in the file). We slice up
+    // to the active-scenario pill which immediately follows the grouping.
+    // 5 个 scenario 按钮 + 1 个 reset 按钮必须全部位于新的 grouping 区域内。
+    const groupingEnd = body.indexOf('id="roadshowScenarioPill"', groupingIdx);
+    expect(groupingEnd).toBeGreaterThan(groupingIdx);
+    const groupingBlock = body.slice(groupingIdx, groupingEnd);
+    const ids = [
+      'id="roadshowScenarioApproachScreen"',
+      'id="roadshowScenarioLongSilence"',
+      'id="roadshowScenarioFastSpeech"',
+      'id="roadshowScenarioFragileMemory"',
+      'id="roadshowScenarioLeavingFrame"',
+      'id="roadshowResetBtn"',
+    ];
+    for (const id of ids) {
+      expect(
+        groupingBlock,
+        `expected ${id} to live inside the scenario grouping`,
+      ).toContain(id);
+    }
+    // Each scenario button must keep its data-roadshow-scenario attribute
+    // byte-equivalent (test list mirrors LOCKED_SCENARIO_BUTTON_ATTRS).
+    // 每个 scenario 按钮的 data-roadshow-scenario 属性必须保持 byte-equivalent。
+    const scenarios = [
+      'data-roadshow-scenario="approach_screen"',
+      'data-roadshow-scenario="long_silence"',
+      'data-roadshow-scenario="fast_speech"',
+      'data-roadshow-scenario="fragile_memory"',
+      'data-roadshow-scenario="leaving_frame"',
+    ];
+    for (const attr of scenarios) {
+      expect(groupingBlock).toContain(attr);
+    }
+  });
+
+  it("the visual board mirrors the active scenario into both the canonical pill AND the new chip", () => {
+    const body = readDebugHtml();
+    // Both the canonical DEC-063 pill AND the new C4-C chip must coexist.
+    // DEC-063 既有 pill 与 C4-C 新 chip 必须同时存在；既有写路径不动。
+    expect(body).toContain('id="roadshowActiveScenarioValue"');
+    expect(body).toContain('id="roadshowActiveScenarioChip"');
+  });
+
+  it("the wireRoadshowPanel render path additively calls the new visual functions (DEC-065 hook points)", () => {
+    const body = readDebugHtml();
+    // We assert the presence of the additive hook strings inside the
+    // existing wireRoadshowPanel scope; the underlying writes to the
+    // 9-dim stat-grid spans remain byte-equivalent above these hooks.
+    // 我们检查 additive hook 字面量出现在 wireRoadshowPanel 内；既有
+    // 9 维 stat-grid 写入仍在 hook 之前 byte-equivalent。
+    expect(body).toContain("window.__joiDebugConsole__.renderRoadshowSignalCards");
+    expect(body).toContain("window.__joiDebugConsole__.renderRoadshowSparkline");
+    expect(body).toContain("window.__joiDebugConsole__.renderSourceBadge");
+    expect(body).toContain("window.__joiDebugConsole__.renderIngestHealth");
+  });
+
+  it("the Confidence card carries a .conf-bar with a .conf-fill (DEC-064 primitive) and the ID #roadshowConfidenceFill", () => {
+    const body = readDebugHtml();
+    const cardIdx = body.indexOf('data-roadshow-card="confidence"');
+    expect(cardIdx).toBeGreaterThan(-1);
+    // Find the next closing of this card by looking ahead for the next
+    // signal-card opener or the end of the signal-cards-grid.
+    // 在 confidence card 之后向前查找下一个 .signal-card 边界。
+    const lookahead = body.slice(cardIdx, cardIdx + 1200);
+    expect(lookahead).toContain('class="conf-bar"');
+    expect(lookahead).toContain('class="conf-fill"');
+    expect(lookahead).toContain('id="roadshowConfidenceFill"');
+  });
+
+  it("the sparkline container renders inline SVG via JS (no <canvas>, no external library, no canvas reference anywhere in debug.html)", () => {
+    const body = readDebugHtml();
+    // Document-level: <canvas> must never appear, and no <img src="..."> /
+    // canvas/2d / requestAnimationFrame / d3 / chart.js / sparkline.js etc.
+    // 全文档不得出现 <canvas> 或外部图表库。
+    expect(body).not.toMatch(/<canvas\b/i);
+    expect(body).not.toContain("getContext(");
+    expect(body).not.toContain("requestAnimationFrame(");
+    expect(body).not.toContain("Chart.js");
+    expect(body).not.toContain("d3.");
+    expect(body).not.toContain("sparkline.js");
+    // The sparkline render IIFE must use createElementNS for SVG and the
+    // SVG namespace must appear verbatim somewhere in the IIFE block.
+    // sparkline 渲染必须使用 createElementNS + SVG 命名空间字面量。
+    expect(body).toContain("createElementNS(");
+    expect(body).toContain('"http://www.w3.org/2000/svg"');
   });
 });
 

@@ -761,6 +761,124 @@
       .developer-tools,
       .artifact-explorer,
       .raw-debug-json { /* anchors only — see comment above */ }
+
+      /* ──────────────────────────────────────────────────────────────────
+       * DEC-065 / C4-C — Roadshow Visual Board layout helpers.
+       *
+       * Layered on top of the C4-B visual primitives. These rules only
+       * provide layout chrome for the Roadshow board (overview row,
+       * 9-card grid, sparkline container, scenario grouping). Per-cell
+       * visuals reuse the C4-B primitives (.source-badge, .ingest-card,
+       * .signal-card, .signal-chip, .conf-bar). C4-D may extend further
+       * (face-card, runtime-flow wiring).
+       *
+       * 这些规则只为 Roadshow board 提供布局骨架（overview / 9 卡片网格 /
+       * sparkline 容器 / scenario 分组）；单元视觉继续复用 C4-B 基元。
+       * ────────────────────────────────────────────────────────────────── */
+
+      .roadshow-overview {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 12px;
+        align-items: center;
+        margin: 12px 0 14px;
+      }
+      .roadshow-overview .ingest-card-body { display: grid; gap: 2px; }
+      .roadshow-overview .ingest-card-meta {
+        font-size: 11px;
+        color: var(--meta);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .signal-cards-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin: 4px 0 12px;
+      }
+      .signal-card .signal-card-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .signal-card .signal-card-meta > .label,
+      .signal-card .signal-card-meta > .value { min-width: 0; }
+      .signal-card .signal-card-extras {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: flex-end;
+      }
+      .signal-card.signal-card-confidence {
+        grid-template-columns: 36px 1fr;
+      }
+      .signal-card.signal-card-confidence .conf-bar {
+        margin-top: 6px;
+      }
+
+      .roadshow-sparkline {
+        margin: 4px 0 12px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .roadshow-sparkline svg { display: block; }
+      .roadshow-sparkline-label {
+        color: var(--meta);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      .roadshow-sparkline-empty { color: var(--meta); font-size: 12px; }
+      .roadshow-sparkline-values {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .roadshow-scenarios { margin: 12px 0 6px; }
+      .scenario-groups {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .scenario-group {
+        display: grid;
+        gap: 6px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+      }
+      .scenario-group-label {
+        font-size: 11px;
+        color: var(--meta);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .scenario-group button {
+        width: 100%;
+        text-align: left;
+      }
+
+      #roadshowRawDetails { margin-top: 12px; }
+      #roadshowRawDetails .stat-grid { margin-bottom: 12px; }
+
+      @media (max-width: 1100px) {
+        .signal-cards-grid, .scenario-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 720px) {
+        .signal-cards-grid, .scenario-groups { grid-template-columns: 1fr; }
+        .roadshow-overview { grid-template-columns: 1fr; }
+      }
     </style>
   </head>
   <body>
@@ -948,32 +1066,126 @@
           <div class="card-head">
             <div>
               <h2>Roadshow / 多模态调试 <span class="en">· Roadshow Multimodal</span></h2>
-              <p>DEC-062 demo-only seam（Doc 43 §6 / §7）：纯前端 simulator，无传感器、无 WebSocket、无 Unity 联动。Owner 在 console 执行 <code>localStorage.JOI_ROADSHOW_PANEL_ENABLED = "true"</code> 后刷新页面显示本卡片。</p>
+              <p>DEC-062 demo-only seam（Doc 43 §6 / §7）：纯前端 simulator，无传感器、无 WebSocket、无 Unity 联动。Owner 在 console 执行 <code>localStorage.JOI_ROADSHOW_PANEL_ENABLED = "true"</code> 后刷新页面显示本卡片。DEC-065 视觉升级：source badge + ingest health card + signal cards + sparkline + scenario grouping + raw values collapsible（不改 runtime / 不改协议 / 不接 Apple capture / 不动 simulator）。</p>
             </div>
           </div>
-          <div class="stat-grid">
-            <div class="stat" title="信号来源 / RoadshowSource"><div class="label">Source · 信号源</div><div class="value" id="roadshowSource">-</div></div>
-            <div class="stat" title="proximity"><div class="label">Proximity · 距离</div><div class="value" id="roadshowProximity">-</div></div>
-            <div class="stat" title="gaze"><div class="label">Gaze · 注视</div><div class="value" id="roadshowGaze">-</div></div>
-            <div class="stat" title="posture"><div class="label">Posture · 姿态</div><div class="value" id="roadshowPosture">-</div></div>
-            <div class="stat" title="speechPace"><div class="label">Speech Pace · 语速</div><div class="value" id="roadshowSpeechPace">-</div></div>
-            <div class="stat" title="voiceEnergy"><div class="label">Voice Energy · 嗓音能量</div><div class="value" id="roadshowVoiceEnergy">-</div></div>
-            <div class="stat" title="silence"><div class="label">Silence · 沉默</div><div class="value" id="roadshowSilence">-</div></div>
-            <div class="stat" title="interactionState — debug-panel only; OQ5 锁定不与 DEC-061 safetyStateHint 关联"><div class="label">Interaction · 交互状态</div><div class="value" id="roadshowInteractionState">-</div></div>
-            <div class="stat" title="confidence ∈ [0, 1]"><div class="label">Confidence · 置信度</div><div class="value" id="roadshowConfidence">-</div></div>
+
+          <!-- DEC-065 Roadshow Overview row: 视觉化的 source 模式徽章 + 始终
+               可见的 Ingest Health Card（Owner OQ-O7 锁定 demo_simulator
+               显示 idle / simulator mode）+ active scenario chip。所有内容
+               由 wireRoadshowPanel 通过 window.__joiDebugConsole__.render*
+               additively 接通，**不发新 fetch / 不发 ws / 不读 localStorage**。 -->
+          <div id="roadshowBoardOverview" class="roadshow-overview">
+            <span class="source-badge" id="roadshowSourceBadge" data-source="demo_simulator" title="DEC-065: source mode badge — demo_simulator / apple_bridge">demo_simulator · simulator mode</span>
+            <div class="ingest-card" id="roadshowIngestHealthCard" data-state="" title="DEC-065 Owner OQ-O7: Ingest Health card always visible">
+              <span class="dot" aria-hidden="true"></span>
+              <div class="ingest-card-body">
+                <div class="endpoint" id="roadshowIngestHealthEndpoint">demo_simulator · CustomEvent</div>
+                <div class="timing" id="roadshowIngestHealthDetail">idle · simulator mode</div>
+              </div>
+              <div class="ingest-card-meta" id="roadshowIngestHealthMeta"></div>
+            </div>
+            <span class="signal-chip" id="roadshowActiveScenarioChip" data-scenario="idle" title="DEC-065: visual mirror of #roadshowActiveScenarioValue">idle</span>
           </div>
-          <div class="stat-grid">
-            <div class="stat" title="DEC-061 feature flag mirror — placeholder, NOT wired to runtime in C1 v1 (Doc 43 §6 OQ Q3)"><div class="label">JOI_LAYER1_PRODUCTION_WIRING_ENABLED</div><div class="value sm" id="roadshowDec061Flag">pending — needs /api/dev/feature-flags (future DEC)</div></div>
-            <div class="stat" title="placeholder — needs orchestrator-side telemetry surface (separate DEC)"><div class="label">safetyStateHint observed · 内存上下文观察</div><div class="value sm" id="roadshowSafetyHint">pending — needs orchestrator-side telemetry surface (separate DEC)</div></div>
-            <div class="stat" title="reuses existing Safety pill; no new indicator"><div class="label">HIMO cautious path · cautious 路径</div><div class="value sm" id="roadshowCautious">see existing Safety pill</div></div>
+
+          <!-- DEC-065 Signal cards grid: 9 个 .signal-card 镜像 RoadshowSignal
+               9 维（source / proximity / gaze / posture / speechPace /
+               voiceEnergy / silence / interactionState / confidence）。
+               每张 card 的 value 由 renderRoadshowSignalCards 写入；原 9
+               维 stat-grid 仍存在于下方 collapsed <details> 中，由既有
+               wireRoadshowPanel.render() 同步写入 textContent。 -->
+          <div id="roadshowSignalCards" class="signal-cards-grid">
+            <div class="signal-card" data-roadshow-card="source">
+              <div class="icon" aria-hidden="true">⇄</div>
+              <div class="signal-card-meta">
+                <div class="label">Source · 信号源</div>
+                <div class="value" id="roadshowSignalCardSourceValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardSourceChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="proximity">
+              <div class="icon" aria-hidden="true">◉</div>
+              <div class="signal-card-meta">
+                <div class="label">Proximity · 距离</div>
+                <div class="value" id="roadshowSignalCardProximityValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardProximityChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="gaze">
+              <div class="icon" aria-hidden="true">◯</div>
+              <div class="signal-card-meta">
+                <div class="label">Gaze · 注视</div>
+                <div class="value" id="roadshowSignalCardGazeValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardGazeChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="posture">
+              <div class="icon" aria-hidden="true">▲</div>
+              <div class="signal-card-meta">
+                <div class="label">Posture · 姿态</div>
+                <div class="value" id="roadshowSignalCardPostureValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardPostureChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="speechPace">
+              <div class="icon" aria-hidden="true">»</div>
+              <div class="signal-card-meta">
+                <div class="label">Speech Pace · 语速</div>
+                <div class="value" id="roadshowSignalCardSpeechPaceValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardSpeechPaceChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="voiceEnergy">
+              <div class="icon" aria-hidden="true">∿</div>
+              <div class="signal-card-meta">
+                <div class="label">Voice Energy · 嗓音能量</div>
+                <div class="value" id="roadshowSignalCardVoiceEnergyValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardVoiceEnergyChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="silence">
+              <div class="icon" aria-hidden="true">∅</div>
+              <div class="signal-card-meta">
+                <div class="label">Silence · 沉默</div>
+                <div class="value" id="roadshowSignalCardSilenceValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardSilenceChip">—</span></div>
+            </div>
+            <div class="signal-card" data-roadshow-card="interactionState">
+              <div class="icon" aria-hidden="true">⌬</div>
+              <div class="signal-card-meta">
+                <div class="label">Interaction · 交互状态</div>
+                <div class="value" id="roadshowSignalCardInteractionStateValue">—</div>
+              </div>
+              <div class="signal-card-extras"><span class="signal-chip" id="roadshowSignalCardInteractionStateChip">—</span></div>
+            </div>
+            <div class="signal-card signal-card-confidence" data-roadshow-card="confidence" title="confidence ∈ [0, 1]">
+              <div class="icon" aria-hidden="true">▮</div>
+              <div class="signal-card-meta">
+                <div class="label">Confidence · 置信度</div>
+                <div class="value" id="roadshowSignalCardConfidenceValue">—</div>
+                <div class="conf-bar"><div class="conf-fill" id="roadshowConfidenceFill" style="width:0%"></div></div>
+              </div>
+            </div>
           </div>
+
+          <!-- DEC-065 History sparkline: last-5 confidence 内联 SVG，由
+               renderRoadshowSparkline 在 simulator history / apple_bridge
+               GET /history 返回时绘制；不引入外部库，不使用 canvas。 -->
+          <div id="roadshowSparkline" class="roadshow-sparkline" data-state="idle" title="DEC-065: confidence sparkline (last 5 signals)">
+            <span class="roadshow-sparkline-label">Confidence (last 5)</span>
+            <div class="roadshow-sparkline-empty" id="roadshowSparklineEmpty">idle · 等待信号</div>
+            <div class="roadshow-sparkline-values" id="roadshowSparklineValues" hidden></div>
+          </div>
+
           <!-- DEC-063 / Doc 43 v0.2 §9.A Owner OQ-E: explicit <select>
                source selector, default demo_simulator. When switched to
                apple_bridge, the bootstrap script below begins polling
                GET /api/dev/roadshow/latest + /history every 500 ms (Owner
                OQ-D) and disables in-page simulator scenario inputs. When
                switched back, the existing CustomEvent simulator path is
-               restored. -->
+               restored.
+               C4-C / DEC-065 keeps this toolbar byte-equivalent. -->
           <div class="toolbar" style="margin-top:10px;align-items:center">
             <span class="btn-group-label">Source · 信号来源</span>
             <select id="roadshowSourceSelect" title="DEC-063 Owner OQ-E: choose demo_simulator (default) or apple_bridge (HTTP polling)">
@@ -982,19 +1194,80 @@
             </select>
             <span class="pill" id="roadshowIngestStatusPill" style="display:none"><strong>ingest</strong>&nbsp;<span id="roadshowIngestStatusValue">idle</span></span>
           </div>
-          <div class="toolbar" style="margin-top:10px">
+
+          <!-- DEC-065 Scenario grouping: 5 个场景按钮按信号维度分组，
+               每个按钮 id / data-roadshow-scenario / title 字面量
+               byte-equivalent；apple_bridge 模式仍由既有
+               setScenarioControlsDisabled 走 disabled / opacity / pointer
+               降级路径（不改行为）。 -->
+          <div id="roadshowScenarioGrouping" class="roadshow-scenarios">
             <span class="btn-group-label">Scenario · 场景注入（纯前端，不发文本）</span>
-            <button id="roadshowScenarioApproachScreen" data-roadshow-scenario="approach_screen" title="approach_screen — proximity=near posture=leaning_in state=seeking_closeness">靠近屏幕 / approach_screen</button>
-            <button id="roadshowScenarioLongSilence" data-roadshow-scenario="long_silence" title="long_silence — silence=long voiceEnergy=low">长时间沉默 / long_silence</button>
-            <button id="roadshowScenarioFastSpeech" data-roadshow-scenario="fast_speech" title="fast_speech — speechPace=fast voiceEnergy=high state=anxious">语速急促 / fast_speech</button>
-            <button id="roadshowScenarioFragileMemory" data-roadshow-scenario="fragile_memory" title="fragile_memory — gaze=away posture=leaning_back state=fragile">脆弱记忆 / fragile_memory</button>
-            <button id="roadshowScenarioLeavingFrame" data-roadshow-scenario="leaving_frame" title="leaving_frame — proximity=absent confidence=0.6">离开画面 / leaving_frame</button>
-            <button id="roadshowResetBtn" title="resetToBaseline — proximity=normal gaze=toward_screen confidence=1">重置基线 / reset baseline</button>
+            <div class="scenario-groups">
+              <div class="scenario-group" data-scenario-group="proximity">
+                <span class="scenario-group-label">Proximity · 距离</span>
+                <button id="roadshowScenarioApproachScreen" data-roadshow-scenario="approach_screen" title="approach_screen — proximity=near posture=leaning_in state=seeking_closeness">靠近屏幕 / approach_screen</button>
+              </div>
+              <div class="scenario-group" data-scenario-group="silence">
+                <span class="scenario-group-label">Silence · 沉默</span>
+                <button id="roadshowScenarioLongSilence" data-roadshow-scenario="long_silence" title="long_silence — silence=long voiceEnergy=low">长时间沉默 / long_silence</button>
+              </div>
+              <div class="scenario-group" data-scenario-group="pace">
+                <span class="scenario-group-label">Pace · 语速</span>
+                <button id="roadshowScenarioFastSpeech" data-roadshow-scenario="fast_speech" title="fast_speech — speechPace=fast voiceEnergy=high state=anxious">语速急促 / fast_speech</button>
+              </div>
+              <div class="scenario-group" data-scenario-group="memory">
+                <span class="scenario-group-label">Memory · 记忆</span>
+                <button id="roadshowScenarioFragileMemory" data-roadshow-scenario="fragile_memory" title="fragile_memory — gaze=away posture=leaning_back state=fragile">脆弱记忆 / fragile_memory</button>
+              </div>
+              <div class="scenario-group" data-scenario-group="frame">
+                <span class="scenario-group-label">Frame · 画面</span>
+                <button id="roadshowScenarioLeavingFrame" data-roadshow-scenario="leaving_frame" title="leaving_frame — proximity=absent confidence=0.6">离开画面 / leaving_frame</button>
+              </div>
+              <div class="scenario-group" data-scenario-group="reset">
+                <span class="scenario-group-label">Reset · 重置</span>
+                <button id="roadshowResetBtn" title="resetToBaseline — proximity=normal gaze=toward_screen confidence=1">重置基线 / reset baseline</button>
+              </div>
+            </div>
           </div>
+
+          <!-- DEC-063 active scenario pill (byte-equivalent). The visual
+               mirror in #roadshowActiveScenarioChip above is additional;
+               this pill remains the canonical write target of
+               wireRoadshowPanel.renderActive(). -->
           <div style="margin-top:10px">
             <span class="pill" id="roadshowScenarioPill"><strong>active scenario</strong>&nbsp;<span id="roadshowActiveScenarioValue">idle</span></span>
           </div>
-          <pre id="roadshowHistory" class="pane" style="margin-top:12px;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">等待 simulator 发出 roadshow-signal CustomEvent。</pre>
+
+          <!-- DEC-065 Raw Values collapsible: 原 9 维 stat-grid + DEC-061
+               feature flag / safety hint / cautious placeholder + 原
+               <pre id="roadshowHistory"> 全部保留在此 <details> 内；既有 JS
+               (render / renderSimulatorHistory / renderHistoryFromArray)
+               继续写入对应 textContent。Owner OQ 锁定默认折叠。 -->
+          <details class="collapsible" id="roadshowRawDetails">
+            <summary>
+              <span class="summary-title">Show raw Roadshow values <span class="en">· 原始 9 维 + DEC-061 placeholders + history pre</span></span>
+              <span class="summary-meta">DEC-065 · 默认折叠 · 调试用 · 既有 JS 仍写入 textContent</span>
+            </summary>
+            <div class="collapsible-body">
+              <div class="stat-grid">
+                <div class="stat" title="信号来源 / RoadshowSource"><div class="label">Source · 信号源</div><div class="value" id="roadshowSource">-</div></div>
+                <div class="stat" title="proximity"><div class="label">Proximity · 距离</div><div class="value" id="roadshowProximity">-</div></div>
+                <div class="stat" title="gaze"><div class="label">Gaze · 注视</div><div class="value" id="roadshowGaze">-</div></div>
+                <div class="stat" title="posture"><div class="label">Posture · 姿态</div><div class="value" id="roadshowPosture">-</div></div>
+                <div class="stat" title="speechPace"><div class="label">Speech Pace · 语速</div><div class="value" id="roadshowSpeechPace">-</div></div>
+                <div class="stat" title="voiceEnergy"><div class="label">Voice Energy · 嗓音能量</div><div class="value" id="roadshowVoiceEnergy">-</div></div>
+                <div class="stat" title="silence"><div class="label">Silence · 沉默</div><div class="value" id="roadshowSilence">-</div></div>
+                <div class="stat" title="interactionState — debug-panel only; OQ5 锁定不与 DEC-061 safetyStateHint 关联"><div class="label">Interaction · 交互状态</div><div class="value" id="roadshowInteractionState">-</div></div>
+                <div class="stat" title="confidence ∈ [0, 1]"><div class="label">Confidence · 置信度</div><div class="value" id="roadshowConfidence">-</div></div>
+              </div>
+              <div class="stat-grid">
+                <div class="stat" title="DEC-061 feature flag mirror — placeholder, NOT wired to runtime in C1 v1 (Doc 43 §6 OQ Q3)"><div class="label">JOI_LAYER1_PRODUCTION_WIRING_ENABLED</div><div class="value sm" id="roadshowDec061Flag">pending — needs /api/dev/feature-flags (future DEC)</div></div>
+                <div class="stat" title="placeholder — needs orchestrator-side telemetry surface (separate DEC)"><div class="label">safetyStateHint observed · 内存上下文观察</div><div class="value sm" id="roadshowSafetyHint">pending — needs orchestrator-side telemetry surface (separate DEC)</div></div>
+                <div class="stat" title="reuses existing Safety pill; no new indicator"><div class="label">HIMO cautious path · cautious 路径</div><div class="value sm" id="roadshowCautious">see existing Safety pill</div></div>
+              </div>
+              <pre id="roadshowHistory" class="pane" style="margin-top:12px;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">等待 simulator 发出 roadshow-signal CustomEvent。</pre>
+            </div>
+          </details>
         </div>
       </section>
       </section>
@@ -1698,66 +1971,45 @@
     </script>
 
     <!-- ──────────────────────────────────────────────────────────────
-         DEC-064 / C4-B mission-control visual primitives — JS stubs.
+         DEC-064 / C4-B mission-control visual primitives + DEC-065 /
+         C4-C Roadshow visual board render functions.
 
-         本片仅引入可视化外壳与基元；数据源接通由 C4-C（Roadshow visual
-         board）与 C4-D（runtime pipeline + face-card + raw JSON viewer）
-         分别完成。这里挂的函数都是 idempotent / read-only / no-op，
-         可被后续 slice 直接覆盖而不需要改 JS 结构。
+         C4-B 引入可视化外壳与基元 + 留位 stub；C4-C 接通 Roadshow board
+         的 4 个真实 render 函数 (renderSourceBadge / renderIngestHealth /
+         renderRoadshowSignalCards / renderRoadshowSparkline)；C4-D 将接通
+         runtime pipeline (5-node) + face-card + raw debug JSON。
 
          严格 invariant：
            - 不发起任何 ws.send；
            - 不发起任何 fetch；
            - 不读 process.env / localStorage（localStorage gate 仅由既有
              Roadshow bootstrap 处理）；
-           - 不修改任何既有 ID / 既有 JS 行为；
+           - 不修改 RoadshowSignal schema、不修改任何既有 ID、不修改既有
+             wireRoadshowPanel 数据流（仅 additively 在既有函数末尾
+             调用 __joiDebugConsole__ 中的视觉 render）；
            - 不引入外部依赖、不引入 import "..."；
            - 暴露在 window.__joiDebugConsole__ 之下供未来 slice 替换。
          ────────────────────────────────────────────────────────────── -->
     <script>
       (function bootstrapDebugConsoleShell() {
+        /* ── C4-D placeholders (still no-op) ─────────────────────────── */
+
         function renderPipelineFlow(_snapshot) {
           // C4-D will map debug_snapshot to the 5 pipeline nodes
-          // (listen / understand / decide / speak / remember). C4-B shell:
-          // no-op so the visual stays at idle until the wiring lands.
+          // (listen / understand / decide / speak / remember).
           return;
         }
 
         function observeRuntimeFlow(_snapshot) {
           // C4-D will derive transitions (idle → listen → speak → idle).
-          // C4-B shell: no-op.
           return;
         }
 
-        function setSourceBadgeMode(mode) {
-          // The badge DOM is introduced by C4-C inside #roadshowBoard.
-          // If absent (C4-B state), this is a no-op.
-          var badge = document.getElementById("roadshowSourceBadge");
-          if (!badge) return;
-          var safeMode = String(mode || "demo_simulator");
-          badge.setAttribute("data-source", safeMode);
-          badge.textContent = safeMode;
-        }
-
-        function setIngestHealth(state) {
-          // The ingest-card DOM is introduced by C4-C inside #roadshowBoard.
-          // If absent (C4-B state), this is a no-op.
-          var card = document.getElementById("roadshowIngestHealthCard");
-          if (!card) return;
-          var s = state || {};
-          var dotState = typeof s.state === "string" ? s.state : "";
-          card.setAttribute("data-state", dotState);
-          var endpointEl = card.querySelector(".endpoint");
-          if (endpointEl) endpointEl.textContent = typeof s.endpoint === "string" ? s.endpoint : "—";
-          var timingEl = card.querySelector(".timing");
-          if (timingEl) timingEl.textContent = typeof s.timing === "string" ? s.timing : "—";
-        }
-
         function renderRawDebugJson(snapshot) {
-          // Owner OQ-O10: Raw Debug JSON viewer is required. C4-B paints
-          // only the shell placeholder; C4-D will wire the most recent
-          // debug_snapshot. To keep this slice byte-equivalent at runtime,
-          // we render only when callers pass an explicit snapshot.
+          // Owner OQ-O10 (DEC-064): Raw Debug JSON viewer shell only at
+          // C4-C; C4-D will wire the most recent debug_snapshot. To keep
+          // this slice byte-equivalent at runtime, we render only when
+          // callers pass an explicit snapshot.
           var pane = document.getElementById("rawDebugJsonPane");
           if (!pane) return;
           if (snapshot === undefined || snapshot === null) {
@@ -1771,16 +2023,216 @@
           }
         }
 
-        // Freeze the surface so future slices replace functions explicitly
-        // (Object.freeze prevents accidental shape drift; identity replacement
-        // can still happen by reassigning window.__joiDebugConsole__).
+        /* ── C4-C / DEC-065: Roadshow visual board renderers ─────────── */
+
+        // Visual classification tables for the 9 RoadshowSignal dims. The
+        // chip class drives existing C4-B .signal-chip color tokens
+        // (.ok / .warn / .risk / .user / .brand). Unknown values fall back
+        // to neutral chip styling.
+        // 9 维信号到 chip class 的映射表；未知值落到中性。
+        var SIGNAL_CHIP_CLASSES = {
+          proximity:        { absent: "risk",  far: "warn",  normal: "",     near: "brand", too_close: "risk" },
+          gaze:             { away: "warn",    glancing: "", toward_screen: "ok", locked: "brand" },
+          posture:          { leaning_back: "warn", neutral: "", leaning_in: "brand" },
+          speechPace:       { silent: "",      slow: "",     normal: "ok",   fast: "warn", very_fast: "risk" },
+          voiceEnergy:      { silent: "",      low: "",      normal: "ok",   high: "warn", very_high: "risk" },
+          silence:          { none: "",        short: "",    medium: "warn", long: "risk" },
+          interactionState: { idle: "",        calm: "ok",   curious: "user", seeking_closeness: "brand", anxious: "warn", fragile: "warn", boundary: "risk" },
+        };
+        var SOURCE_LABEL = {
+          demo_simulator: "demo_simulator · simulator mode",
+          apple_bridge:   "apple_bridge · HTTP ingest",
+        };
+
+        function applyChipClass(el, value, table) {
+          if (!el) return;
+          el.classList.remove("ok", "warn", "risk", "user", "brand");
+          var mapped = table && Object.prototype.hasOwnProperty.call(table, String(value)) ? table[String(value)] : "";
+          if (mapped) el.classList.add(mapped);
+          el.textContent = value === undefined || value === null ? "—" : String(value);
+        }
+
+        function setText(id, value) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = value === undefined || value === null ? "—" : String(value);
+        }
+
+        // renderSourceBadge accepts either a string ("demo_simulator" /
+        // "apple_bridge") OR a RoadshowSignal-shaped object (uses .source).
+        function renderSourceBadge(signalOrSource) {
+          var badge = document.getElementById("roadshowSourceBadge");
+          if (!badge) return;
+          var raw = signalOrSource && typeof signalOrSource === "object"
+            ? signalOrSource.source
+            : signalOrSource;
+          var mode = String(raw || "demo_simulator");
+          badge.setAttribute("data-source", mode);
+          badge.textContent = SOURCE_LABEL[mode] || mode;
+        }
+
+        // Backwards-compatible alias for the C4-B stub name. C4-D / later
+        // slices may keep calling either name.
+        function setSourceBadgeMode(mode) { renderSourceBadge(mode); }
+
+        // renderIngestHealth accepts a structured object:
+        //   { mode: "demo_simulator" | "apple_bridge",
+        //     state: "" | "ok" | "warn" | "risk",
+        //     endpoint?: string, detail?: string, meta?: string }
+        function renderIngestHealth(status) {
+          var card = document.getElementById("roadshowIngestHealthCard");
+          if (!card) return;
+          var s = status || {};
+          var state = typeof s.state === "string" ? s.state : "";
+          card.setAttribute("data-state", state);
+          setText("roadshowIngestHealthEndpoint", s.endpoint || "demo_simulator · CustomEvent");
+          setText("roadshowIngestHealthDetail",   s.detail   || "idle · simulator mode");
+          setText("roadshowIngestHealthMeta",     s.meta     || "");
+        }
+
+        // Backwards-compatible alias for the C4-B stub name.
+        function setIngestHealth(state) { renderIngestHealth(state); }
+
+        // renderRoadshowSignalCards mirrors the 9 RoadshowSignal dims
+        // onto the .signal-card grid. ID-style write targets:
+        //   roadshowSignalCardSourceValue ... ConfidenceValue
+        //   + roadshowSignalCardSourceChip ... InteractionStateChip
+        //   + roadshowConfidenceFill (.conf-bar width)
+        function renderRoadshowSignalCards(signal) {
+          if (!signal) return;
+          setText("roadshowSignalCardSourceValue",           signal.source);
+          setText("roadshowSignalCardProximityValue",        signal.proximity);
+          setText("roadshowSignalCardGazeValue",             signal.gaze);
+          setText("roadshowSignalCardPostureValue",          signal.posture);
+          setText("roadshowSignalCardSpeechPaceValue",       signal.speechPace);
+          setText("roadshowSignalCardVoiceEnergyValue",      signal.voiceEnergy);
+          setText("roadshowSignalCardSilenceValue",          signal.silence);
+          setText("roadshowSignalCardInteractionStateValue", signal.interactionState);
+
+          // Source chip uses the source-mode color band.
+          var sourceChip = document.getElementById("roadshowSignalCardSourceChip");
+          if (sourceChip) {
+            sourceChip.classList.remove("ok", "warn", "risk", "user", "brand");
+            sourceChip.classList.add(signal.source === "apple_bridge" ? "user" : "brand");
+            sourceChip.textContent = signal.source || "—";
+          }
+
+          applyChipClass(document.getElementById("roadshowSignalCardProximityChip"),        signal.proximity,        SIGNAL_CHIP_CLASSES.proximity);
+          applyChipClass(document.getElementById("roadshowSignalCardGazeChip"),             signal.gaze,             SIGNAL_CHIP_CLASSES.gaze);
+          applyChipClass(document.getElementById("roadshowSignalCardPostureChip"),          signal.posture,          SIGNAL_CHIP_CLASSES.posture);
+          applyChipClass(document.getElementById("roadshowSignalCardSpeechPaceChip"),       signal.speechPace,       SIGNAL_CHIP_CLASSES.speechPace);
+          applyChipClass(document.getElementById("roadshowSignalCardVoiceEnergyChip"),      signal.voiceEnergy,      SIGNAL_CHIP_CLASSES.voiceEnergy);
+          applyChipClass(document.getElementById("roadshowSignalCardSilenceChip"),          signal.silence,          SIGNAL_CHIP_CLASSES.silence);
+          applyChipClass(document.getElementById("roadshowSignalCardInteractionStateChip"), signal.interactionState, SIGNAL_CHIP_CLASSES.interactionState);
+
+          var conf = Number(signal.confidence);
+          if (!isFinite(conf) || conf < 0) conf = 0;
+          if (conf > 1) conf = 1;
+          setText("roadshowSignalCardConfidenceValue", conf.toFixed(2));
+          var fill = document.getElementById("roadshowConfidenceFill");
+          if (fill) fill.style.width = (conf * 100).toFixed(0) + "%";
+        }
+
+        // renderRoadshowSparkline accepts the recent-history array of
+        // RoadshowSignal objects (latest first OR latest last — we
+        // re-order chronologically for visual reading). Up to last 5.
+        // Plots confidence ∈ [0, 1]. No canvas / no external library.
+        function renderRoadshowSparkline(history) {
+          var container = document.getElementById("roadshowSparkline");
+          if (!container) return;
+          var emptyEl  = document.getElementById("roadshowSparklineEmpty");
+          var valuesEl = document.getElementById("roadshowSparklineValues");
+
+          var existingSvg = container.querySelector("svg");
+          if (existingSvg) existingSvg.parentNode.removeChild(existingSvg);
+
+          var arr = Array.isArray(history) ? history.slice() : [];
+          if (arr.length === 0) {
+            container.setAttribute("data-state", "idle");
+            if (emptyEl)  { emptyEl.style.display = ""; emptyEl.textContent = "idle · 等待信号"; }
+            if (valuesEl) { valuesEl.hidden = true; valuesEl.textContent = ""; }
+            return;
+          }
+
+          // Order chronologically (oldest → newest) using timestampMs.
+          arr.sort(function (a, b) {
+            var ta = a && typeof a.timestampMs === "number" ? a.timestampMs : 0;
+            var tb = b && typeof b.timestampMs === "number" ? b.timestampMs : 0;
+            return ta - tb;
+          });
+          if (arr.length > 5) arr = arr.slice(arr.length - 5);
+
+          var width = 96;
+          var height = 28;
+          var paddingX = 4;
+          var paddingY = 4;
+          var n = arr.length;
+          var step = n > 1 ? (width - paddingX * 2) / (n - 1) : 0;
+          var points = [];
+          var values = [];
+          for (var i = 0; i < n; i++) {
+            var c = Number(arr[i] && arr[i].confidence);
+            if (!isFinite(c) || c < 0) c = 0;
+            if (c > 1) c = 1;
+            values.push(c.toFixed(2));
+            var x = paddingX + i * step;
+            var y = paddingY + (1 - c) * (height - paddingY * 2);
+            points.push(x.toFixed(1) + "," + y.toFixed(1));
+          }
+          var d = points.length > 0 ? ("M" + points.join(" L")) : "";
+
+          var ns = "http://www.w3.org/2000/svg";
+          var svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+          svg.setAttribute("width", String(width));
+          svg.setAttribute("height", String(height));
+          svg.setAttribute("role", "img");
+          svg.setAttribute("aria-label", "Roadshow confidence sparkline (last " + n + " signals)");
+
+          var path = document.createElementNS(ns, "path");
+          path.setAttribute("d", d);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", "var(--brand)");
+          path.setAttribute("stroke-width", "1.5");
+          path.setAttribute("stroke-linejoin", "round");
+          path.setAttribute("stroke-linecap", "round");
+          svg.appendChild(path);
+
+          for (var j = 0; j < points.length; j++) {
+            var parts = points[j].split(",");
+            var dot = document.createElementNS(ns, "circle");
+            dot.setAttribute("cx", parts[0]);
+            dot.setAttribute("cy", parts[1]);
+            dot.setAttribute("r", "1.6");
+            dot.setAttribute("fill", "var(--brand)");
+            svg.appendChild(dot);
+          }
+
+          // Determine overall state band from the most recent value.
+          var last = values.length > 0 ? Number(values[values.length - 1]) : 0;
+          var stateBand = last >= 0.67 ? "ok" : last >= 0.34 ? "warn" : "risk";
+          container.setAttribute("data-state", stateBand);
+
+          if (emptyEl)  emptyEl.style.display = "none";
+          if (valuesEl) {
+            valuesEl.hidden = false;
+            valuesEl.textContent = values.join(" → ");
+          }
+          container.appendChild(svg);
+        }
+
+        // Freeze the surface so future slices replace functions explicitly.
         window.__joiDebugConsole__ = Object.freeze({
-          version: "C4-B",
+          version: "C4-C",
           renderPipelineFlow: renderPipelineFlow,
           observeRuntimeFlow: observeRuntimeFlow,
+          renderRawDebugJson: renderRawDebugJson,
+          renderSourceBadge: renderSourceBadge,
+          renderIngestHealth: renderIngestHealth,
+          renderRoadshowSignalCards: renderRoadshowSignalCards,
+          renderRoadshowSparkline: renderRoadshowSparkline,
+          // C4-B backwards-compatible aliases.
           setSourceBadgeMode: setSourceBadgeMode,
           setIngestHealth: setIngestHealth,
-          renderRawDebugJson: renderRawDebugJson,
         });
       })();
     </script>
@@ -1857,10 +2309,31 @@
           $("roadshowSilence").textContent = signal.silence;
           $("roadshowInteractionState").textContent = signal.interactionState;
           $("roadshowConfidence").textContent = Number(signal.confidence).toFixed(2);
+          // DEC-065 / C4-C: additively mirror the same signal into the
+          // visual signal-cards grid (.signal-card x 9) above. Reads the
+          // SAME signal object; no new fetch / no new ws; no data-flow
+          // change.
+          // DEC-065 / C4-C：把同一信号 additively 写入上方 signal-cards
+          // 网格；不发新 fetch / 不发 ws / 不改数据流。
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderRoadshowSignalCards === "function") {
+            try { window.__joiDebugConsole__.renderRoadshowSignalCards(signal); } catch (_err) { /* defensive: ignore visual errors */ }
+          }
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderSourceBadge === "function") {
+            try { window.__joiDebugConsole__.renderSourceBadge(signal); } catch (_err) { /* defensive: ignore */ }
+          }
         };
 
         const renderActive = () => {
-          $("roadshowActiveScenarioValue").textContent = mod.getActiveScenario();
+          const active = mod.getActiveScenario();
+          $("roadshowActiveScenarioValue").textContent = active;
+          // DEC-065 / C4-C: also mirror active scenario into the visual
+          // chip in the overview row. The canonical pill at
+          // #roadshowActiveScenarioValue is byte-equivalent above.
+          const chip = $("roadshowActiveScenarioChip");
+          if (chip) {
+            chip.textContent = active;
+            chip.setAttribute("data-scenario", String(active || "idle"));
+          }
         };
 
         const formatRow = (s) => {
@@ -1887,6 +2360,12 @@
           } else {
             pane.textContent = recent.map(formatRow).join("\n");
           }
+          // DEC-065 / C4-C: drive the sparkline from the same in-page
+          // simulator history. No new fetch / no new ws.
+          // DEC-065 / C4-C：使用同一份 simulator history 驱动 sparkline。
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderRoadshowSparkline === "function") {
+            try { window.__joiDebugConsole__.renderRoadshowSparkline(recent); } catch (_err) { /* defensive: ignore */ }
+          }
         };
 
         const renderHistoryFromArray = (signals) => {
@@ -1896,6 +2375,13 @@
             pane.textContent = "apple_bridge 模式：等待 HTTP /api/dev/roadshow/history 返回信号。";
           } else {
             pane.textContent = signals.map(formatRow).join("\n");
+          }
+          // DEC-065 / C4-C: drive the sparkline from the SAME apple_bridge
+          // /history response array; we do NOT issue a new fetch.
+          // DEC-065 / C4-C：使用同一份 /history 响应数组驱动 sparkline；
+          // 不发新 fetch。
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderRoadshowSparkline === "function") {
+            try { window.__joiDebugConsole__.renderRoadshowSparkline(signals || []); } catch (_err) { /* defensive: ignore */ }
           }
         };
 
@@ -1920,6 +2406,47 @@
           if (!ingestPill || !ingestValue) return;
           ingestPill.style.display = visible ? "" : "none";
           ingestValue.textContent = text;
+          // DEC-065 / C4-C: derive the Ingest Health card state from the
+          // same status string. demo_simulator (visible=false) → idle band.
+          // apple_bridge (visible=true) → state band derived from text.
+          // 不发新 fetch、不改 polling / disable 行为。
+          if (!(window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderIngestHealth === "function")) return;
+          let derivedState = "";
+          let endpoint = "demo_simulator · CustomEvent";
+          let detail = "idle · simulator mode";
+          let meta = "";
+          if (visible) {
+            endpoint = "apple_bridge · GET /api/dev/roadshow/latest + /history @ 500 ms";
+            detail = String(text || "");
+            if (/^disabled/.test(detail) || /\b403\b/.test(detail)) {
+              derivedState = "risk";
+              meta = "JOI_ROADSHOW_INGEST_ENABLED=false";
+            } else if (/^fetch failed/.test(detail)) {
+              derivedState = "risk";
+              meta = "fetch error";
+            } else if (/^http error/.test(detail)) {
+              derivedState = "warn";
+              meta = "non-200";
+            } else if (/^ok/.test(detail)) {
+              derivedState = "ok";
+              meta = "last poll ok";
+            } else if (/^polling/.test(detail)) {
+              derivedState = "warn";
+              meta = "starting up";
+            } else {
+              derivedState = "";
+              meta = "";
+            }
+          }
+          try {
+            window.__joiDebugConsole__.renderIngestHealth({
+              mode: visible ? "apple_bridge" : "demo_simulator",
+              state: derivedState,
+              endpoint: endpoint,
+              detail: detail,
+              meta: meta,
+            });
+          } catch (_err) { /* defensive: ignore */ }
         };
 
         const setScenarioControlsDisabled = (disabled) => {
@@ -1933,6 +2460,12 @@
         };
 
         const startSimulatorMode = () => {
+          // DEC-065 / C4-C: paint the source badge for demo_simulator mode
+          // BEFORE the first render() so the visual board is consistent
+          // from the very first frame.
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderSourceBadge === "function") {
+            try { window.__joiDebugConsole__.renderSourceBadge("demo_simulator"); } catch (_err) { /* defensive: ignore */ }
+          }
           render(mod.getCurrentSignal());
           renderActive();
           renderSimulatorHistory();
@@ -1957,6 +2490,10 @@
 
         const startAppleBridgeMode = () => {
           stopSimulatorMode();
+          // DEC-065 / C4-C: paint the source badge for apple_bridge mode.
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderSourceBadge === "function") {
+            try { window.__joiDebugConsole__.renderSourceBadge("apple_bridge"); } catch (_err) { /* defensive: ignore */ }
+          }
           setScenarioControlsDisabled(true);
           setIngestStatus("polling /api/dev/roadshow @ 500 ms", true);
           const poll = async () => {
