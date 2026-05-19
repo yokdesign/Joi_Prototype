@@ -39,6 +39,24 @@
         --primary-fg: #0a0a0a;
 
         --shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
+
+        /* LAYER 6 — Visual encoding (DEC-064 / C4-B)
+         * Tokens for the mission-control visual primitives. Used by the
+         * pipeline-node / conf-bar / source-badge / ingest-card / face-card
+         * primitives introduced in this slice; data wiring lands in
+         * C4-C (Roadshow visual board) and C4-D (runtime pipeline). */
+        --node-active:   var(--brand);
+        --node-idle:     var(--line);
+        --node-glow:     0 0 18px rgba(212, 165, 116, 0.35);
+        --conf-low:      var(--risk);
+        --conf-mid:      var(--warn);
+        --conf-high:     var(--ok);
+        --source-demo:   var(--brand);
+        --source-bridge: var(--info);
+        --ingest-ok:     var(--ok);
+        --ingest-warn:   var(--warn);
+        --ingest-risk:   var(--risk);
+        --skeleton-bg:   rgba(168, 168, 168, 0.12);
       }
       * { box-sizing: border-box; }
       body {
@@ -436,11 +454,325 @@
         .hero { padding: 18px; }
         .stat-grid, .stat-grid.compact { grid-template-columns: 1fr; }
       }
+
+      /* ──────────────────────────────────────────────────────────────────
+       * DEC-064 / C4-B — Mission-control visual primitives.
+       *
+       * These classes are reusable visual building blocks for the upcoming
+       * C4-C (Roadshow visual board) and C4-D (runtime pipeline + collapse)
+       * slices. C4-B defines them once and renders only the genuinely new
+       * shells (Live Runtime Flow placeholder + Raw Debug JSON placeholder
+       * + the Replay & Artifact collapsible wrapper). Existing cards stay
+       * byte-equivalent so all DEC-062 / DEC-063 boundaries hold.
+       *
+       * 这些 class 是 C4-C / C4-D 两片复用的视觉基元；C4-B 仅完成定义 +
+       * 真正新增的 Live Runtime Flow / Raw Debug JSON / Replay & Artifact
+       * 折叠 wrapper；既有卡片 byte-equivalent，DEC-062 / DEC-063 边界全保留。
+       * ────────────────────────────────────────────────────────────────── */
+
+      .signal-card {
+        display: grid;
+        grid-template-columns: 36px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+      }
+      .signal-card .icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--brand);
+      }
+      .signal-card .label {
+        font-size: 11px;
+        color: var(--meta);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .signal-card .value {
+        font-size: 14px;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .signal-card .trend {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .signal-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        color: var(--text);
+        background: var(--card-2);
+        border: 1px solid var(--line);
+      }
+      .signal-chip.ok    { color: var(--ok);    border-color: rgba(74, 222, 128, 0.35); }
+      .signal-chip.warn  { color: var(--warn);  border-color: rgba(251, 191, 36, 0.35); }
+      .signal-chip.risk  { color: var(--risk);  border-color: rgba(248, 113, 113, 0.35); }
+      .signal-chip.user  { color: var(--user);  border-color: rgba(192, 132, 252, 0.35); }
+      .signal-chip.brand { color: var(--brand); border-color: rgba(212, 165, 116, 0.35); }
+
+      .conf-bar {
+        position: relative;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .conf-bar > .conf-fill {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 0%;
+        background: linear-gradient(90deg, var(--conf-low), var(--conf-mid) 50%, var(--conf-high));
+        transition: width 240ms ease;
+      }
+
+      .pipeline-flow {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .pipeline-node {
+        flex: 1 1 0;
+        min-width: 110px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--card-2);
+        border: 1px solid var(--node-idle);
+        display: grid;
+        gap: 6px;
+        transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+      }
+      .pipeline-node.active {
+        border-color: var(--node-active);
+        box-shadow: var(--node-glow);
+        background: linear-gradient(180deg, rgba(212, 165, 116, 0.08), var(--card-2) 70%);
+      }
+      .pipeline-node.idle .pipeline-node-state { color: var(--meta); }
+      .pipeline-node-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+        letter-spacing: 0.02em;
+      }
+      .pipeline-node-state {
+        font-size: 11px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .pipeline-node-detail {
+        font-size: 11px;
+        color: var(--meta);
+      }
+      .pipeline-arrow {
+        flex: 0 0 18px;
+        align-self: center;
+        height: 2px;
+        background: var(--line);
+        position: relative;
+      }
+      .pipeline-arrow::after {
+        content: "";
+        position: absolute;
+        right: -1px;
+        top: -4px;
+        border: 5px solid transparent;
+        border-left-color: var(--line);
+      }
+
+      .source-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .source-badge::before {
+        content: "";
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--meta);
+      }
+      .source-badge[data-source="demo_simulator"] {
+        color: var(--source-demo);
+        border-color: rgba(212, 165, 116, 0.35);
+      }
+      .source-badge[data-source="demo_simulator"]::before {
+        background: var(--source-demo);
+      }
+      .source-badge[data-source="apple_bridge"] {
+        color: var(--source-bridge);
+        border-color: rgba(79, 139, 255, 0.35);
+      }
+      .source-badge[data-source="apple_bridge"]::before {
+        background: var(--source-bridge);
+      }
+
+      .ingest-card {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+      }
+      .ingest-card .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--meta);
+      }
+      .ingest-card[data-state="ok"]   .dot { background: var(--ingest-ok); }
+      .ingest-card[data-state="warn"] .dot { background: var(--ingest-warn); }
+      .ingest-card[data-state="risk"] .dot { background: var(--ingest-risk); }
+      .ingest-card .endpoint {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .ingest-card .timing {
+        font-size: 11px;
+        color: var(--meta);
+      }
+
+      .face-card {
+        display: grid;
+        grid-template-columns: 72px 1fr;
+        gap: 14px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+      }
+      .face-card svg { width: 72px; height: 72px; }
+      .face-card .face-meta { display: grid; gap: 4px; }
+
+      .insight-card {
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        display: grid;
+        gap: 8px;
+      }
+      .insight-card .label {
+        font-size: 11px;
+        color: var(--meta);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .insight-card .value {
+        font-size: 14px;
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .skeleton {
+        border-radius: 8px;
+        background: var(--skeleton-bg);
+        animation: skeleton-pulse 1.6s ease-in-out infinite;
+        color: transparent;
+      }
+      @keyframes skeleton-pulse {
+        0%, 100% { opacity: 0.55; }
+        50%      { opacity: 0.9;  }
+      }
+
+      .notice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .notice.warn { border-color: rgba(251, 191, 36, 0.35); color: var(--warn); }
+      .notice.risk { border-color: rgba(248, 113, 113, 0.35); color: var(--risk); }
+      .notice.ok   { border-color: rgba(74, 222, 128, 0.35); color: var(--ok); }
+
+      .collapsible {
+        border-radius: 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+      }
+      .collapsible > summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 14px 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .collapsible > summary::-webkit-details-marker { display: none; }
+      .collapsible > summary::after {
+        content: "▸";
+        color: var(--muted);
+        transition: transform 160ms ease;
+      }
+      .collapsible[open] > summary::after { transform: rotate(90deg); }
+      .collapsible > summary:hover { color: var(--brand); }
+      .collapsible .summary-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .collapsible .summary-meta {
+        font-size: 11px;
+        color: var(--meta);
+      }
+      .collapsible-body {
+        padding: 0 18px 18px;
+        display: grid;
+        gap: 16px;
+      }
+
+      /* IA region anchor classes (visual is inherited from inner cards /
+       * .hero / .split / .grid. Per-region polish lands in C4-C / C4-D). */
+      .mission-control,
+      .runtime-flow,
+      .live-state,
+      .roadshow-board,
+      .strategy-snapshot,
+      .developer-tools,
+      .artifact-explorer,
+      .raw-debug-json { /* anchors only — see comment above */ }
     </style>
   </head>
   <body>
     <div class="page">
-      <section class="hero">
+      <!-- ──────────────────────────────────────────────────────────────
+           A. MISSION CONTROL HEADER (DEC-064 / C4-B)
+           IA 顶层锚点；既有 .hero 内部 DOM 与 ID 完全保留，仅在 <section>
+           上叠加 id="missionControlHeader" + class="mission-control"。
+           DEC-062 / DEC-063 锁定的 <title> / <h1> / subtitle / 启用 toggle /
+           session control / scenario inject 按钮组 byte-equivalent。
+           ────────────────────────────────────────────────────────────── -->
+      <section id="missionControlHeader" class="mission-control hero">
         <div>
           <h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>
           <p class="subtitle">Phase 2 roadshow-oriented runtime debug surface · simulator-only · no real camera/mic</p>
@@ -497,13 +829,70 @@
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
-           LIVE DEBUG — 实时调试区
+           B. LIVE RUNTIME FLOW (DEC-064 / C4-B)
+           5-node 主视觉：Listen → Understand → Decide → Speak → Remember。
+           Owner OQ-O5 锁定为 5-node；8-step 工程细节 (Audio · VAD · Transcript
+           · Emotion · Strategy · Avatar · TTS · Playback) 挂在节点 hover
+           title + 下方 Developer Tools。C4-B shell：所有节点 idle，数据由
+           C4-D 接通 debug_snapshot；本片不读 ws / 不读 fetch / 不动 runtime。
+           ────────────────────────────────────────────────────────────── -->
+      <section id="runtimeFlow" class="runtime-flow card">
+        <div class="card-head">
+          <div>
+            <h2>Live Runtime Flow <span class="en">· 运行时管线</span></h2>
+            <p>
+              5 节点主视觉 <strong>Listen → Understand → Decide → Speak → Remember</strong>
+              一眼看清 Joi 当前在哪一步；8 步工程细节挂在每节点 hover 与下方 Developer Tools。
+              <strong>C4-B shell · 当前所有节点 idle；数据由 C4-D 接通 <code>debug_snapshot</code>。</strong>
+            </p>
+          </div>
+        </div>
+        <div class="pipeline-flow" id="pipelineFlow">
+          <div class="pipeline-node idle" data-pipeline-node="listen" title="Audio in · VAD（用户语音输入 / 端点检测）">
+            <div class="pipeline-node-label">Listen</div>
+            <div class="pipeline-node-state">idle</div>
+            <div class="pipeline-node-detail">Audio · VAD</div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true"></div>
+          <div class="pipeline-node idle" data-pipeline-node="understand" title="Transcript · Emotion · Memory（转录 / 情绪 / 记忆上下文）">
+            <div class="pipeline-node-label">Understand</div>
+            <div class="pipeline-node-state">idle</div>
+            <div class="pipeline-node-detail">Transcript · Emotion</div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true"></div>
+          <div class="pipeline-node idle" data-pipeline-node="decide" title="Strategy planning（策略推断 / 安全裁决）">
+            <div class="pipeline-node-label">Decide</div>
+            <div class="pipeline-node-state">idle</div>
+            <div class="pipeline-node-detail">Strategy</div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true"></div>
+          <div class="pipeline-node idle" data-pipeline-node="speak" title="Avatar · TTS · Playback（avatar 表达 / 语音合成 / 播放）">
+            <div class="pipeline-node-label">Speak</div>
+            <div class="pipeline-node-state">idle</div>
+            <div class="pipeline-node-detail">Avatar · TTS</div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true"></div>
+          <div class="pipeline-node idle" data-pipeline-node="remember" title="Memory commit / surfacing（记忆写入 / 上浮）">
+            <div class="pipeline-node-label">Remember</div>
+            <div class="pipeline-node-state">idle</div>
+            <div class="pipeline-node-detail">Memory</div>
+          </div>
+        </div>
+        <div class="notice" style="margin-top:12px">
+          <strong>C4-B shell</strong>&nbsp;· 节点状态由 C4-D 接通 <code>debug_snapshot</code>；当前为占位视觉，不影响 runtime。
+        </div>
+      </section>
+
+      <!-- ──────────────────────────────────────────────────────────────
+           C. LIVE STATE (Unified State + Avatar Runtime) (DEC-064 / C4-B)
            观察当前 WS session 的统一状态对象、avatar、strategy 与事件流。
            数据来源：debug_snapshot 事件。
+           IA 锚点：id="liveState"；内部两张卡片分别加 id="unifiedState" /
+           id="avatarRuntime"，便于 C4-D 接通 face-card 视觉。
            ────────────────────────────────────────────────────────────── -->
 
-      <section class="grid two">
-        <div class="card">
+      <section id="liveState" class="live-state grid two">
+        <div class="card" id="unifiedState">
           <div class="card-head">
             <div>
               <h2>统一状态对象 <span class="en">· Unified State Snapshot</span></h2>
@@ -518,11 +907,11 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="avatarRuntime">
           <div class="card-head">
             <div>
               <h2>Avatar Runtime <span class="en">· 虚拟形象运行时</span></h2>
-              <p>当前 turn 推断出的 avatar 表情 / 注视 / 手势，以及 mode / notes 调试字段。</p>
+              <p>当前 turn 推断出的 avatar 表情 / 注视 / 手势，以及 mode / notes 调试字段。C4-D 将把这三项视觉化为 face-card 抽象几何 SVG。</p>
             </div>
           </div>
           <div class="stat-grid">
@@ -535,12 +924,25 @@
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
+           D. ROADSHOW BOARD (DEC-064 / C4-B IA anchor; DEC-062 / DEC-063
+           inner DOM unchanged)
+           IA 锚点 id="roadshowBoard"，内部 #roadshowSection 完整保留：
+             - DEC-062 OQ Q1 默认 off：#roadshowSection 仍 display:none
+             - DEC-062 follow-up: localStorage.JOI_ROADSHOW_PANEL_ENABLED gate
+               + #roadshowEnableBtn / #roadshowDisableBtn 仍由 Mission Control
+               header 内 toggle widget 控制
+             - DEC-063: #roadshowSourceSelect / apple_bridge 500 ms poll /
+               /api/dev/roadshow/latest|history 通路 byte-equivalent
+           C4-C 将把 #roadshowSection 内部的 stat-grid 升级为 .signal-card
+           网格 + Source Badge + Ingest Health card + Signal Sparkline，
+           本片 C4-B **不**触碰 #roadshowSection 内部。
            ROADSHOW / 多模态调试 — DEC-062 / Doc 43 §6 demo-only seam
            仅当 localStorage.JOI_ROADSHOW_PANEL_ENABLED === "true" 时显示。
            不接真实摄像头 / 麦克风 / Apple capture，不发起任何网络请求，
            不修改 ServerMessage / WebSocket envelope / Unity-facing contract。
            Render purely client-side; simulator emits in-page only.
            ────────────────────────────────────────────────────────────── -->
+      <section id="roadshowBoard" class="roadshow-board">
       <section class="grid" id="roadshowSection" style="display:none">
         <div class="card">
           <div class="card-head">
@@ -595,8 +997,17 @@
           <pre id="roadshowHistory" class="pane" style="margin-top:12px;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">等待 simulator 发出 roadshow-signal CustomEvent。</pre>
         </div>
       </section>
+      </section>
 
-      <section class="split">
+      <!-- ──────────────────────────────────────────────────────────────
+           E. STRATEGY / MEMORY / SAFETY SNAPSHOT (DEC-064 / C4-B)
+           IA 锚点 id="strategySnapshot"；既有 .split 内部双卡 byte-equivalent。
+           Owner OQ-O9: Text Inject 默认 open（C4-B 不放入 <details>）。
+           C4-D 将把 #strategyPane / #freezePane 内容重组为 3 张 .insight-card
+           + emotionHypothesis / strategyPlan / responsePayload 三段；本片
+           C4-B **不**触碰内部 DOM 与 JS 渲染路径。
+           ────────────────────────────────────────────────────────────── -->
+      <section id="strategySnapshot" class="strategy-snapshot split">
         <div class="card">
           <div class="card-head">
             <div>
@@ -640,7 +1051,13 @@
         </div>
       </section>
 
-      <section class="card">
+      <!-- ──────────────────────────────────────────────────────────────
+           F. DEVELOPER TOOLS / Live Event Stream (DEC-064 / C4-B)
+           IA 锚点 id="developerTools"。Owner OQ-O9 锁定默认 open（不裹
+           <details>）；C4-D 会把 raw JSON / event stream 进一步重组并提供
+           额外 <details> 收纳。本片仅打 IA 锚点，内部 DOM 与 ID 不动。
+           ────────────────────────────────────────────────────────────── -->
+      <section id="developerTools" class="developer-tools card">
         <div class="card-head">
           <div>
             <h2>实时事件流 <span class="en">· Live Event Stream</span></h2>
@@ -651,10 +1068,25 @@
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
+           G. REPLAY & ARTIFACT EXPLORER (DEC-064 / C4-B)
+           Owner OQ-O8 锁定默认 collapsed。把既有 3 个 artifact section
+           (Artifact Explorer + Run Summary/KPI + Final Snapshot/Replay
+           Timeline) 整体放入 <details class="collapsible"> 内，**所有既有
+           ID 保留**（runSelect / artifactSessionSelect / refreshRunsBtn /
+           loadRunBtn / artifactMetaPane / reportRunId..reportRiskStats /
+           kpiPane / artifactSnapshotPane / replayTimeline）。
+
            ARTIFACT EXPLORER — 历史归档分析区
            翻阅 artifacts/runs/*，按 run × session 载入 replay、snapshot、KPI。
            数据来源：HTTP /artifacts/... API。
            ────────────────────────────────────────────────────────────── -->
+      <section id="artifactExplorerSection" class="artifact-explorer">
+        <details class="collapsible">
+          <summary>
+            <span class="summary-title">Replay &amp; Artifact Explorer <span class="en">· 历史归档分析</span></span>
+            <span class="summary-meta">默认折叠 · click to expand</span>
+          </summary>
+          <div class="collapsible-body">
 
       <section class="card">
         <div class="card-head">
@@ -721,6 +1153,29 @@
           </div>
           <div class="pane timeline" id="replayTimeline"></div>
         </div>
+      </section>
+
+          </div>
+        </details>
+      </section>
+
+      <!-- ──────────────────────────────────────────────────────────────
+           H. RAW DEBUG JSON (DEC-064 / C4-B)
+           Owner OQ-O10 锁定需要 Raw Debug JSON viewer；C4-B 仅打 shell，
+           C4-D 接通最近一次 debug_snapshot 渲染（仅本地，不发请求）。
+           默认折叠；开发者点开后查看完整 lastSnapshot JSON 字面，
+           节省命令行 JSON 输出依赖。
+           ────────────────────────────────────────────────────────────── -->
+      <section id="rawDebugJson" class="raw-debug-json">
+        <details class="collapsible">
+          <summary>
+            <span class="summary-title">Raw Debug JSON <span class="en">· 原始 debug_snapshot</span></span>
+            <span class="summary-meta">C4-B shell · 数据由 C4-D 接入</span>
+          </summary>
+          <div class="collapsible-body">
+            <pre class="pane mono" id="rawDebugJsonPane">[shell] Raw debug_snapshot viewer will be wired in C4-D.</pre>
+          </div>
+        </details>
       </section>
     </div>
 
@@ -1240,6 +1695,94 @@
       renderEmpty("replayTimeline", "等待 artifact run 载入。");
       renderEmpty("kpiPane", "等待 KPI 数据。");
       renderArtifactSnapshot(null);
+    </script>
+
+    <!-- ──────────────────────────────────────────────────────────────
+         DEC-064 / C4-B mission-control visual primitives — JS stubs.
+
+         本片仅引入可视化外壳与基元；数据源接通由 C4-C（Roadshow visual
+         board）与 C4-D（runtime pipeline + face-card + raw JSON viewer）
+         分别完成。这里挂的函数都是 idempotent / read-only / no-op，
+         可被后续 slice 直接覆盖而不需要改 JS 结构。
+
+         严格 invariant：
+           - 不发起任何 ws.send；
+           - 不发起任何 fetch；
+           - 不读 process.env / localStorage（localStorage gate 仅由既有
+             Roadshow bootstrap 处理）；
+           - 不修改任何既有 ID / 既有 JS 行为；
+           - 不引入外部依赖、不引入 import "..."；
+           - 暴露在 window.__joiDebugConsole__ 之下供未来 slice 替换。
+         ────────────────────────────────────────────────────────────── -->
+    <script>
+      (function bootstrapDebugConsoleShell() {
+        function renderPipelineFlow(_snapshot) {
+          // C4-D will map debug_snapshot to the 5 pipeline nodes
+          // (listen / understand / decide / speak / remember). C4-B shell:
+          // no-op so the visual stays at idle until the wiring lands.
+          return;
+        }
+
+        function observeRuntimeFlow(_snapshot) {
+          // C4-D will derive transitions (idle → listen → speak → idle).
+          // C4-B shell: no-op.
+          return;
+        }
+
+        function setSourceBadgeMode(mode) {
+          // The badge DOM is introduced by C4-C inside #roadshowBoard.
+          // If absent (C4-B state), this is a no-op.
+          var badge = document.getElementById("roadshowSourceBadge");
+          if (!badge) return;
+          var safeMode = String(mode || "demo_simulator");
+          badge.setAttribute("data-source", safeMode);
+          badge.textContent = safeMode;
+        }
+
+        function setIngestHealth(state) {
+          // The ingest-card DOM is introduced by C4-C inside #roadshowBoard.
+          // If absent (C4-B state), this is a no-op.
+          var card = document.getElementById("roadshowIngestHealthCard");
+          if (!card) return;
+          var s = state || {};
+          var dotState = typeof s.state === "string" ? s.state : "";
+          card.setAttribute("data-state", dotState);
+          var endpointEl = card.querySelector(".endpoint");
+          if (endpointEl) endpointEl.textContent = typeof s.endpoint === "string" ? s.endpoint : "—";
+          var timingEl = card.querySelector(".timing");
+          if (timingEl) timingEl.textContent = typeof s.timing === "string" ? s.timing : "—";
+        }
+
+        function renderRawDebugJson(snapshot) {
+          // Owner OQ-O10: Raw Debug JSON viewer is required. C4-B paints
+          // only the shell placeholder; C4-D will wire the most recent
+          // debug_snapshot. To keep this slice byte-equivalent at runtime,
+          // we render only when callers pass an explicit snapshot.
+          var pane = document.getElementById("rawDebugJsonPane");
+          if (!pane) return;
+          if (snapshot === undefined || snapshot === null) {
+            pane.textContent = "[shell] Raw debug_snapshot viewer will be wired in C4-D.";
+            return;
+          }
+          try {
+            pane.textContent = JSON.stringify(snapshot, null, 2);
+          } catch (_err) {
+            pane.textContent = "[shell] failed to serialise snapshot — wiring lands in C4-D.";
+          }
+        }
+
+        // Freeze the surface so future slices replace functions explicitly
+        // (Object.freeze prevents accidental shape drift; identity replacement
+        // can still happen by reassigning window.__joiDebugConsole__).
+        window.__joiDebugConsole__ = Object.freeze({
+          version: "C4-B",
+          renderPipelineFlow: renderPipelineFlow,
+          observeRuntimeFlow: observeRuntimeFlow,
+          setSourceBadgeMode: setSourceBadgeMode,
+          setIngestHealth: setIngestHealth,
+          renderRawDebugJson: renderRawDebugJson,
+        });
+      })();
     </script>
 
     <!-- Roadshow simulator bootstrap (DEC-062 / Doc 43 §6-§7) — gated by
