@@ -565,6 +565,21 @@
             <div class="stat" title="placeholder — needs orchestrator-side telemetry surface (separate DEC)"><div class="label">safetyStateHint observed · 内存上下文观察</div><div class="value sm" id="roadshowSafetyHint">pending — needs orchestrator-side telemetry surface (separate DEC)</div></div>
             <div class="stat" title="reuses existing Safety pill; no new indicator"><div class="label">HIMO cautious path · cautious 路径</div><div class="value sm" id="roadshowCautious">see existing Safety pill</div></div>
           </div>
+          <!-- DEC-063 / Doc 43 v0.2 §9.A Owner OQ-E: explicit <select>
+               source selector, default demo_simulator. When switched to
+               apple_bridge, the bootstrap script below begins polling
+               GET /api/dev/roadshow/latest + /history every 500 ms (Owner
+               OQ-D) and disables in-page simulator scenario inputs. When
+               switched back, the existing CustomEvent simulator path is
+               restored. -->
+          <div class="toolbar" style="margin-top:10px;align-items:center">
+            <span class="btn-group-label">Source · 信号来源</span>
+            <select id="roadshowSourceSelect" title="DEC-063 Owner OQ-E: choose demo_simulator (default) or apple_bridge (HTTP polling)">
+              <option value="demo_simulator" selected>demo_simulator (in-page simulator)</option>
+              <option value="apple_bridge">apple_bridge (HTTP poll @ 500 ms)</option>
+            </select>
+            <span class="pill" id="roadshowIngestStatusPill" style="display:none"><strong>ingest</strong>&nbsp;<span id="roadshowIngestStatusValue">idle</span></span>
+          </div>
           <div class="toolbar" style="margin-top:10px">
             <span class="btn-group-label">Scenario · 场景注入（纯前端，不发文本）</span>
             <button id="roadshowScenarioApproachScreen" data-roadshow-scenario="approach_screen" title="approach_screen — proximity=near posture=leaning_in state=seeking_closeness">靠近屏幕 / approach_screen</button>
@@ -1289,6 +1304,7 @@
         const t0 = Date.now();
 
         const render = (signal) => {
+          if (!signal) return;
           $("roadshowSource").textContent = signal.source;
           $("roadshowProximity").textContent = signal.proximity;
           $("roadshowGaze").textContent = signal.gaze;
@@ -1319,7 +1335,7 @@
           );
         };
 
-        const renderHistory = () => {
+        const renderSimulatorHistory = () => {
           const recent = mod.getRecentSignals();
           const pane = $("roadshowHistory");
           if (!pane) return;
@@ -1330,20 +1346,154 @@
           }
         };
 
-        render(mod.getCurrentSignal());
-        renderActive();
-        renderHistory();
+        const renderHistoryFromArray = (signals) => {
+          const pane = $("roadshowHistory");
+          if (!pane) return;
+          if (!signals || signals.length === 0) {
+            pane.textContent = "apple_bridge 模式：等待 HTTP /api/dev/roadshow/history 返回信号。";
+          } else {
+            pane.textContent = signals.map(formatRow).join("\n");
+          }
+        };
 
-        window.addEventListener("roadshow-signal", (ev) => {
-          render(ev.detail);
+        // ── DEC-063 source mode plumbing ───────────────────────────────
+        //   demo_simulator (default): existing in-page CustomEvent path.
+        //   apple_bridge: 500 ms polling of GET /api/dev/roadshow/latest +
+        //   /history; scenario buttons disabled; ingest pill displays the
+        //   most recent HTTP status. No WebSocket, no debug_snapshot change,
+        //   no ServerMessage change.
+        let currentMode = "demo_simulator";
+        let pollTimer = null;
+        let simulatorListener = null;
+        const scenarioControls = Array.from(
+          document.querySelectorAll(
+            "[data-roadshow-scenario], #roadshowResetBtn",
+          ),
+        );
+        const ingestPill = $("roadshowIngestStatusPill");
+        const ingestValue = $("roadshowIngestStatusValue");
+
+        const setIngestStatus = (text, visible) => {
+          if (!ingestPill || !ingestValue) return;
+          ingestPill.style.display = visible ? "" : "none";
+          ingestValue.textContent = text;
+        };
+
+        const setScenarioControlsDisabled = (disabled) => {
+          for (const btn of scenarioControls) {
+            try {
+              btn.disabled = disabled;
+              btn.style.opacity = disabled ? "0.45" : "";
+              btn.style.pointerEvents = disabled ? "none" : "";
+            } catch (_err) { /* defensive: ignore */ }
+          }
+        };
+
+        const startSimulatorMode = () => {
+          render(mod.getCurrentSignal());
           renderActive();
-          renderHistory();
-        });
+          renderSimulatorHistory();
+          if (!simulatorListener) {
+            simulatorListener = (ev) => {
+              render(ev.detail);
+              renderActive();
+              renderSimulatorHistory();
+            };
+            window.addEventListener("roadshow-signal", simulatorListener);
+          }
+          setScenarioControlsDisabled(false);
+          setIngestStatus("idle", false);
+        };
+
+        const stopSimulatorMode = () => {
+          if (simulatorListener) {
+            window.removeEventListener("roadshow-signal", simulatorListener);
+            simulatorListener = null;
+          }
+        };
+
+        const startAppleBridgeMode = () => {
+          stopSimulatorMode();
+          setScenarioControlsDisabled(true);
+          setIngestStatus("polling /api/dev/roadshow @ 500 ms", true);
+          const poll = async () => {
+            try {
+              const [latestRes, historyRes] = await Promise.all([
+                fetch("/api/dev/roadshow/latest", { method: "GET" }),
+                fetch("/api/dev/roadshow/history", { method: "GET" }),
+              ]);
+              if (latestRes.status === 403 || historyRes.status === 403) {
+                setIngestStatus(
+                  "disabled · JOI_ROADSHOW_INGEST_ENABLED is false (403)",
+                  true,
+                );
+                return;
+              }
+              if (!latestRes.ok || !historyRes.ok) {
+                setIngestStatus(
+                  "http error · latest=" + latestRes.status + " history=" + historyRes.status,
+                  true,
+                );
+                return;
+              }
+              const latestBody = await latestRes.json();
+              const historyBody = await historyRes.json();
+              if (latestBody && latestBody.ok === true) {
+                if (latestBody.signal) render(latestBody.signal);
+              }
+              if (historyBody && historyBody.ok === true && Array.isArray(historyBody.signals)) {
+                renderHistoryFromArray(historyBody.signals);
+                setIngestStatus(
+                  "ok · " + historyBody.signals.length + " recent signal(s)",
+                  true,
+                );
+              } else {
+                renderHistoryFromArray([]);
+              }
+            } catch (err) {
+              setIngestStatus(
+                "fetch failed · " + (err && err.message ? err.message : String(err)),
+                true,
+              );
+            }
+          };
+          poll();
+          pollTimer = window.setInterval(poll, 500);
+        };
+
+        const stopAppleBridgeMode = () => {
+          if (pollTimer !== null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+        };
+
+        const switchMode = (next) => {
+          if (next === currentMode) return;
+          if (currentMode === "apple_bridge") stopAppleBridgeMode();
+          currentMode = next;
+          if (next === "apple_bridge") {
+            startAppleBridgeMode();
+          } else {
+            startSimulatorMode();
+          }
+        };
+
+        const sourceSelect = $("roadshowSourceSelect");
+        if (sourceSelect) {
+          sourceSelect.value = "demo_simulator";
+          sourceSelect.addEventListener("change", () => {
+            switchMode(sourceSelect.value);
+          });
+        }
+
+        startSimulatorMode();
 
         const scenarioButtons = document.querySelectorAll("[data-roadshow-scenario]");
         scenarioButtons.forEach((btn) => {
           const slug = btn.getAttribute("data-roadshow-scenario");
           btn.addEventListener("click", () => {
+            if (currentMode !== "demo_simulator") return;
             try { mod.applyScenario(slug); } catch (err) { console.error("[roadshow] applyScenario failed", err); }
           });
         });
@@ -1351,6 +1501,7 @@
         const resetBtn = $("roadshowResetBtn");
         if (resetBtn) {
           resetBtn.addEventListener("click", () => {
+            if (currentMode !== "demo_simulator") return;
             try { mod.resetToBaseline(); } catch (err) { console.error("[roadshow] resetToBaseline failed", err); }
           });
         }

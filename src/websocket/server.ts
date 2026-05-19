@@ -14,6 +14,18 @@ import { buildReplaySummary } from "../tools/replaySession.js";
 import type { ServerMessage } from "../types.js";
 import { EventBus } from "../utils/events.js";
 import { handleAudioRequest } from "./audioRoute.js";
+// DEC-063 / Doc 43 v0.2 §9.A specified-consumer exception:
+// `src/websocket/server.ts` is the single allowed websocket consumer of the
+// 3 HTTP ingest handlers. Mirrors the Doc 42 v0.3 / DEC-061 pattern applied
+// to `src/orchestrator/duplexOrchestrator.ts`. The boundary test in
+// `tests/roadshow/roadshowBoundary.test.ts` enforces both the positive
+// invariant (this file may reference the 3 handlers + 3 path literals) and
+// the negative invariant (it must not reference any broader roadshow token).
+import {
+  handleRoadshowHistory,
+  handleRoadshowLatest,
+  handleRoadshowPost,
+} from "../roadshow/index.js";
 import {
   audioChunkSchema,
   debugSnapshotSchema,
@@ -99,6 +111,23 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
       // The route validates sessionId/filename against strict regexes and
       // enforces that the resolved path stays under artifacts/tts-audio.
       if (await handleAudioRequest(req, res, audioRootDir)) {
+        return;
+      }
+
+      // DEC-063 HTTP ingest bridge endpoints (Doc 43 v0.2 §9.A). All three
+      // branches are gated per-call by the JOI_ROADSHOW_INGEST_ENABLED flag
+      // inside the handlers themselves; this file performs only routing.
+      // No `ClientMessage` / `ServerMessage` / WebSocket protocol change.
+      if (requestUrl.pathname === "/api/dev/roadshow/signal") {
+        await handleRoadshowPost(req, res);
+        return;
+      }
+      if (requestUrl.pathname === "/api/dev/roadshow/latest") {
+        handleRoadshowLatest(req, res);
+        return;
+      }
+      if (requestUrl.pathname === "/api/dev/roadshow/history") {
+        handleRoadshowHistory(req, res);
         return;
       }
 

@@ -79,6 +79,62 @@ const ALLOWED_OWNERS_PREFIXES: readonly string[] = [
   "tests/roadshow/",
 ];
 
+/* ────────────────────────────────────────────────────────────────────────
+ * DEC-063 / Doc 43 v0.2 §10.A specified-consumer exception.
+ *
+ * `src/websocket/server.ts` is the SINGLE allowed non-roadshow consumer of
+ * `src/roadshow/**`. It may import the 3 HTTP handlers and reference the 3
+ * endpoint path literals. The exception is bounded by a closed token
+ * whitelist and is enforced by both positive (allow) and negative (deny)
+ * assertions in the dedicated describe blocks below. This mirrors the Doc
+ * 42 v0.3 / DEC-061 minimal exception pattern applied to
+ * `src/orchestrator/duplexOrchestrator.ts` inside
+ * `tests/affect/affectiveSignalSnapshotBoundary.test.ts`.
+ *
+ * DEC-063 / Doc 43 v0.2 §10.A 指定消费者例外。
+ * `src/websocket/server.ts` 是 `src/roadshow/**` 的**唯一**非 roadshow 消费者；
+ * 允许 import 3 个 HTTP handler 与 3 个 endpoint 字面量；下方两个 describe
+ * 块给出正反双向断言，使例外集合不可被静默放宽。模式镜像 Doc 42 v0.3 /
+ * DEC-061 对 `src/orchestrator/duplexOrchestrator.ts` 的最小化例外。
+ * ──────────────────────────────────────────────────────────────────────── */
+const DEC_063_SPECIFIED_CONSUMER_PATH = "src/websocket/server.ts";
+const DEC_063_SPECIFIED_CONSUMER_ALLOWED_TOKENS: readonly string[] = [
+  "handleRoadshowPost",
+  "handleRoadshowLatest",
+  "handleRoadshowHistory",
+  "/api/dev/roadshow/signal",
+  "/api/dev/roadshow/latest",
+  "/api/dev/roadshow/history",
+];
+
+/**
+ * `src/websocket/server.ts` MUST NOT carry any of these broader roadshow
+ * tokens. They are the high-coupling identifiers that would, if present,
+ * indicate the file has crossed into the Layer-1 / runtime contract
+ * boundary instead of acting as a pure HTTP router.
+ *
+ * `src/websocket/server.ts` 不得出现以下更宽的 roadshow token —— 若出现，
+ * 即表示该文件越界进入 Layer-1 / runtime contract 而非纯 HTTP 路由。
+ */
+const DEC_063_SPECIFIED_CONSUMER_DENIED_TOKENS: readonly string[] = [
+  "RoadshowSignal",
+  "RoadshowSource",
+  "RoadshowScenarioSlug",
+  "RoadshowProximity",
+  "RoadshowGaze",
+  "RoadshowPosture",
+  "RoadshowSpeechPace",
+  "RoadshowVoiceEnergy",
+  "RoadshowSilence",
+  "RoadshowInteractionState",
+  "validateRoadshowSignal",
+  "roadshow-signal",
+  "demo_simulator",
+  "apple_bridge",
+  "ROADSHOW_SCENARIO_SLUGS",
+  "ROADSHOW_SOURCE_VALUES",
+];
+
 function walkTs(dir: string): string[] {
   const out: string[] = [];
   let entries: string[];
@@ -164,13 +220,19 @@ describe("Roadshow v1 boundary regression — no external exposure (static-text 
 });
 
 describe("Roadshow v1 boundary regression — no external exposure (export-closure scan)", () => {
-  it("only files under src/roadshow/** import from src/roadshow/**", () => {
+  it("only files under src/roadshow/** import from src/roadshow/** (DEC-063 specified-consumer exception narrowly applied)", () => {
     const candidates = walkTs("src");
     const offenders: string[] = [];
     for (const file of candidates) {
       const normalized = file.replace(/\\/g, "/");
       if (ALLOWED_OWNERS_PREFIXES.some((p) => normalized.startsWith(p)))
         continue;
+      // DEC-063 / Doc 43 v0.2 §10.A: the single specified-consumer file is
+      // allowed to import from src/roadshow/**. Every OTHER file must
+      // remain roadshow-import-free.
+      // DEC-063 / Doc 43 v0.2 §10.A：指定消费者文件允许从 src/roadshow/**
+      // import；其它任何文件都不允许出现 roadshow import。
+      if (normalized === DEC_063_SPECIFIED_CONSUMER_PATH) continue;
       const body = readSafe(file);
       if (
         body.includes('from "./roadshow/') ||
@@ -313,19 +375,188 @@ describe("DEC-062 follow-up UI patch — public/debug.html naming + gate (no pro
     );
   });
 
-  it("public/debug.html introduces no roadshow-specific WebSocket / HTTP-ingest protocol extension", () => {
+  it("public/debug.html introduces no roadshow-specific WebSocket protocol extension (DEC-063 keeps HTTP-only ingest)", () => {
     const body = readSafe("public/debug.html");
     // Owner OQ Q2: WebSocket typeguard-bypass discriminant explicitly
-    // rejected; Doc 43 §9 endpoint NOT implemented in C1 v1; this UI patch
-    // must not introduce either path.
+    // rejected; Doc 43 §9 / DEC-063 only adds HTTP endpoints. The UI must
+    // never carry the rejected WebSocket discriminant.
     // Owner OQ Q2：显式拒绝 WebSocket typeguard-bypass discriminant；
-    // Doc 43 §9 endpoint 在 C1 v1 不实施；本 UI 补丁不得引入任一路径。
+    // Doc 43 §9 / DEC-063 仅追加 HTTP endpoint；UI 不得携带被拒绝的
+    // WebSocket discriminant。
     expect(body).not.toContain("roadshow_signal_v1");
     expect(body).not.toContain('"roadshow_signal"');
-    expect(body).not.toContain("/api/dev/roadshow/signal");
-    expect(body).not.toContain("/api/dev/roadshow");
     // Catch any future ws.send / WebSocket-level roadshow message smuggling.
     // 兜底捕捉未来 ws.send("roadshow…") 走 WS 协议的偷渡。
     expect(body).not.toMatch(/ws\.send\([^)]*roadshow/i);
+  });
+});
+
+/* ────────────────────────────────────────────────────────────────────────
+ * DEC-063 / Doc 43 v0.2 §10.A — specified-consumer exception for
+ * src/websocket/server.ts. Owner-locked closed token set + closed denied
+ * token set + closed file scope. Mirrors the Doc 42 v0.3 / DEC-061 minimal
+ * exception pattern.
+ *
+ * DEC-063 / Doc 43 v0.2 §10.A —— src/websocket/server.ts 指定消费者例外。
+ * Owner 锁定的允许 token 闭集 + 拒绝 token 闭集 + 文件 scope 闭集；模式
+ * 镜像 Doc 42 v0.3 / DEC-061 的最小化例外。
+ * ──────────────────────────────────────────────────────────────────────── */
+
+describe("DEC-063 specified-consumer exception — src/websocket/server.ts allowed tokens", () => {
+  it("contains the 3 HTTP handler identifiers (positive invariant)", () => {
+    const body = readSafe(DEC_063_SPECIFIED_CONSUMER_PATH);
+    expect(body.length).toBeGreaterThan(0);
+    expect(body).toContain("handleRoadshowPost");
+    expect(body).toContain("handleRoadshowLatest");
+    expect(body).toContain("handleRoadshowHistory");
+  });
+
+  it("contains the 3 endpoint path literals (positive invariant)", () => {
+    const body = readSafe(DEC_063_SPECIFIED_CONSUMER_PATH);
+    expect(body).toContain("/api/dev/roadshow/signal");
+    expect(body).toContain("/api/dev/roadshow/latest");
+    expect(body).toContain("/api/dev/roadshow/history");
+  });
+
+  it("imports the 3 handlers from src/roadshow/** through the barrel only", () => {
+    const body = readSafe(DEC_063_SPECIFIED_CONSUMER_PATH);
+    // Exactly one import line from src/roadshow/index.js / src/roadshow/.
+    // 仅允许一条 from "../roadshow/" import 行 — 守护 import surface 不被
+    // 静默扩大到其它 roadshow 子模块。
+    const roadshowImportLines = body
+      .split("\n")
+      .filter((line) => /from\s+"\.\.\/roadshow\//.test(line));
+    expect(roadshowImportLines.length).toBe(1);
+    expect(roadshowImportLines[0]).toContain('from "../roadshow/index.js"');
+  });
+
+  it("DEC_063_SPECIFIED_CONSUMER_ALLOWED_TOKENS list is closed and consistent with positive invariants", () => {
+    expect(DEC_063_SPECIFIED_CONSUMER_ALLOWED_TOKENS.length).toBe(6);
+    // Owner-locked closed set: 3 handler identifiers + 3 endpoint paths.
+    // Owner 锁定的闭集：3 个 handler 标识符 + 3 个 endpoint 路径。
+    expect([...DEC_063_SPECIFIED_CONSUMER_ALLOWED_TOKENS].sort()).toEqual(
+      [
+        "/api/dev/roadshow/history",
+        "/api/dev/roadshow/latest",
+        "/api/dev/roadshow/signal",
+        "handleRoadshowHistory",
+        "handleRoadshowLatest",
+        "handleRoadshowPost",
+      ].sort(),
+    );
+  });
+});
+
+describe("DEC-063 specified-consumer exception — src/websocket/server.ts denied tokens (counter-assertion)", () => {
+  it.each(DEC_063_SPECIFIED_CONSUMER_DENIED_TOKENS)(
+    "must NOT contain broader roadshow token %s",
+    (token) => {
+      const body = readSafe(DEC_063_SPECIFIED_CONSUMER_PATH);
+      expect(
+        body,
+        `${DEC_063_SPECIFIED_CONSUMER_PATH} contains denied roadshow token ${token}; widen DEC-063 exception only via new DEC`,
+      ).not.toContain(token);
+    },
+  );
+
+  it("counter-assertion guards against silent widening of the exception set", () => {
+    // If the denied-token list is mistakenly emptied, this sentinel keeps
+    // the suite honest: there is at least one denied token always-on.
+    // 防御性断言：denied-token 集合不得为空，保证例外不可被静默放宽。
+    expect(DEC_063_SPECIFIED_CONSUMER_DENIED_TOKENS).toContain("RoadshowSignal");
+    expect(DEC_063_SPECIFIED_CONSUMER_DENIED_TOKENS).toContain(
+      "validateRoadshowSignal",
+    );
+    expect(DEC_063_SPECIFIED_CONSUMER_DENIED_TOKENS).toContain("demo_simulator");
+    expect(DEC_063_SPECIFIED_CONSUMER_DENIED_TOKENS).toContain("apple_bridge");
+  });
+});
+
+describe("DEC-063 — src/roadshow/index.ts must NOT re-export the test-only reset helper (Owner OQ-H)", () => {
+  it("src/roadshow/index.ts does not contain __resetRoadshowSignalIngesterForTest", () => {
+    const body = readSafe("src/roadshow/index.ts");
+    expect(body.length).toBeGreaterThan(0);
+    expect(body).not.toContain("__resetRoadshowSignalIngesterForTest");
+    expect(body).not.toContain('from "./roadshowSignalIngester.testing.js"');
+    expect(body).not.toContain('from "./roadshowSignalIngester.testing"');
+  });
+});
+
+describe("DEC-063 — src/roadshow/roadshowSignalIngester.testing.ts may only be imported by tests/roadshow/**", () => {
+  it("no src/** file imports the testing helper", () => {
+    const candidates = walkTs("src");
+    const offenders: string[] = [];
+    for (const file of candidates) {
+      const body = readSafe(file);
+      if (
+        body.includes("roadshowSignalIngester.testing") ||
+        body.includes("__resetRoadshowSignalIngesterForTest")
+      ) {
+        // The ingester itself defines `__resetRoadshowSignalIngesterForTest`
+        // and the testing forwarder imports it; that's the only allowed
+        // referent inside src/**.
+        // Ingester 自身定义 reset；testing forwarder 引用它 —— 这两个是
+        // src/** 中唯二允许出现该 token 的文件。
+        const allowed =
+          file.replace(/\\/g, "/") ===
+            "src/roadshow/roadshowSignalIngester.ts" ||
+          file.replace(/\\/g, "/") ===
+            "src/roadshow/roadshowSignalIngester.testing.ts";
+        if (!allowed) offenders.push(file);
+      }
+    }
+    expect(
+      offenders,
+      `src/** files reference the testing helper: ${offenders.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("non-roadshow tests/** do not import the testing helper", () => {
+    function walkAll(dir: string): string[] {
+      const out: string[] = [];
+      let entries: string[];
+      try {
+        entries = readdirSync(dir);
+      } catch {
+        return out;
+      }
+      for (const entry of entries) {
+        const full = join(dir, entry);
+        let st;
+        try {
+          st = statSync(full);
+        } catch {
+          continue;
+        }
+        if (st.isDirectory()) {
+          out.push(...walkAll(full));
+        } else if (
+          st.isFile() &&
+          (full.endsWith(".ts") || full.endsWith(".tsx"))
+        ) {
+          out.push(full);
+        }
+      }
+      return out;
+    }
+    const candidates = walkAll("tests");
+    const offenders: string[] = [];
+    for (const file of candidates) {
+      const normalized = file.replace(/\\/g, "/");
+      if (normalized.startsWith("tests/roadshow/")) continue;
+      const body = readSafe(file);
+      if (
+        body.includes("roadshowSignalIngester.testing") ||
+        body.includes("__resetRoadshowSignalIngesterForTest")
+      ) {
+        offenders.push(file);
+      }
+    }
+    expect(
+      offenders,
+      `non-roadshow tests/** files import the testing helper: ${offenders.join(
+        ", ",
+      )}`,
+    ).toEqual([]);
   });
 });

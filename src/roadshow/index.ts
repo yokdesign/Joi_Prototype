@@ -55,3 +55,34 @@ export {
   validateRoadshowSignal,
   type RoadshowSignalValidationResult,
 } from "./roadshowSignalValidator.js";
+
+// DEC-063 / Doc 43 v0.2 §9.A — process-local ingester public surface.
+// 注意：test-only reset helper 故意**不**在此 barrel 中 re-export；仅经由
+// 同目录的 .testing.ts 转发，且只允许 `tests/roadshow/**` 引用（Owner OQ-H，
+// 由 boundary test 强制守护）。
+// Note: the test-only reset helper is intentionally NOT re-exported here;
+// it is forwarded exclusively by the sibling .testing.ts file and may only
+// be imported by `tests/roadshow/**` (Owner OQ-H, enforced by the boundary
+// test).
+export {
+  getLatestRoadshowSignal,
+  getRoadshowHistory,
+  pushRoadshowSignal,
+} from "./roadshowSignalIngester.js";
+
+// DEC-063 / Doc 43 v0.2 §9.A — HTTP ingest bridge handlers + flag helper.
+// 仅供 `src/websocket/server.ts` 在 createServer 既有 HTTP 路由分支后
+// 追加 3 个 if 分支消费（specified-consumer pattern，镜像 Doc 42 v0.3 /
+// DEC-061 对 `src/orchestrator/duplexOrchestrator.ts` 的最小化例外）。
+// `process.env` 仅在 `isRoadshowIngestEnabled()` 中读取。
+// Consumed only by `src/websocket/server.ts` to wire 3 `if` branches after
+// the existing HTTP routing branches in `createServer` (specified-consumer
+// pattern mirroring the Doc 42 v0.3 / DEC-061 minimal exception applied to
+// `src/orchestrator/duplexOrchestrator.ts`). `process.env` is read only
+// inside `isRoadshowIngestEnabled()`.
+export {
+  handleRoadshowHistory,
+  handleRoadshowLatest,
+  handleRoadshowPost,
+  isRoadshowIngestEnabled,
+} from "./roadshowHttpHandlers.js";
