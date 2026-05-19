@@ -520,6 +520,53 @@
         </div>
       </section>
 
+      <!-- ──────────────────────────────────────────────────────────────
+           ROADSHOW / 多模态调试 — DEC-062 / Doc 43 §6 demo-only seam
+           仅当 localStorage.JOI_ROADSHOW_PANEL_ENABLED === "true" 时显示。
+           不接真实摄像头 / 麦克风 / Apple capture，不发起任何网络请求，
+           不修改 ServerMessage / WebSocket envelope / Unity-facing contract。
+           Render purely client-side; simulator emits in-page only.
+           ────────────────────────────────────────────────────────────── -->
+      <section class="grid" id="roadshowSection" style="display:none">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Roadshow / 多模态调试 <span class="en">· Roadshow Multimodal</span></h2>
+              <p>DEC-062 demo-only seam（Doc 43 §6 / §7）：纯前端 simulator，无传感器、无 WebSocket、无 Unity 联动。Owner 在 console 执行 <code>localStorage.JOI_ROADSHOW_PANEL_ENABLED = "true"</code> 后刷新页面显示本卡片。</p>
+            </div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat" title="信号来源 / RoadshowSource"><div class="label">Source · 信号源</div><div class="value" id="roadshowSource">-</div></div>
+            <div class="stat" title="proximity"><div class="label">Proximity · 距离</div><div class="value" id="roadshowProximity">-</div></div>
+            <div class="stat" title="gaze"><div class="label">Gaze · 注视</div><div class="value" id="roadshowGaze">-</div></div>
+            <div class="stat" title="posture"><div class="label">Posture · 姿态</div><div class="value" id="roadshowPosture">-</div></div>
+            <div class="stat" title="speechPace"><div class="label">Speech Pace · 语速</div><div class="value" id="roadshowSpeechPace">-</div></div>
+            <div class="stat" title="voiceEnergy"><div class="label">Voice Energy · 嗓音能量</div><div class="value" id="roadshowVoiceEnergy">-</div></div>
+            <div class="stat" title="silence"><div class="label">Silence · 沉默</div><div class="value" id="roadshowSilence">-</div></div>
+            <div class="stat" title="interactionState — debug-panel only; OQ5 锁定不与 DEC-061 safetyStateHint 关联"><div class="label">Interaction · 交互状态</div><div class="value" id="roadshowInteractionState">-</div></div>
+            <div class="stat" title="confidence ∈ [0, 1]"><div class="label">Confidence · 置信度</div><div class="value" id="roadshowConfidence">-</div></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat" title="DEC-061 feature flag mirror — placeholder, NOT wired to runtime in C1 v1 (Doc 43 §6 OQ Q3)"><div class="label">JOI_LAYER1_PRODUCTION_WIRING_ENABLED</div><div class="value sm" id="roadshowDec061Flag">pending — needs /api/dev/feature-flags (future DEC)</div></div>
+            <div class="stat" title="placeholder — needs orchestrator-side telemetry surface (separate DEC)"><div class="label">safetyStateHint observed · 内存上下文观察</div><div class="value sm" id="roadshowSafetyHint">pending — needs orchestrator-side telemetry surface (separate DEC)</div></div>
+            <div class="stat" title="reuses existing Safety pill; no new indicator"><div class="label">HIMO cautious path · cautious 路径</div><div class="value sm" id="roadshowCautious">see existing Safety pill</div></div>
+          </div>
+          <div class="toolbar" style="margin-top:10px">
+            <span class="btn-group-label">Scenario · 场景注入（纯前端，不发文本）</span>
+            <button id="roadshowScenarioApproachScreen" data-roadshow-scenario="approach_screen" title="approach_screen — proximity=near posture=leaning_in state=seeking_closeness">靠近屏幕 / approach_screen</button>
+            <button id="roadshowScenarioLongSilence" data-roadshow-scenario="long_silence" title="long_silence — silence=long voiceEnergy=low">长时间沉默 / long_silence</button>
+            <button id="roadshowScenarioFastSpeech" data-roadshow-scenario="fast_speech" title="fast_speech — speechPace=fast voiceEnergy=high state=anxious">语速急促 / fast_speech</button>
+            <button id="roadshowScenarioFragileMemory" data-roadshow-scenario="fragile_memory" title="fragile_memory — gaze=away posture=leaning_back state=fragile">脆弱记忆 / fragile_memory</button>
+            <button id="roadshowScenarioLeavingFrame" data-roadshow-scenario="leaving_frame" title="leaving_frame — proximity=absent confidence=0.6">离开画面 / leaving_frame</button>
+            <button id="roadshowResetBtn" title="resetToBaseline — proximity=normal gaze=toward_screen confidence=1">重置基线 / reset baseline</button>
+          </div>
+          <div style="margin-top:10px">
+            <span class="pill" id="roadshowScenarioPill"><strong>active scenario</strong>&nbsp;<span id="roadshowActiveScenarioValue">idle</span></span>
+          </div>
+          <pre id="roadshowHistory" class="pane" style="margin-top:12px;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">等待 simulator 发出 roadshow-signal CustomEvent。</pre>
+        </div>
+      </section>
+
       <section class="split">
         <div class="card">
           <div class="card-head">
@@ -1164,6 +1211,102 @@
       renderEmpty("replayTimeline", "等待 artifact run 载入。");
       renderEmpty("kpiPane", "等待 KPI 数据。");
       renderArtifactSnapshot(null);
+    </script>
+
+    <!-- Roadshow simulator bootstrap (DEC-062 / Doc 43 §6-§7) — gated by
+         localStorage.JOI_ROADSHOW_PANEL_ENABLED === "true"; never reads
+         process.env; never sends WebSocket / HTTP. -->
+    <script type="module">
+      (function bootstrapRoadshowPanel() {
+        let enabled = false;
+        try {
+          enabled = window.localStorage.getItem("JOI_ROADSHOW_PANEL_ENABLED") === "true";
+        } catch (_err) {
+          enabled = false;
+        }
+        const section = document.getElementById("roadshowSection");
+        if (!enabled || !section) return;
+        section.style.display = "";
+
+        import("./roadshow-simulator.js")
+          .then((mod) => wireRoadshowPanel(mod))
+          .catch((err) => {
+            const pane = document.getElementById("roadshowHistory");
+            if (pane) pane.textContent = "roadshow simulator load failed: " + (err && err.message ? err.message : String(err));
+          });
+      })();
+
+      function wireRoadshowPanel(mod) {
+        const $ = (id) => document.getElementById(id);
+        const t0 = Date.now();
+
+        const render = (signal) => {
+          $("roadshowSource").textContent = signal.source;
+          $("roadshowProximity").textContent = signal.proximity;
+          $("roadshowGaze").textContent = signal.gaze;
+          $("roadshowPosture").textContent = signal.posture;
+          $("roadshowSpeechPace").textContent = signal.speechPace;
+          $("roadshowVoiceEnergy").textContent = signal.voiceEnergy;
+          $("roadshowSilence").textContent = signal.silence;
+          $("roadshowInteractionState").textContent = signal.interactionState;
+          $("roadshowConfidence").textContent = Number(signal.confidence).toFixed(2);
+        };
+
+        const renderActive = () => {
+          $("roadshowActiveScenarioValue").textContent = mod.getActiveScenario();
+        };
+
+        const formatRow = (s) => {
+          const dt = ((s.timestampMs - t0) / 1000).toFixed(1);
+          return (
+            "[T+" + dt + "s] source=" + s.source +
+            " proximity=" + s.proximity +
+            " gaze=" + s.gaze +
+            " posture=" + s.posture +
+            " pace=" + s.speechPace +
+            " energy=" + s.voiceEnergy +
+            " silence=" + s.silence +
+            " state=" + s.interactionState +
+            " conf=" + Number(s.confidence).toFixed(2)
+          );
+        };
+
+        const renderHistory = () => {
+          const recent = mod.getRecentSignals();
+          const pane = $("roadshowHistory");
+          if (!pane) return;
+          if (recent.length === 0) {
+            pane.textContent = "等待 simulator 发出 roadshow-signal CustomEvent。";
+          } else {
+            pane.textContent = recent.map(formatRow).join("\n");
+          }
+        };
+
+        render(mod.getCurrentSignal());
+        renderActive();
+        renderHistory();
+
+        window.addEventListener("roadshow-signal", (ev) => {
+          render(ev.detail);
+          renderActive();
+          renderHistory();
+        });
+
+        const scenarioButtons = document.querySelectorAll("[data-roadshow-scenario]");
+        scenarioButtons.forEach((btn) => {
+          const slug = btn.getAttribute("data-roadshow-scenario");
+          btn.addEventListener("click", () => {
+            try { mod.applyScenario(slug); } catch (err) { console.error("[roadshow] applyScenario failed", err); }
+          });
+        });
+
+        const resetBtn = $("roadshowResetBtn");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            try { mod.resetToBaseline(); } catch (err) { console.error("[roadshow] resetToBaseline failed", err); }
+          });
+        }
+      }
     </script>
   </body>
 </html>
