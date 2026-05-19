@@ -872,11 +872,34 @@
       #roadshowRawDetails { margin-top: 12px; }
       #roadshowRawDetails .stat-grid { margin-bottom: 12px; }
 
+      /* DEC-066 / C4-D: small layout extensions only (no new primitives).
+       * Runtime-flow trace, strategy-insight-cards grid, face-card spacing.
+       * 仅 C4-D 布局微调；视觉基元继续复用 C4-B / C4-C 定义。 */
+
+      .runtime-flow-trace {
+        margin-top: 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--meta);
+        letter-spacing: 0.04em;
+      }
+      .runtime-flow-trace[hidden] { display: none; }
+
+      .strategy-insight-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      #avatarFaceCard { margin: 0 0 12px; }
+      #avatarFaceCard svg { flex: 0 0 72px; }
+
       @media (max-width: 1100px) {
-        .signal-cards-grid, .scenario-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .signal-cards-grid, .scenario-groups, .strategy-insight-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 720px) {
-        .signal-cards-grid, .scenario-groups { grid-template-columns: 1fr; }
+        .signal-cards-grid, .scenario-groups, .strategy-insight-cards { grid-template-columns: 1fr; }
         .roadshow-overview { grid-template-columns: 1fr; }
       }
     </style>
@@ -965,41 +988,44 @@
             </p>
           </div>
         </div>
-        <div class="pipeline-flow" id="pipelineFlow">
-          <div class="pipeline-node idle" data-pipeline-node="listen" title="Audio in · VAD（用户语音输入 / 端点检测）">
-            <div class="pipeline-node-label">Listen</div>
-            <div class="pipeline-node-state">idle</div>
-            <div class="pipeline-node-detail">Audio · VAD</div>
+          <div class="pipeline-flow" id="pipelineFlow">
+            <div class="pipeline-node idle" data-pipeline-node="listen" title="Audio in · VAD（用户语音输入 / 端点检测）">
+              <div class="pipeline-node-label">Listen</div>
+              <div class="pipeline-node-state">idle</div>
+              <div class="pipeline-node-detail">Audio · VAD</div>
+            </div>
+            <div class="pipeline-arrow" aria-hidden="true"></div>
+            <div class="pipeline-node idle" data-pipeline-node="understand" title="Transcript · Emotion · Memory（转录 / 情绪 / 记忆上下文）">
+              <div class="pipeline-node-label">Understand</div>
+              <div class="pipeline-node-state">idle</div>
+              <div class="pipeline-node-detail">Transcript · Emotion</div>
+            </div>
+            <div class="pipeline-arrow" aria-hidden="true"></div>
+            <div class="pipeline-node idle" data-pipeline-node="decide" title="Strategy planning（策略推断 / 安全裁决）">
+              <div class="pipeline-node-label">Decide</div>
+              <div class="pipeline-node-state">idle</div>
+              <div class="pipeline-node-detail">Strategy</div>
+            </div>
+            <div class="pipeline-arrow" aria-hidden="true"></div>
+            <div class="pipeline-node idle" data-pipeline-node="speak" title="Avatar · TTS · Playback（avatar 表达 / 语音合成 / 播放）">
+              <div class="pipeline-node-label">Speak</div>
+              <div class="pipeline-node-state">idle</div>
+              <div class="pipeline-node-detail">Avatar · TTS</div>
+            </div>
+            <div class="pipeline-arrow" aria-hidden="true"></div>
+            <div class="pipeline-node idle" data-pipeline-node="remember" title="Memory commit / surfacing（记忆写入 / 上浮）">
+              <div class="pipeline-node-label">Remember</div>
+              <div class="pipeline-node-state">idle</div>
+              <div class="pipeline-node-detail">Memory</div>
+            </div>
           </div>
-          <div class="pipeline-arrow" aria-hidden="true"></div>
-          <div class="pipeline-node idle" data-pipeline-node="understand" title="Transcript · Emotion · Memory（转录 / 情绪 / 记忆上下文）">
-            <div class="pipeline-node-label">Understand</div>
-            <div class="pipeline-node-state">idle</div>
-            <div class="pipeline-node-detail">Transcript · Emotion</div>
+          <!-- DEC-066 / C4-D observeRuntimeFlow 写入：最近 5 次 duplex
+               state 转移（去重）。hidden until first observation lands. -->
+          <div class="runtime-flow-trace" id="runtimeFlowTrace" hidden></div>
+          <div class="notice" style="margin-top:12px">
+            <strong>DEC-066 / C4-D wired</strong>&nbsp;· 节点状态由 <code>updateState(debug_snapshot)</code> 推导（仅 read-only 派生 <code>duplexState</code> / <code>userTurnState</code> / <code>speechPlaybackState</code> / <code>safetyFallbackState</code> / <code>turns[last]</code>）；不发 ws / 不发 fetch / 不写 runtime。
           </div>
-          <div class="pipeline-arrow" aria-hidden="true"></div>
-          <div class="pipeline-node idle" data-pipeline-node="decide" title="Strategy planning（策略推断 / 安全裁决）">
-            <div class="pipeline-node-label">Decide</div>
-            <div class="pipeline-node-state">idle</div>
-            <div class="pipeline-node-detail">Strategy</div>
-          </div>
-          <div class="pipeline-arrow" aria-hidden="true"></div>
-          <div class="pipeline-node idle" data-pipeline-node="speak" title="Avatar · TTS · Playback（avatar 表达 / 语音合成 / 播放）">
-            <div class="pipeline-node-label">Speak</div>
-            <div class="pipeline-node-state">idle</div>
-            <div class="pipeline-node-detail">Avatar · TTS</div>
-          </div>
-          <div class="pipeline-arrow" aria-hidden="true"></div>
-          <div class="pipeline-node idle" data-pipeline-node="remember" title="Memory commit / surfacing（记忆写入 / 上浮）">
-            <div class="pipeline-node-label">Remember</div>
-            <div class="pipeline-node-state">idle</div>
-            <div class="pipeline-node-detail">Memory</div>
-          </div>
-        </div>
-        <div class="notice" style="margin-top:12px">
-          <strong>C4-B shell</strong>&nbsp;· 节点状态由 C4-D 接通 <code>debug_snapshot</code>；当前为占位视觉，不影响 runtime。
-        </div>
-      </section>
+        </section>
 
       <!-- ──────────────────────────────────────────────────────────────
            C. LIVE STATE (Unified State + Avatar Runtime) (DEC-064 / C4-B)
@@ -1029,7 +1055,28 @@
           <div class="card-head">
             <div>
               <h2>Avatar Runtime <span class="en">· 虚拟形象运行时</span></h2>
-              <p>当前 turn 推断出的 avatar 表情 / 注视 / 手势，以及 mode / notes 调试字段。C4-D 将把这三项视觉化为 face-card 抽象几何 SVG。</p>
+              <p>当前 turn 推断出的 avatar 表情 / 注视 / 手势，以及 mode / notes 调试字段。DEC-066 / C4-D 已接通 face-card 抽象几何 SVG（**仅符号化几何投影，不接 camera / facial recognition / gaze tracking，不主张生物识别含义**）。</p>
+            </div>
+          </div>
+          <!-- DEC-066 / C4-D Face Card: abstract geometric SVG driven by
+               session.avatarRuntimeSnapshot fields (gaze_mode /
+               expression_preset / gesture_preset / mode / notes). Owner
+               OQ-O6 锁定仅 abstract geometric SVG，不画真实人脸。所有
+               几何变换在 renderFaceCard() 中执行，从既有 snapshot 读，
+               不接 camera / facial recognition / gaze tracking / 不引入
+               生物识别含义。 -->
+          <div class="face-card" id="avatarFaceCard" data-state="idle">
+            <svg id="avatarFaceCardSvg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="Abstract avatar visualisation (geometric only; not face recognition)">
+              <circle id="avatarFaceCardHead" cx="36" cy="36" r="28" fill="none" stroke="var(--brand)" stroke-width="1.5" />
+              <circle id="avatarFaceCardEyeL" cx="26" cy="32" r="2.6" fill="var(--brand)" />
+              <circle id="avatarFaceCardEyeR" cx="46" cy="32" r="2.6" fill="var(--brand)" />
+              <path id="avatarFaceCardMouth" d="M 26,48 Q 36,52 46,48" stroke="var(--brand)" stroke-width="1.5" fill="none" stroke-linecap="round" />
+              <polygon id="avatarFaceCardGesture" points="58,12 64,16 56,18" fill="var(--brand)" opacity="0.55" />
+            </svg>
+            <div class="face-meta">
+              <div class="label" id="avatarFaceCardLabel">avatar · idle</div>
+              <div class="value" id="avatarFaceCardSummary">—</div>
+              <div style="font-size:11px;color:var(--meta)">abstract geometric only · not face recognition</div>
             </div>
           </div>
           <div class="stat-grid">
@@ -1292,6 +1339,28 @@
           <div class="toolbar" style="margin-top: 10px;">
             <span class="pill">按上方 Scenario Inject 按钮注入此文本 · Use the scenario buttons above</span>
           </div>
+          <!-- DEC-066 / C4-D Strategy Insight Cards: 3 张 .insight-card 视
+               觉投影 latestTurn.{emotionHypothesis, strategyPlan,
+               responsePayload}；完整原始字段仍由下方 #strategyPane 输出。
+               renderInsightCards() 仅前端 read-only 派生，不发 ws、不发
+               fetch、不改 runtime。 -->
+          <div id="strategyInsightCards" class="strategy-insight-cards">
+            <div class="insight-card" data-insight-card="emotion">
+              <div class="label">Emotion · 情绪假设</div>
+              <div class="value" id="insightCardEmotionValue">—</div>
+              <div class="trend" id="insightCardEmotionMeta">awaiting turn</div>
+            </div>
+            <div class="insight-card" data-insight-card="strategy">
+              <div class="label">Strategy · 策略</div>
+              <div class="value" id="insightCardStrategyValue">—</div>
+              <div class="trend" id="insightCardStrategyMeta">awaiting turn</div>
+            </div>
+            <div class="insight-card" data-insight-card="response">
+              <div class="label">Response · 回应</div>
+              <div class="value" id="insightCardResponseValue">—</div>
+              <div class="trend" id="insightCardResponseMeta">awaiting turn</div>
+            </div>
+          </div>
           <div class="pane mono" id="strategyPane" style="margin-top: 12px;"></div>
 
           <!--
@@ -1443,10 +1512,10 @@
         <details class="collapsible">
           <summary>
             <span class="summary-title">Raw Debug JSON <span class="en">· 原始 debug_snapshot</span></span>
-            <span class="summary-meta">C4-B shell · 数据由 C4-D 接入</span>
+            <span class="summary-meta">DEC-066 / C4-D wired · 默认折叠 · 仅前端展示 / no persistence / no network</span>
           </summary>
           <div class="collapsible-body">
-            <pre class="pane mono" id="rawDebugJsonPane">[shell] Raw debug_snapshot viewer will be wired in C4-D.</pre>
+            <pre class="pane mono" id="rawDebugJsonPane">等待 debug_snapshot · waiting for first snapshot.</pre>
           </div>
         </details>
       </section>
@@ -1662,6 +1731,19 @@
         if (!events.length) {
           renderEmpty("eventLog", "还没有实时事件。先启动会话并触发一次轮次。");
           refreshCopyButtons();
+          // DEC-066 / C4-D: also drive the visual layer from the empty-events
+          // path so the Runtime Flow / Face Card / Insight Cards / Raw Debug
+          // JSON visuals still reflect snapshot state when no events are
+          // queued. Read-only DOM writes; no fetch / no ws / no persistence.
+          // DEC-066 / C4-D：events 为空的早返回路径也同步驱动视觉层。
+          if (window.__joiDebugConsole__) {
+            const c4dConsole = window.__joiDebugConsole__;
+            try { c4dConsole.renderPipelineFlow(snapshotMessage); } catch (_err) { /* defensive */ }
+            try { c4dConsole.observeRuntimeFlow(snapshotMessage); } catch (_err) { /* defensive */ }
+            try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
+            try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
+            try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+          }
           return;
         }
         el("eventLog").innerHTML = events.map((evt) => `
@@ -1675,6 +1757,21 @@
           </div>
         `).join("");
         refreshCopyButtons();
+        // DEC-066 / C4-D: drive Runtime Flow / Face Card / Insight Cards /
+        // Raw Debug JSON visuals from the SAME snapshot the rest of
+        // updateState already consumed. Read-only DOM writes; no fetch /
+        // no ws / no persistence; no debug_snapshot schema change.
+        // DEC-066 / C4-D：使用同一份 debug_snapshot 驱动 5-node pipeline /
+        // face-card / insight cards / raw JSON viewer 视觉层；不发 ws /
+        // 不发 fetch / 不写盘 / 不改协议。
+        if (window.__joiDebugConsole__) {
+          const c4dConsole = window.__joiDebugConsole__;
+          try { c4dConsole.renderPipelineFlow(snapshotMessage); } catch (_err) { /* defensive */ }
+          try { c4dConsole.observeRuntimeFlow(snapshotMessage); } catch (_err) { /* defensive */ }
+          try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
+          try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
+          try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+        }
       }
 
       function renderRunSelectors() {
@@ -1972,54 +2069,275 @@
 
     <!-- ──────────────────────────────────────────────────────────────
          DEC-064 / C4-B mission-control visual primitives + DEC-065 /
-         C4-C Roadshow visual board render functions.
+         C4-C Roadshow visual board render functions + DEC-066 / C4-D
+         runtime flow + face-card + insight cards + raw debug JSON.
 
-         C4-B 引入可视化外壳与基元 + 留位 stub；C4-C 接通 Roadshow board
-         的 4 个真实 render 函数 (renderSourceBadge / renderIngestHealth /
-         renderRoadshowSignalCards / renderRoadshowSparkline)；C4-D 将接通
-         runtime pipeline (5-node) + face-card + raw debug JSON。
+         C4-B 引入可视化外壳与基元 + 留位 stub；
+         C4-C 接通 Roadshow board 4 个真实 render 函数；
+         C4-D 接通 5-node pipeline / face-card / strategy insight / raw
+         debug JSON（全部基于既有 debug_snapshot，前端 read-only 派生）。
 
          严格 invariant：
            - 不发起任何 ws.send；
            - 不发起任何 fetch；
            - 不读 process.env / localStorage（localStorage gate 仅由既有
              Roadshow bootstrap 处理）；
-           - 不修改 RoadshowSignal schema、不修改任何既有 ID、不修改既有
-             wireRoadshowPanel 数据流（仅 additively 在既有函数末尾
-             调用 __joiDebugConsole__ 中的视觉 render）；
+           - 不修改 RoadshowSignal schema、不修改 debug_snapshot 协议、
+             不修改任何既有 ID、不修改任何 src/** 文件、不修改 simulator
+             代码、不修改 HTTP ingest endpoint；
            - 不引入外部依赖、不引入 import "..."；
+           - 不接 camera / microphone / WebRTC / MediaStream / face
+             recognition / gaze tracking / 真实生物识别；face-card SVG
+             仅为抽象几何投影；
            - 暴露在 window.__joiDebugConsole__ 之下供未来 slice 替换。
          ────────────────────────────────────────────────────────────── -->
     <script>
       (function bootstrapDebugConsoleShell() {
-        /* ── C4-D placeholders (still no-op) ─────────────────────────── */
+        /* ── DEC-066 / C4-D: Runtime flow + observe + raw JSON ────── */
 
-        function renderPipelineFlow(_snapshot) {
-          // C4-D will map debug_snapshot to the 5 pipeline nodes
-          // (listen / understand / decide / speak / remember).
-          return;
+        // Map duplex / userTurn / playback / safety + latestTurn fields
+        // onto one of the 5 pipeline nodes. We let multiple nodes light
+        // up when their dataset is fresh (transcript / strategyPlan /
+        // metrics) — the visual reading is "what the runtime currently
+        // touches", not a strict step counter.
+        // 5 节点状态推导仅基于既有 debug_snapshot 字段；多个节点可同时
+        // 高亮（视觉显示「runtime 当前正在触碰什么」）。
+        function renderPipelineFlow(snapshot) {
+          if (!snapshot || !snapshot.payload || !snapshot.payload.session) return;
+          var session = snapshot.payload.session;
+          var duplex   = session.duplexState         && session.duplexState.state          || "";
+          var userTurn = session.userTurnState       && session.userTurnState.state        || "";
+          var playback = session.speechPlaybackState && session.speechPlaybackState.state  || "";
+          var safety   = session.safetyFallbackState && session.safetyFallbackState.safety_mode || "";
+          var turns    = Array.isArray(session.turns) ? session.turns : [];
+          var latest   = turns.length > 0 ? turns[turns.length - 1] : {};
+
+          var states = {
+            listen:     { active: (userTurn === "speaking") || (duplex === "listening"),
+                          state:  userTurn === "speaking" ? "user · speaking"
+                                : duplex   === "listening" ? "duplex · listening"
+                                : "idle" },
+            understand: { active: !!(latest && latest.transcript && !latest.responsePayload),
+                          state:  latest && latest.emotionHypothesis ? "emotion ready"
+                                : latest && latest.transcript        ? "transcript ready"
+                                : "idle" },
+            decide:     { active: (duplex === "speaking" && playback !== "playing")
+                                  || !!(latest && latest.strategyPlan && !latest.responsePayload),
+                          state:  latest && latest.strategyPlan ? "plan ready" : "idle" },
+            speak:      { active: (playback === "playing") || (playback === "speaking") || (duplex === "speaking"),
+                          state:  playback ? ("playback · " + playback)
+                                : duplex === "speaking" ? "duplex · speaking"
+                                : "idle" },
+            remember:   { active: (duplex === "cooldown") || !!(latest && latest.metrics),
+                          state:  latest && latest.metrics      ? "metrics committed"
+                                : duplex === "cooldown"         ? "cooldown"
+                                : "idle" },
+          };
+
+          var keys = ["listen", "understand", "decide", "speak", "remember"];
+          for (var i = 0; i < keys.length; i++) {
+            var key = keys[i];
+            var nodeEl = document.querySelector('[data-pipeline-node="' + key + '"]');
+            if (!nodeEl) continue;
+            var info = states[key];
+            nodeEl.classList.toggle("active", !!info.active);
+            nodeEl.classList.toggle("idle",   !info.active);
+            var stateEl = nodeEl.querySelector(".pipeline-node-state");
+            if (stateEl) stateEl.textContent = info.state || "idle";
+          }
+
+          // Safety fallback overlays an extra annotation on the Speak
+          // node so a hard_stop is visible at a glance.
+          // safety=hard_stop 时把 Speak 节点的 state 文本覆盖为 hard_stop。
+          if (safety === "hard_stop") {
+            var speakNode = document.querySelector('[data-pipeline-node="speak"]');
+            if (speakNode) {
+              speakNode.classList.add("active");
+              var speakState = speakNode.querySelector(".pipeline-node-state");
+              if (speakState) speakState.textContent = "safety · hard_stop";
+            }
+          } else if (safety === "boundary_safe") {
+            var speakNodeBs = document.querySelector('[data-pipeline-node="speak"]');
+            if (speakNodeBs) {
+              var speakStateBs = speakNodeBs.querySelector(".pipeline-node-state");
+              if (speakStateBs && /^idle$/.test(speakStateBs.textContent || "")) {
+                speakStateBs.textContent = "safety · boundary_safe";
+              }
+            }
+          }
         }
 
-        function observeRuntimeFlow(_snapshot) {
-          // C4-D will derive transitions (idle → listen → speak → idle).
-          return;
+        // Track last 5 distinct duplex transitions in a ring buffer; emit
+        // them into the trace element below the pipeline. No persistence,
+        // no network.
+        // 用 ring buffer 跟踪最近 5 次 duplex 转移；只更新一个 DOM 元素。
+        var _runtimeFlowTrace = [];
+        function observeRuntimeFlow(snapshot) {
+          if (!snapshot || !snapshot.payload || !snapshot.payload.session) return;
+          var duplex = snapshot.payload.session.duplexState
+                    && snapshot.payload.session.duplexState.state || "idle";
+          var last = _runtimeFlowTrace[_runtimeFlowTrace.length - 1];
+          if (last !== duplex) {
+            _runtimeFlowTrace.push(duplex);
+            if (_runtimeFlowTrace.length > 5) _runtimeFlowTrace.shift();
+          }
+          var traceEl = document.getElementById("runtimeFlowTrace");
+          if (traceEl) {
+            if (_runtimeFlowTrace.length === 0) {
+              traceEl.hidden = true;
+              traceEl.textContent = "";
+            } else {
+              traceEl.hidden = false;
+              traceEl.textContent = "trace · " + _runtimeFlowTrace.join(" → ");
+            }
+          }
         }
 
+        // Read-only render of the most recent debug_snapshot. Owner
+        // OQ-O10 (DEC-064) locked this as a viewer shell; DEC-066 wires
+        // it. No persistence, no network, no telemetry — only DOM write.
+        // 仅前端展示；不写盘 / 不发网络 / 不进 telemetry。
         function renderRawDebugJson(snapshot) {
-          // Owner OQ-O10 (DEC-064): Raw Debug JSON viewer shell only at
-          // C4-C; C4-D will wire the most recent debug_snapshot. To keep
-          // this slice byte-equivalent at runtime, we render only when
-          // callers pass an explicit snapshot.
           var pane = document.getElementById("rawDebugJsonPane");
           if (!pane) return;
           if (snapshot === undefined || snapshot === null) {
-            pane.textContent = "[shell] Raw debug_snapshot viewer will be wired in C4-D.";
+            pane.textContent = "等待 debug_snapshot · waiting for first snapshot.";
             return;
           }
           try {
             pane.textContent = JSON.stringify(snapshot, null, 2);
           } catch (_err) {
-            pane.textContent = "[shell] failed to serialise snapshot — wiring lands in C4-D.";
+            pane.textContent = "[render error] failed to serialise snapshot.";
+          }
+        }
+
+        /* ── DEC-066 / C4-D: Face card + insight cards ─────────────── */
+
+        // Symbolic mappings — DO NOT interpret as real biometric meaning.
+        // Each axis maps a snapshot field to a geometric transform on the
+        // abstract SVG. No camera / no facial recognition / no gaze
+        // tracking is involved; the renderer reads strings, not pixels.
+        // 这些映射只是把 snapshot 字符串投影到几何变换；不接 camera /
+        // facial recognition / gaze tracking / 不引入生物识别含义。
+        var FACE_GAZE_OFFSETS = {
+          toward_screen: { l: 26, r: 46 },
+          locked:        { l: 26, r: 46 },
+          glancing:      { l: 28, r: 48 },
+          away:          { l: 30, r: 50 },
+          avert:         { l: 22, r: 42 },
+        };
+        var FACE_EXPRESSION_PATHS = {
+          neutral: "M 26,48 L 46,48",
+          warm:    "M 26,48 Q 36,54 46,48",
+          calm:    "M 26,48 Q 36,52 46,48",
+          focused: "M 26,49 L 46,49",
+          fragile: "M 26,50 Q 36,46 46,50",
+          tense:   "M 26,52 Q 36,46 46,52",
+        };
+        var FACE_GESTURE_POINTS = {
+          still:      "58,12 64,16 56,18",
+          lean_in:    "60,10 66,16 58,18",
+          open_hands: "56,14 64,12 62,20",
+          retreat:    "58,16 64,20 56,22",
+          guarded:    "58,14 62,14 60,20",
+        };
+
+        function renderFaceCard(avatar) {
+          if (!avatar) return;
+          var card = document.getElementById("avatarFaceCard");
+          if (!card) return;
+          var gaze       = String(avatar.gaze_mode || "").toLowerCase();
+          var expression = String(avatar.expression_preset || "").toLowerCase();
+          var gesture    = String(avatar.gesture_preset || "").toLowerCase();
+          var mode       = String(avatar.mode || "");
+          var notes      = Array.isArray(avatar.notes) ? avatar.notes.join(", ") : (avatar.notes || "");
+
+          var eyeL = document.getElementById("avatarFaceCardEyeL");
+          var eyeR = document.getElementById("avatarFaceCardEyeR");
+          var off  = FACE_GAZE_OFFSETS[gaze] || FACE_GAZE_OFFSETS.toward_screen;
+          if (eyeL) eyeL.setAttribute("cx", String(off.l));
+          if (eyeR) eyeR.setAttribute("cx", String(off.r));
+
+          var mouth = document.getElementById("avatarFaceCardMouth");
+          if (mouth) mouth.setAttribute("d", FACE_EXPRESSION_PATHS[expression] || FACE_EXPRESSION_PATHS.neutral);
+
+          var poly = document.getElementById("avatarFaceCardGesture");
+          if (poly) poly.setAttribute("points", FACE_GESTURE_POINTS[gesture] || FACE_GESTURE_POINTS.still);
+
+          card.setAttribute("data-state", mode || "idle");
+          var labelEl = document.getElementById("avatarFaceCardLabel");
+          if (labelEl) labelEl.textContent = "avatar · " + (mode || "idle");
+          var summaryEl = document.getElementById("avatarFaceCardSummary");
+          if (summaryEl) {
+            var parts = [];
+            if (gaze)       parts.push("gaze=" + gaze);
+            if (expression) parts.push("expr=" + expression);
+            if (gesture)    parts.push("gest=" + gesture);
+            summaryEl.textContent = parts.length > 0 ? parts.join(" · ") : "—";
+          }
+        }
+
+        function _firstString(/* args... */) {
+          for (var i = 0; i < arguments.length; i++) {
+            var v = arguments[i];
+            if (typeof v === "string" && v.length > 0) return v;
+            if (typeof v === "number" && isFinite(v)) return String(v);
+          }
+          return "";
+        }
+
+        function _truncate(value, max) {
+          var s = String(value == null ? "" : value);
+          if (s.length <= max) return s;
+          return s.slice(0, max - 1) + "…";
+        }
+
+        function renderInsightCards(turn) {
+          if (!turn) {
+            ["Emotion", "Strategy", "Response"].forEach(function (k) {
+              var v = document.getElementById("insightCard" + k + "Value");
+              var m = document.getElementById("insightCard" + k + "Meta");
+              if (v) v.textContent = "—";
+              if (m) m.textContent = "awaiting turn";
+            });
+            return;
+          }
+
+          var emo = turn.emotionHypothesis || {};
+          var emoLabel = _firstString(emo.label, emo.primary, emo.name, emo.type, emo.kind);
+          var emoConf  = emo.confidence;
+          var emoMeta  = typeof emoConf === "number" && isFinite(emoConf)
+            ? "confidence=" + Number(emoConf).toFixed(2)
+            : (emo.secondary || emo.notes ? String(emo.secondary || emo.notes) : "—");
+
+          var plan = turn.strategyPlan || {};
+          var planLabel = _firstString(plan.intent, plan.style, plan.label, plan.name, plan.tone, plan.surface);
+          var planMeta  = _firstString(plan.style, plan.tone, plan.surface);
+
+          var resp = turn.responsePayload || {};
+          var respLabel = _firstString(resp.modality, resp.text, resp.body, resp.utterance);
+          var respMeta  = "";
+          if (typeof resp.text === "string" && resp.text.length > 0) {
+            respMeta = _truncate(resp.text, 64);
+          } else if (typeof resp.body === "string" && resp.body.length > 0) {
+            respMeta = _truncate(resp.body, 64);
+          } else if (typeof resp.utterance === "string" && resp.utterance.length > 0) {
+            respMeta = _truncate(resp.utterance, 64);
+          } else {
+            respMeta = _firstString(resp.style, resp.tone) || "—";
+          }
+
+          var rows = [
+            { k: "Emotion",  value: emoLabel || "—", meta: emoMeta || "—" },
+            { k: "Strategy", value: planLabel || "—", meta: planMeta || "—" },
+            { k: "Response", value: respLabel || "—", meta: respMeta || "—" },
+          ];
+          for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var v = document.getElementById("insightCard" + row.k + "Value");
+            var m = document.getElementById("insightCard" + row.k + "Meta");
+            if (v) v.textContent = row.value;
+            if (m) m.textContent = row.meta;
           }
         }
 
@@ -2222,15 +2540,19 @@
 
         // Freeze the surface so future slices replace functions explicitly.
         window.__joiDebugConsole__ = Object.freeze({
-          version: "C4-C",
+          version: "C4-D",
+          // C4-D / DEC-066 functional renderers:
           renderPipelineFlow: renderPipelineFlow,
           observeRuntimeFlow: observeRuntimeFlow,
+          renderFaceCard: renderFaceCard,
+          renderInsightCards: renderInsightCards,
           renderRawDebugJson: renderRawDebugJson,
+          // C4-C / DEC-065 functional renderers:
           renderSourceBadge: renderSourceBadge,
           renderIngestHealth: renderIngestHealth,
           renderRoadshowSignalCards: renderRoadshowSignalCards,
           renderRoadshowSparkline: renderRoadshowSparkline,
-          // C4-B backwards-compatible aliases.
+          // C4-B / DEC-064 backwards-compatible aliases:
           setSourceBadgeMode: setSourceBadgeMode,
           setIngestHealth: setIngestHealth,
         });

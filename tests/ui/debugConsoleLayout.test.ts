@@ -1,10 +1,12 @@
 /**
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
  * + DEC-065 / C4-C (Roadshow visual signal board)
+ * + DEC-066 / C4-D (Runtime Flow + Face Card + Raw Debug JSON wiring)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
  * + DEC-065 / C4-C (Roadshow visual signal board)
+ * + DEC-066 / C4-D (Runtime Flow + Face Card + Raw Debug JSON wiring)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Strategy:
@@ -415,22 +417,24 @@ describe("DEC-064 / C4-B visual primitives — CSS class definitions + Layer 6 v
   });
 });
 
-describe("DEC-064 / C4-B + DEC-065 / C4-C JS surface — window.__joiDebugConsole__", () => {
-  it("declares the C4-C shell version anchor (DEC-064 surface upgraded by DEC-065)", () => {
+describe("DEC-064 / C4-B + DEC-065 / C4-C + DEC-066 / C4-D JS surface — window.__joiDebugConsole__", () => {
+  it("declares the C4-D shell version anchor (DEC-064 → DEC-065 → DEC-066)", () => {
     const body = readDebugHtml();
     expect(body).toContain("window.__joiDebugConsole__");
-    expect(body).toContain('version: "C4-C"');
+    expect(body).toContain('version: "C4-D"');
   });
 
   it.each([
-    // C4-B placeholders (still no-op in C4-C; C4-D will wire them):
+    // C4-D / DEC-066 functional renderers:
     "renderPipelineFlow",
     "observeRuntimeFlow",
+    "renderFaceCard",
+    "renderInsightCards",
     "renderRawDebugJson",
     // C4-B backwards-compatible aliases (still exposed):
     "setSourceBadgeMode",
     "setIngestHealth",
-    // C4-C / DEC-065 new functional renderers:
+    // C4-C / DEC-065 functional renderers:
     "renderSourceBadge",
     "renderIngestHealth",
     "renderRoadshowSignalCards",
@@ -786,6 +790,347 @@ describe("DEC-064 / C4-B locked invariants — no new HTTP endpoint, no new WebS
       expect(
         ok,
         `unexpected literal fetch target inside debug.html: ${call}`,
+      ).toBe(true);
+    }
+  });
+});
+
+/* ── DEC-066 / C4-D sentinels ────────────────────────────────────────── */
+
+/**
+ * Runtime Flow / Face Card / Strategy Insight / Raw Debug JSON 在 C4-D
+ * 真正接通 debug_snapshot。这里只断言：
+ *   1. 5-node pipeline 仍存在 (反向兜底 C4-B shell)；
+ *   2. renderPipelineFlow 真的在 toggle classList + 写 .pipeline-node-state
+ *      (即 "可被 JS 更新")，而不是 no-op；
+ *   3. Face Card SVG 抽象几何 + 4 个 avatar* ID 同时存在；
+ *   4. Raw Debug JSON viewer 在 updateState 的同一点被驱动 (无 fetch / 无 ws)；
+ *   5. updateState 内确实通过 window.__joiDebugConsole__.* additively hook 视觉层；
+ *   6. 仍不出现 camera / microphone / WebRTC / MediaStream / face recognition /
+ *      gaze tracking / 外部 CDN / 新 endpoint。
+ *
+ * The runtime flow / face card / strategy insight / raw debug JSON viewer
+ * is genuinely wired in C4-D. Assert that:
+ *   (1) the 5 pipeline nodes still exist (C4-B fallback),
+ *   (2) renderPipelineFlow actually toggles classList + writes
+ *       .pipeline-node-state (i.e. is wireable from JS, not a no-op),
+ *   (3) the abstract geometric face SVG and 4 avatar* IDs coexist,
+ *   (4) the raw debug JSON viewer is driven at the same updateState site
+ *       (no fetch / no ws),
+ *   (5) updateState additively hooks the visual layer via
+ *       window.__joiDebugConsole__.*,
+ *   (6) no camera / microphone / WebRTC / MediaStream / face recognition /
+ *       gaze tracking / external CDN / new endpoint appears.
+ */
+const C4D_PIPELINE_NODE_KEYS = ["listen", "understand", "decide", "speak", "remember"] as const;
+
+const C4D_FACE_CARD_ANCHORS: readonly string[] = [
+  'id="avatarFaceCard"',
+  'id="avatarFaceCardSvg"',
+  'id="avatarFaceCardHead"',
+  'id="avatarFaceCardEyeL"',
+  'id="avatarFaceCardEyeR"',
+  'id="avatarFaceCardMouth"',
+  'id="avatarFaceCardGesture"',
+  'id="avatarFaceCardLabel"',
+  'id="avatarFaceCardSummary"',
+];
+
+const C4D_INSIGHT_CARD_ANCHORS: readonly string[] = [
+  'id="strategyInsightCards"',
+  'data-insight-card="emotion"',
+  'data-insight-card="strategy"',
+  'data-insight-card="response"',
+  'id="insightCardEmotionValue"',
+  'id="insightCardEmotionMeta"',
+  'id="insightCardStrategyValue"',
+  'id="insightCardStrategyMeta"',
+  'id="insightCardResponseValue"',
+  'id="insightCardResponseMeta"',
+];
+
+// owner spec：不出现 getUserMedia / camera / microphone / WebRTC /
+// MediaStream — 取「API/runtime token」的严格读法，而不是字面匹配，否则
+// 会与既有 C4-B locked subtitle ("no real camera/mic") 和 C4-D face-card
+// 安全注释 ("not face recognition" / "no camera / no facial recognition")
+// 冲突。这里 enumerate 的是「真正能拉起摄像头 / 麦克风 / WebRTC / 生物
+// 识别」的代码级 token (constructor、API entry point、device enumeration)。
+const C4D_FORBIDDEN_RUNTIME_TOKENS: readonly string[] = [
+  "navigator.mediaDevices",
+  "getUserMedia(",
+  "new MediaStream(",
+  "new MediaRecorder(",
+  "new RTCPeerConnection(",
+  ".enumerateDevices(",
+  "RTCPeerConnection.",
+  "MediaDevices.",
+];
+
+describe("DEC-066 / C4-D — 5-node pipeline wiring", () => {
+  it("preserves all 5 pipeline node anchors (data-pipeline-node + .pipeline-node-state)", () => {
+    const body = readDebugHtml();
+    for (const key of C4D_PIPELINE_NODE_KEYS) {
+      expect(body).toContain(`data-pipeline-node="${key}"`);
+    }
+    expect(body.match(/class="pipeline-node-state"/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
+  });
+
+  it("renderPipelineFlow is functional (not a no-op): toggles classList + writes .pipeline-node-state", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function renderPipelineFlow(");
+    expect(fnStart, "renderPipelineFlow function declaration missing").toBeGreaterThan(0);
+    const fnSlice = body.slice(fnStart, fnStart + 4000);
+    expect(fnSlice).toContain('querySelector(\'[data-pipeline-node="\'');
+    expect(fnSlice).toContain('classList.toggle("active"');
+    expect(fnSlice).toContain('classList.toggle("idle"');
+    expect(fnSlice).toContain('.pipeline-node-state');
+    expect(fnSlice).toContain('session.duplexState');
+    expect(fnSlice).toContain('session.userTurnState');
+    expect(fnSlice).toContain('session.speechPlaybackState');
+    expect(fnSlice).toContain('session.safetyFallbackState');
+  });
+
+  it("observeRuntimeFlow is functional and writes to #runtimeFlowTrace (no persistence, no fetch)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('id="runtimeFlowTrace"');
+    const fnStart = body.indexOf("function observeRuntimeFlow(");
+    expect(fnStart, "observeRuntimeFlow function declaration missing").toBeGreaterThan(0);
+    const fnSlice = body.slice(fnStart, fnStart + 2000);
+    expect(fnSlice).toContain('getElementById("runtimeFlowTrace")');
+    expect(fnSlice).toContain('session.duplexState');
+    expect(fnSlice).not.toContain("fetch(");
+    expect(fnSlice).not.toContain("ws.send(");
+    expect(fnSlice).not.toContain("localStorage");
+  });
+});
+
+describe("DEC-066 / C4-D — Face Card", () => {
+  it.each(C4D_FACE_CARD_ANCHORS)("exposes face-card anchor %s (abstract geometric only)", (anchor) => {
+    const body = readDebugHtml();
+    expect(body).toContain(anchor);
+  });
+
+  it("preserves the 4 avatar* runtime ID sentinels (gaze / expression / gesture / notes)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('id="avatarGaze"');
+    expect(body).toContain('id="avatarExpression"');
+    expect(body).toContain('id="avatarGesture"');
+    expect(body).toContain('id="avatarNotes"');
+  });
+
+  it("face-card SVG uses only geometric primitives (circle / path / polygon); no <img> / no <video> / no <canvas>", () => {
+    const body = readDebugHtml();
+    const cardStart = body.indexOf('id="avatarFaceCard"');
+    expect(cardStart, "avatarFaceCard anchor missing").toBeGreaterThan(0);
+    const cardEnd = body.indexOf("</svg>", cardStart);
+    expect(cardEnd, "avatarFaceCard SVG closing tag missing").toBeGreaterThan(cardStart);
+    const cardSlice = body.slice(cardStart, cardEnd + 7);
+    expect(cardSlice).toContain("<circle");
+    expect(cardSlice).toContain("<path");
+    expect(cardSlice).toContain("<polygon");
+    expect(cardSlice).not.toContain("<img");
+    expect(cardSlice).not.toContain("<video");
+    expect(cardSlice).not.toContain("<canvas");
+    expect(cardSlice).toContain('aria-label="Abstract avatar visualisation');
+    expect(cardSlice).toContain("not face recognition");
+  });
+
+  it("renderFaceCard reads only string fields from avatar runtime snapshot (no camera / no gaze tracking)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function renderFaceCard(");
+    expect(fnStart, "renderFaceCard function declaration missing").toBeGreaterThan(0);
+    const fnSlice = body.slice(fnStart, fnStart + 4000);
+    expect(fnSlice).toContain("avatar.gaze_mode");
+    expect(fnSlice).toContain("avatar.expression_preset");
+    expect(fnSlice).toContain("avatar.gesture_preset");
+    for (const token of C4D_FORBIDDEN_RUNTIME_TOKENS) {
+      expect(fnSlice).not.toContain(token);
+    }
+  });
+});
+
+describe("DEC-066 / C4-D — Strategy Insight Cards", () => {
+  it.each(C4D_INSIGHT_CARD_ANCHORS)("exposes insight-card anchor %s", (anchor) => {
+    const body = readDebugHtml();
+    expect(body).toContain(anchor);
+  });
+
+  it("insight cards live inside #strategySnapshot, ABOVE the original #strategyPane (no replacement)", () => {
+    const body = readDebugHtml();
+    const sectionStart = body.indexOf('id="strategySnapshot"');
+    const cardsStart   = body.indexOf('id="strategyInsightCards"');
+    const paneStart    = body.indexOf('id="strategyPane"');
+    expect(sectionStart).toBeGreaterThan(0);
+    expect(cardsStart).toBeGreaterThan(sectionStart);
+    expect(paneStart).toBeGreaterThan(cardsStart);
+  });
+
+  it("renderInsightCards reads from emotionHypothesis / strategyPlan / responsePayload (snapshot fields only)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function renderInsightCards(");
+    expect(fnStart, "renderInsightCards function declaration missing").toBeGreaterThan(0);
+    const fnSlice = body.slice(fnStart, fnStart + 4000);
+    expect(fnSlice).toContain("turn.emotionHypothesis");
+    expect(fnSlice).toContain("turn.strategyPlan");
+    expect(fnSlice).toContain("turn.responsePayload");
+    expect(fnSlice).not.toContain("fetch(");
+    expect(fnSlice).not.toContain("ws.send(");
+  });
+});
+
+describe("DEC-066 / C4-D — Raw Debug JSON viewer", () => {
+  it("rawDebugJson section + rawDebugJsonPane anchor exist; default collapsed", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('<section id="rawDebugJson"');
+    expect(body).toContain('id="rawDebugJsonPane"');
+    const sectionStart = body.indexOf('<section id="rawDebugJson"');
+    const sectionEnd = body.indexOf("</section>", sectionStart);
+    expect(sectionEnd).toBeGreaterThan(sectionStart);
+    const sectionBody = body.slice(sectionStart, sectionEnd);
+    expect(sectionBody).toContain("<details");
+    // owner OQ-O10 + OQ-O8 锁定默认 collapsed (无 open 属性)；OQ-O9 仅适用于
+    // Developer Tools (#developerTools) 的 <details open>。
+    expect(sectionBody).not.toMatch(/<details[^>]*\bopen\b/);
+  });
+
+  it("renderRawDebugJson serialises JSON locally and writes only to #rawDebugJsonPane (no fetch / no ws / no localStorage / no telemetry)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function renderRawDebugJson(");
+    expect(fnStart, "renderRawDebugJson function declaration missing").toBeGreaterThan(0);
+    const fnSlice = body.slice(fnStart, fnStart + 2000);
+    expect(fnSlice).toContain('getElementById("rawDebugJsonPane")');
+    expect(fnSlice).toContain("JSON.stringify(snapshot");
+    expect(fnSlice).not.toContain("fetch(");
+    expect(fnSlice).not.toContain("ws.send(");
+    expect(fnSlice).not.toContain("localStorage");
+    expect(fnSlice).not.toContain("telemetry");
+  });
+});
+
+describe("DEC-066 / C4-D — updateState additive hooks", () => {
+  it("updateState() drives the visual layer via window.__joiDebugConsole__.* (no data flow change)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function updateState(snapshotMessage)");
+    expect(fnStart, "updateState() function declaration missing").toBeGreaterThan(0);
+    const fnEnd = body.indexOf("function renderRunSelectors", fnStart);
+    expect(fnEnd, "renderRunSelectors anchor missing").toBeGreaterThan(fnStart);
+    const fnSlice = body.slice(fnStart, fnEnd);
+
+    // 接通 5 个 visual renderer：
+    expect(fnSlice).toContain("c4dConsole.renderPipelineFlow(snapshotMessage)");
+    expect(fnSlice).toContain("c4dConsole.observeRuntimeFlow(snapshotMessage)");
+    expect(fnSlice).toContain("c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot)");
+    expect(fnSlice).toContain("c4dConsole.renderInsightCards(latestTurn)");
+    expect(fnSlice).toContain("c4dConsole.renderRawDebugJson(snapshotMessage)");
+
+    // updateState 内部不得新增 fetch / ws.send / 修改协议字段：
+    expect(fnSlice).not.toContain("fetch(");
+    expect(fnSlice).not.toContain("ws.send(");
+    expect(fnSlice).not.toContain('"roadshow_signal"');
+    expect(fnSlice).not.toContain("roadshow_signal_v1");
+  });
+});
+
+describe("DEC-066 / C4-D — Developer Tools / Artifact Explorer / KPI / Replay polish", () => {
+  it("Developer Tools section default open (OQ-O9)", () => {
+    const body = readDebugHtml();
+    const sectionStart = body.indexOf('<section id="developerTools"');
+    expect(sectionStart, "developerTools section missing").toBeGreaterThan(0);
+    const sectionEnd = body.indexOf("</section>", sectionStart);
+    expect(sectionEnd).toBeGreaterThan(sectionStart);
+    const sectionBody = body.slice(sectionStart, sectionEnd);
+    // Developer Tools 区域要么不裹 <details>，要么任意 <details> 都
+    // 默认 open；不允许默认折叠状态。
+    const detailsTags = sectionBody.match(/<details[^>]*>/g) ?? [];
+    for (const tag of detailsTags) {
+      expect(tag).toMatch(/\bopen\b/);
+    }
+  });
+
+  it("Artifact Explorer / Replay default collapsed (OQ-O8)", () => {
+    const body = readDebugHtml();
+    const sectionStart = body.indexOf('<section id="artifactExplorerSection"');
+    expect(sectionStart, "artifactExplorerSection missing").toBeGreaterThan(0);
+    const sectionEnd = body.indexOf("</section>", sectionStart);
+    expect(sectionEnd).toBeGreaterThan(sectionStart);
+    const sectionBody = body.slice(sectionStart, sectionEnd);
+    const detailsTags = sectionBody.match(/<details[^>]*>/g) ?? [];
+    expect(detailsTags.length, "artifactExplorerSection should wrap content in <details>").toBeGreaterThan(0);
+    for (const tag of detailsTags) {
+      expect(tag).not.toMatch(/\bopen\b/);
+    }
+  });
+
+  it.each([
+    'id="runSelect"',
+    'id="artifactSessionSelect"',
+    'id="kpiPane"',
+    'id="replayTimeline"',
+    'id="artifactMetaPane"',
+    'id="artifactSnapshotPane"',
+    'id="loadRunBtn"',
+    'id="eventLog"',
+    'id="strategyPane"',
+    'id="freezePane"',
+    'id="injectText"',
+    'id="injectBtn"',
+    'id="audioCard"',
+    'id="turnAudio"',
+    'id="audioHint"',
+  ])("preserves runtime / replay / KPI / artifact anchor %s", (anchor) => {
+    const body = readDebugHtml();
+    expect(body).toContain(anchor);
+  });
+});
+
+describe("DEC-066 / C4-D — forbidden patterns (anti-smuggling)", () => {
+  it.each(C4D_FORBIDDEN_RUNTIME_TOKENS)("does not introduce forbidden runtime token %s anywhere in debug.html", (token) => {
+    const body = readDebugHtml();
+    expect(body).not.toContain(token);
+  });
+
+  it("does not introduce roadshow_signal / roadshow_signal_v1 WebSocket payloads", () => {
+    const body = readDebugHtml();
+    expect(body).not.toContain('"roadshow_signal_v1"');
+    expect(body).not.toContain('"roadshow_signal"');
+    expect(body).not.toMatch(/ws\.send\s*\([^)]*roadshow/);
+  });
+
+  it("does not introduce /api/dev/feature-flags fetch (still forbidden by C4-B/C/D)", () => {
+    const body = readDebugHtml();
+    expect(body).not.toMatch(/fetch\(\s*["']\/api\/dev\/feature-flags["']/);
+  });
+
+  it("preserves /api/dev/roadshow/latest + /api/dev/roadshow/history endpoints (DEC-063 surface unchanged)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("/api/dev/roadshow/latest");
+    expect(body).toContain("/api/dev/roadshow/history");
+  });
+
+  it("no external CDN <script src> / <link rel=\"stylesheet\" href> appears outside the runtime-allowed list", () => {
+    const body = readDebugHtml();
+    // 反向兜底：C4-D 不得引入 //cdn / https:// 资源 script / link。
+    const externalScripts = body.match(/<script[^>]*src\s*=\s*["'](?:https?:|\/\/)[^"']+["']/gi) ?? [];
+    const externalStyles  = body.match(/<link[^>]*href\s*=\s*["'](?:https?:|\/\/)[^"']+["']/gi) ?? [];
+    expect(externalScripts.length, `unexpected external scripts: ${externalScripts.join(", ")}`).toBe(0);
+    expect(externalStyles.length,  `unexpected external stylesheets: ${externalStyles.join(", ")}`).toBe(0);
+  });
+
+  it("does not introduce any NEW endpoint outside the DEC-063 + pre-existing runtime allowlist", () => {
+    const body = readDebugHtml();
+    const literalFetchCalls = body.match(/fetch\(\s*["'][^"')]+["']/g) ?? [];
+    const allowed = [
+      "/api/runs",
+      "/api/run-report",
+      "/api/dev/roadshow/latest",
+      "/api/dev/roadshow/history",
+      "/audio/",
+    ];
+    for (const call of literalFetchCalls) {
+      const ok = allowed.some((prefix) => call.includes(prefix));
+      expect(
+        ok,
+        `unexpected literal fetch target inside debug.html (DEC-066 / C4-D): ${call}`,
       ).toBe(true);
     }
   });
