@@ -1360,3 +1360,68 @@
     The baseline parent commit of this DEC is `f868f78` (`docs(memo): amend Doc 42 boundary-test scope for DEC-061`, Doc 42 v0.3); prerequisite chain: the Doc 42 v0.2 body landed in `1a6ca0c`, the Doc 42 manifest registration landed in `4a1d6a9`, and the Doc 42 v0.3 boundary-test scope revision landed in `f868f78`.
   - 本 DEC 不预授权后续任何 wiring 扩展（raw-text helper / `SurfacingContext` extension / 真实多模态 / classifier / training data / TML 接入 / consent wiring 等）；任何此类变动必须发布新设计 memo + 新 DEC。
     This DEC does not pre-authorize any subsequent wiring extension (raw-text helper / `SurfacingContext` extension / real multimodal / classifier / training data / TML wiring / consent wiring, etc.); any such change requires a new design memo plus a new DEC.
+
+---
+
+## Governance Record — Register Doc 43 in DOC_MANIFEST
+
+治理记录 —— 将 Doc 43 登记进 DOC_MANIFEST
+
+- 日期：2026-05-19
+- 类型：Governance Record（非 DEC）。
+  Type: Governance Record (non-DEC).
+- 本条目**不是 DEC**；本条目**不消费 DEC-062**；DEC-062 仍保留给未来 Work Package C1 / Roadshow Multimodal Signal Contract + Debug Panel + Simulator 实施（参见 Doc 43 §0 / §1 / §9 / §10 / §11 与 §13 changelog v0.1）。
+  This entry is NOT a DEC; this entry does NOT consume DEC-062; DEC-062 remains reserved for the future Work Package C1 / Roadshow Multimodal Signal Contract + debug panel + simulator implementation (see Doc 43 §0 / §1 / §9 / §10 / §11 and §13 changelog v0.1).
+- 沿用 2026-05-18 owner 锁定的流程约定：DECISION_LOG 中 `## DEC-NNN — …` 编号条目仅用于 architecture / implementation / runtime / frozen-path 决定；manifest 登记、文档索引、housekeeping 等不授权 runtime 行为的治理动作可使用 `## Governance Record — …` 非 DEC 条目，前提是条目必须显式声明它不是 DEC、不预授权 runtime 行为、不预占任何保留 DEC 编号。
+  Continues the owner-locked 2026-05-18 process convention: `## DEC-NNN — …` numbered entries in DECISION_LOG are reserved for architecture / implementation / runtime / frozen-path decisions; manifest registration, doc-index updates, and housekeeping that authorize no runtime behavior may use non-DEC `## Governance Record — …` entries, provided the entry explicitly states that it is not a DEC, pre-authorizes no runtime behavior, and pre-consumes no reserved DEC number.
+- Doc 43 状态：Operational · Implementation Design Memo · Pre-implementation · Non-frozen · NOT implementation approval · NOT a DEC · 不消费 DEC-062 编号 · 不预授权 DEC-062 implementation。
+  Doc 43 status: Operational · Implementation Design Memo · Pre-implementation · Non-frozen · NOT implementation approval · NOT a DEC · does NOT consume the DEC-062 number · does NOT pre-authorize the DEC-062 implementation.
+- 范围：
+  Scope:
+  - 仅 `Docs/DOC_MANIFEST.json` 与 `DECISION_LOG.md` 两文件改动。
+    Touches only `Docs/DOC_MANIFEST.json` and `DECISION_LOG.md`.
+  - 在 `Docs/DOC_MANIFEST.json` `operational_docs` 数组中追加一项：`Docs/43_Roadshow_Multimodal_Signal_Contract_and_Debug_Simulator_Design_Memo.md`（status `Operational · Implementation Design Memo · Pre-implementation`、role `roadshow_multimodal_signal_contract_and_debug_simulator_design`、note 显式记录 pre-implementation / non-frozen / NOT implementation approval / NOT a DEC / 不授权 DEC-062 implementation / 不消费 DEC-062 编号 / gated by Doc 39 / Doc 40 / Doc 42 v0.3 / DEC-061 / TML 仍 out of scope）。
+    Appends one entry to `Docs/DOC_MANIFEST.json` `operational_docs`: `Docs/43_Roadshow_Multimodal_Signal_Contract_and_Debug_Simulator_Design_Memo.md` (status `Operational · Implementation Design Memo · Pre-implementation`, role `roadshow_multimodal_signal_contract_and_debug_simulator_design`, note explicitly recording pre-implementation / non-frozen / NOT implementation approval / NOT a DEC / does not authorize DEC-062 implementation / does not consume the DEC-062 number / gated by Doc 39 / Doc 40 / Doc 42 v0.3 / DEC-061 / TML stays out of scope).
+  - 本条目不修改 Doc 43 正文（已于 commit `ef62682` 由 `docs(memo): add Doc 43 roadshow multimodal signal contract and debug simulator design` 落地），也不修改 Doc 00–42 任意正文。
+    Modifies neither the Doc 43 body (already landed in commit `ef62682` via `docs(memo): add Doc 43 roadshow multimodal signal contract and debug simulator design`), nor any Doc 00–42 body.
+  - 不触动 `src/**`、`tests/**`、`scripts/**`、`public/**`、`package.json`、`CHANGELOG.md`、`Docs/Manus_Reports/**`、任何 fixture、`.env`、`artifacts/`、`logs/`、untracked Walla WEM 文件。
+    Touches no `src/**`, `tests/**`, `scripts/**`, `public/**`, `package.json`, `CHANGELOG.md`, `Docs/Manus_Reports/**`, fixture, `.env`, `artifacts/`, `logs/`, or untracked Walla WEM file.
+- 引用文档（仅为定位，未做正文修改）：
+  References (for locating context only, no body edits):
+  - Doc 37（HIMO Affective Runtime Architecture vNext）—— Layer 1 / Layer 3 边界 + Doc 43 所属架构层位（Layer 1 派生信号 + demo-only seam）。
+    Doc 37 (HIMO Affective Runtime Architecture vNext) — Layer 1 / Layer 3 boundaries and the architectural layer Doc 43 belongs to (Layer 1 derived signals + demo-only seam).
+  - Doc 39（HIMO Data Governance and Collection Readiness）—— D0–D6 数据分类与 §15 readiness gate；Doc 43 v1 锁定 `RoadshowSignal` 在 `demo_simulator` 路径产出 D0 synthetic fixture，在未来 `apple_bridge` 路径预留 D2 internal-only runtime metadata（C0 / C1 v1 不实施），严禁 D3 / D4 / D5 / D6；14 项 readiness gate 全部保持关闭。
+    Doc 39 (HIMO Data Governance and Collection Readiness) — D0–D6 data classes and §15 readiness gates; Doc 43 v1 locks `RoadshowSignal` at D0 synthetic fixture on the `demo_simulator` path, reserves D2 internal-only runtime metadata for the future `apple_bridge` path (NOT implemented in C0 or C1 v1), and strictly forbids D3 / D4 / D5 / D6; all 14 readiness gates remain closed.
+  - Doc 40（Layer 1 AffectiveSignalSnapshot Design Memo）—— DEC-059 已实施 v1 synthetic / dev-only 接缝；Doc 43 / DEC-062 v1 与 Layer 1 在 type system 上零耦合（不 import `src/affect/**`，独立 contract）。
+    Doc 40 (Layer 1 AffectiveSignalSnapshot Design Memo) — DEC-059-implemented v1 synthetic / dev-only seam; Doc 43 / DEC-062 v1 has zero type-system coupling with Layer 1 (does not import from `src/affect/**`; a standalone contract).
+  - Doc 42（Layer 1 → MemoryManager Production Wiring Design Memo）v0.3 —— DEC-061 已实施（commit `f2683ae`）；Doc 43 §11 OQ5 记录 `safetyStateHint × interactionState` 派生交集与 DEC-061 OQ-B `LAYER1_SAFETY_MODES = {"safety", "deescalation", "boundary"}` 的潜在重叠，留待未来独立 DEC 决策。
+    Doc 42 (Layer 1 → MemoryManager Production Wiring Design Memo) v0.3 — DEC-061 implementation landed in commit `f2683ae`; Doc 43 §11 OQ5 records the potential overlap between the `safetyStateHint × interactionState` derivation and DEC-061 OQ-B's `LAYER1_SAFETY_MODES = {"safety", "deescalation", "boundary"}`, deferred to a future separate DEC.
+  - Doc 43（Roadshow Multimodal Signal Contract and Debug Simulator Design Memo）—— 本治理记录登记对象；v0.1 owner-approved，已 commit `ef62682`。
+    Doc 43 (Roadshow Multimodal Signal Contract and Debug Simulator Design Memo) — the subject of this governance record; v0.1 owner-approved, landed in commit `ef62682`.
+- 非主张（non-claims）：
+  Non-claims:
+  - 本治理记录不预授权任何 `src/**` / `tests/**` / `scripts/**` / `public/**` 改动；任何此类改动必须由独立 DEC 重新立案。
+    This governance record pre-authorizes no `src/**` / `tests/**` / `scripts/**` / `public/**` change; any such change must be re-authorized by a separate DEC.
+  - 本治理记录不预授权 DEC-062；DEC-062 仍保留为未来 Work Package C1 实施的预留编号；任何对 `src/roadshow/**`、`public/debug.html`、`public/roadshow-simulator.js`、`tests/roadshow/**`、`src/websocket/server.ts` HTTP 分支（`/api/dev/roadshow/signal`）、或将 `RoadshowSignal` 接入 `DuplexOrchestrator` / `MemoryManager` / `SurfacingContext` 的任何 wiring 必须发布新 DEC-062（或更晚独立 DEC），并对 Doc 43 §11 OQ1-OQ6 中影响数据治理边界的升级路径先关闭 Doc 39 §15 对应 readiness gate。
+    This governance record does not pre-authorize DEC-062; DEC-062 remains the reserved number for the future Work Package C1 implementation; any change under `src/roadshow/**`, `public/debug.html`, `public/roadshow-simulator.js`, `tests/roadshow/**`, the HTTP branch (`/api/dev/roadshow/signal`) in `src/websocket/server.ts`, or any wiring that connects `RoadshowSignal` into `DuplexOrchestrator` / `MemoryManager` / `SurfacingContext`, must publish a new DEC-062 (or a later separate DEC); any upgrade path under Doc 43 §11 OQ1-OQ6 that crosses the data-governance boundary must first close the corresponding Doc 39 §15 readiness gate.
+  - 本治理记录不创建任何 frozen-exception 文件；不修改 `scripts/joi-after-action-gate.sh`；不修改 `scripts/gate/frozen-exceptions/**`。
+    This governance record creates no frozen-exception file; it modifies neither `scripts/joi-after-action-gate.sh` nor `scripts/gate/frozen-exceptions/**`.
+  - 本治理记录不引入任何 feature flag；Doc 43 中提及的 `JOI_ROADSHOW_INGEST_ENABLED` 与 `JOI_ROADSHOW_PANEL_ENABLED` 仅为设计层面 placeholder（一为未来 server-side HTTP ingest gate、一为 client-side `localStorage` panel gate），均未在 runtime 出现；本治理记录不读取 `process.env`、不读取 `localStorage`。
+    This governance record introduces no feature flag; the `JOI_ROADSHOW_INGEST_ENABLED` and `JOI_ROADSHOW_PANEL_ENABLED` mentioned in Doc 43 are design-level placeholders only (the former a future server-side HTTP ingest gate, the latter a client-side `localStorage` panel gate); neither is present in runtime; this governance record reads neither `process.env` nor `localStorage`.
+  - 不主张 runtime 行为发生任何变化；GAP-09 / GAP-10 / GAP-11 / DEC-059 / DEC-060 / DEC-061 行为保持锁定。
+    Does not claim any runtime behavior change; GAP-09 / GAP-10 / GAP-11 / DEC-059 / DEC-060 / DEC-061 behavior remains locked.
+  - 不接真实摄像头、不接真实麦克风、不接 MacBook / iPhone / iPad 实采；不实施 simulator；不实施 debug panel；不实施 `/api/dev/roadshow/signal` endpoint；不触动任何 Mac / Apple bridge 代码。
+    No real camera, no real microphone, no MacBook / iPhone / iPad capture; no simulator implementation; no debug panel implementation; no `/api/dev/roadshow/signal` endpoint implementation; no Mac / Apple bridge code touched.
+  - 不修改 `src/types.ts` / `src/providers/interfaces.ts` / `ServerMessage` / WebSocket envelope / Unity-facing contract；不扩 `ClientMessage` / `ServerMessage` 联合；不新增 envelope event；不修改 `src/affect/**` / `src/memory/**` / `src/orchestrator/duplexOrchestrator.ts` / `src/routing/**` / `src/duplex/**` / `src/emotion/**` / `src/safety/**` / `src/contracts/**`；不修改 `tests/affect/affectiveSignalSnapshotBoundary.test.ts`（其 Doc 42 v0.3 / DEC-061 specified-consumer 例外保持原样，不放宽）。
+    Does not modify `src/types.ts` / `src/providers/interfaces.ts` / `ServerMessage` / the WebSocket envelope / the Unity-facing contract; does not extend the `ClientMessage` / `ServerMessage` unions; adds no envelope event; does not modify `src/affect/**` / `src/memory/**` / `src/orchestrator/duplexOrchestrator.ts` / `src/routing/**` / `src/duplex/**` / `src/emotion/**` / `src/safety/**` / `src/contracts/**`; does not modify `tests/affect/affectiveSignalSnapshotBoundary.test.ts` (its Doc 42 v0.3 / DEC-061 specified-consumer exception remains as is, not widened).
+  - 不接入真实用户 telemetry；不启动多模态采集（mic / camera / facial / gaze / posture / proximity 全未接）；不构建训练数据集（D6 不存在）；不实施 classifier / VAD / MoE；不调 vendor / LLM / TTS / ASR；不发起任何网络请求；不写盘外资源；TML interaction model 仍 out of Doc 43 / Work Package C1 / DEC-062 scope。
+    Does not enable real-user telemetry; does not start multimodal collection (mic / camera / facial / gaze / posture / proximity all uningested); does not build a training dataset (D6 does not exist); does not implement a classifier / VAD / MoE; does not call any vendor / LLM / TTS / ASR; performs no network request; writes no disk resource; the TML interaction model remains out of Doc 43 / Work Package C1 / DEC-062 scope.
+  - 未来 Work Package C1 / DEC-062 implementation 必须由独立 owner-authorized implementation session 发布新 DEC-062（或非 DEC 提交，依 Doc 43 §11 OQ1 owner 最终决策），并独立通过 `bash scripts/joi-after-action-gate.sh commit` 走 gate 流程；本治理记录不预占该 session 的任何决策。
+    The future Work Package C1 / DEC-062 implementation must be published by a separate owner-authorized implementation session as a new DEC-062 (or a non-DEC commit, depending on the owner's final decision per Doc 43 §11 OQ1) and shipped independently through `bash scripts/joi-after-action-gate.sh commit`; this governance record pre-decides nothing for that session.
+  - 不主张 Doc 27 §3.3 已 passed；不主张 Round-2A 已 completed；不主张已进行 official measurement；不主张满足 PIPL / DSL / CSL / 生成式 AI 服务管理暂行办法；本治理记录不是法律意见。
+    Does not claim Doc 27 §3.3 has passed; does not claim Round-2A has been completed; does not claim any official measurement has been performed; does not claim PIPL / DSL / CSL / Generative-AI Interim Measures compliance; this governance record is not legal advice.
+- Lifecycle：
+  - 本治理记录由 owner `Work Package C0 — Doc 43 manifest registration` 阶段授权，commit message：`chore(governance): register Doc 43 in doc manifest`，由 `bash scripts/joi-after-action-gate.sh commit` 内部 push，无手动 git add / commit / push / amend / force。
+    Authorized by the owner's `Work Package C0 — Doc 43 manifest registration` stage with the message `chore(governance): register Doc 43 in doc manifest`; the push is performed inside `bash scripts/joi-after-action-gate.sh commit`, with no manual git add / commit / push / amend / force.
+  - 本治理记录的父提交是 `ef62682`（`docs(memo): add Doc 43 roadshow multimodal signal contract and debug simulator design`，Work Package C0 / Option B Commit 1，已落地）；本治理记录是 Work Package C0 的独立 Governance Record commit（沿用 Doc 42 / `4a1d6a9` pattern），仅追加 manifest 登记与本条目；与 Doc 43 正文 commit 严格分离，不混合 Doc 43 正文改动。
+    The parent commit of this governance record is `ef62682` (`docs(memo): add Doc 43 roadshow multimodal signal contract and debug simulator design`, Work Package C0 / Option B Commit 1, already landed); this governance record is the separate Governance Record commit of Work Package C0 (following the Doc 42 / `4a1d6a9` pattern), appending only the manifest registration and this entry; strictly separated from the Doc 43 body commit with no Doc 43 body change mixed in.
