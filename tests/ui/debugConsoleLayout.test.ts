@@ -2,11 +2,13 @@
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
  * + DEC-065 / C4-C (Roadshow visual signal board)
  * + DEC-066 / C4-D (Runtime Flow + Face Card + Raw Debug JSON wiring)
+ * + DEC-070 / C4-E1 (Presence Console language layer + Joi State Narrative)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
  * + DEC-065 / C4-C (Roadshow visual signal board)
  * + DEC-066 / C4-D (Runtime Flow + Face Card + Raw Debug JSON wiring)
+ * + DEC-070 / C4-E1 (Presence Console language layer + Joi State Narrative)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Strategy:
@@ -417,14 +419,16 @@ describe("DEC-064 / C4-B visual primitives — CSS class definitions + Layer 6 v
   });
 });
 
-describe("DEC-064 / C4-B + DEC-065 / C4-C + DEC-066 / C4-D JS surface — window.__joiDebugConsole__", () => {
-  it("declares the C4-D shell version anchor (DEC-064 → DEC-065 → DEC-066)", () => {
+describe("DEC-064 / C4-B + DEC-065 / C4-C + DEC-066 / C4-D + DEC-070 / C4-E1 JS surface — window.__joiDebugConsole__", () => {
+  it("declares the C4-E1 shell version anchor (DEC-064 → DEC-065 → DEC-066 → DEC-070)", () => {
     const body = readDebugHtml();
     expect(body).toContain("window.__joiDebugConsole__");
-    expect(body).toContain('version: "C4-D"');
+    expect(body).toContain('version: "C4-E1"');
   });
 
   it.each([
+    // C4-E1 / DEC-070 Presence Console language renderer:
+    "renderJoiStateNarrative",
     // C4-D / DEC-066 functional renderers:
     "renderPipelineFlow",
     "observeRuntimeFlow",
@@ -1131,6 +1135,416 @@ describe("DEC-066 / C4-D — forbidden patterns (anti-smuggling)", () => {
       expect(
         ok,
         `unexpected literal fetch target inside debug.html (DEC-066 / C4-D): ${call}`,
+      ).toBe(true);
+    }
+  });
+});
+
+/* ── DEC-070 / C4-E1 sentinels ───────────────────────────────────────── */
+
+/**
+ * C4-E1 = Presence Console language layer + Joi State Narrative.
+ *
+ * Owner C4-E1 锁定：
+ *   1. window.__joiDebugConsole__.copy 是 closed-set 文案表（最少 10 条
+ *      映射存在为字面量），含 duplexState / userTurnState /
+ *      speechPlaybackState / safetyFallbackState / roadshow / memory /
+ *      default 7 个 namespace；
+ *   2. #joiStateNarrative + #joiStateNarrativeEn + #joiStateNarrativeZh
+ *      DOM 锚点存在，并在 #missionControlHeader 内 <h1> 之后（first-fold）；
+ *   3. 默认文案 "Joi is here." / "她在这里。" 在 DOM 中以字面量出现；
+ *   4. renderJoiStateNarrative(snapshot, roadshowLatest) 派生函数存在；
+ *      函数体只读 debug_snapshot + Roadshow latest 字段，不调 fetch /
+ *      ws / LLM / vendor / openai / anthropic / api key；
+ *   5. 派生优先级 12 步顺序在函数体字面量顺序中可观察（hard_stop →
+ *      boundary_safe → fragile → user speaking → playback/Joi speaking →
+ *      cooldown → anxious/high voice → long_silence+low energy →
+ *      absent → seeking_closeness → listening → default）；
+ *   6. 介绍段不删除，仅添加 .mission-intro-muted class 视觉降权；
+ *   7. Raw Debug JSON / Artifact Explorer summary 文案更新为
+ *      developer-only / offline replay 文案；
+ *   8. 5 个 muted variant token (--brand-muted / --ok-muted /
+ *      --warn-muted / --risk-muted / --info-muted) 存在；
+ *   9. 反偷渡：仍无 camera / microphone / WebRTC / MediaStream API token；
+ *      仍无 LLM / vendor token；仍无外部 CDN；仍无新 endpoint；仍无
+ *      RoadshowSignal 协议字面；
+ *  10. 所有既有 DEC-062..066 锁定 ID 仍 byte-equivalent。
+ *
+ * C4-E1 = Presence Console language layer + Joi State Narrative banner.
+ * Tests assert: closed-set copy lookup with seven namespaces; first-fold
+ * narrative DOM anchors inside the mission control header; default "Joi
+ * is here." copy; pure-derive narrative renderer that reads only
+ * debug_snapshot + Roadshow latest fields and contains no LLM / vendor /
+ * fetch / ws / API-token references; observable twelve-step short-circuit
+ * priority; preserved-but-muted mission intro paragraph; refreshed Raw
+ * Debug JSON / Artifact Explorer summary copy; the five new muted CSS
+ * variants; anti-smuggling invariants; and every DEC-062..066 ID stays
+ * byte-equivalent.
+ */
+
+const C4E1_COPY_LITERALS: readonly string[] = [
+  // 10 owner-required mappings:
+  '"Joi is listening."',
+  '"她在听。"',
+  '"Joi is responding."',
+  '"她正在回应。"',
+  '"Joi is settling the turn."',
+  '"她正在收束这一轮。"',
+  '"The user is speaking."',
+  '"用户正在表达。"',
+  '"Joi\'s voice is present."',
+  '"她的声音正在出现。"',
+  '"Joi is holding a gentle boundary."',
+  '"她正在温和地守住边界。"',
+  '"Joi is choosing not to continue this thread."',
+  '"她选择不继续这条线。"',
+  '"Joi is waiting rather than interrupting."',
+  '"她选择等待，而不是打断。"',
+  '"Joi senses closeness."',
+  '"她感知到靠近。"',
+  '"Joi remembers, but chooses not to bring it forward."',
+  '"她记得，但选择暂时不提。"',
+  // Default fallback copy:
+  '"Joi is here."',
+  '"她在这里。"',
+];
+
+const C4E1_PRIORITY_LITERALS: readonly string[] = [
+  // The narrative engine must short-circuit in this exact order; each of
+  // these literal substrings must appear inside renderJoiStateNarrative's
+  // function body (via deriveJoiNarrative invocation chain).
+  // 派生引擎须按这个顺序短路；每个字面子串必须依序出现在 renderJoiStateNarrative
+  // 函数体内（通过 deriveJoiNarrative 调用链）。
+  '"hard_stop"',
+  '"boundary_safe"',
+  '"fragile"',
+  // userTurn === "speaking"
+  'userTurn === "speaking"',
+  // playback playing / speaking / duplex speaking
+  'playback === "playing"',
+  'duplex === "speaking"',
+  '"cooldown"',
+  '"anxious"',
+  '"long"',
+  '"absent"',
+  '"seeking_closeness"',
+  '"listening"',
+];
+
+const C4E1_MUTED_TOKENS: readonly string[] = [
+  "--brand-muted",
+  "--ok-muted",
+  "--warn-muted",
+  "--risk-muted",
+  "--info-muted",
+];
+
+// owner spec 「不含 LLM / vendor / openai / anthropic / api key 字样」收紧到
+// 「API-级 token」：路径 / 型号 / API key prefix，不断言裸 vendor 名 — 否则
+// 自我声明的反偷渡注释（"不调用 LLM / 不接 vendor"）会触发自相矛盾匹配。
+// 与 DEC-064 处理 `/api/dev/feature-flags` 注释的判例一致。
+const C4E1_LLM_FORBIDDEN_TOKENS: readonly string[] = [
+  "gpt-3.5",
+  "gpt-4",
+  "claude-3",
+  "claude-2",
+  "/v1/chat/completions",
+  "api.openai.com",
+  "api.anthropic.com",
+  "x-api-key:",
+  "Bearer sk-",
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+];
+
+describe("DEC-070 / C4-E1 — Presence Console copy lookup", () => {
+  it("exposes the closed-set `copy` namespace on window.__joiDebugConsole__", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("copy: COPY");
+    expect(body).toContain("var COPY = {");
+  });
+
+  it.each([
+    "duplexState:",
+    "userTurnState:",
+    "speechPlaybackState:",
+    "safetyFallbackState:",
+    "roadshow:",
+    "memory:",
+    "default:",
+  ])("declares copy namespace %s inside the COPY literal table", (ns) => {
+    const body = readDebugHtml();
+    const start = body.indexOf("var COPY = {");
+    expect(start, "COPY literal table missing").toBeGreaterThan(0);
+    const end = body.indexOf("function lookupCopy(", start);
+    expect(end, "lookupCopy() anchor missing after COPY table").toBeGreaterThan(start);
+    expect(body.slice(start, end)).toContain(ns);
+  });
+
+  it.each(C4E1_COPY_LITERALS)(
+    "lifts presence copy literal %s into the COPY table",
+    (lit) => {
+      const body = readDebugHtml();
+      expect(body).toContain(lit);
+    },
+  );
+
+  it("provides a synchronous closed-set lookup helper (no fetch / ws / LLM)", () => {
+    const body = readDebugHtml();
+    const start = body.indexOf("function lookupCopy(");
+    expect(start, "lookupCopy() declaration missing").toBeGreaterThan(0);
+    const end = body.indexOf("var _narrativeLastSnapshot", start);
+    expect(end).toBeGreaterThan(start);
+    const slice = body.slice(start, end);
+    expect(slice).toContain("COPY[group]");
+    expect(slice).not.toContain("fetch(");
+    expect(slice).not.toContain("ws.send(");
+    expect(slice).not.toContain("await ");
+  });
+});
+
+describe("DEC-070 / C4-E1 — Joi State Narrative DOM + default copy", () => {
+  it("anchors #joiStateNarrative inside #missionControlHeader, after the <h1>", () => {
+    const body = readDebugHtml();
+    const headerStart = body.indexOf('id="missionControlHeader"');
+    expect(headerStart, "#missionControlHeader anchor missing").toBeGreaterThan(0);
+    const h1End = body.indexOf("</h1>", headerStart);
+    expect(h1End).toBeGreaterThan(headerStart);
+    const narrativeStart = body.indexOf('id="joiStateNarrative"', headerStart);
+    expect(narrativeStart, "#joiStateNarrative anchor missing").toBeGreaterThan(h1End);
+    const headerEnd = body.indexOf("</section>", headerStart);
+    expect(headerEnd, "#missionControlHeader closing missing").toBeGreaterThan(narrativeStart);
+  });
+
+  it("exposes the bilingual narrative slots #joiStateNarrativeEn / #joiStateNarrativeZh", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('id="joiStateNarrativeEn"');
+    expect(body).toContain('id="joiStateNarrativeZh"');
+  });
+
+  it("renders the default presence copy as static DOM text (English主句 + Chinese副句)", () => {
+    const body = readDebugHtml();
+    const start = body.indexOf('id="joiStateNarrative"');
+    expect(start).toBeGreaterThan(0);
+    const end = body.indexOf("</div>", body.indexOf("joi-narrative-body", start));
+    expect(end).toBeGreaterThan(start);
+    const slice = body.slice(start, end + 200);
+    expect(slice).toContain('id="joiStateNarrativeEn">Joi is here.');
+    expect(slice).toContain('id="joiStateNarrativeZh">她在这里。');
+  });
+
+  it("includes the breathing presence dot with prefers-reduced-motion safety net", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("joi-presence-dot");
+    expect(body).toContain("@keyframes joi-presence-breath");
+    expect(body).toContain("prefers-reduced-motion");
+  });
+
+  it("uses aria-live=\"polite\" on the narrative banner (assistive-tech friendly)", () => {
+    const body = readDebugHtml();
+    const start = body.indexOf('id="joiStateNarrative"');
+    expect(start).toBeGreaterThan(0);
+    const slice = body.slice(start, start + 400);
+    expect(slice).toContain('aria-live="polite"');
+    expect(slice).toContain('role="status"');
+  });
+});
+
+describe("DEC-070 / C4-E1 — renderJoiStateNarrative derivation purity", () => {
+  it("is a pure derive function: reads debug_snapshot + Roadshow latest only", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function renderJoiStateNarrative(");
+    expect(fnStart, "renderJoiStateNarrative() declaration missing").toBeGreaterThan(0);
+    const fnEnd = body.indexOf("function ", fnStart + 1);
+    const fnSlice = body.slice(fnStart, fnEnd > fnStart ? fnEnd : fnStart + 2000);
+    expect(fnSlice).toContain("_narrativeLastSnapshot");
+    expect(fnSlice).toContain("_narrativeLastRoadshow");
+    expect(fnSlice).toContain('getElementById("joiStateNarrativeEn")');
+    expect(fnSlice).toContain('getElementById("joiStateNarrativeZh")');
+    expect(fnSlice).not.toContain("fetch(");
+    expect(fnSlice).not.toContain("ws.send(");
+    expect(fnSlice).not.toContain("localStorage.setItem(");
+    expect(fnSlice).not.toContain("await ");
+  });
+
+  it("derives narrative from snapshot fields the runtime already provides (no schema change)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function deriveJoiNarrative(");
+    expect(fnStart, "deriveJoiNarrative() declaration missing").toBeGreaterThan(0);
+    const fnEnd = body.indexOf("function renderJoiStateNarrative(", fnStart);
+    expect(fnEnd).toBeGreaterThan(fnStart);
+    const fnSlice = body.slice(fnStart, fnEnd);
+    expect(fnSlice).toContain("snapshot.payload.session");
+    expect(fnSlice).toContain("session.safetyFallbackState");
+    expect(fnSlice).toContain("session.userTurnState");
+    expect(fnSlice).toContain("session.duplexState");
+    expect(fnSlice).toContain("session.speechPlaybackState");
+    expect(fnSlice).toContain("rs.interactionState");
+    expect(fnSlice).toContain("rs.voiceEnergy");
+    expect(fnSlice).toContain("rs.silence");
+    expect(fnSlice).toContain("rs.proximity");
+  });
+
+  it("short-circuits twelve priority steps in the locked order (hard_stop → … → default)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function deriveJoiNarrative(");
+    expect(fnStart).toBeGreaterThan(0);
+    const fnEnd = body.indexOf("function renderJoiStateNarrative(", fnStart);
+    const fnSlice = body.slice(fnStart, fnEnd);
+    let cursor = 0;
+    for (const lit of C4E1_PRIORITY_LITERALS) {
+      const idx = fnSlice.indexOf(lit, cursor);
+      expect(
+        idx,
+        `priority literal ${lit} not found in expected order inside deriveJoiNarrative()`,
+      ).toBeGreaterThanOrEqual(0);
+      cursor = idx + lit.length;
+    }
+  });
+
+  it("does not introduce any LLM / vendor / API-key token (closed-set lookup only)", () => {
+    const body = readDebugHtml();
+    for (const token of C4E1_LLM_FORBIDDEN_TOKENS) {
+      expect(body, `unexpected LLM / vendor token "${token}" leaked into debug.html`).not.toContain(token);
+    }
+  });
+});
+
+describe("DEC-070 / C4-E1 — additive hooks into updateState() + Roadshow render(signal)", () => {
+  it("updateState() invokes renderJoiStateNarrative(snapshotMessage, null) on the snapshot side (both branches)", () => {
+    const body = readDebugHtml();
+    const fnStart = body.indexOf("function updateState(snapshotMessage)");
+    expect(fnStart).toBeGreaterThan(0);
+    const fnEnd = body.indexOf("function renderRunSelectors", fnStart);
+    expect(fnEnd).toBeGreaterThan(fnStart);
+    const slice = body.slice(fnStart, fnEnd);
+    const calls = slice.match(/c4dConsole\.renderJoiStateNarrative\(snapshotMessage,\s*null\)/g) ?? [];
+    expect(
+      calls.length,
+      "renderJoiStateNarrative(snapshotMessage, null) must be called from both updateState() branches",
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("wireRoadshowPanel.render(signal) invokes renderJoiStateNarrative(null, signal) on the Roadshow side", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(
+      /window\.__joiDebugConsole__\.renderJoiStateNarrative\(\s*null\s*,\s*signal\s*\)/,
+    );
+  });
+
+  it("narrative hook insertion is additive: existing C4-D hooks remain intact", () => {
+    const body = readDebugHtml();
+    for (const c4d of [
+      "c4dConsole.renderPipelineFlow(snapshotMessage)",
+      "c4dConsole.observeRuntimeFlow(snapshotMessage)",
+      "c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot)",
+      "c4dConsole.renderInsightCards(latestTurn)",
+      "c4dConsole.renderRawDebugJson(snapshotMessage)",
+    ]) {
+      expect(body).toContain(c4d);
+    }
+  });
+});
+
+describe("DEC-070 / C4-E1 — Mission Control intro de-emphasis + summary copy refresh", () => {
+  it("preserves the original mission intro paragraph text (not deleted, just muted)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("实时调试统一状态对象");
+    expect(body).toContain("Artifact Explorer");
+    expect(body).toContain("mission-intro-muted");
+  });
+
+  it("Raw Debug JSON summary now reads as developer-only / not-used-by-Joi copy", () => {
+    const body = readDebugHtml();
+    const sectionStart = body.indexOf('<section id="rawDebugJson"');
+    expect(sectionStart).toBeGreaterThan(0);
+    const sectionEnd = body.indexOf("</section>", sectionStart);
+    const slice = body.slice(sectionStart, sectionEnd);
+    expect(slice).toContain("Developer view only");
+    expect(slice).toContain("not used by Joi");
+  });
+
+  it("Artifact Explorer summary now reads as offline replay / developer trace copy", () => {
+    const body = readDebugHtml();
+    const sectionStart = body.indexOf('<section id="artifactExplorerSection"');
+    expect(sectionStart).toBeGreaterThan(0);
+    const sectionEnd = body.indexOf("</section>", sectionStart);
+    const slice = body.slice(sectionStart, sectionEnd);
+    expect(slice).toContain("Offline replay");
+    expect(slice).toContain("developer trace");
+  });
+
+  it.each(C4E1_MUTED_TOKENS)("Layer 6.E1 muted variant token %s is declared in :root", (token) => {
+    const body = readDebugHtml();
+    expect(body).toContain(token);
+  });
+});
+
+describe("DEC-070 / C4-E1 — anti-smuggling invariants (still in force)", () => {
+  it("preserves the locked title / subtitle / h1 (DEC-062 / DEC-063 sentinels)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("<title>HIMO Core Runtime / JOI Roadshow Debug Console</title>");
+    expect(body).toContain("<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>");
+    expect(body).toContain("Phase 2 roadshow-oriented runtime debug surface · simulator-only · no real camera/mic");
+  });
+
+  it("preserves the JOI_ROADSHOW_PANEL_ENABLED localStorage gate (DEC-062 lock)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('"JOI_ROADSHOW_PANEL_ENABLED"');
+    expect(body).toContain('localStorage.getItem("JOI_ROADSHOW_PANEL_ENABLED") === "true"');
+  });
+
+  it("does not introduce roadshow_signal_v1 / \"roadshow_signal\" / ws.send(...roadshow...) (DEC-062 boundary)", () => {
+    const body = readDebugHtml();
+    expect(body).not.toContain('"roadshow_signal_v1"');
+    expect(body).not.toContain('"roadshow_signal"');
+    expect(body).not.toMatch(/ws\.send\s*\([^)]*roadshow/);
+  });
+
+  it("does not introduce /api/dev/feature-flags fetch (DEC-064 / DEC-066 boundary)", () => {
+    const body = readDebugHtml();
+    expect(body).not.toMatch(/fetch\(\s*["']\/api\/dev\/feature-flags["']/);
+  });
+
+  it("does not introduce camera / microphone / WebRTC / MediaStream API tokens (DEC-066 boundary)", () => {
+    const body = readDebugHtml();
+    for (const token of [
+      "navigator.mediaDevices",
+      "getUserMedia(",
+      "new MediaStream(",
+      "new MediaRecorder(",
+      "new RTCPeerConnection(",
+      ".enumerateDevices(",
+      "RTCPeerConnection.",
+      "MediaDevices.",
+    ]) {
+      expect(body, `forbidden capture token "${token}" leaked into debug.html`).not.toContain(token);
+    }
+  });
+
+  it("introduces no external CDN <script src> / <link rel=stylesheet href> resources", () => {
+    const body = readDebugHtml();
+    const externalScripts = body.match(/<script[^>]*src\s*=\s*["'](?:https?:|\/\/)[^"']+["']/gi) ?? [];
+    const externalStyles  = body.match(/<link[^>]*href\s*=\s*["'](?:https?:|\/\/)[^"']+["']/gi) ?? [];
+    expect(externalScripts.length, `unexpected external scripts: ${externalScripts.join(", ")}`).toBe(0);
+    expect(externalStyles.length,  `unexpected external stylesheets: ${externalStyles.join(", ")}`).toBe(0);
+  });
+
+  it("introduces no NEW endpoint outside the DEC-063 + pre-existing runtime allowlist", () => {
+    const body = readDebugHtml();
+    const literalFetchCalls = body.match(/fetch\(\s*["'][^"')]+["']/g) ?? [];
+    const allowed = [
+      "/api/runs",
+      "/api/run-report",
+      "/api/dev/roadshow/latest",
+      "/api/dev/roadshow/history",
+      "/audio/",
+    ];
+    for (const call of literalFetchCalls) {
+      const ok = allowed.some((prefix) => call.includes(prefix));
+      expect(
+        ok,
+        `unexpected literal fetch target inside debug.html (DEC-070 / C4-E1): ${call}`,
       ).toBe(true);
     }
   });

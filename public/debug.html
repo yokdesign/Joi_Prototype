@@ -57,6 +57,19 @@
         --ingest-warn:   var(--warn);
         --ingest-risk:   var(--risk);
         --skeleton-bg:   rgba(168, 168, 168, 0.12);
+
+        /* LAYER 6.E1 — Presence Console muted variants (DEC-070 / C4-E1)
+         * Alpha-reduced derivatives of existing brand / semantic tokens.
+         * Used by the Joi State Narrative banner, presence halos, and
+         * (future) C4-E2..E4 to express "gentle but legible" — soft
+         * background washes that signal mood without red-light-green-light
+         * monitoring affordances. No new hue is introduced; saturation
+         * stays below the existing palette. */
+        --brand-muted: rgba(212, 165, 116, 0.18);
+        --ok-muted:    rgba(74, 222, 128, 0.20);
+        --warn-muted:  rgba(251, 191, 36, 0.20);
+        --risk-muted:  rgba(248, 113, 113, 0.22);
+        --info-muted:  rgba(79, 139, 255, 0.18);
       }
       * { box-sizing: border-box; }
 
@@ -913,6 +926,66 @@
       #avatarFaceCard { margin: 0 0 12px; }
       #avatarFaceCard svg { flex: 0 0 72px; }
 
+      /* DEC-070 / C4-E1: Joi State Narrative banner + Mission Control
+       * intro de-emphasis. The narrative is the first-fold "is she here?"
+       * banner; the intro paragraph is downgraded to small / muted so
+       * engineering language no longer dominates the first 2 seconds.
+       * No DOM is removed; only visual weight is rebalanced.
+       *
+       * DEC-070 / C4-E1：Joi State Narrative 横幅 + Mission Control 介绍段
+       * 视觉降权。Narrative 是 first-fold 的 "她在场吗？" 横幅；介绍段保
+       * 留全部原文但缩小 / 灰度提升，让工程语言不再独占前两秒。 */
+      .joi-state-narrative {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        margin: 14px 0 4px;
+        padding: 12px 16px;
+        background: var(--brand-muted);
+        border-left: 2px solid var(--brand);
+        border-radius: 10px;
+        role: status;
+      }
+      .joi-presence-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--brand);
+        flex: 0 0 9px;
+        margin-top: 8px;
+        box-shadow: 0 0 12px rgba(212, 165, 116, 0.55);
+        animation: joi-presence-breath 2.4s ease-in-out infinite;
+      }
+      @keyframes joi-presence-breath {
+        0%, 100% { opacity: 0.55; transform: scale(0.85); }
+        50%      { opacity: 1;    transform: scale(1.05); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .joi-presence-dot { animation: none; opacity: 0.8; }
+      }
+      .joi-narrative-body { display: flex; flex-direction: column; gap: 3px; }
+      .joi-narrative-en {
+        font-size: 18px;
+        font-weight: 500;
+        color: var(--brand-hi);
+        line-height: 1.35;
+        letter-spacing: 0.005em;
+      }
+      .joi-narrative-zh {
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+
+      .mission-intro-muted {
+        font-size: 12px;
+        color: var(--meta);
+        line-height: 1.55;
+        margin-top: 8px;
+      }
+      .mission-intro-muted strong { color: var(--muted); font-weight: 500; }
+
       @media (max-width: 1100px) {
         .signal-cards-grid, .scenario-groups, .strategy-insight-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
@@ -934,8 +1007,26 @@
       <section id="missionControlHeader" class="mission-control hero">
         <div>
           <h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>
+          <!-- DEC-070 / C4-E1 Joi State Narrative: first-fold presence
+               banner. English主句 + Chinese副句；one breathing amber dot.
+               Derived from existing debug_snapshot + Roadshow latest by
+               renderJoiStateNarrative(); no LLM / fetch / ws / runtime
+               side-effect. Default copy stays visible until the first
+               snapshot lands. -->
+          <div id="joiStateNarrative" class="joi-state-narrative" role="status" aria-live="polite">
+            <span class="joi-presence-dot" aria-hidden="true"></span>
+            <div class="joi-narrative-body">
+              <div class="joi-narrative-en" id="joiStateNarrativeEn">Joi is here.</div>
+              <div class="joi-narrative-zh" id="joiStateNarrativeZh">她在这里。</div>
+            </div>
+          </div>
           <p class="subtitle">Phase 2 roadshow-oriented runtime debug surface · simulator-only · no real camera/mic</p>
-          <p>
+          <!-- DEC-070 / C4-E1：原 Mission Control 介绍段保留全文，仅视
+               觉降权（mission-intro-muted）。文字 / 链接 / strong 元素
+               byte-equivalent；只换 CSS class，让 first-fold 由 narrative
+               banner + subtitle 主导，工程介绍段成为 secondary developer
+               notes。 -->
+          <p class="mission-intro-muted">
             上半部分用于 <strong>实时调试统一状态对象</strong>，观察每轮 Joi 的情绪假设、策略、avatar、metrics、TTS 音频；
             下半部分是 <strong>Artifact Explorer</strong>，可以翻阅历史 run 的 replay 时间线、最终快照与 KPI，
             不再只依赖命令行 JSON 输出。板块标题双语，按钮 hover 可看功能说明。
@@ -1444,7 +1535,7 @@
         <details class="collapsible">
           <summary>
             <span class="summary-title">Replay &amp; Artifact Explorer <span class="en">· 历史归档分析</span></span>
-            <span class="summary-meta">默认折叠 · click to expand</span>
+            <span class="summary-meta">Offline replay · developer trace · click to expand</span>
           </summary>
           <div class="collapsible-body">
 
@@ -1530,7 +1621,7 @@
         <details class="collapsible">
           <summary>
             <span class="summary-title">Raw Debug JSON <span class="en">· 原始 debug_snapshot</span></span>
-            <span class="summary-meta">DEC-066 / C4-D wired · 默认折叠 · 仅前端展示 / no persistence / no network</span>
+            <span class="summary-meta">Developer view only · raw debug_snapshot · not persisted, not transmitted, not used by Joi.</span>
           </summary>
           <div class="collapsible-body">
             <pre class="pane mono" id="rawDebugJsonPane">等待 debug_snapshot · waiting for first snapshot.</pre>
@@ -1754,6 +1845,10 @@
           // JSON visuals still reflect snapshot state when no events are
           // queued. Read-only DOM writes; no fetch / no ws / no persistence.
           // DEC-066 / C4-D：events 为空的早返回路径也同步驱动视觉层。
+          // DEC-070 / C4-E1: Joi State Narrative also refreshed from the
+          // empty-events branch — narrative depends on snapshot state, not
+          // event volume. Read-only DOM writes; no LLM / no fetch / no ws.
+          // DEC-070 / C4-E1：narrative 也在 events 为空的早返回路径同步刷新。
           if (window.__joiDebugConsole__) {
             const c4dConsole = window.__joiDebugConsole__;
             try { c4dConsole.renderPipelineFlow(snapshotMessage); } catch (_err) { /* defensive */ }
@@ -1761,6 +1856,7 @@
             try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+            try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
           }
           return;
         }
@@ -1782,6 +1878,12 @@
         // DEC-066 / C4-D：使用同一份 debug_snapshot 驱动 5-node pipeline /
         // face-card / insight cards / raw JSON viewer 视觉层；不发 ws /
         // 不发 fetch / 不写盘 / 不改协议。
+        // DEC-070 / C4-E1: Joi State Narrative also refreshed from the
+        // same snapshot; roadshow side passes null so the narrative
+        // engine keeps the previously-cached Roadshow latest. No LLM,
+        // no fetch, no ws, no runtime side-effect.
+        // DEC-070 / C4-E1：narrative 同样从这份 snapshot 派生；roadshow
+        // 入参传 null，由 narrative engine 沿用上次缓存的 Roadshow latest。
         if (window.__joiDebugConsole__) {
           const c4dConsole = window.__joiDebugConsole__;
           try { c4dConsole.renderPipelineFlow(snapshotMessage); } catch (_err) { /* defensive */ }
@@ -1789,6 +1891,7 @@
           try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
           try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
           try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+          try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
         }
       }
 
@@ -2086,24 +2189,31 @@
     </script>
 
     <!-- ──────────────────────────────────────────────────────────────
-         DEC-064 / C4-B mission-control visual primitives + DEC-065 /
-         C4-C Roadshow visual board render functions + DEC-066 / C4-D
-         runtime flow + face-card + insight cards + raw debug JSON.
+         DEC-064 / C4-B mission-control visual primitives
+         + DEC-065 / C4-C Roadshow visual board render functions
+         + DEC-066 / C4-D runtime flow + face-card + insight cards + raw debug JSON
+         + DEC-070 / C4-E1 Presence Console language layer + Joi State Narrative.
 
          C4-B 引入可视化外壳与基元 + 留位 stub；
          C4-C 接通 Roadshow board 4 个真实 render 函数；
          C4-D 接通 5-node pipeline / face-card / strategy insight / raw
-         debug JSON（全部基于既有 debug_snapshot，前端 read-only 派生）。
+         debug JSON（全部基于既有 debug_snapshot，前端 read-only 派生）；
+         C4-E1 引入 Presence Console 语言层 + Joi State Narrative：closed-set
+         copy lookup（中英双语 presence 文案）+ first-fold narrative banner
+         派生函数（只读现有 debug_snapshot + Roadshow latest，不发 ws / 不
+         发 fetch / 不调 LLM / 不接 vendor / 不写 runtime）。
 
          严格 invariant：
            - 不发起任何 ws.send；
            - 不发起任何 fetch；
            - 不读 process.env / localStorage（localStorage gate 仅由既有
              Roadshow bootstrap 处理）；
+           - 不调用 LLM / 不接 vendor / 不接任何生成式 provider 接口；
+             copy lookup 是 closed-set；
            - 不修改 RoadshowSignal schema、不修改 debug_snapshot 协议、
              不修改任何既有 ID、不修改任何 src/** 文件、不修改 simulator
              代码、不修改 HTTP ingest endpoint；
-           - 不引入外部依赖、不引入 import "..."；
+           - 不引入外部依赖、不引入 import "..."、不引入 UI 库；
            - 不接 camera / microphone / WebRTC / MediaStream / face
              recognition / gaze tracking / 真实生物识别；face-card SVG
              仅为抽象几何投影；
@@ -2111,6 +2221,110 @@
          ────────────────────────────────────────────────────────────── -->
     <script>
       (function bootstrapDebugConsoleShell() {
+        /* ── DEC-070 / C4-E1: Presence Console language layer ──────── */
+
+        // Closed-set presence copy lookup. Every entry has English主句 +
+        // Chinese副句; consumers may fall back to the raw value when no
+        // mapping exists. No LLM, no fetch, no vendor — pure literal map.
+        // Closed-set 文案表：英文为主句、中文为副句；未命中即 fallback
+        // 到原 raw 字面，决不调 LLM / fetch / vendor。
+        var COPY = {
+          duplexState: {
+            listening: { en: "Joi is listening.",          zh: "她在听。" },
+            speaking:  { en: "Joi is responding.",         zh: "她正在回应。" },
+            cooldown:  { en: "Joi is settling the turn.",  zh: "她正在收束这一轮。" },
+          },
+          userTurnState: {
+            speaking: { en: "The user is speaking.",       zh: "用户正在表达。" },
+          },
+          speechPlaybackState: {
+            playing: { en: "Joi's voice is present.",      zh: "她的声音正在出现。" },
+          },
+          safetyFallbackState: {
+            boundary_safe: { en: "Joi is holding a gentle boundary.",           zh: "她正在温和地守住边界。" },
+            hard_stop:     { en: "Joi is choosing not to continue this thread.", zh: "她选择不继续这条线。" },
+          },
+          roadshow: {
+            long_silence:      { en: "Joi is waiting rather than interrupting.", zh: "她选择等待，而不是打断。" },
+            seeking_closeness: { en: "Joi senses closeness.",                    zh: "她感知到靠近。" },
+            fragile:           { en: "Joi is holding space for something tender.", zh: "她为一件柔软的事留出一个空间。" },
+            anxious:           { en: "Joi is slowing down to match your pace.",  zh: "她正在放慢以匹配你的节奏。" },
+            absent:            { en: "Joi is here, waiting, not chasing.",       zh: "她还在，在等，不追。" },
+          },
+          memory: {
+            hold_back: { en: "Joi remembers, but chooses not to bring it forward.", zh: "她记得，但选择暂时不提。" },
+          },
+          default: { en: "Joi is here.", zh: "她在这里。" },
+        };
+
+        function lookupCopy(group, key) {
+          if (!group || !key) return null;
+          var bucket = COPY[group];
+          if (!bucket) return null;
+          var hit = bucket[key];
+          if (!hit || typeof hit.en !== "string" || typeof hit.zh !== "string") return null;
+          return hit;
+        }
+
+        // Narrative-side cache: snapshot + Roadshow latest update at
+        // independent cadences. Each call may pass either / both; null
+        // arguments mean "keep previous". 仍然纯前端，cache 不出此 IIFE。
+        var _narrativeLastSnapshot = null;
+        var _narrativeLastRoadshow = null;
+
+        // 12-step short-circuit priority (Owner C4-E1 lock):
+        //  1 hard_stop  2 boundary_safe  3 fragile  4 user speaking
+        //  5 Joi speaking / playback  6 cooldown   7 anxious / high voice
+        //  8 long_silence + low energy  9 absent  10 seeking_closeness
+        // 11 listening fallback  12 default "Joi is here."
+        function deriveJoiNarrative(snapshot, roadshow) {
+          var session = snapshot && snapshot.payload && snapshot.payload.session;
+          var safety   = session && session.safetyFallbackState && session.safetyFallbackState.safety_mode || "";
+          var userTurn = session && session.userTurnState       && session.userTurnState.state       || "";
+          var duplex   = session && session.duplexState         && session.duplexState.state         || "";
+          var playback = session && session.speechPlaybackState && session.speechPlaybackState.state || "";
+
+          var rs = roadshow && typeof roadshow === "object" ? roadshow : {};
+          var rsInteraction = String(rs.interactionState || "").toLowerCase();
+          var rsVoice       = String(rs.voiceEnergy      || "").toLowerCase();
+          var rsSilence     = String(rs.silence          || "").toLowerCase();
+          var rsProximity   = String(rs.proximity        || "").toLowerCase();
+
+          if (safety === "hard_stop")        return lookupCopy("safetyFallbackState", "hard_stop")     || COPY.default;
+          if (safety === "boundary_safe")    return lookupCopy("safetyFallbackState", "boundary_safe") || COPY.default;
+          if (rsInteraction === "fragile")   return lookupCopy("roadshow", "fragile")                   || COPY.default;
+          if (userTurn === "speaking")       return lookupCopy("userTurnState", "speaking")            || COPY.default;
+          if (playback === "playing" || playback === "speaking" || duplex === "speaking") {
+            return lookupCopy("speechPlaybackState", "playing")
+                || lookupCopy("duplexState", "speaking")
+                || COPY.default;
+          }
+          if (duplex === "cooldown")         return lookupCopy("duplexState", "cooldown")              || COPY.default;
+          if (rsInteraction === "anxious" || rsVoice === "high") return lookupCopy("roadshow", "anxious") || COPY.default;
+          if (rsSilence === "long" && rsVoice === "low")         return lookupCopy("roadshow", "long_silence") || COPY.default;
+          if (rsProximity === "absent")      return lookupCopy("roadshow", "absent")                    || COPY.default;
+          if (rsInteraction === "seeking_closeness") return lookupCopy("roadshow", "seeking_closeness") || COPY.default;
+          if (duplex === "listening")        return lookupCopy("duplexState", "listening")             || COPY.default;
+          return COPY.default;
+        }
+
+        // Public renderer: accept (snapshot, roadshowLatest) — either may
+        // be null to mean "keep previous"; both null is allowed (re-render
+        // from cache, e.g. on a CSS reflow). Side effects: ONLY DOM writes
+        // to #joiStateNarrativeEn / #joiStateNarrativeZh.
+        // 公共 renderer：snapshot / roadshow 任一为 null 即沿用上次缓存；
+        // 唯一副作用 = 改两个 textContent。
+        function renderJoiStateNarrative(snapshot, roadshowLatest) {
+          if (snapshot !== undefined && snapshot !== null)         _narrativeLastSnapshot = snapshot;
+          if (roadshowLatest !== undefined && roadshowLatest !== null) _narrativeLastRoadshow = roadshowLatest;
+
+          var chosen = deriveJoiNarrative(_narrativeLastSnapshot, _narrativeLastRoadshow);
+          var enEl = document.getElementById("joiStateNarrativeEn");
+          var zhEl = document.getElementById("joiStateNarrativeZh");
+          if (enEl && typeof chosen.en === "string") enEl.textContent = chosen.en;
+          if (zhEl && typeof chosen.zh === "string") zhEl.textContent = chosen.zh;
+        }
+
         /* ── DEC-066 / C4-D: Runtime flow + observe + raw JSON ────── */
 
         // Map duplex / userTurn / playback / safety + latestTurn fields
@@ -2558,7 +2772,10 @@
 
         // Freeze the surface so future slices replace functions explicitly.
         window.__joiDebugConsole__ = Object.freeze({
-          version: "C4-D",
+          version: "C4-E1",
+          // C4-E1 / DEC-070 Presence Console language layer:
+          copy: COPY,
+          renderJoiStateNarrative: renderJoiStateNarrative,
           // C4-D / DEC-066 functional renderers:
           renderPipelineFlow: renderPipelineFlow,
           observeRuntimeFlow: observeRuntimeFlow,
@@ -2660,6 +2877,16 @@
           }
           if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderSourceBadge === "function") {
             try { window.__joiDebugConsole__.renderSourceBadge(signal); } catch (_err) { /* defensive: ignore */ }
+          }
+          // DEC-070 / C4-E1: refresh the Joi State Narrative from the
+          // SAME signal object; narrative engine merges it with the
+          // last-cached snapshot. No fetch / no ws / no LLM / no
+          // RoadshowSignal mutation.
+          // DEC-070 / C4-E1：narrative 同样从这份 signal 派生；narrative
+          // engine 会与上次缓存的 snapshot 合并；不发 fetch / 不发 ws /
+          // 不调 LLM / 不改 RoadshowSignal。
+          if (window.__joiDebugConsole__ && typeof window.__joiDebugConsole__.renderJoiStateNarrative === "function") {
+            try { window.__joiDebugConsole__.renderJoiStateNarrative(null, signal); } catch (_err) { /* defensive: ignore */ }
           }
         };
 
