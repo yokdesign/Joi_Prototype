@@ -3,12 +3,14 @@
  * + DEC-065 / C4-C (Roadshow visual signal board)
  * + DEC-066 / C4-D (Runtime Flow + Face Card + Raw Debug JSON wiring)
  * + DEC-070 / C4-E1 (Presence Console language layer + Joi State Narrative)
+ * + DEC-071 / C4-E2 (Presence Visual Emphasis Pass)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Debug Console layout regression — DEC-064 / C4-B (mission-control shell)
  * + DEC-065 / C4-C (Roadshow visual signal board)
  * + DEC-066 / C4-D (Runtime Flow + Face Card + Raw Debug JSON wiring)
  * + DEC-070 / C4-E1 (Presence Console language layer + Joi State Narrative)
+ * + DEC-071 / C4-E2 (Presence Visual Emphasis Pass)
  * + DEC-062 / DEC-063 mirrored sentinels.
  *
  * Strategy:
@@ -419,11 +421,11 @@ describe("DEC-064 / C4-B visual primitives — CSS class definitions + Layer 6 v
   });
 });
 
-describe("DEC-064 / C4-B + DEC-065 / C4-C + DEC-066 / C4-D + DEC-070 / C4-E1 JS surface — window.__joiDebugConsole__", () => {
-  it("declares the C4-E1 shell version anchor (DEC-064 → DEC-065 → DEC-066 → DEC-070)", () => {
+describe("DEC-064 / C4-B + DEC-065 / C4-C + DEC-066 / C4-D + DEC-070 / C4-E1 + DEC-071 / C4-E2 JS surface — window.__joiDebugConsole__", () => {
+  it("declares the C4-E2 shell version anchor (DEC-064 → DEC-065 → DEC-066 → DEC-070 → DEC-071)", () => {
     const body = readDebugHtml();
     expect(body).toContain("window.__joiDebugConsole__");
-    expect(body).toContain('version: "C4-E1"');
+    expect(body).toContain('version: "C4-E2"');
   });
 
   it.each([
@@ -1547,5 +1549,357 @@ describe("DEC-070 / C4-E1 — anti-smuggling invariants (still in force)", () =>
         `unexpected literal fetch target inside debug.html (DEC-070 / C4-E1): ${call}`,
       ).toBe(true);
     }
+  });
+});
+
+/* ── DEC-071 / C4-E2 sentinels ───────────────────────────────────────── */
+
+/**
+ * C4-E2 = Presence Visual Emphasis Pass.
+ *
+ * Owner 反馈：DEC-070 文案 / 派生 / DOM 锚到位，但视觉权重仍偏工程
+ * dashboard。C4-E2 在 DEC-064 hero 外壳 + DEC-070 narrative 之上叠加
+ * 视觉权重重分配，让首屏一眼是 Presence Console：
+ *
+ *   1. `.presence-hero` 给 `#missionControlHeader` 加 warm amber aurora
+ *      背景 + 内阴影 + glow border；`.hero-kicker` 把 `<h1>` 缩为 11 px
+ *      uppercase eyebrow，让 narrative 占视觉中心；
+ *   2. `.presence-narrative` 给 `#joiStateNarrative` 升级到 hero 模式：
+ *      narrative en 从 18 px → 32 px、加暖色文字阴影；narrative zh 保
+ *      持 14 px muted；presence dot 半径与 halo 增强；
+ *   3. `.runtime-flow-enhanced` 给 `#runtimeFlow` 增强 active/idle 差异：
+ *      active 节点加 warm amber glow + translate-up + 放大 4%；idle 节点
+ *      降 opacity 到 0.42、saturate 0.55；节点 min-width 110 px → 130 px；
+ *   4. `.perception-board` 给 `#roadshowBoard` 加 `PERCEPTION · 感知面板`
+ *      eyebrow via `::before`，让 9 张 signal-card 读作"感知"而非"字段表"；
+ *   5. `.developer-zone` 给 `#developerTools` / `#rawDebugJson` /
+ *      `#artifactExplorerSection` 加 0.78 opacity，hover/focus 恢复 1.0；
+ *   6. `.developer-zone-divider` 在 strategySnapshot 与 developerTools
+ *      之间插入 `Developer zone below · 开发者视图` 分隔条；
+ *   7. 介绍段从 `<p class="mission-intro-muted">` 升为
+ *      `<details class="mission-intro-muted">` 默认 collapsed，原文 +
+ *      `mission-intro-muted` 字面字节保留（DEC-070 测试继续通过）；
+ *   8. `window.__joiDebugConsole__.version` 从 `"C4-E1"` → `"C4-E2"`；
+ *   9. **零行为变更**：无新 fetch / 无新 ws.send / 无新 endpoint / 无新
+ *      schema / 无新 LLM / vendor / capture / 无新 ID 与 JS surface 键。
+ *
+ * C4-E2 = Presence Visual Emphasis Pass.
+ * Owner observed DEC-070 narrative copy was in place but the first
+ * fold still read as an engineering dashboard. C4-E2 layers visual
+ * weight redistribution on top of the DEC-064 hero shell and DEC-070
+ * narrative so that the first fold reads unambiguously as a Presence
+ * Console: a warm amber aurora hero, an eyebrow-sized title, a hero
+ * narrative, halo-emphasised runtime nodes, a "Perception 感知面板"
+ * eyebrow for the Roadshow board, a developer-zone divider and a
+ * 0.78-opacity dimming for the developer-only sections. The
+ * `window.__joiDebugConsole__.version` sentinel ticks from "C4-E1"
+ * to "C4-E2"; no new fetch / ws.send / endpoint / schema / LLM /
+ * vendor / capture / ID is added.
+ */
+
+const C4E2_PRESENCE_HERO_CSS_LITERALS: readonly string[] = [
+  ".presence-hero {",
+  ".presence-hero::before",
+  "@keyframes presence-aurora",
+  "prefers-reduced-motion",
+  // DEC-071 / C4-E2: kicker styling is applied via the descendant
+  // selector `.presence-hero h1` instead of a class on the h1, so
+  // the DEC-062 sentinel `<h1>HIMO Core Runtime / JOI Roadshow Debug
+  // Console</h1>` stays byte-equivalent and tests/roadshow/** stays
+  // green without modification.
+  ".presence-hero h1",
+  ".presence-narrative",
+];
+
+const C4E2_RUNTIME_FLOW_LITERALS: readonly string[] = [
+  ".runtime-flow-enhanced .pipeline-node",
+  ".runtime-flow-enhanced .pipeline-node.active",
+  ".runtime-flow-enhanced .pipeline-node.idle",
+];
+
+const C4E2_PERCEPTION_BOARD_LITERALS: readonly string[] = [
+  ".perception-board {",
+  ".perception-board::before",
+  '"Perception · 感知面板"',
+];
+
+const C4E2_DEVELOPER_ZONE_LITERALS: readonly string[] = [
+  ".developer-zone-divider",
+  ".developer-zone {",
+  "--developer-dim",
+];
+
+const C4E2_PRESENCE_TOKENS: readonly string[] = [
+  "--presence-glow-warm",
+  "--presence-glow-soft",
+  "--presence-aurora-tint",
+  "--presence-hero-border",
+];
+
+describe("DEC-071 / C4-E2 — Presence Hero shell on #missionControlHeader", () => {
+  it("declares the .presence-hero CSS rule set (aurora + border + glow)", () => {
+    const body = readDebugHtml();
+    for (const lit of C4E2_PRESENCE_HERO_CSS_LITERALS) {
+      expect(body, `presence-hero CSS literal missing: ${lit}`).toContain(lit);
+    }
+  });
+
+  it.each(C4E2_PRESENCE_TOKENS)("declares Layer 6.E2 presence emphasis token %s", (token) => {
+    const body = readDebugHtml();
+    expect(body).toContain(token);
+  });
+
+  it("attaches .presence-hero + .mission-control + .hero classes to #missionControlHeader", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(/<section\s+id="missionControlHeader"[^>]*class="[^"]*\bpresence-hero\b/);
+    expect(body).toMatch(/<section\s+id="missionControlHeader"[^>]*class="[^"]*\bmission-control\b/);
+    expect(body).toMatch(/<section\s+id="missionControlHeader"[^>]*class="[^"]*\bhero\b/);
+  });
+
+  it("downgrades the <h1> visually via descendant selector (without adding any class to the h1 element)", () => {
+    const body = readDebugHtml();
+    // DEC-071 / C4-E2 strict invariant: the DEC-062 sentinel
+    // `<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>` MUST
+    // stay byte-equivalent so tests/roadshow/roadshowBoundary.test.ts
+    // continues to pass without modification.
+    expect(body).toContain("<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>");
+    expect(body).not.toMatch(/<h1\s+class=/);
+    // Kicker styling is wired via the descendant selector instead.
+    expect(body).toContain(".presence-hero h1");
+    const ruleIdx = body.indexOf(".presence-hero h1");
+    expect(ruleIdx).toBeGreaterThan(0);
+    const ruleEnd = body.indexOf("}", ruleIdx);
+    const ruleSlice = body.slice(ruleIdx, ruleEnd);
+    expect(ruleSlice).toMatch(/font-size:\s*11px/);
+    expect(ruleSlice).toMatch(/letter-spacing:\s*0\.22em/);
+    expect(ruleSlice).toContain("text-transform: uppercase");
+  });
+
+  it("upgrades #joiStateNarrative to .presence-narrative hero mode (DEC-070 anchors intact)", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(
+      /<div\s+id="joiStateNarrative"\s+class="[^"]*\bjoi-state-narrative\b[^"]*\bpresence-narrative\b/,
+    );
+    // DEC-070 anchors must remain inside the presence-narrative wrapper.
+    expect(body).toContain('id="joiStateNarrativeEn">Joi is here.');
+    expect(body).toContain('id="joiStateNarrativeZh">她在这里。');
+  });
+
+  it("collapses the mission intro paragraph into a <details class=mission-intro-muted> (text byte-equivalent)", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(/<details\s+class="mission-intro-muted">/);
+    // DEC-070 invariant: full intro text preserved verbatim.
+    expect(body).toContain("实时调试统一状态对象");
+    expect(body).toContain("Artifact Explorer");
+    expect(body).toContain("不再只依赖命令行 JSON 输出");
+    // <strong> markup byte-equivalent inside the collapsed <p>.
+    expect(body).toContain("<strong>实时调试统一状态对象</strong>");
+    expect(body).toContain("<strong>Artifact Explorer</strong>");
+  });
+});
+
+describe("DEC-071 / C4-E2 — Runtime Flow enhanced halos", () => {
+  it("declares the .runtime-flow-enhanced node halo rule set", () => {
+    const body = readDebugHtml();
+    for (const lit of C4E2_RUNTIME_FLOW_LITERALS) {
+      expect(body, `runtime-flow-enhanced CSS literal missing: ${lit}`).toContain(lit);
+    }
+  });
+
+  it("attaches .runtime-flow-enhanced (and keeps .runtime-flow + .card) to #runtimeFlow", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(/<section\s+id="runtimeFlow"\s+class="[^"]*\bruntime-flow\b[^"]*\bruntime-flow-enhanced\b/);
+    expect(body).toMatch(/<section\s+id="runtimeFlow"\s+class="[^"]*\bcard\b/);
+  });
+
+  it("active nodes carry a warm-amber glow distinct from idle nodes", () => {
+    const body = readDebugHtml();
+    const activeIdx = body.indexOf(".runtime-flow-enhanced .pipeline-node.active");
+    expect(activeIdx).toBeGreaterThan(0);
+    const activeEnd = body.indexOf("}", activeIdx);
+    const activeSlice = body.slice(activeIdx, activeEnd);
+    expect(activeSlice).toMatch(/box-shadow:[^}]*var\(--presence-glow-warm\)|box-shadow:[^}]*rgba\(212/);
+    expect(activeSlice).toContain("transform:");
+
+    const idleIdx = body.indexOf(".runtime-flow-enhanced .pipeline-node.idle");
+    expect(idleIdx).toBeGreaterThan(0);
+    const idleEnd = body.indexOf("}", idleIdx);
+    const idleSlice = body.slice(idleIdx, idleEnd);
+    expect(idleSlice).toMatch(/opacity:\s*0\.42/);
+  });
+});
+
+describe("DEC-071 / C4-E2 — Roadshow Perception Board eyebrow", () => {
+  it("declares the .perception-board eyebrow rule set", () => {
+    const body = readDebugHtml();
+    for (const lit of C4E2_PERCEPTION_BOARD_LITERALS) {
+      expect(body, `perception-board CSS literal missing: ${lit}`).toContain(lit);
+    }
+  });
+
+  it("attaches .perception-board to #roadshowBoard (DEC-064 IA anchor preserved)", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(/<section\s+id="roadshowBoard"\s+class="[^"]*\broadshow-board\b[^"]*\bperception-board\b/);
+  });
+
+  it("eyebrow label is rendered via CSS ::before, not via duplicated DOM text", () => {
+    const body = readDebugHtml();
+    // The eyebrow must come from .perception-board::before content, not a new <h2> / <span>.
+    const beforeIdx = body.indexOf(".perception-board::before");
+    expect(beforeIdx).toBeGreaterThan(0);
+    const beforeEnd = body.indexOf("}", beforeIdx);
+    const beforeSlice = body.slice(beforeIdx, beforeEnd);
+    expect(beforeSlice).toContain('content: "Perception · 感知面板"');
+  });
+});
+
+describe("DEC-071 / C4-E2 — Developer Zone divider + dimming", () => {
+  it("declares the .developer-zone + .developer-zone-divider rule set", () => {
+    const body = readDebugHtml();
+    for (const lit of C4E2_DEVELOPER_ZONE_LITERALS) {
+      expect(body, `developer-zone CSS literal missing: ${lit}`).toContain(lit);
+    }
+  });
+
+  it("inserts a single .developer-zone-divider eyebrow between presence and developer layers", () => {
+    const body = readDebugHtml();
+    const dividerMatches = body.match(/<div\s+class="developer-zone-divider"/g) ?? [];
+    expect(dividerMatches.length, "exactly one developer-zone-divider expected").toBe(1);
+    expect(body).toContain("Developer zone below · 开发者视图");
+  });
+
+  it("attaches .developer-zone to every developer-only section (DEC-064 IA anchors preserved)", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(/<section\s+id="developerTools"[^>]*class="[^"]*\bdeveloper-tools\b[^"]*\bdeveloper-zone\b/);
+    expect(body).toMatch(/<section\s+id="rawDebugJson"[^>]*class="[^"]*\braw-debug-json\b[^"]*\bdeveloper-zone\b/);
+    expect(body).toMatch(/<section\s+id="artifactExplorerSection"[^>]*class="[^"]*\bartifact-explorer\b[^"]*\bdeveloper-zone\b/);
+  });
+
+  it("developer-zone-divider sits AFTER #strategySnapshot and BEFORE #developerTools (DOM order lock)", () => {
+    const body = readDebugHtml();
+    const strategyIdx  = body.indexOf('id="strategySnapshot"');
+    const dividerIdx   = body.indexOf('class="developer-zone-divider"');
+    const developerIdx = body.indexOf('id="developerTools"');
+    expect(strategyIdx, "#strategySnapshot anchor missing").toBeGreaterThan(0);
+    expect(dividerIdx, ".developer-zone-divider anchor missing").toBeGreaterThan(strategyIdx);
+    expect(developerIdx, "#developerTools anchor missing").toBeGreaterThan(dividerIdx);
+  });
+
+  it("developer-zone dimming uses a CSS variable so it can be themed without rewriting opacity rules", () => {
+    const body = readDebugHtml();
+    expect(body).toMatch(/--developer-dim:\s*0\.78/);
+    const zoneIdx = body.indexOf(".developer-zone {");
+    expect(zoneIdx).toBeGreaterThan(0);
+    const zoneEnd = body.indexOf("}", zoneIdx);
+    expect(body.slice(zoneIdx, zoneEnd)).toContain("opacity: var(--developer-dim)");
+  });
+});
+
+describe("DEC-071 / C4-E2 — non-behavioural slice invariants", () => {
+  it("introduces NO new key on window.__joiDebugConsole__ (visual-only slice)", () => {
+    const body = readDebugHtml();
+    // The frozen surface must still expose exactly the DEC-070 surface
+    // shape; only the version sentinel ticks.
+    expect(body).toContain('version: "C4-E2"');
+    expect(body).toContain("copy: COPY");
+    expect(body).toContain("renderJoiStateNarrative: renderJoiStateNarrative");
+    expect(body).toContain("renderPipelineFlow: renderPipelineFlow");
+    expect(body).toContain("observeRuntimeFlow: observeRuntimeFlow");
+    expect(body).toContain("renderFaceCard: renderFaceCard");
+    expect(body).toContain("renderInsightCards: renderInsightCards");
+    expect(body).toContain("renderRawDebugJson: renderRawDebugJson");
+    expect(body).toContain("renderSourceBadge: renderSourceBadge");
+    expect(body).toContain("renderIngestHealth: renderIngestHealth");
+    expect(body).toContain("renderRoadshowSignalCards: renderRoadshowSignalCards");
+    expect(body).toContain("renderRoadshowSparkline: renderRoadshowSparkline");
+    expect(body).toContain("setSourceBadgeMode: setSourceBadgeMode");
+    expect(body).toContain("setIngestHealth: setIngestHealth");
+  });
+
+  it("preserves every DEC-064 IA anchor ID byte-equivalent (no rename, no swap)", () => {
+    const body = readDebugHtml();
+    for (const id of [
+      "missionControlHeader",
+      "joiStateNarrative",
+      "joiStateNarrativeEn",
+      "joiStateNarrativeZh",
+      "liveState",
+      "runtimeFlow",
+      "roadshowBoard",
+      "avatarRuntime",
+      "strategySnapshot",
+      "developerTools",
+      "artifactExplorerSection",
+      "rawDebugJson",
+    ]) {
+      expect(body, `IA anchor ${id} missing`).toContain(`id="${id}"`);
+    }
+  });
+
+  it("preserves the locked title / subtitle / h1 text (DEC-062 / DEC-063 sentinels)", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("<title>HIMO Core Runtime / JOI Roadshow Debug Console</title>");
+    expect(body).toContain(">HIMO Core Runtime / JOI Roadshow Debug Console</h1>");
+    expect(body).toContain("Phase 2 roadshow-oriented runtime debug surface · simulator-only · no real camera/mic");
+  });
+
+  it("does NOT introduce any new fetch endpoint or new ws.send protocol literal", () => {
+    const body = readDebugHtml();
+    const literalFetchCalls = body.match(/fetch\(\s*["'][^"')]+["']/g) ?? [];
+    const allowed = [
+      "/api/runs",
+      "/api/run-report",
+      "/api/dev/roadshow/latest",
+      "/api/dev/roadshow/history",
+      "/audio/",
+    ];
+    for (const call of literalFetchCalls) {
+      const ok = allowed.some((prefix) => call.includes(prefix));
+      expect(ok, `unexpected literal fetch target (DEC-071 / C4-E2): ${call}`).toBe(true);
+    }
+    expect(body).not.toContain('"roadshow_signal_v1"');
+    expect(body).not.toContain('"roadshow_signal"');
+    expect(body).not.toMatch(/ws\.send\s*\([^)]*roadshow/);
+  });
+
+  it("does NOT introduce any camera / mic / WebRTC / MediaStream API token (DEC-066 boundary still holds)", () => {
+    const body = readDebugHtml();
+    for (const token of [
+      "navigator.mediaDevices",
+      "getUserMedia(",
+      "new MediaStream(",
+      "new MediaRecorder(",
+      "new RTCPeerConnection(",
+      ".enumerateDevices(",
+    ]) {
+      expect(body, `forbidden capture token "${token}" leaked into debug.html`).not.toContain(token);
+    }
+  });
+
+  it("does NOT introduce any LLM / vendor / API-key token (DEC-070 boundary still holds)", () => {
+    const body = readDebugHtml();
+    for (const token of [
+      "gpt-3.5",
+      "gpt-4",
+      "claude-3",
+      "claude-2",
+      "/v1/chat/completions",
+      "api.openai.com",
+      "api.anthropic.com",
+      "x-api-key:",
+      "Bearer sk-",
+      "OPENAI_API_KEY",
+      "ANTHROPIC_API_KEY",
+    ]) {
+      expect(body, `forbidden LLM / vendor token "${token}" leaked into debug.html`).not.toContain(token);
+    }
+  });
+
+  it("does NOT introduce any external CDN <script src> / <link rel=stylesheet href>", () => {
+    const body = readDebugHtml();
+    const externalScripts = body.match(/<script[^>]*src\s*=\s*["'](?:https?:|\/\/)[^"']+["']/gi) ?? [];
+    const externalStyles  = body.match(/<link[^>]*href\s*=\s*["'](?:https?:|\/\/)[^"']+["']/gi) ?? [];
+    expect(externalScripts.length, `unexpected external scripts: ${externalScripts.join(", ")}`).toBe(0);
+    expect(externalStyles.length,  `unexpected external stylesheets: ${externalStyles.join(", ")}`).toBe(0);
   });
 });

@@ -985,6 +985,240 @@
         margin-top: 8px;
       }
       .mission-intro-muted strong { color: var(--muted); font-weight: 500; }
+      .mission-intro-muted > summary {
+        cursor: pointer;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--meta);
+        padding: 6px 0;
+        list-style: none;
+      }
+      .mission-intro-muted > summary::-webkit-details-marker { display: none; }
+      .mission-intro-muted > summary::before {
+        content: "▸ ";
+        color: var(--brand);
+        font-size: 10px;
+        margin-right: 4px;
+      }
+      .mission-intro-muted[open] > summary::before { content: "▾ "; }
+
+      /* DEC-071 / C4-E2 — Presence Visual Emphasis Pass.
+       *
+       * Owner feedback after DEC-070: the narrative landed but the first
+       * fold still reads as an engineering dashboard. C4-E2 rebalances
+       * the visual weight so that on first glance the Debug Console
+       * reads as a Presence Console, not as a control panel.
+       *
+       * Strategy (additive class injection only — no ID changes, no
+       * behaviour changes, no protocol changes):
+       *
+       *   • #missionControlHeader gains .presence-hero — a warm amber
+       *     aurora background, glow border, and inset highlight band;
+       *   • its <h1> gains .hero-kicker — shrunk to 11px/uppercase so
+       *     it reads as an eyebrow label, ceding the visual centre to
+       *     the narrative;
+       *   • #joiStateNarrative gains .presence-narrative — narrative
+       *     en line jumps 18 → 32 px with brand glow; zh subline keeps
+       *     14 px muted; presence dot upgrades to a halo;
+       *   • #runtimeFlow gains .runtime-flow-enhanced — active nodes
+       *     glow amber, idle nodes drop to 0.42 opacity, nodes grow
+       *     to min 130 px;
+       *   • #roadshowSection gains .perception-board — a `PERCEPTION ·
+       *     感知面板` eyebrow renders via ::before so signal-cards read
+       *     as "what Joi perceives" rather than a field table;
+       *   • #developerTools / #rawDebugJson / #artifactExplorerSection
+       *     gain .developer-zone — entire region drops to 0.78 opacity
+       *     until hover; a `DEVELOPER ZONE BELOW · 开发者视图` divider
+       *     marks the threshold so the presence layer and developer
+       *     layer are unambiguous.
+       *
+       * Strict invariant: all DEC-062..070 IDs / data flows / hooks /
+       * JS surface stay byte-equivalent. Pure CSS + class-only DOM
+       * additive changes. No runtime, no protocol, no schema, no
+       * fetch / ws / LLM / capture / vendor.
+       *
+       * DEC-071 / C4-E2 —— Presence Visual Emphasis Pass：owner 反馈
+       * DEC-070 文本到位但首屏仍像工程面板，C4-E2 重分配视觉权重让
+       * 首屏一眼是 Presence Console。仅追加 class、纯 CSS、不改 ID
+       * 不改行为不改协议。 */
+
+      :root {
+        /* Layer 6.E2 — presence emphasis tokens (alpha-only) */
+        --presence-glow-warm:   rgba(212, 165, 116, 0.42);
+        --presence-glow-soft:   rgba(212, 165, 116, 0.18);
+        --presence-aurora-tint: rgba(212, 165, 116, 0.10);
+        --presence-hero-border: rgba(212, 165, 116, 0.32);
+        --developer-dim:        0.78;
+      }
+
+      /* ── 1. Presence Hero ────────────────────────────────────────── */
+      .presence-hero {
+        position: relative;
+        padding: 36px 40px 32px;
+        border-left: none;
+        border: 1px solid var(--presence-hero-border);
+        background:
+          radial-gradient(ellipse at 18% 0%,  var(--presence-glow-soft), transparent 55%),
+          radial-gradient(ellipse at 92% 100%, var(--presence-aurora-tint), transparent 60%),
+          linear-gradient(180deg, rgba(212, 165, 116, 0.06), rgba(22, 22, 22, 0.0) 70%),
+          var(--card);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 222, 184, 0.10),
+          0 0 60px rgba(212, 165, 116, 0.12),
+          var(--shadow);
+        overflow: hidden;
+      }
+      .presence-hero::before {
+        content: "";
+        position: absolute;
+        top: -30%; left: -10%;
+        width: 70%; height: 200%;
+        background: radial-gradient(ellipse, rgba(212, 165, 116, 0.14) 0%, transparent 60%);
+        pointer-events: none;
+        animation: presence-aurora 16s ease-in-out infinite alternate;
+        filter: blur(2px);
+      }
+      @keyframes presence-aurora {
+        0%, 100% { transform: translate(-12%, -10%) scale(1);    opacity: 0.65; }
+        50%      { transform: translate(20%,  6%)  scale(1.18); opacity: 1.00; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .presence-hero::before { animation: none; opacity: 0.7; }
+      }
+      .presence-hero > div { position: relative; z-index: 1; }
+
+      /* `.presence-hero h1` (descendant selector, no class on h1) — keeps
+       * the DEC-062 sentinel `<h1>...</h1>` byte-equivalent while
+       * downgrading the h1 to an eyebrow kicker.
+       * 后代选择器 `.presence-hero h1`：保持 h1 字节 byte-equivalent，
+       * 视觉降为 eyebrow kicker。 */
+      .presence-hero h1 {
+        font-size: 11px !important;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--brand);
+        margin: 0 0 4px !important;
+        opacity: 0.85;
+      }
+
+      /* ── 2. Joi State Narrative — hero mode ──────────────────────── */
+      .presence-narrative {
+        margin: 6px 0 14px !important;
+        padding: 22px 26px 24px !important;
+        background:
+          linear-gradient(135deg, rgba(212, 165, 116, 0.22), rgba(212, 165, 116, 0.06) 80%) !important;
+        border-left: 4px solid var(--brand) !important;
+        border-radius: 14px !important;
+        box-shadow:
+          0 0 0 1px rgba(212, 165, 116, 0.20),
+          0 0 40px rgba(212, 165, 116, 0.18);
+        gap: 18px !important;
+      }
+      .presence-narrative .joi-presence-dot {
+        width: 14px !important;
+        height: 14px !important;
+        flex: 0 0 14px !important;
+        margin-top: 12px !important;
+        box-shadow:
+          0 0 0 4px rgba(212, 165, 116, 0.18),
+          0 0 22px var(--presence-glow-warm) !important;
+      }
+      .presence-narrative .joi-narrative-en {
+        font-size: 32px !important;
+        font-weight: 500 !important;
+        line-height: 1.25 !important;
+        color: var(--brand-hi) !important;
+        text-shadow: 0 0 18px rgba(212, 165, 116, 0.25);
+        letter-spacing: 0.005em !important;
+      }
+      .presence-narrative .joi-narrative-zh {
+        font-size: 14px !important;
+        color: var(--muted) !important;
+        margin-top: 6px !important;
+        opacity: 0.85;
+      }
+      @media (max-width: 760px) {
+        .presence-narrative .joi-narrative-en { font-size: 24px !important; }
+        .presence-hero { padding: 24px 22px; }
+      }
+
+      /* ── 3. Runtime Flow — enhanced halos ────────────────────────── */
+      .runtime-flow-enhanced .pipeline-node {
+        min-width: 130px;
+        padding: 16px 14px;
+        gap: 8px;
+        transition: transform 220ms ease, box-shadow 220ms ease,
+                    background 220ms ease, opacity 220ms ease,
+                    border-color 220ms ease, filter 220ms ease;
+      }
+      .runtime-flow-enhanced .pipeline-node.active {
+        background:
+          linear-gradient(160deg, rgba(212, 165, 116, 0.24), rgba(212, 165, 116, 0.06) 70%);
+        border-color: var(--brand);
+        box-shadow:
+          0 0 0 1px rgba(212, 165, 116, 0.42),
+          0 0 28px var(--presence-glow-warm),
+          inset 0 0 16px rgba(212, 165, 116, 0.10);
+        transform: translateY(-2px) scale(1.04);
+      }
+      .runtime-flow-enhanced .pipeline-node.idle {
+        opacity: 0.42;
+        filter: saturate(0.55);
+      }
+      .runtime-flow-enhanced .pipeline-node.idle:hover {
+        opacity: 0.85;
+        filter: saturate(0.9);
+      }
+      .runtime-flow-enhanced .pipeline-node-label { font-size: 14px; }
+      .runtime-flow-enhanced .pipeline-arrow      { font-size: 18px; color: var(--brand); opacity: 0.55; }
+
+      /* ── 4. Roadshow Perception Board — eyebrow ──────────────────── */
+      .perception-board {
+        position: relative;
+        padding-top: 6px;
+      }
+      .perception-board::before {
+        content: "Perception · 感知面板";
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--brand);
+        margin: 4px 0 12px;
+        opacity: 0.78;
+      }
+
+      /* ── 5. Developer Zone — divider + visual demotion ───────────── */
+      .developer-zone-divider {
+        position: relative;
+        margin: 40px 0 18px;
+        padding: 14px 18px;
+        background: rgba(168, 168, 168, 0.04);
+        border-top: 1px dashed rgba(168, 168, 168, 0.22);
+        border-bottom: 1px dashed rgba(168, 168, 168, 0.22);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        color: var(--meta);
+        text-align: center;
+      }
+      .developer-zone-divider::before,
+      .developer-zone-divider::after {
+        content: "·  ·  ·";
+        margin: 0 14px;
+        color: var(--line);
+        letter-spacing: 0.2em;
+      }
+      .developer-zone {
+        opacity: var(--developer-dim);
+        transition: opacity 240ms ease;
+      }
+      .developer-zone:hover,
+      .developer-zone:focus-within { opacity: 1; }
 
       @media (max-width: 1100px) {
         .signal-cards-grid, .scenario-groups, .strategy-insight-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1004,16 +1238,35 @@
            DEC-062 / DEC-063 锁定的 <title> / <h1> / subtitle / 启用 toggle /
            session control / scenario inject 按钮组 byte-equivalent。
            ────────────────────────────────────────────────────────────── -->
-      <section id="missionControlHeader" class="mission-control hero">
+      <!-- DEC-071 / C4-E2：在 DEC-064 hero 外壳 + DEC-070 narrative 之上
+           叠加 .presence-hero 视觉权重，使首屏从工程 dashboard 转为
+           Presence Console：warm amber aurora 背景、hero 级 narrative、
+           h1 降级为 kicker、介绍段 collapsed。所有既有 ID byte-equivalent。 -->
+      <section id="missionControlHeader" class="mission-control hero presence-hero">
         <div>
+          <!-- DEC-071 / C4-E2: h1 keeps its byte-equivalent tag + text
+               so DEC-062 (tests/roadshow/roadshowBoundary.test.ts) sentinel
+               `<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>`
+               continues to match. Kicker styling is applied via the
+               descendant selector `.presence-hero h1`, NOT via a class
+               on the h1 itself. DEC-070 narrative anchor invariant
+               ("inside #missionControlHeader, after the <h1>") still holds.
+               DEC-071 / C4-E2：h1 标签与文字字节完全保留，让 DEC-062
+               tests/roadshow/roadshowBoundary.test.ts 的 sentinel
+               `<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>`
+               仍精确匹配；kicker 视觉走 `.presence-hero h1` 后代选择器，
+               不在 h1 元素上加 class。 -->
           <h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>
           <!-- DEC-070 / C4-E1 Joi State Narrative: first-fold presence
                banner. English主句 + Chinese副句；one breathing amber dot.
                Derived from existing debug_snapshot + Roadshow latest by
                renderJoiStateNarrative(); no LLM / fetch / ws / runtime
                side-effect. Default copy stays visible until the first
-               snapshot lands. -->
-          <div id="joiStateNarrative" class="joi-state-narrative" role="status" aria-live="polite">
+               snapshot lands.
+               DEC-071 / C4-E2: .presence-narrative modifier elevates en
+               line to 32 px hero size + amber glow halo on the presence
+               dot; data flow / IDs byte-equivalent. -->
+          <div id="joiStateNarrative" class="joi-state-narrative presence-narrative" role="status" aria-live="polite">
             <span class="joi-presence-dot" aria-hidden="true"></span>
             <div class="joi-narrative-body">
               <div class="joi-narrative-en" id="joiStateNarrativeEn">Joi is here.</div>
@@ -1025,12 +1278,19 @@
                觉降权（mission-intro-muted）。文字 / 链接 / strong 元素
                byte-equivalent；只换 CSS class，让 first-fold 由 narrative
                banner + subtitle 主导，工程介绍段成为 secondary developer
-               notes。 -->
-          <p class="mission-intro-muted">
-            上半部分用于 <strong>实时调试统一状态对象</strong>，观察每轮 Joi 的情绪假设、策略、avatar、metrics、TTS 音频；
-            下半部分是 <strong>Artifact Explorer</strong>，可以翻阅历史 run 的 replay 时间线、最终快照与 KPI，
-            不再只依赖命令行 JSON 输出。板块标题双语，按钮 hover 可看功能说明。
-          </p>
+               notes。
+               DEC-071 / C4-E2：进一步收纳进 <details> 默认折叠，原文
+               byte-equivalent，class 仍是 mission-intro-muted，DOM 结构
+               从 <p> 升为 <details>，DEC-070 测试（保留原文 + 含
+               mission-intro-muted 字面）继续通过。 -->
+          <details class="mission-intro-muted">
+            <summary>Developer notes · 开发者说明</summary>
+            <p>
+              上半部分用于 <strong>实时调试统一状态对象</strong>，观察每轮 Joi 的情绪假设、策略、avatar、metrics、TTS 音频；
+              下半部分是 <strong>Artifact Explorer</strong>，可以翻阅历史 run 的 replay 时间线、最终快照与 KPI，
+              不再只依赖命令行 JSON 输出。板块标题双语，按钮 hover 可看功能说明。
+            </p>
+          </details>
           <div class="summary">
             <span class="pill" title="当前 WebSocket 会话 ID / Current live session">Live session · 实时会话：<strong id="liveSessionId">-</strong></span>
             <span class="pill" title="Artifact Explorer 当前选中的 run ID / Selected run in explorer">Run：<strong id="selectedRunBadge">-</strong></span>
@@ -1086,7 +1346,11 @@
            title + 下方 Developer Tools。C4-B shell：所有节点 idle，数据由
            C4-D 接通 debug_snapshot；本片不读 ws / 不读 fetch / 不动 runtime。
            ────────────────────────────────────────────────────────────── -->
-      <section id="runtimeFlow" class="runtime-flow card">
+      <!-- DEC-071 / C4-E2: .runtime-flow-enhanced adds amber halo for
+           .active nodes, drops .idle nodes to 0.42 opacity so the eye
+           catches the live stage at a glance. Same DOM, same IDs, same
+           data flow (DEC-066 renderPipelineFlow / observeRuntimeFlow). -->
+      <section id="runtimeFlow" class="runtime-flow runtime-flow-enhanced card">
         <div class="card-head">
           <div>
             <h2>Live Runtime Flow <span class="en">· 运行时管线</span></h2>
@@ -1216,7 +1480,11 @@
            不修改 ServerMessage / WebSocket envelope / Unity-facing contract。
            Render purely client-side; simulator emits in-page only.
            ────────────────────────────────────────────────────────────── -->
-      <section id="roadshowBoard" class="roadshow-board">
+      <!-- DEC-071 / C4-E2: .perception-board adds a `PERCEPTION ·
+           感知面板` eyebrow so the multimodal signal cards read as
+           "what Joi perceives" rather than a field table. Pure CSS
+           ::before; DOM, IDs and roadshow gate behaviour untouched. -->
+      <section id="roadshowBoard" class="roadshow-board perception-board">
       <section class="grid" id="roadshowSection" style="display:none">
         <div class="card">
           <div class="card-head">
@@ -1502,13 +1770,26 @@
         </div>
       </section>
 
+      <!-- DEC-071 / C4-E2 — Developer Zone Divider.
+           Marks the visual threshold between the presence layer
+           (narrative + perception + runtime flow + face card) and the
+           developer-only layer (raw events, raw JSON, artifact replay,
+           feature flags). Pure cosmetic; no DOM dependency / no ID
+           consumed by JS; div tag is the only sibling between
+           strategySnapshot section and developerTools section.
+           DEC-071 / C4-E2 — Developer Zone 分隔条：标记 presence 层
+           （narrative / perception / runtime flow / face card）与
+           developer-only 层（事件流 / raw JSON / artifact / 标志位）
+           的视觉分界。纯装饰；无 JS 依赖；无新 ID。 -->
+      <div class="developer-zone-divider" aria-hidden="true">Developer zone below · 开发者视图</div>
+
       <!-- ──────────────────────────────────────────────────────────────
            F. DEVELOPER TOOLS / Live Event Stream (DEC-064 / C4-B)
            IA 锚点 id="developerTools"。Owner OQ-O9 锁定默认 open（不裹
            <details>）；C4-D 会把 raw JSON / event stream 进一步重组并提供
            额外 <details> 收纳。本片仅打 IA 锚点，内部 DOM 与 ID 不动。
            ────────────────────────────────────────────────────────────── -->
-      <section id="developerTools" class="developer-tools card">
+      <section id="developerTools" class="developer-tools card developer-zone">
         <div class="card-head">
           <div>
             <h2>实时事件流 <span class="en">· Live Event Stream</span></h2>
@@ -1531,7 +1812,7 @@
            翻阅 artifacts/runs/*，按 run × session 载入 replay、snapshot、KPI。
            数据来源：HTTP /artifacts/... API。
            ────────────────────────────────────────────────────────────── -->
-      <section id="artifactExplorerSection" class="artifact-explorer">
+      <section id="artifactExplorerSection" class="artifact-explorer developer-zone">
         <details class="collapsible">
           <summary>
             <span class="summary-title">Replay &amp; Artifact Explorer <span class="en">· 历史归档分析</span></span>
@@ -1617,7 +1898,7 @@
            默认折叠；开发者点开后查看完整 lastSnapshot JSON 字面，
            节省命令行 JSON 输出依赖。
            ────────────────────────────────────────────────────────────── -->
-      <section id="rawDebugJson" class="raw-debug-json">
+      <section id="rawDebugJson" class="raw-debug-json developer-zone">
         <details class="collapsible">
           <summary>
             <span class="summary-title">Raw Debug JSON <span class="en">· 原始 debug_snapshot</span></span>
@@ -2771,8 +3052,11 @@
         }
 
         // Freeze the surface so future slices replace functions explicitly.
+        // DEC-071 / C4-E2 is a CSS-only visual emphasis slice — no new
+        // renderer is added, only the version sentinel is bumped so
+        // tests can assert the slice landed.
         window.__joiDebugConsole__ = Object.freeze({
-          version: "C4-E1",
+          version: "C4-E2",
           // C4-E1 / DEC-070 Presence Console language layer:
           copy: COPY,
           renderJoiStateNarrative: renderJoiStateNarrative,
