@@ -59,6 +59,24 @@
         --skeleton-bg:   rgba(168, 168, 168, 0.12);
       }
       * { box-sizing: border-box; }
+
+      /* 全局滚动条样式（Firefox + WebKit 双覆盖）：track 全黑、thumb
+       * 用 --line 深灰可见、hover 略亮。覆盖浏览器默认的白色 track，
+       * 与 debug console 深色主题统一。
+       * Global scrollbar styling (Firefox + WebKit). Track stays full
+       * black, thumb uses --line for visibility, hover slightly brighter.
+       * Replaces the default light track that conflicts with the dark
+       * debug-console theme. */
+      html {
+        scrollbar-color: var(--line) var(--bg);
+        scrollbar-width: thin;
+      }
+      *::-webkit-scrollbar              { width: 12px; height: 12px; }
+      *::-webkit-scrollbar-track        { background: var(--bg); }
+      *::-webkit-scrollbar-thumb        { background: var(--line); border: 3px solid var(--bg); border-radius: 8px; }
+      *::-webkit-scrollbar-thumb:hover  { background: #3a3a3a; }
+      *::-webkit-scrollbar-corner       { background: var(--bg); }
+
       body {
         margin: 0;
         min-height: 100vh;
