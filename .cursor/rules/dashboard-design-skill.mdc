@@ -1,0 +1,422 @@
+---
+description: HIMO/JOI Presence Console dashboard design skill — keep the Debug Console as a Presence Console, not as an engineering dashboard
+globs: public/debug.html, public/**/*.html, public/**/*.css, tests/ui/**/*.ts, .cursor/rules/**/*.mdc
+alwaysApply: false
+---
+
+# HIMO/JOI Presence Console Dashboard Design Skill
+
+这条规则是 HIMO/JOI 项目 Dashboard / Debug Console / Roadshow Console 类工作的**设计护栏**。
+任何会动到 dashboard 视觉、信息架构、组件层级、文案、动效、CSS、`public/debug.html` 或 `tests/ui/**` 的任务，
+开工前都必须先按这条规则做一次自审，确认所选方案与 HIMO/JOI 的 Presence-first 哲学一致。
+违反这条规则的设计必须在 checkpoint 中显式说明并请 owner 复核，
+而不是默默推进。
+
+---
+
+## 1. 适用范围 · When this rule applies
+
+只要当前任务涉及以下任一关键词或文件，本规则**必须**被加载并遵循：
+
+- Debug Console
+- Dashboard
+- Roadshow Console / Roadshow Board / Roadshow Panel
+- Control Panel / Mission Control
+- Runtime Console / Runtime Flow
+- Monitoring UI / Observability UI
+- Admin / Admin-like UI
+- 可视化面板 / 调试面板 / 演示面板
+- Presence Console / Presence Banner / Joi State Narrative
+- `public/debug.html`
+- `public/**/*.html` / `public/**/*.css` 中任何会进入 Debug Console 渲染路径的文件
+- `tests/ui/**`，尤其是 `tests/ui/debugConsoleLayout.test.ts`
+
+不适用的场景（**不需要**激活本规则）：
+
+- `src/**` 纯 runtime 改动且不触及任何 UI；
+- 协议 / schema / 测试纯逻辑修改；
+- CLI / governance script / Doc 写作；
+- 与 dashboard 视觉无关的 bug fix。
+
+如果一个任务**同时**涉及 runtime 和 dashboard，
+本规则只约束 dashboard 那部分，不替代 governance / DEC 流程。
+
+---
+
+## 2. 核心判断 · What the Debug Console actually is
+
+HIMO/JOI 的 Debug Console **不是**普通工程后台，也**不是**服务器监控大屏。
+它是 HIMO Core Runtime 的「可视化意识舱」，用来让 owner 和路演观众看清楚：
+
+- Joi 是否在场（present / absent）；
+- Joi 此刻正在 **听 / 理解 / 决策 / 回应 / 记忆收束** 的哪一步；
+- Joi 感知到了什么多模态状态（proximity / gaze / posture / pace / energy / silence / interaction）；
+- Joi 为什么这样回应（strategy / 立场 / safety boundary / memory stance）；
+- 哪些记忆被她**谨慎地保留**而不是贸然提起。
+
+因此，任何把 Debug Console 做成「机房大屏」「告警面板」「服务器监控」「赛博朋克仪表盘」「跳动指示灯」的方向，
+都偏离了产品的根本目的，**必须**在动手前换方案。
+
+如果 owner 任务描述模糊到容易触发上述误判（例如「美化一下控制台」「让面板更炫一点」），
+Opus 必须先在 plan 模式输出三句以下的方案差异并请 owner 确认，再施工。
+
+---
+
+## 3. 核心原则 · Eight Presence-first principles
+
+以下八条是**不可妥协**的设计原则。任何 dashboard 修改必须能用这些原则解释。
+
+### 3.1 Presence over Dashboard · 在场感优先于仪表盘感
+
+视觉中心给「她在不在 / 她在做什么」，
+而不是给「QPS / latency / error rate」这种工程指标。
+即使要看工程指标，也走 developer zone 路径，下沉折叠。
+
+### 3.2 Information Hierarchy before Decoration · 先信息层级，后视觉装饰
+
+每次改 UI 前，先回答 §6 的 L1–L5 层级问题；
+确认 L1–L3 在 first fold 之内，再考虑颜色、阴影、字体；
+不允许「先做了好看的卡片再想它表达什么」。
+
+### 3.3 Calm Clarity over Glow · 清晰克制，优于发光呼吸
+
+默认不发光、不呼吸、不渐变。
+当 owner 没有明确写「需要 glow / pulse / aurora」时，**不要**添加任何动效、halo、breathing、scale、translate。
+看起来「平淡」比看起来「炫」更接近本项目调性。
+
+### 3.4 Narrative before Raw Metrics · 先告诉用户，再展示原始数据
+
+任何 raw enum / state token / json blob 上方都应有一句**自然语言 narrative**，
+让 owner 在不读 raw 字段的前提下也能立刻明白当前发生了什么。
+Raw 字段是用来核对与调试的，不是用来让人读的。
+
+### 3.5 Developer Detail is Secondary · 开发者细节是次要的
+
+logs / raw JSON / trace / ids / event log / feature flags 必须**可访问**，但**不能**抢占首屏。
+默认折叠或下沉到 `.developer-zone` 区域，
+通过 hover / focus / click 显式扩展。
+
+### 3.6 Dashboard as Code · 看板即代码
+
+dashboard 是代码资产，不是临时草稿。
+任何视觉 / 信息 / 文案 / 组件改动都必须：
+- 进入版本控制（不允许仅在浏览器 devtools 改样式）；
+- 配套测试断言（IA 锚 / 类名 / 反偷渡）；
+- 写进 commit message；
+- 在 checkpoint 中描述「哪些行为 byte-equivalent / 哪些视觉权重移动了」。
+
+### 3.7 Immediate Diagnostic Value · 首屏必须立刻可诊断
+
+owner 或观众盯着首屏 5 秒，应该已经能回答：
+「Joi 现在在不在？她在做什么？她感知到了什么？」
+如果首屏给的是一堆漂亮卡片但回答不了这三个问题，则视觉设计**失败**。
+
+### 3.8 No Server-Monitor Aesthetic · 不要做成机房大屏
+
+显式禁止：
+- 红绿灯告警面板；
+- 跳动指示灯阵列；
+- 全屏 dashboard grid；
+- 工业风刻度盘 / 油门表盘；
+- 服务器机柜风可视化；
+- 「DevOps Production Monitor」即视感。
+**HIMO/JOI Debug Console 在视觉上更接近**：博物馆展品标签 + 安静的展览厅指示牌 + 内省日记的排版语感。
+
+---
+
+## 4. HIMO/JOI 信息层级 · L1–L5 layered question stack
+
+每次开工前先写出本次改动对应到哪一层。
+
+| 层级 | 问题 | 默认位置 |
+| --- | --- | --- |
+| **L1** | Joi 是否在场？ | first fold · `#missionControlHeader` / `#joiStateNarrative` |
+| **L2** | 她正在 **听 / 理解 / 决策 / 回应 / 记忆收束** 的哪一步？ | first fold · `#runtimeFlow` 5-node pipeline + narrative 主句 |
+| **L3** | 她感知到了什么？ | first fold · `#roadshowBoard` / `.perception-board` signal cards |
+| **L4** | 她为什么这样回应？ | 中段 · `#avatarRuntime` face card + `#strategySnapshot` insight cards |
+| **L5** | 开发者原始数据在哪里？ | 下沉 · `#developerTools` / `#rawDebugJson` / `#artifactExplorerSection`，全部带 `.developer-zone` |
+
+硬性要求：
+
+- **L1 → L3 全部必须在 first fold 内可见**（按 14"–16" MacBook 1440 × 900 默认浏览器视口算）；
+- **L4 必须在中段卡片中清晰呈现**，不允许混进 raw JSON；
+- **L5 必须下沉到 `.developer-zone-divider` 之下**，可访问但不抢镜。
+
+如果某次任务要把 L5 内容上移到 first fold，必须由 owner 明确授权，并在 checkpoint 中说明理由。
+
+---
+
+## 5. 视觉规则 · Visual rules
+
+### 5.1 默认允许 · Allowed by default
+
+- 深色背景（`var(--bg)` / `var(--card)` / `var(--card-2)`）；
+- 暖色作为 presence accent（`var(--brand)` / `var(--brand-hi)` 仅用于左侧线条 / kicker 标签 / 状态点）；
+- 柔和边框（`1px solid var(--line)`，最多附加 `2px` brand 左侧 accent）；
+- 轻微层次（`var(--shadow)` 一层、`inset 0 1px 0 rgba(...)` 一层高光）；
+- 明确留白（卡片之间 ≥ 16 px 间距）；
+- 清晰 typography（Inter / `ui-sans-serif`，monospace 仅给 raw enum / hash / id）；
+- restrained cards（圆角 ≤ 14 px，padding ≥ 16 px）；
+- subtle accent line（左侧 / 顶部 1–2 px brand line）；
+- stable status chip（小、固定形状、不闪烁）；
+- collapsible raw detail（`<details>` 默认 collapsed）。
+
+### 5.2 默认禁止 · Forbidden by default
+
+下列效果**默认禁止**。只有 owner 明确写「需要 glow / aurora / pulse / 强动效 / xxx 库」并解释视觉目的，才能例外，且必须在 checkpoint 中显式标注。
+
+- 大面积 aurora gradient / radial gradient 当背景；
+- breathing glow / halo（包括 dot / card / button breath）；
+- animated halo / 旋转光圈；
+- flashing / 闪烁的状态点；
+- 强发光边框（`box-shadow: 0 0 N px <warm color>` 用于装饰）；
+- 高饱和红绿灯（纯红 / 纯绿 / 纯黄告警块）；
+- 过度赛博朋克（neon outline / chromatic aberration / glitch）；
+- 无意义动效（loading shimmer 之外的随机 motion）；
+- 引入任何外部 UI 库（shadcn / MUI / Ant Design / Tabler / Tailwind / Radix / Headless UI / DaisyUI / 其它）；
+- 引入任何 CDN 资源（`<script src="https://...">` / `<link rel="stylesheet" href="https://...">`）；
+- 引入任何新可视化依赖（Chart.js / D3 / ECharts / Recharts / plotly / nivo / 其它）；
+- 引入 `<canvas>` / `getContext` / `requestAnimationFrame` 仅为「让它动起来」；
+- 仅为「好看」而加入的动画（必须能用「让人理解 Joi 状态」解释）。
+
+### 5.3 例外申请 · When an exception is allowed
+
+owner 必须**同时**满足三条才能解锁默认禁止项：
+
+1. 在 prompt 中明确写出动效 / 库 / 资源名；
+2. 明确解释视觉目的（例如「让 hard_stop 状态比 boundary_safe 更易识别」）；
+3. 限定使用范围（例如「仅 `#hardStopBanner` 内，不溢出到其它组件」）。
+
+任何一条缺失，按默认禁止处理。
+
+---
+
+## 6. Dashboard Layout Rules · 改 dashboard 前必须先输出的九项答卷
+
+每次修改 Dashboard 前，Opus **必须**先在 plan 输出或者 checkpoint 开头写出以下九项答卷，再施工。
+**不允许**先写代码再倒推这九项。
+
+1. **Primary audience**：本次修改服务谁？（owner / 路演观众 / developer / QA）
+2. **First-fold question**：本次首屏要回答什么问题？（对照 §4 L1–L5）
+3. **Information hierarchy**：本次的 L1 / L2 / L3 / L4 / L5 各对应哪个 DOM 区？
+4. **Main state**：最突出的状态字段是什么？（例如 `duplexState` / `safetyFallbackState` / `interactionState`）
+5. **Secondary state**：哪些字段被推到次要位置？
+6. **Raw data location**：raw JSON / event log 现在在哪里？是否仍然可访问？
+7. **Interaction priority**：哪些按钮 / 链接 / `<details>` 在本次改动后被默认 open / collapsed？
+8. **What becomes more prominent**：哪些视觉元素被加权？为什么？
+9. **What becomes less prominent**：哪些被降权？为什么？
+10. **What remains byte-equivalent**：哪些既有 ID / 文案 / 行为 / 测试 字节不变？
+
+第 10 项是硬性 invariant，**不能空白**。如果没有列出任何 byte-equivalent 锁点，说明任务定义本身有问题，应停下来与 owner 对齐。
+
+---
+
+## 7. Component Rules · 各组件设计约束
+
+### 7.1 Mission Control Header（`#missionControlHeader`）
+
+- **必须**表达 presence，不只是标题 + 按钮组；
+- 视觉中心交给 `#joiStateNarrative`，不交给 `<h1>` 工程标题；
+- 工程介绍段（"实时调试统一状态对象 …"）**必须**降权（小字 / muted / `<details>` 折叠）；
+- `<h1>` 文本字节必须与 DEC-062 sentinel byte-equivalent，
+  kicker 视觉走 `.presence-hero h1` 后代选择器，**不**在 `<h1>` 元素上加 class；
+- 不要把 ServerMessage 计数器 / fps / latency 数字塞进 header。
+
+### 7.2 Runtime Flow（`#runtimeFlow` 5-node pipeline）
+
+- 节点必须解释**「她正在做什么」**，不是只显示 enum / raw state；
+- 5 节点的展示语序固定为 **Listen → Understand → Decide → Speak → Remember**；
+- active 节点用 border-color + 左侧 accent 表达，**不**用 glow / scale / translate；
+- idle 节点 opacity 0.65 – 0.85 之间，**不**做成像被禁用；
+- 节点 hover 可补充技术细节（8-node 工程链路），但首屏只展示 5 节点；
+- 不允许把节点做成"红绿灯"风格的彩色 chip。
+
+### 7.3 Roadshow Signal Board（`#roadshowBoard` / `.perception-board`）
+
+- 把九个 signal 字段当成"她感知到的"来呈现，而不是 9 列表格；
+- source / confidence / interactionState 必须**人可读**（用 chip / 解释短句 / 图示），
+  不能只丢一个 enum；
+- `confidence` 用条形 / 程度图示表达，**不**用百分比红绿灯；
+- scenario grouping 与 sparkline 是 DEC-065 既有视觉语言，不要拆解；
+- 不在 board 内引入"接 Apple capture / 真实摄像头"任何视觉暗示，
+  按钮 / 标签都必须明示 simulator-only。
+
+### 7.4 Face Card（`#avatarRuntime` / `#avatarFaceCard`）
+
+- 只允许 **abstract / geometric** SVG 表达；
+- **不**得画真实人脸、五官、皮肤、表情；
+- **不**得暗示真实 face recognition / emotion classification / 注视追踪；
+- **不**得接 camera / microphone / WebRTC / MediaStream / `getUserMedia` / 任何 biometric API；
+- 头部姿态 / valence / arousal 等字段如果展示，必须以**抽象几何投影**（圆点 / 线段 / 半圆）方式表达。
+
+### 7.5 Strategy / Memory / Safety（`#strategySnapshot` insight cards）
+
+- 必须解释**「她为什么这样回应」**，不是 enum dump；
+- memory withheld / safety boundary 使用**克制文案**：
+  - ✅ "Joi remembers, but chooses not to bring it forward."
+  - ✅ "Joi is holding a gentle boundary."
+  - ❌ "MEMORY SUPPRESSED" / "SAFETY ALERT" / "USER FRAGILE"
+- **不**用强红色恐吓式视觉（红框 / 红底 / 闪烁红字 / `RISK` 全大写）；
+- hard_stop / boundary_safe 仍可以用 `--risk` / `--warn` 暖色边线提示，但不闪、不告警。
+
+### 7.6 Raw JSON / Event Log / Artifact（`#rawDebugJson` / `#developerTools` / `#artifactExplorerSection`）
+
+- 这三块**必须**保留可访问；
+- 默认下沉到 `.developer-zone-divider` 之下，整体带 `.developer-zone` 视觉降权；
+- 默认 collapsed 或 sticky-bottom，**不**抢首屏；
+- summary 文案使用 developer-oriented 措辞：
+  - ✅ "Developer view only · raw debug_snapshot · not persisted, not transmitted, not used by Joi."
+  - ✅ "Offline replay · developer trace · click to expand"
+  - ❌ "DEBUG MODE ENABLED" / "DANGER ZONE";
+- Raw JSON viewer 必须能 hover / focus / click 恢复到 opacity 1.0，便于开发者使用。
+
+---
+
+## 8. Copywriting Rules · 文案规则
+
+### 8.1 风格基线
+
+- 英文短句作为主视觉文案；
+- 中文作为辅助解释（约 13 – 14 px / muted 色）；
+- 文案要**短、稳定、自然**；
+- 一句 narrative 不超过 8 个单词（英文）/ 12 个汉字（中文）；
+- 不写成系统日志（`[INFO]` / `[ERROR]` / `[DEBUG]` 都不允许出现在 narrative）；
+- 不写成 alert 警告（`WARNING` / `ALERT` / `CRITICAL` 也不允许出现在 narrative）。
+
+### 8.2 禁止的人格 / 医学 / 诊断化文案
+
+不允许出现以下风格：
+
+- 给用户贴标签（"User is depressed" / "用户抑郁" / "用户脆弱" / "User shows anxiety"）；
+- 医学化诊断（"PTSD detected" / "trauma flag" / "patient state");
+- 工程化贴标（"USER FRAGILE" / "USER UNSAFE" / "ESCALATION REQUIRED"）；
+- 把 Joi 拟人化为治疗师 / 医生 / 心理咨询师；
+- 把 owner / 用户当成监控对象。
+
+### 8.3 推荐的动作性文案模式
+
+用「Joi 正在 …」「她正在 …」这种**动作性**短句表达系统状态：
+
+- "Joi is listening." / "她在听。"
+- "Joi is responding." / "她正在回应。"
+- "Joi is settling the turn." / "她正在收束这一轮。"
+- "Joi is holding a gentle boundary." / "她正在温和地守住边界。"
+- "Joi is choosing not to continue this thread." / "她选择不继续这条线。"
+- "Joi is waiting rather than interrupting." / "她选择等待，而不是打断。"
+- "Joi remembers, but chooses not to bring it forward." / "她记得，但选择暂时不提。"
+
+任何新增 narrative 必须遵循这套句式风格，并加入 DEC-070 / `window.__joiDebugConsole__.copy` closed-set 文案表。
+**不允许**在 dashboard 中通过 LLM / fetch 生成 narrative；所有文案必须是 build-time fixed literals。
+
+---
+
+## 9. Implementation Rules · 实施硬约束
+
+### 9.1 必须保留 · Must preserve byte-equivalent
+
+- 所有既有 DOM ID：包括但不限于 `missionControlHeader` / `joiStateNarrative` / `joiStateNarrativeEn` / `joiStateNarrativeZh` / `liveState` / `runtimeFlow` / `roadshowBoard` / `avatarRuntime` / `strategySnapshot` / `developerTools` / `artifactExplorerSection` / `rawDebugJson`；
+- DEC-062 锁定的 `<h1>HIMO Core Runtime / JOI Roadshow Debug Console</h1>` 字节；
+- DEC-062 / DEC-063 锁定的 24 项 Roadshow ID；
+- WebSocket / `ClientMessage` / `ServerMessage` 联合、envelope event 列表、Unity-facing contract；
+- `RoadshowSignal` schema（9 项字段 + Zod validator + `FORBIDDEN_RAW_KEYS`）；
+- HTTP endpoints（`/api/runs` / `/api/run-report` / `/api/dev/roadshow/latest` / `/api/dev/roadshow/history` / `/audio/`）；
+- `JOI_ROADSHOW_PANEL_ENABLED` localStorage gate；
+- DEC-070 closed-set copy lookup 中已有的 14 条文案；
+- `window.__joiDebugConsole__` 暴露键集合（13 个键 + `copy` + `renderJoiStateNarrative`）；
+- `tests/ui/debugConsoleLayout.test.ts` 中所有锁定 invariant；
+- `tests/roadshow/**` 全部文件**不得改动**。
+
+### 9.2 必须避免 · Must NOT do
+
+- 重命名任何已有 DOM id；
+- 修改 `src/**`；
+- 修改协议字段；
+- 引入任何新 HTTP endpoint（无 owner 显式授权）；
+- 引入任何新 npm 依赖（无 owner 显式授权）；
+- 引入任何 CDN script / link；
+- 接入真实 camera / microphone / WebRTC / MediaStream / `getUserMedia` / sensor / biometric；
+- 接入 LLM / vendor / generative API 用于生成 dashboard 文案；
+- 写入 telemetry / training data / outbound network request；
+- 在 dashboard 内 fetch 任何不在既有 allowlist 内的 URL。
+
+### 9.3 必须使用的扩展机制
+
+- 新视觉规则：CSS 类追加 + 后代选择器，不在已有元素上新增 id；
+- 新 narrative：扩展 `window.__joiDebugConsole__.copy` closed-set 表 + 新增 priority case；
+- 新交互：通过 `window.__joiDebugConsole__` surface 暴露 render 函数；
+- 新分区：通过新 section + 新 IA 锚 id（语义化命名），并同步更新 IA 测试断言。
+
+---
+
+## 10. Testing Rules · 测试规则
+
+任何 dashboard UI 改动必须配套修改 `tests/ui/debugConsoleLayout.test.ts`，**至少覆盖**：
+
+### 10.1 正向断言
+
+- 新增视觉 class / 元素 / IA 锚被正确引入；
+- 新增文案字面以**精确字符串**形式出现在 DOM；
+- 新增 `window.__joiDebugConsole__` 键（如有）正确暴露；
+- 新增 priority / fallback / hook 在 JS 中按既定顺序出现。
+
+### 10.2 反偷渡 / 反向断言
+
+- 不出现 `roadshow_signal_v1` / `"roadshow_signal"`；
+- 不出现 `ws.send(...roadshow...)`（regex 反向断言）；
+- 不出现 `getUserMedia(` / `navigator.mediaDevices` / `MediaStream(` / `MediaRecorder(` / `RTCPeerConnection(` / `.enumerateDevices(`；
+- 不出现 `gpt-3.5` / `gpt-4` / `claude-3` / `claude-2` / `/v1/chat/completions` / `api.openai.com` / `api.anthropic.com` / `Bearer sk-` / `x-api-key:` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`；
+- 不出现外部 `<script src="https://...">` / `<link rel="stylesheet" href="https://...">`；
+- 不出现 allowlist 之外的 fetch 字面 URL；
+- 不出现 `<h1 class="...">`（kicker 必须走后代选择器）；
+- 不出现 owner 当次未授权的新动效 / 新依赖 / 新 endpoint。
+
+### 10.3 边界 / 既有 invariant
+
+- `<title>` / `<h1>` / subtitle / `JOI_ROADSHOW_PANEL_ENABLED` gate 字节保留；
+- 12 个 IA 锚 id 全部仍可定位；
+- `window.__joiDebugConsole__` 13 个暴露键全部仍可定位；
+- DEC-070 closed-set 14 条文案字节保留。
+
+### 10.4 测试增长记录
+
+每次新增断言必须在 commit message + checkpoint 中报告 UI 测试总数从 N 涨到 M。
+
+---
+
+## 11. Review Checklist · Dashboard 变更后必答清单
+
+每次 Dashboard UI 变更完成后，Opus 必须在 checkpoint 中**逐条回答**以下 11 项：
+
+1. 本次 first fold 现在回答了哪些 §4 问题？（L1 / L2 / L3 是否都覆盖？）
+2. 哪些信息变得**更突出**？（列具体元素 + 升权机制）
+3. 哪些信息被**降权**？（列具体元素 + 降权机制）
+4. 是否引入了不必要的动效？（如果有，说明 owner 授权依据；没有就明确写 "none"）
+5. 改完之后还像服务器监控大屏吗？（如果像，说明哪里像，并立刻调整）
+6. 是否符合 HIMO/JOI Presence-first 哲学？（用 §3 的 8 条原则逐条扫描）
+7. 哪些行为 **byte-equivalent**？（列出锁点，至少包括 DOM ID / 协议 / endpoint / schema / 文案）
+8. 哪些测试**锁住了**本次新边界？（列出新增断言数量与 describe block 名称）
+9. 是否触动了 `src/**` / `tests/roadshow/**` / `package.json` / `Docs/**`？（必须是 NO；如果是 YES，说明授权依据）
+10. 是否触动了 `RoadshowSignal` schema / WebSocket protocol / Apple capture / LLM vendor？（必须是 NO；如果是 YES，立刻停下来请 owner 复核）
+11. 是否引入了 `Docs/Manus_Reports/**` 内 Walla WEM 类暗示？（必须是 NO）
+
+任意一条空缺或回答含糊，checkpoint 不算完成。
+
+---
+
+## 12. 输出与协作风格
+
+- 本规则文本以**中文为主**，必要的英文术语保留；
+- 任何按本规则做的 dashboard 修改，commit message 推荐前缀 `feat(ui):` / `style(ui):` / `chore(ui):`；
+- 涉及不可逆视觉迁移（例如改首屏信息顺序）时，推荐新发一个 DEC；
+- 仅 cosmetic 微调（颜色 / spacing / 文案 polish）可以走 cosmetic follow-up，不必新增 DEC，但仍须更新测试；
+- 任何与本规则冲突的 owner 指令优先：owner 的 prompt > 这条 rule > 默认禁止项。
+  Opus 在执行 owner 优先指令时，必须在 checkpoint 中显式说明「本次绕过哪条默认禁止 / 哪条原则」。
+
+---
+
+## 13. 一句话总结 · TL;DR
+
+> **HIMO/JOI Debug Console 是 Joi 的「可视化意识舱」，不是机房大屏。
+> 设计的目标是让 owner 在 5 秒内看清「她在不在 / 她在做什么 / 她感知到了什么」，
+> 而不是给路演观众一个会发光的 KPI 仪表盘。
+> 默认安静、克制、可读；动效与发光是例外，不是基线。**
