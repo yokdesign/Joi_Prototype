@@ -1335,11 +1335,19 @@ describe("DEC-070 / C4-E1 — Joi State Narrative DOM + default copy", () => {
     expect(slice).toContain('id="joiStateNarrativeZh">她在这里。');
   });
 
-  it("includes the breathing presence dot with prefers-reduced-motion safety net", () => {
+  it("includes the static presence dot (DEC-071 cosmetic follow-up: NO breathing animation)", () => {
+    // DEC-070 originally shipped a breathing dot with a prefers-
+    // reduced-motion safety net. DEC-071 cosmetic follow-up (owner:
+    // 21 May 2026) removed the breathing animation entirely — the
+    // dot is now a static muted-amber circle and the safety net is
+    // no longer required. The dot DOM hook (`joi-presence-dot`) is
+    // preserved so DEC-070's narrative banner still renders.
+    // DEC-070 原本是带呼吸 + reduced-motion 兜底的圆点。DEC-071 后
+    // owner 反馈呼吸太强，改成静态 muted amber 圆点；兜底也不需要
+    // 了。`joi-presence-dot` 这个 DOM hook 保留。
     const body = readDebugHtml();
     expect(body).toContain("joi-presence-dot");
-    expect(body).toContain("@keyframes joi-presence-breath");
-    expect(body).toContain("prefers-reduced-motion");
+    expect(body).not.toContain("@keyframes joi-presence-breath");
   });
 
   it("uses aria-live=\"polite\" on the narrative banner (assistive-tech friendly)", () => {
@@ -1597,11 +1605,23 @@ describe("DEC-070 / C4-E1 — anti-smuggling invariants (still in force)", () =>
  * vendor / capture / ID is added.
  */
 
+// DEC-071 cosmetic follow-up (owner: 21 May 2026): the original
+// C4-E2 shell shipped with a warm-amber aurora, a `::before` aurora
+// layer, a `@keyframes presence-aurora` 16-second breath, a
+// `@keyframes joi-presence-breath` dot breath, a 40 px box-shadow
+// narrative halo, a text-shadow on the narrative copy, and a 1.04 ×
+// scale + translate on active runtime nodes. Owner reported the
+// effect read as a "lit-up dashboard" rather than as a quiet
+// presence console. This test file is updated to assert the same
+// IA / class / accessibility invariants but to forbid the loud
+// effects going forward.
+//
+// DEC-071 后 owner 反馈（2026-05-21）：原 C4-E2 视觉效果过强，违背
+// Presence Console "克制、高级、安静" 的初衷。本测试块保留同样的
+// IA / class / accessibility 边界，但反向断言禁止 aurora / 呼吸 /
+// 发光 / 缩放 / 上浮等强效果。
 const C4E2_PRESENCE_HERO_CSS_LITERALS: readonly string[] = [
   ".presence-hero {",
-  ".presence-hero::before",
-  "@keyframes presence-aurora",
-  "prefers-reduced-motion",
   // DEC-071 / C4-E2: kicker styling is applied via the descendant
   // selector `.presence-hero h1` instead of a class on the h1, so
   // the DEC-062 sentinel `<h1>HIMO Core Runtime / JOI Roadshow Debug
@@ -1609,6 +1629,17 @@ const C4E2_PRESENCE_HERO_CSS_LITERALS: readonly string[] = [
   // green without modification.
   ".presence-hero h1",
   ".presence-narrative",
+];
+
+// Reverse-assertion list: these tokens MUST NOT appear in debug.html.
+// 反向断言：以下 token 在 debug.html 中必须不出现。
+const C4E2_FORBIDDEN_LOUD_EFFECTS: readonly string[] = [
+  ".presence-hero::before",
+  "@keyframes presence-aurora",
+  "@keyframes joi-presence-breath",
+  "animation: presence-aurora",
+  "animation: joi-presence-breath",
+  "animation: joi-presence-breath 2.4s",
 ];
 
 const C4E2_RUNTIME_FLOW_LITERALS: readonly string[] = [
@@ -1712,20 +1743,117 @@ describe("DEC-071 / C4-E2 — Runtime Flow enhanced halos", () => {
     expect(body).toMatch(/<section\s+id="runtimeFlow"\s+class="[^"]*\bcard\b/);
   });
 
-  it("active nodes carry a warm-amber glow distinct from idle nodes", () => {
+  it("active nodes are signalled by brand border (NOT by glow / scale / translate)", () => {
+    // DEC-071 cosmetic follow-up (owner: 21 May 2026): active is now
+    // a quiet border-color signal, not a halo + transform.
+    // DEC-071 后微调：active 节点改为 border-color 安静信号，不再
+    // glow + transform + scale。
     const body = readDebugHtml();
     const activeIdx = body.indexOf(".runtime-flow-enhanced .pipeline-node.active");
     expect(activeIdx).toBeGreaterThan(0);
     const activeEnd = body.indexOf("}", activeIdx);
     const activeSlice = body.slice(activeIdx, activeEnd);
-    expect(activeSlice).toMatch(/box-shadow:[^}]*var\(--presence-glow-warm\)|box-shadow:[^}]*rgba\(212/);
-    expect(activeSlice).toContain("transform:");
+    expect(activeSlice).toContain("border-color: var(--brand)");
+    // No transform / scale / translate / amber halo on active.
+    expect(activeSlice).not.toMatch(/transform:/);
+    expect(activeSlice).not.toMatch(/scale\(/);
+    expect(activeSlice).not.toMatch(/translateY\(/);
+    expect(activeSlice).not.toMatch(/box-shadow:[^;}]*rgba\(212/);
+    expect(activeSlice).not.toContain("--presence-glow-warm");
 
     const idleIdx = body.indexOf(".runtime-flow-enhanced .pipeline-node.idle");
     expect(idleIdx).toBeGreaterThan(0);
     const idleEnd = body.indexOf("}", idleIdx);
     const idleSlice = body.slice(idleIdx, idleEnd);
-    expect(idleSlice).toMatch(/opacity:\s*0\.42/);
+    const opacityMatch = idleSlice.match(/opacity:\s*(0\.\d+)/);
+    expect(opacityMatch, "idle pipeline node must declare an opacity value").not.toBeNull();
+    const opacity = parseFloat(opacityMatch![1]);
+    // owner spec: 0.65 – 0.75 range; relaxed to 0.65 – 0.85 to leave
+    // owner room for further tuning without breaking the test.
+    expect(opacity).toBeGreaterThanOrEqual(0.65);
+    expect(opacity).toBeLessThanOrEqual(0.85);
+    // No saturate filter on idle (owner: do not make idle look disabled).
+    expect(idleSlice).not.toMatch(/filter:\s*saturate/);
+  });
+});
+
+describe("DEC-071 cosmetic follow-up — Presence Console restraint", () => {
+  it.each(C4E2_FORBIDDEN_LOUD_EFFECTS)(
+    "does NOT contain loud-effect token %s (owner: more quiet, less lit-up)",
+    (token) => {
+      const body = readDebugHtml();
+      expect(body, `forbidden loud-effect token leaked: ${token}`).not.toContain(token);
+    },
+  );
+
+  it("the .presence-hero shell has no aurora background / no heavy glow box-shadow", () => {
+    const body = readDebugHtml();
+    const idx = body.indexOf(".presence-hero {");
+    expect(idx).toBeGreaterThan(0);
+    const end = body.indexOf("}", idx);
+    const slice = body.slice(idx, end);
+    // No radial-gradient / aurora layering on the hero background.
+    expect(slice).not.toMatch(/radial-gradient/);
+    // The hero may still carry an inset highlight + var(--shadow) for
+    // depth, but it must NOT carry an explicit warm box-shadow halo.
+    expect(slice).not.toMatch(/box-shadow:[^;}]*rgba\(212,\s*165,\s*116/);
+    // The brand left accent is preserved.
+    expect(slice).toMatch(/border-left:\s*2px\s+solid\s+var\(--brand\)/);
+  });
+
+  it("the .joi-presence-dot is a static muted-amber dot, no breathing animation, no glow halo", () => {
+    const body = readDebugHtml();
+    const idx = body.indexOf(".joi-presence-dot {");
+    expect(idx).toBeGreaterThan(0);
+    const end = body.indexOf("}", idx);
+    const slice = body.slice(idx, end);
+    expect(slice).not.toMatch(/animation:/);
+    expect(slice).not.toMatch(/box-shadow:/);
+    // muted amber (alpha ≤ 0.7) — not the saturated brand colour.
+    expect(slice).toMatch(/background:\s*rgba\(212,\s*165,\s*116,\s*0\.6\d?\)/);
+  });
+
+  it(".presence-narrative is large but quiet — no gradient background / no text-shadow / no glow halo", () => {
+    const body = readDebugHtml();
+    const idx = body.indexOf(".presence-narrative {");
+    expect(idx).toBeGreaterThan(0);
+    const end = body.indexOf("}", idx);
+    const slice = body.slice(idx, end);
+    expect(slice).not.toMatch(/linear-gradient/);
+    expect(slice).toMatch(/box-shadow:\s*none/);
+    expect(slice).toMatch(/background:\s*var\(--card-2\)/);
+
+    const enIdx = body.indexOf(".presence-narrative .joi-narrative-en {");
+    expect(enIdx).toBeGreaterThan(0);
+    const enEnd = body.indexOf("}", enIdx);
+    const enSlice = body.slice(enIdx, enEnd);
+    // narrative still large enough to dominate first-fold:
+    // owner spec accepts 24 – 36 px range; we ship 28 px.
+    const sizeMatch = enSlice.match(/font-size:\s*(\d+)px/);
+    expect(sizeMatch).not.toBeNull();
+    const size = parseInt(sizeMatch![1], 10);
+    expect(size).toBeGreaterThanOrEqual(22);
+    expect(size).toBeLessThanOrEqual(36);
+    expect(enSlice).toMatch(/text-shadow:\s*none/);
+    // colour uses --text (quiet content) rather than --brand-hi (lit indicator).
+    expect(enSlice).toMatch(/color:\s*var\(--text\)/);
+  });
+
+  it("--developer-dim raises to 0.85 – 0.95 — secondary, not deprecated", () => {
+    const body = readDebugHtml();
+    const m = body.match(/--developer-dim:\s*(0\.\d+)/);
+    expect(m, "--developer-dim variable must be declared").not.toBeNull();
+    const dim = parseFloat(m![1]);
+    expect(dim).toBeGreaterThanOrEqual(0.85);
+    expect(dim).toBeLessThanOrEqual(0.95);
+  });
+
+  it("no inline animation: <selector>-aurora / <selector>-breath rules remain anywhere in debug.html", () => {
+    const body = readDebugHtml();
+    // catch-all for any leftover keyframe-style animation rule that
+    // points at the previously-removed aurora / breath animation names.
+    expect(body).not.toMatch(/animation:\s*presence-aurora\b/);
+    expect(body).not.toMatch(/animation:\s*joi-presence-breath\b/);
   });
 });
 
@@ -1786,8 +1914,13 @@ describe("DEC-071 / C4-E2 — Developer Zone divider + dimming", () => {
   });
 
   it("developer-zone dimming uses a CSS variable so it can be themed without rewriting opacity rules", () => {
+    // DEC-071 cosmetic follow-up (owner: 21 May 2026): the original
+    // 0.78 read as "deprecated"; owner asked for 0.85 – 0.95 range so
+    // developer zone reads as "secondary, still active". The
+    // attribute / variable / .developer-zone application path is
+    // unchanged — only the magnitude moves.
     const body = readDebugHtml();
-    expect(body).toMatch(/--developer-dim:\s*0\.78/);
+    expect(body).toMatch(/--developer-dim:\s*0\.\d+/);
     const zoneIdx = body.indexOf(".developer-zone {");
     expect(zoneIdx).toBeGreaterThan(0);
     const zoneEnd = body.indexOf("}", zoneIdx);
