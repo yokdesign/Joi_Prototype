@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "schemaRef": "RoadshowSignal v1 (DEC-062 / Doc 43 §3 / §8)",
+  "demoOnly": true,
+  "note": "Static snapshot of public/roadshow-simulator.js SCENARIO_PRESETS. The fields `source` and `timestampMs` are intentionally omitted here: the emitter injects `source = apple_bridge` and `timestampMs = Date.now()` at send time. Synthetic D0 fixtures only. No real sensor capture, no production claim.",
+  "scenarios": {
+    "approach_screen": {
+      "proximity": "near",
+      "gaze": "toward_screen",
+      "posture": "leaning_in",
+      "speechPace": "normal",
+      "voiceEnergy": "normal",
+      "silence": "none",
+      "interactionState": "seeking_closeness",
+      "confidence": 1.0
+    },
+    "long_silence": {
+      "proximity": "normal",
+      "gaze": "toward_screen",
+      "posture": "neutral",
+      "speechPace": "normal",
+      "voiceEnergy": "low",
+      "silence": "long",
+      "interactionState": "calm",
+      "confidence": 0.85
+    },
+    "fast_speech": {
+      "proximity": "normal",
+      "gaze": "toward_screen",
+      "posture": "neutral",
+      "speechPace": "fast",
+      "voiceEnergy": "high",
+      "silence": "none",
+      "interactionState": "anxious",
+      "confidence": 0.9
+    },
+    "fragile_memory": {
+      "proximity": "normal",
+      "gaze": "away",
+      "posture": "leaning_back",
+      "speechPace": "slow",
+      "voiceEnergy": "low",
+      "silence": "short",
+      "interactionState": "fragile",
+      "confidence": 0.7
+    },
+    "leaving_frame": {
+      "proximity": "absent",
+      "gaze": "unknown",
+      "posture": "unknown",
+      "speechPace": "unknown",
+      "voiceEnergy": "unknown",
+      "silence": "long",
+      "interactionState": "calm",
+      "confidence": 0.6
+    }
+  }
+}
