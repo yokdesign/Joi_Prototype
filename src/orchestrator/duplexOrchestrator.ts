@@ -788,6 +788,14 @@ export class DuplexOrchestrator {
     }, fallbackDelayMs);
 
     const streamWithLlm = async (llm: import("../providers/interfaces.js").StreamingLLMProvider) => {
+      // DEC-072 / GAP-02-B: collect the cumulative-final responsePayload
+      // inside the LLM for-await loop, then issue exactly ONE
+      // `responsePipeline.streamSpeak(...)` after the loop terminates.
+      // Every other per-chunk side effect (artifacts, summary,
+      // firstTokenSeen, speakingStarted, avatar sync) stays inside the
+      // loop byte-equivalent so the Presence Console / Unity still flip
+      // to the "speaking" visual on the first LLM token.
+      let finalPayload: ResponsePayload | undefined;
       for await (const chunk of this.responsePipeline.streamReplyWith(llm, llmInput)) {
         if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
         const avatarControlPacket = buildAvatarControlPacket({
@@ -839,36 +847,44 @@ export class DuplexOrchestrator {
           this.syncAvatar(sessionId);
         }
 
-        const finalPayload = chunk.responsePayload as ResponsePayload;
-        await this.responsePipeline.streamSpeak(sessionId, turnId, finalPayload.text, (ttsChunk, isFinal, timestamp) => {
-          if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
-          this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
-          this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
-          this.metrics.emit(sessionId, turnId);
-          this.sessions.updateSpeechPlaybackState(sessionId, {
-            turn_id: turnId,
-            state: isFinal ? "ended" : "playing",
-            playback_id: `${turnId}-playback`,
-            elapsed_ms: Math.max(0, timestamp - (this.sessions.getTurn(sessionId, turnId)?.startedAt ?? timestamp)),
-            interruptible: true,
-            stop_reason: isFinal ? "completed" : undefined
-          });
-          this.sessions.appendAssistantText(sessionId, turnId, finalPayload.text);
-          this.send({
-            type: "tts_chunk",
-            sessionId,
-            seq: this.sessions.nextSeq(sessionId),
-            timestamp,
-            payload: {
-              turnId,
-              text: ttsChunk,
-              isFinal,
-              playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
-            }
-          });
-          this.syncAvatar(sessionId);
-        });
+        finalPayload = chunk.responsePayload as ResponsePayload;
       }
+
+      // DEC-072 / GAP-02-B: single streamSpeak per turn. Zero-chunk
+      // edge case (LLM yielded nothing) and post-loop interrupt
+      // guard both short-circuit before the TTS call, matching the
+      // earlier in-loop guards on the same conditions.
+      if (!finalPayload) return;
+      if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+      const tts_finalPayload = finalPayload;
+      await this.responsePipeline.streamSpeak(sessionId, turnId, tts_finalPayload.text, (ttsChunk, isFinal, timestamp) => {
+        if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+        this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
+        this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
+        this.metrics.emit(sessionId, turnId);
+        this.sessions.updateSpeechPlaybackState(sessionId, {
+          turn_id: turnId,
+          state: isFinal ? "ended" : "playing",
+          playback_id: `${turnId}-playback`,
+          elapsed_ms: Math.max(0, timestamp - (this.sessions.getTurn(sessionId, turnId)?.startedAt ?? timestamp)),
+          interruptible: true,
+          stop_reason: isFinal ? "completed" : undefined
+        });
+        this.sessions.appendAssistantText(sessionId, turnId, tts_finalPayload.text);
+        this.send({
+          type: "tts_chunk",
+          sessionId,
+          seq: this.sessions.nextSeq(sessionId),
+          timestamp,
+          payload: {
+            turnId,
+            text: ttsChunk,
+            isFinal,
+            playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
+          }
+        });
+        this.syncAvatar(sessionId);
+      });
     };
 
     try {

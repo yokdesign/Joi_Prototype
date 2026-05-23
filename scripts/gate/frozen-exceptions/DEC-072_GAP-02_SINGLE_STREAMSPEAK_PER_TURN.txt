@@ -1,0 +1,89 @@
+# DEC-072 — Single streamSpeak per turn fix in duplexOrchestrator (GAP-02-B)
+# Authorized by: DEC-072 (DECISION_LOG entry, owner-approved 2026-05-23)
+# Authorized work: in `src/orchestrator/duplexOrchestrator.ts`, hoist the
+#                  `await responsePipeline.streamSpeak(sessionId, turnId,
+#                  finalPayload.text, onChunk)` call out of the inner
+#                  `for await (const chunk of streamReplyWith(...))` loop
+#                  in `streamWithLlm` (currently at line ~843 inside the
+#                  per-chunk loop body) so that it fires AT MOST ONCE per
+#                  assistant turn, after the LLM stream has completed,
+#                  using the cumulative-final `responsePayload.text` of
+#                  the last yielded chunk. All other per-chunk side
+#                  effects (`isActiveTurn` guard, `buildAvatarControlPacket`,
+#                  `updateTurnArtifacts`, `updateSessionSummary`,
+#                  `firstTokenSeen` block, `speakingStarted` block,
+#                  `syncAvatar`) stay inside the loop byte-equivalent.
+#                  The `onChunk` closure passed to streamSpeak preserves
+#                  its existing semantics byte-equivalent:
+#                  `markAnchor("tts_first_chunk")`, `markTtsFirstChunk`,
+#                  `metrics.emit`, `updateSpeechPlaybackState` (playing /
+#                  ended), `appendAssistantText(finalPayload.text)`,
+#                  `send tts_chunk`, `syncAvatar`. Zero-chunk edge case:
+#                  if the LLM yielded no chunks, skip streamSpeak
+#                  entirely (no `finalPayload` captured); existing
+#                  downstream `isActiveTurn` guard + `finishTurn` +
+#                  `turn_finished` send remain byte-equivalent.
+#                  GAP-02-A counterpart test
+#                  `tests/orchestrator/streamSpeakCallCount.test.ts` is
+#                  updated to flip Case 1's expected `spy.calls.length`
+#                  from `2` to `1`, assert the single call's text equals
+#                  the cumulative-final assembled reply, retire the
+#                  Case 1 cumulative-prefix assertion (no longer
+#                  applicable post-fix), and re-anchor the Case 1
+#                  documentation comment to GAP-02-B. Cases 2 / 3 / 4 / 5
+#                  semantics stay as designed in GAP-02-A; Case 3
+#                  comment is updated to point future readers at
+#                  GAP-02-C as the still-open follow-up; Case 4 stays
+#                  `describe.skip`.
+# Tradeoff (accepted by owner): first TTS chunk emission is deferred
+#                  to after the LLM stream completes. `speaking_started`
+#                  event and `state_changed` to "speaking" still fire on
+#                  the first LLM token (per the in-loop
+#                  `speakingStarted` block), so Presence Console and
+#                  Unity avatar still flip to the speaking visual on
+#                  first LLM token; only the audio frames (`tts_chunk`)
+#                  arrive after the LLM completes. Net win: the
+#                  cumulative-prefix re-submission to the TTS engine is
+#                  eliminated, and `turn_finished` is no longer gated
+#                  on N re-processed prefixes.
+# Scope: DEC-072 only. Strictly NON-scope:
+#        - does NOT modify `src/orchestrator/responsePipeline.ts`
+#          (passthrough stays byte-equivalent; no provider-level
+#          coalescing introduced);
+#        - does NOT modify `src/providers/**` (MockTTSProvider /
+#          OpenRouterTtsProbeProvider / MockLLMProvider / RealLLMProvider
+#          all byte-equivalent; the cumulative-prefix shape of
+#          `responsePayload.text` stays as designed);
+#        - does NOT modify `src/providers/interfaces.ts` /
+#          `src/types.ts` (permanently frozen, ProviderSet shape stays);
+#        - does NOT modify `src/memory/**`, `src/affect/**`,
+#          `src/duplex/**`, `src/routing/**`, `src/emotion/**`,
+#          `src/safety/**`, `src/contracts/**`, `src/roadshow/**`;
+#        - does NOT modify `public/**` (Debug Console / Presence
+#          Console / Roadshow simulator byte-equivalent);
+#        - does NOT modify `Docs/**` / `Docs/DOC_MANIFEST.json`
+#          (no Doc 42 / Doc 43 / Doc 44 amendment); the DEC ledger
+#          entry lives in DECISION_LOG.md only;
+#        - does NOT introduce TTS-throw cleanup (GAP-02-A Case 3
+#          observation of an unhandled rejection on primary-path
+#          mid-turn TTS failure is deferred to a separate work
+#          package GAP-02-C; Case 3 in the test file keeps its
+#          current observation-only assertions);
+#        - does NOT restore Case 4 (mid-turn interrupt) — stays
+#          `describe.skip` with the same comment;
+#        - does NOT modify `ServerMessage` shape, the WebSocket
+#          envelope, the `ClientMessage` union, the Unity-facing
+#          contract, the `tts_chunk` payload schema, the
+#          `turn_finished` payload schema, the `state_changed`
+#          payload schema, or the `RoadshowSignal` schema;
+#        - does NOT modify `package.json` / `package-lock.json` /
+#          any dependency; introduces no new import path; introduces
+#          no new env var; introduces no new fetch / WebSocket /
+#          localStorage / disk-write / outbound network call;
+#        - does NOT modify `tests/orchestrator/duplexOrchestrator.test.ts`
+#          (frozen sibling suite stays byte-equivalent), nor any
+#          file under `tests/providers/**` / `tests/roadshow/**` /
+#          `tests/affect/**` / `tests/memory/**` / `tests/ui/**`.
+# Frozen-path allowlist (exact two-file scope for the gate):
+src/orchestrator/duplexOrchestrator.ts
+tests/orchestrator/streamSpeakCallCount.test.ts

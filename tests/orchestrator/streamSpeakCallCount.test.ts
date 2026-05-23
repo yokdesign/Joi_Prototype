@@ -1,40 +1,52 @@
 /**
- * GAP-02-A — streamSpeak call-count tracing (test-only, observation-only).
+ * GAP-02-A / GAP-02-B — streamSpeak call-count tracing.
  *
- * Goal: produce a falsifiable answer to "in the 1d43bbb baseline, how many
- * times does `responsePipeline.streamSpeak` fire per single user turn, and
- * is each call fed a cumulative (vs delta) prefix of the assistant text?"
+ * Original goal (GAP-02-A, landed at c62f7c5): produce a falsifiable
+ * answer to "how many times does `responsePipeline.streamSpeak` fire
+ * per single user turn, and is each call fed a cumulative (vs delta)
+ * prefix of the assistant text?" The trace confirmed GAP-02 REPRODUCED:
+ * 2 calls per default MockLLM turn, second call's text being a
+ * cumulative prefix of the first call's text.
  *
- * Design constraints from the GAP-02-A plan and owner decisions:
- *   - test-only, single file, no src/** change
- *   - no DEC, no frozen-path edit, no governance file touch
- *   - SpyingTtsProvider lives inside this file (no shared helper)
- *   - The spy delegates to MockTTSProvider so the orchestrator's downstream
- *     onChunk fan-out (tts_chunk emission, playback state, appendAssistantText)
- *     behaves identically to a default run.
+ * Post-fix goal (GAP-02-B, this commit / DEC-072): assert the fix
+ * holds — exactly ONE `responsePipeline.streamSpeak` call per
+ * assistant turn, fed the cumulative-final assembled text, with
+ * downstream invariants (turn_finished timing, assistantText
+ * equality, backchannel_only single-call control) preserved.
  *
- * Static prediction (from reading
- * `src/orchestrator/duplexOrchestrator.ts:790-871` on 1d43bbb): the
- * `await responsePipeline.streamSpeak(...)` call sits inside the
- * `for await (const chunk of ...)` loop, so one streamSpeak per yielded
- * LLM chunk. MockLLMProvider yields one chunk per sentence-segment, and
- * each chunk's `responsePayload.text` is the cumulative prefix. The
- * default mock reply splits on `[。！？]` into 2 segments, so the
- * predicted call count for Case 1 is 2.
+ * Design constraints carried over from GAP-02-A:
+ *   - test-only file, single file (no shared helper)
+ *   - SpyingTtsProvider lives inside this file
+ *   - The spy delegates to MockTTSProvider so the orchestrator's
+ *     downstream onChunk fan-out (tts_chunk emission, playback
+ *     state, appendAssistantText) behaves identically to a default
+ *     run.
  *
  * Cases:
- *   1. multi-segment default reply           → expect spy.calls.length === 2
+ *   1. multi-segment default reply           → expect spy.calls.length === 1
+ *      (was 2 before DEC-072; cumulative-prefix re-submission
+ *      eliminated by hoisting streamSpeak out of the LLM for-await
+ *      loop and calling it once with the assembled-final text).
  *   2. backchannel_only single-segment reply → expect spy.calls.length === 1
- *   3. spy throws on first call              → record orchestrator behavior
- *      (no pre-set verdict, see test body for what we capture)
- *   4. mid-turn interrupt                    → SKIPPED per owner spec:
- *      "若无法稳定实现，标注为 skipped 或 INCONCLUSIVE，不要硬造不稳定测试"
- *      Stable interruption requires an ingestAudio barge-in race window
- *      between two LLM chunks which is timing-sensitive on the 1d43bbb
- *      mock pipeline. Recorded as SKIPPED rather than fabricated.
- *   5. turn_finished timing invariant        → expect turn_finished
- *      timestamp >= max(spy.calls[*].finishedAt) and
- *      payload.assistantText === last streamSpeak's text
+ *      (control group; unchanged by DEC-072 — already a single call).
+ *   3. spy throws on first call              → still observation-only.
+ *      Current behavior on c62f7c5 (and unchanged in this commit):
+ *      orchestrator does NOT recover from a mid-turn primary-path
+ *      TTS adapter failure; the orphan promise from
+ *      `void runAssistantTurn` surfaces as an unhandled rejection.
+ *      That cleanup is deferred to GAP-02-C; see the per-case
+ *      comment block. The captured-rejections assertion stays
+ *      `>= 1` to pin current behavior; GAP-02-C will flip it to 0
+ *      under its own DEC.
+ *   4. mid-turn interrupt                    → SKIPPED. Stable
+ *      interruption requires winning a race window between LLM
+ *      chunks; DEC-072 narrows but does not close that window.
+ *      Restoring this case belongs in GAP-02-C (or a dedicated
+ *      interrupt-stability work package).
+ *   5. turn_finished timing invariant        → still holds. With a
+ *      single streamSpeak the invariant tightens (equality with
+ *      mock TTS, strictly greater with real TTS); assistantText
+ *      equality against the sole streamSpeak's text is unchanged.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -191,7 +203,7 @@ function findTurnFinished(
 
 // ── Tests ───────────────────────────────────────────────────────────────
 
-describe("GAP-02-A · streamSpeak call-count tracing (1d43bbb baseline)", () => {
+describe("GAP-02-A / GAP-02-B · streamSpeak call-count tracing (post-DEC-072)", () => {
   let prevEnv: Record<string, string | undefined> = {};
 
   afterEach(() => {
@@ -199,55 +211,54 @@ describe("GAP-02-A · streamSpeak call-count tracing (1d43bbb baseline)", () => 
     prevEnv = {};
   });
 
-  describe("Case 1 — multi-segment default reply", () => {
-    it("invokes streamSpeak once per yielded LLM chunk (cumulative-text mode)", async () => {
+  describe("Case 1 — multi-segment default reply (post-DEC-072)", () => {
+    it("invokes streamSpeak exactly once per turn with the cumulative-final assembled text", async () => {
       const fx = makeFixture();
       prevEnv = fx.prevEnv;
       fx.orchestrator.startSession("s1", "dev");
       // Use a short (<=4 char) userText so MockLLMProvider.buildReply
       // falls through to DEFAULT_REPLY
       // "我听到了。你可以继续说，我会先用短句回应，再跟着你的节奏继续。"
-      // which splits on [。！？] into exactly 2 sentence segments. Long
-      // inputs route through the userText-echo branch and yield 3
-      // segments, which would still demonstrate GAP-02 but break the
-      // exact-count assertion. The cumulative-prefix assertion below
-      // is the bug-revealing one; the exact count just pins the
-      // reproduction to the 1d43bbb baseline.
+      // which splits on [。！？] into exactly 2 sentence segments.
+      // Pre-DEC-072 this would produce 2 streamSpeak calls (one per
+      // LLM chunk, second carrying the cumulative prefix). Post-DEC-072
+      // the LLM still yields the same 2 chunks — the orchestrator
+      // collects them and issues a single streamSpeak after the loop
+      // with the final assembled text.
       fx.orchestrator.injectTextTurn("s1", "hi");
       await waitForTurn();
 
-      // Surface the observed numbers so the checkpoint can quote them
-      // verbatim regardless of REPRODUCED / NOT REPRODUCED branch.
+      // Surface the observed numbers so the checkpoint can quote them.
       // eslint-disable-next-line no-console
       console.log(
-        `[GAP-02-A Case 1] spy.calls.length=${fx.spy.calls.length}`,
+        `[GAP-02-B Case 1] spy.calls.length=${fx.spy.calls.length}`,
       );
       for (const c of fx.spy.calls) {
         // eslint-disable-next-line no-console
         console.log(
-          `[GAP-02-A Case 1] call#${c.callIndex} text=${JSON.stringify(c.text)} chunksEmitted=${c.chunksEmitted}`,
+          `[GAP-02-B Case 1] call#${c.callIndex} text=${JSON.stringify(c.text)} chunksEmitted=${c.chunksEmitted}`,
         );
       }
 
-      // Static prediction on 1d43bbb: streamSpeak fires once per LLM
-      // chunk, and MockLLMProvider yields one chunk per sentence-segment
-      // of the default reply (split on [。！？]). The default reply
-      // "我听到了。你可以继续说，我会先用短句回应，再跟着你的节奏继续。"
-      // produces exactly 2 segments. Asserting == 2 codifies the
-      // REPRODUCED verdict; if a future commit makes the orchestrator
-      // call streamSpeak only once, this test will fail loudly and
-      // expose the regression for re-evaluation.
-      expect(fx.spy.calls.length).toBe(2);
+      const EXPECTED_DEFAULT_REPLY =
+        "我听到了。你可以继续说，我会先用短句回应，再跟着你的节奏继续。";
 
-      // The cumulative-text mode is the second half of the GAP-02 cost
-      // mechanism: the Nth invocation re-feeds the first N-1 segments to
-      // the TTS provider. Asserting the prefix relation documents this.
-      expect(fx.spy.calls[1].text.startsWith(fx.spy.calls[0].text)).toBe(
-        true,
-      );
-      expect(fx.spy.calls[1].text.length).toBeGreaterThan(
-        fx.spy.calls[0].text.length,
-      );
+      // Post-DEC-072 invariant: exactly one streamSpeak per assistant
+      // turn. Asserting == 1 (down from == 2) codifies the fix; if a
+      // future commit re-introduces the per-chunk submission loop, this
+      // test fails loudly and exposes the regression.
+      expect(fx.spy.calls.length).toBe(1);
+
+      // The sole call carries the cumulative-final assembled text —
+      // semantically equivalent to the last LLM chunk's responsePayload.text
+      // (MockLLMProvider's reply contract: every chunk's text is a
+      // cumulative prefix; the last chunk's text is the full reply).
+      expect(fx.spy.calls[0].text).toBe(EXPECTED_DEFAULT_REPLY);
+      // The single call must process at least one TTS chunk (otherwise
+      // the playback fan-out is broken). MockTTSProvider splits on a
+      // chunk-size boundary so the exact number is implementation-
+      // detail; assert the lower bound.
+      expect(fx.spy.calls[0].chunksEmitted).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -280,22 +291,34 @@ describe("GAP-02-A · streamSpeak call-count tracing (1d43bbb baseline)", () => 
     });
   });
 
-  describe("Case 3 — spy throws on first streamSpeak (observation, no preset verdict)", () => {
+  describe("Case 3 — spy throws on first streamSpeak (observation, GAP-02-C territory)", () => {
     it("records orchestrator behavior when the TTS adapter rejects the first call", async () => {
       // The orchestrator's runAssistantTurn is invoked via
       // `void this.runAssistantTurn(...)` from injectTextTurn
       // (duplexOrchestrator.ts:433). The try/catch around streamWithLlm
       // only attempts a fallback when `activeRole !== "primary_dialogue"
-      //  && !firstTokenSeen`; since streamSpeak fires *after* firstTokenSeen
-      // is set to true (line 817 vs line 843), our spy-throw escapes the
-      // catch and the orphan promise becomes an unhandled rejection.
+      //  && !firstTokenSeen`; since the (now-hoisted post-DEC-072)
+      // streamSpeak fires *after* firstTokenSeen is set to true inside
+      // the LLM for-await loop, our spy-throw escapes the catch and
+      // the orphan promise becomes an unhandled rejection.
       //
-      // That is exactly the observation Case 3 wants to capture: the
-      // 1d43bbb baseline does NOT recover from a mid-turn TTS adapter
-      // failure on the primary dialogue path. To capture it cleanly
-      // without poisoning vitest's process-level reporter, we attach a
-      // local listener that records the rejection and assert against
-      // the recorded value, then detach.
+      // DEC-072 (this commit) intentionally does NOT change this
+      // behavior: hoisting streamSpeak out of the loop reduces the
+      // call count from N to 1 but keeps the same throw-propagation
+      // shape (the spy still throws on its first — and now only —
+      // streamSpeak invocation, the orchestrator's `await` still
+      // rejects, and `void runAssistantTurn(...)` still drops the
+      // rejection). Cleanup of that shape — emitting
+      // speaking_stopped, finalizing the active turn, sending a
+      // turn_finished with an explicit failure status, and silencing
+      // the orphan rejection — is deferred to GAP-02-C. This case
+      // captures the still-current behavior so GAP-02-C has a
+      // before/after delta to assert against.
+      //
+      // To prevent the unhandled rejection from poisoning vitest's
+      // process-level reporter, we attach a local listener that
+      // records the rejection and assert against the recorded value,
+      // then detach.
       const capturedRejections: unknown[] = [];
       const captureRejection = (reason: unknown) => {
         capturedRejections.push(reason);
