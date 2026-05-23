@@ -29,15 +29,16 @@
  *      loop and calling it once with the assembled-final text).
  *   2. backchannel_only single-segment reply → expect spy.calls.length === 1
  *      (control group; unchanged by DEC-072 — already a single call).
- *   3. spy throws on first call              → still observation-only.
- *      Current behavior on c62f7c5 (and unchanged in this commit):
- *      orchestrator does NOT recover from a mid-turn primary-path
- *      TTS adapter failure; the orphan promise from
- *      `void runAssistantTurn` surfaces as an unhandled rejection.
- *      That cleanup is deferred to GAP-02-C; see the per-case
- *      comment block. The captured-rejections assertion stays
- *      `>= 1` to pin current behavior; GAP-02-C will flip it to 0
- *      under its own DEC.
+ *   3. spy throws on first call              → post-DEC-073 (GAP-02-C):
+ *      orchestrator finalises the turn cleanly. The outer catch
+ *      inside `runAssistantTurn` (added by DEC-073) swallows the
+ *      rejection, emits `speaking_stopped {reason:"playback_error"}`,
+ *      emits `turn_finished` envelope with
+ *      `payload.status === "failed"`, transitions state back to
+ *      `"listening"` with `reason: "error"`, and clears the active
+ *      turn. Memory write and snapshot capture are intentionally
+ *      skipped on the failure path. Captured unhandled rejections
+ *      flips from `>= 1` (post-DEC-072 pin) to `=== 0` (post-DEC-073).
  *   4. mid-turn interrupt                    → SKIPPED. Stable
  *      interruption requires winning a race window between LLM
  *      chunks; DEC-072 narrows but does not close that window.
@@ -203,7 +204,7 @@ function findTurnFinished(
 
 // ── Tests ───────────────────────────────────────────────────────────────
 
-describe("GAP-02-A / GAP-02-B · streamSpeak call-count tracing (post-DEC-072)", () => {
+describe("GAP-02-A / GAP-02-B / GAP-02-C · streamSpeak call-count tracing and TTS-throw finalisation (post-DEC-073)", () => {
   let prevEnv: Record<string, string | undefined> = {};
 
   afterEach(() => {
@@ -291,34 +292,21 @@ describe("GAP-02-A / GAP-02-B · streamSpeak call-count tracing (post-DEC-072)",
     });
   });
 
-  describe("Case 3 — spy throws on first streamSpeak (observation, GAP-02-C territory)", () => {
-    it("records orchestrator behavior when the TTS adapter rejects the first call", async () => {
-      // The orchestrator's runAssistantTurn is invoked via
-      // `void this.runAssistantTurn(...)` from injectTextTurn
-      // (duplexOrchestrator.ts:433). The try/catch around streamWithLlm
-      // only attempts a fallback when `activeRole !== "primary_dialogue"
-      //  && !firstTokenSeen`; since the (now-hoisted post-DEC-072)
-      // streamSpeak fires *after* firstTokenSeen is set to true inside
-      // the LLM for-await loop, our spy-throw escapes the catch and
-      // the orphan promise becomes an unhandled rejection.
+  describe("Case 3 — spy throws on first streamSpeak (post-DEC-073 cleanup)", () => {
+    it("orchestrator finalises the failed turn cleanly: turn_finished{failed}, speaking_stopped{playback_error}, state→listening, active turn cleared, no unhandled rejection", async () => {
+      // DEC-073 (GAP-02-C) added an outer try/catch around the
+      // existing streamWithLlm try/catch in `runAssistantTurn`. When
+      // the spy throws on its first streamSpeak call, that outer catch
+      // emits the failure-finalisation sequence (finishTurn(failed) /
+      // updateSpeechPlaybackState({state:"error", stop_reason:
+      // "playback_error"}) / speaking_stopped event / turn_finished
+      // event + envelope with status:"failed" / transitionState to
+      // listening with reason:"error" / syncClock cleanup) and then
+      // `return;`, so `runAssistantTurn` resolves normally and no
+      // unhandled rejection escapes to the process.
       //
-      // DEC-072 (this commit) intentionally does NOT change this
-      // behavior: hoisting streamSpeak out of the loop reduces the
-      // call count from N to 1 but keeps the same throw-propagation
-      // shape (the spy still throws on its first — and now only —
-      // streamSpeak invocation, the orchestrator's `await` still
-      // rejects, and `void runAssistantTurn(...)` still drops the
-      // rejection). Cleanup of that shape — emitting
-      // speaking_stopped, finalizing the active turn, sending a
-      // turn_finished with an explicit failure status, and silencing
-      // the orphan rejection — is deferred to GAP-02-C. This case
-      // captures the still-current behavior so GAP-02-C has a
-      // before/after delta to assert against.
-      //
-      // To prevent the unhandled rejection from poisoning vitest's
-      // process-level reporter, we attach a local listener that
-      // records the rejection and assert against the recorded value,
-      // then detach.
+      // We still attach a process-level listener to catch any stray
+      // rejection (defensive; the new assertion is `=== 0`).
       const capturedRejections: unknown[] = [];
       const captureRejection = (reason: unknown) => {
         capturedRejections.push(reason);
@@ -331,54 +319,88 @@ describe("GAP-02-A / GAP-02-B · streamSpeak call-count tracing (post-DEC-072)",
         fx.orchestrator.startSession("s3", "dev");
         fx.orchestrator.injectTextTurn("s3", "hello");
         await waitForTurn();
-        // Give microtasks a chance to deliver the unhandled rejection
-        // before we detach the listener.
+        // Drain microtasks so any pending rejection delivery completes
+        // before we detach the listener and assert.
         await new Promise((r) => setImmediate(r));
 
         const tf = findTurnFinished(fx.sent);
         const stateChanges = fx.sent.filter(
           (m) => m.type === "state_changed",
         ) as Array<Extract<ServerMessage, { type: "state_changed" }>>;
-        const eventNames = fx.sent
-          .filter((m) => m.type === "event")
-          .map(
-            (m) =>
-              (m as Extract<ServerMessage, { type: "event" }>).payload
-                .event_name,
-          );
+        const eventEnvelopes = fx.sent.filter(
+          (m): m is Extract<ServerMessage, { type: "event" }> =>
+            m.type === "event",
+        );
+        const eventNames = eventEnvelopes.map(
+          (m) => m.payload.event_name,
+        );
+        const speakingStopped = eventEnvelopes.find(
+          (m) => m.payload.event_name === "speaking_stopped",
+        );
+        const lastStateChange = stateChanges[stateChanges.length - 1];
 
         // eslint-disable-next-line no-console
         console.log(
-          `[GAP-02-A Case 3] spy.calls.length=${fx.spy.calls.length} (first call threw)`,
+          `[GAP-02-C Case 3] spy.calls.length=${fx.spy.calls.length} (first call threw)`,
         );
         // eslint-disable-next-line no-console
         console.log(
-          `[GAP-02-A Case 3] turn_finished present=${tf !== undefined} status=${tf?.payload.status ?? "n/a"}`,
+          `[GAP-02-C Case 3] turn_finished present=${tf !== undefined} status=${tf?.payload.status ?? "n/a"} assistantText=${JSON.stringify(tf?.payload.assistantText ?? "")}`,
         );
         // eslint-disable-next-line no-console
         console.log(
-          `[GAP-02-A Case 3] state_changes=${stateChanges.map((s) => `${s.payload.from}->${s.payload.to}`).join(", ")}`,
+          `[GAP-02-C Case 3] speaking_stopped present=${speakingStopped !== undefined} reason=${(speakingStopped?.payload.payload as { reason?: string } | undefined)?.reason ?? "n/a"}`,
         );
         // eslint-disable-next-line no-console
         console.log(
-          `[GAP-02-A Case 3] event_names=${eventNames.join(", ")}`,
+          `[GAP-02-C Case 3] state_changes=${stateChanges.map((s) => `${s.payload.from}->${s.payload.to}(${s.payload.reason})`).join(", ")}`,
         );
         // eslint-disable-next-line no-console
         console.log(
-          `[GAP-02-A Case 3] captured_unhandled_rejections=${capturedRejections.length} sample=${capturedRejections[0] instanceof Error ? capturedRejections[0].message : String(capturedRejections[0])}`,
+          `[GAP-02-C Case 3] event_names=${eventNames.join(", ")}`,
+        );
+        // eslint-disable-next-line no-console
+        console.log(
+          `[GAP-02-C Case 3] captured_unhandled_rejections=${capturedRejections.length}`,
         );
 
-        // Observation-only assertions:
-        //   - The spy must have been hit at least once (otherwise the
-        //     throw path was never exercised).
-        //   - The unhandled rejection observed at the process level
-        //     confirms the orchestrator does NOT recover from a mid-turn
-        //     primary-path TTS failure; the orphan promise from
-        //     `void runAssistantTurn(...)` carries the spy's error all
-        //     the way up. Capturing >=1 here is the documented evidence;
-        //     not a verdict on whether that behavior is desirable.
-        expect(fx.spy.calls.length).toBeGreaterThanOrEqual(1);
-        expect(capturedRejections.length).toBeGreaterThanOrEqual(1);
+        // Core post-DEC-073 invariants:
+        //   - Spy still recorded its single call (the throw path was
+        //     exercised);
+        //   - No unhandled rejection escaped to the process (the
+        //     outer catch in runAssistantTurn absorbed it);
+        //   - turn_finished envelope was sent with explicit
+        //     "failed" status — the Debug Console / Presence Console /
+        //     Unity never see a stalled turn;
+        //   - speaking_stopped event was emitted with the
+        //     playback_error reason so the avatar / Presence Console
+        //     can collapse the speaking visual;
+        //   - last state_changed brought the duplex state back to
+        //     "listening" with reason "error" so the next user
+        //     utterance starts a fresh turn;
+        //   - the active turn was cleared on the SessionManager side
+        //     so subsequent turn-controller actions short-circuit.
+        expect(fx.spy.calls.length).toBe(1);
+        expect(capturedRejections.length).toBe(0);
+
+        expect(tf).toBeDefined();
+        expect(tf!.payload.status).toBe("failed");
+        // First-call throw means no onChunk fired, so the
+        // orchestrator-accumulated assistantText is the empty string
+        // (appendAssistantText was never called for this turn).
+        expect(tf!.payload.assistantText).toBe("");
+
+        expect(speakingStopped).toBeDefined();
+        const speakingStoppedReason = (speakingStopped!.payload
+          .payload as { reason?: string }).reason;
+        expect(speakingStoppedReason).toBe("playback_error");
+
+        expect(lastStateChange).toBeDefined();
+        expect(lastStateChange.payload.to).toBe("listening");
+        expect(lastStateChange.payload.reason).toBe("error");
+
+        const failedTurnId = fx.spy.calls[0].turnId;
+        expect(fx.sessions.isActiveTurn("s3", failedTurnId)).toBe(false);
       } finally {
         process.off("unhandledRejection", captureRejection);
       }

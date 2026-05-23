@@ -887,29 +887,80 @@ export class DuplexOrchestrator {
       });
     };
 
+    // DEC-073 / GAP-02-C: the inner try/catch/finally below preserves
+    // the escalation→primary recovery behaviour byte-equivalent. The
+    // outer try/catch wrapping it converts any terminal rejection
+    // (e.g., a primary-path mid-turn TTS adapter throw) into a clean
+    // failure finalisation sequence, so `runAssistantTurn` always
+    // resolves instead of producing an orphan unhandled rejection at
+    // the two `void this.runAssistantTurn(...)` call sites
+    // (injectTextTurn / handleTurnActions:transcript_final).
     try {
-      await streamWithLlm(activeLlm);
-    } catch (escalationErr) {
-      if (activeRole !== "primary_dialogue" && !firstTokenSeen) {
-        this.routingEvents.emitFallback(
-          decision,
-          decision.selectedProviderId,
-          "primary_dialogue",
-          `default-primary_dialogue`,
-          "provider_down",
-          ["escalation_provider_down", "fallback_primary"],
-          traceId
-        );
-
-        activeRole = "primary_dialogue";
-        activeLlm = this.primaryLlm;
-
+      try {
         await streamWithLlm(activeLlm);
-      } else {
-        throw escalationErr;
+      } catch (escalationErr) {
+        if (activeRole !== "primary_dialogue" && !firstTokenSeen) {
+          this.routingEvents.emitFallback(
+            decision,
+            decision.selectedProviderId,
+            "primary_dialogue",
+            `default-primary_dialogue`,
+            "provider_down",
+            ["escalation_provider_down", "fallback_primary"],
+            traceId
+          );
+
+          activeRole = "primary_dialogue";
+          activeLlm = this.primaryLlm;
+
+          await streamWithLlm(activeLlm);
+        } else {
+          throw escalationErr;
+        }
+      } finally {
+        clearTimeout(fallbackTimer);
       }
-    } finally {
-      clearTimeout(fallbackTimer);
+    } catch (_turnErr) {
+      // DEC-073 / GAP-02-C failure finalisation: reuse-only of existing
+      // enums in `src/types.ts` (TurnStatus="failed" /
+      // SpeechPlaybackState.state="error" / StopReason="playback_error" /
+      // DuplexReason="error") and the existing ServerMessage.turn_finished
+      // envelope shape (payload.status: TurnStatus already accepts
+      // "failed"). Zero protocol change. Memory write and snapshot
+      // capture are intentionally skipped — a failed turn never spoke
+      // its reply, so writing partial text would pollute downstream
+      // surfacing and replay.
+      if (this.sessions.isActiveTurn(sessionId, turnId)) {
+        const failedTurn = this.sessions.finishTurn(sessionId, turnId, "failed", Date.now());
+        this.duplexPolicy.clearTurn(sessionId, turnId);
+        this.sessions.updateSpeechPlaybackState(sessionId, {
+          turn_id: turnId,
+          state: "error",
+          playback_id: `${turnId}-playback`,
+          elapsed_ms: Math.max(0, Date.now() - (failedTurn?.startedAt ?? Date.now())),
+          interruptible: true,
+          stop_reason: "playback_error"
+        });
+        this.recordEvent(sessionId, "speaking_stopped", { reason: "playback_error" }, "tts_orchestrator", 0.96, turnId, traceId);
+        this.recordEvent(sessionId, "turn_finished", { status: "failed" }, "duplex_orchestrator", 0.96, turnId, traceId);
+        this.send({
+          type: "turn_finished",
+          sessionId,
+          seq: this.sessions.nextSeq(sessionId),
+          timestamp: Date.now(),
+          payload: {
+            turnId,
+            status: "failed",
+            assistantText: failedTurn?.assistantText ?? "",
+            transcript: failedTurn?.transcript ?? transcript,
+            responsePayload: failedTurn?.responsePayload
+          }
+        });
+        this.transitionState(sessionId, "listening", "error", { intrusiveness_level: 0.1 });
+        this.syncClock.finalizeTurn(sessionId, turnId);
+        this.syncClock.removeTurn(sessionId, turnId);
+      }
+      return;
     }
 
     if (!this.sessions.isActiveTurn(sessionId, turnId)) return;

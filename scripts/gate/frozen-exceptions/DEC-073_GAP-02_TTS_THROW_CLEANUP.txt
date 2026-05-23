@@ -1,0 +1,135 @@
+# DEC-073 — TTS throw cleanup in duplexOrchestrator failure path (GAP-02-C)
+# Authorized by: DEC-073 (DECISION_LOG entry, owner-approved 2026-05-23)
+# Authorized work: in `src/orchestrator/duplexOrchestrator.ts`, wrap the
+#                  existing inner `try { await streamWithLlm(activeLlm); }
+#                  catch (escalationErr) { ... } finally { clearTimeout
+#                  (fallbackTimer); }` block at line 890-913 in a NEW
+#                  outer `try { ... } catch (turnErr) { ... return; }`
+#                  block whose catch arm performs the terminal failure
+#                  finalisation sequence using ONLY pre-existing enum
+#                  values declared in `src/types.ts` (`TurnStatus="failed"`
+#                  / `SpeechPlaybackState.state="error"` /
+#                  `StopReason="playback_error"` /
+#                  `DuplexReason="error"`) and the existing
+#                  `ServerMessage.turn_finished` envelope shape
+#                  (`payload.status: TurnStatus` already accepts
+#                  `"failed"`):
+#                  1. guard with `if (this.sessions.isActiveTurn(sessionId,
+#                     turnId))` so a previously-cleared turn does not
+#                     get double-finalised;
+#                  2. `sessions.finishTurn(sessionId, turnId, "failed",
+#                     Date.now())` to clear the active-turn ledger and
+#                     stamp `TurnRecord.status = "failed"`;
+#                  3. `duplexPolicy.clearTurn(sessionId, turnId)` for
+#                     symmetry with the happy path;
+#                  4. `sessions.updateSpeechPlaybackState({ state: "error",
+#                     stop_reason: "playback_error", interruptible: true,
+#                     elapsed_ms: ... })` so the client-facing playback
+#                     state no longer reads as `"starting"`;
+#                  5. `recordEvent("speaking_stopped", { reason:
+#                     "playback_error" }, "tts_orchestrator", ...)`;
+#                  6. `recordEvent("turn_finished", { status: "failed" },
+#                     "duplex_orchestrator", ...)`;
+#                  7. `send({ type: "turn_finished", payload: {
+#                     turnId, status: "failed", assistantText:
+#                     failedTurn?.assistantText ?? "", transcript:
+#                     failedTurn?.transcript ?? transcript,
+#                     responsePayload: failedTurn?.responsePayload } })` —
+#                     `assistantText` is the orchestrator-accumulated
+#                     value (empty on first-call throw, partial otherwise)
+#                     per owner decision (transparency over sanitisation);
+#                  8. `transitionState(sessionId, "listening", "error",
+#                     { intrusiveness_level: 0.1 })` to release the
+#                     "speaking" state machine parking and let the next
+#                     user utterance start a fresh turn;
+#                  9. `syncClock.finalizeTurn(sessionId, turnId)` +
+#                     `syncClock.removeTurn(sessionId, turnId)` to
+#                     prevent timer accumulation per failed turn;
+#                  10. `return;` so `runAssistantTurn` resolves (does
+#                      NOT reject) and the two `void this.runAssistantTurn
+#                      (...)` call sites (line 433 in injectTextTurn,
+#                      line 499 in handleTurnActions→transcript_final)
+#                      never produce an orphan unhandled rejection.
+#                  The existing happy-path finalisation block (line
+#                  915-989) stays byte-equivalent and runs ONLY when
+#                  the inner try/catch resolves successfully (i.e.,
+#                  the outer catch did not fire).
+#                  GAP-02-A counterpart test
+#                  `tests/orchestrator/streamSpeakCallCount.test.ts`
+#                  Case 3 has its assertions flipped from the post-
+#                  DEC-072 pin (`capturedRejections.length >= 1`,
+#                  `turn_finished present = false`, state stalled in
+#                  speaking) to the post-DEC-073 expected behaviour
+#                  (`capturedRejections.length === 0`, `turn_finished`
+#                  present with `payload.status === "failed"`,
+#                  `speaking_stopped` present with
+#                  `reason === "playback_error"`, last `state_changed`
+#                  to `"listening"` with `reason === "error"`,
+#                  `isActiveTurn(...) === false`). Cases 1 / 2 / 5
+#                  stay byte-equivalent; Case 4 stays `describe.skip`.
+# Tradeoff (accepted by owner):
+#   - No new ServerMessage field, no new event name, no new enum value
+#     is added — reuse-only. Any future need for finer-grained failure
+#     diagnostics (e.g., distinguishing primary-TTS failure from
+#     escalation-TTS failure) belongs in a separate, larger work
+#     package and is NOT pre-authorised by DEC-073.
+#   - Working memory is NOT written on the failure path. A failed turn
+#     never spoke its reply; writing empty / partial text to
+#     `MemoryManager.writeWorking(...)` would pollute downstream
+#     surfacing. If a future diagnostic-memory layer is needed, that
+#     is a separate work package.
+#   - Snapshot recovery is NOT captured on the failure path. The
+#     snapshot ring buffer is meant to be replayed as completed turns;
+#     capturing a failed turn would mislead replay.
+#   - `state_changed` target is `"listening"` (NOT `"silent_presence"`).
+#     `silent_presence` is reserved for explicit silence policy
+#     decisions in the safety path; the user's next utterance is
+#     treated identically regardless of whether the previous turn
+#     succeeded or failed. `DuplexReason="error"` distinguishes this
+#     transition from `reply_finished` in event logs.
+# Scope: DEC-073 only. Strictly NON-scope:
+#   - does NOT modify `src/types.ts` (reuse-only of `TurnStatus`,
+#     `SpeechPlaybackState`, `StopReason`, `DuplexReason`,
+#     `ServerMessage.turn_finished` envelope shape; all permanently
+#     frozen);
+#   - does NOT modify `src/providers/interfaces.ts` (permanently
+#     frozen);
+#   - does NOT modify `src/providers/**` (MockTTSProvider /
+#     OpenRouterTtsProbeProvider / MockLLMProvider / RealLLMProvider /
+#     stageDirectionSanitizer all byte-equivalent);
+#   - does NOT modify `src/orchestrator/responsePipeline.ts` (frozen
+#     passthrough; the failure finalisation lives one layer up);
+#   - does NOT modify `src/memory/**` (no MemoryManager.writeWorking
+#     call from the failure path);
+#   - does NOT modify `src/affect/**`, `src/duplex/**`,
+#     `src/routing/**`, `src/emotion/**`, `src/safety/**`,
+#     `src/contracts/**`, `src/roadshow/**`;
+#   - does NOT modify `public/**` (Debug Console / Presence Console /
+#     Roadshow simulator byte-equivalent; the failure envelope is the
+#     same `turn_finished` shape they already handle for completion);
+#   - does NOT modify `Docs/**` / `Docs/DOC_MANIFEST.json` (no Doc 11
+#     / Doc 42 / Doc 43 / Doc 44 amendment);
+#   - does NOT modify `ServerMessage`, `ClientMessage`, the WebSocket
+#     envelope, the `tts_chunk` payload schema, the `turn_finished`
+#     payload schema, the `state_changed` payload schema, the
+#     `speech_playback_state` schema, the Unity-facing avatar control
+#     packet schema, or the `RoadshowSignal` schema;
+#   - does NOT modify `package.json` / `package-lock.json` / any
+#     dependency; introduces no new import path; introduces no new
+#     env var; introduces no new fetch / WebSocket / localStorage /
+#     disk-write / outbound network call;
+#   - does NOT touch the happy-path finalisation block (line 915-989);
+#     it stays byte-equivalent and runs only when the outer catch
+#     does not fire;
+#   - does NOT modify `tests/orchestrator/duplexOrchestrator.test.ts`
+#     (frozen sibling suite byte-equivalent), nor any file under
+#     `tests/providers/**` / `tests/roadshow/**` /
+#     `tests/affect/**` / `tests/memory/**` / `tests/ui/**`;
+#   - does NOT restore Case 4 (mid-turn interrupt) — stays
+#     `describe.skip` with the same race-window comment;
+#   - does NOT reuse the DEC-072 ledger; the DEC-072 ledger
+#     (`DEC-072_GAP-02_SINGLE_STREAMSPEAK_PER_TURN.txt`) stays
+#     byte-equivalent and is a separate file.
+# Frozen-path allowlist (exact two-file scope for the gate):
+src/orchestrator/duplexOrchestrator.ts
+tests/orchestrator/streamSpeakCallCount.test.ts
