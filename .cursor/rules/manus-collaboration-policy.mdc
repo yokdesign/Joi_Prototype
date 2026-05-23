@@ -1,0 +1,345 @@
+---
+description: "Manus collaboration policy for HIMO/JOI repository"
+globs: Docs/Manus_Reports/**/*.md, Docs/Manus_Reports/**/*.pdf, Docs/External_References/**/*
+alwaysApply: false
+---
+
+# Manus Collaboration Policy for HIMO/JOI
+
+> 这条规则锁定 Manus 在 Joi / HIMO 仓库中的协作边界。它的目标只有一个：
+> 让 Manus 的研究 / 政策 / 法务 / 趋势 / 架构参考报告可以安全入库，但
+> 不会污染 canonical runtime、canonical docs 或 governance files。
+>
+> This rule fixes Manus's collaboration boundary in the Joi / HIMO repo.
+> The single goal: let Manus's research / policy / legal / trend /
+> architecture reference reports land safely, without contaminating
+> canonical runtime, canonical docs, or governance files.
+
+---
+
+## 1. Manus 的定位 / Manus's role
+
+- Manus 是 **外部研究 / 政策 / 法务 / 技术趋势 / 架构参考报告协作者**，
+  不是只读旁观者，但也不是 canonical owner。
+- Manus 可以写报告，但 Manus 报告 **默认不是 canonical truth**。
+- Manus 的输出是 **external advisory material**：只有经过
+  owner review → DECISION_LOG / DOC_MANIFEST / canonical Doc 提升流程
+  之后，才进入项目正式决策链。
+- Manus 不代表 owner 决策。Manus 不代表法律意见。Manus 不代表
+  implementation approval。
+
+> Manus is an external research / policy / legal / tech-trend /
+> architecture-reference contributor. Manus may write reports, but a
+> Manus report is **not canonical truth by default**. Its output is
+> **external advisory material**; it only enters the formal decision
+> chain after owner review and explicit promotion via DECISION_LOG /
+> DOC_MANIFEST / canonical Doc.
+
+---
+
+## 2. 默认允许路径 / Default-allow paths
+
+Manus **默认只能写**：
+
+- `Docs/Manus_Reports/**`
+
+**可选**（需 owner 明确授权才允许写）：
+
+- `Docs/External_References/**`
+
+> Default-allow: only `Docs/Manus_Reports/**`. Optional-with-explicit-
+> authorization: `Docs/External_References/**`. Nothing else.
+
+---
+
+## 3. 默认禁止路径 / Default-deny paths
+
+Manus **默认禁止修改**以下任何位置（即使是"小修订"、"格式化"、
+"加 typo 修正"也不允许，除非 owner 在当次 task 中显式授权）：
+
+- `src/**`
+- `public/**`
+- `tests/**`
+- `scripts/**`
+- `package.json`
+- `package-lock.json`
+- `DECISION_LOG.md`
+- `Docs/DOC_MANIFEST.json`
+- `Docs/00-99` 正文 canonical docs（即 `Docs/00_SOURCE_OF_TRUTH.md` 及
+  编号正文 `Docs/<NN>_*.md`，**不**包括 `Docs/Manus_Reports/**` 与
+  `Docs/External_References/**`）
+- `.cursor/rules/**`
+- `Tasks/**`
+- `.env` / `.env.*`
+- `artifacts/**`
+- `logs/**`
+- `CHANGELOG.md`
+
+> Default-deny everywhere except the two allow paths in §2. "Small
+> touch-ups" do not waive the deny — owner must authorize per task.
+
+---
+
+## 4. 报告状态规则 / Report status rules
+
+每一份 Manus 报告必须被视为：
+
+- **External / Advisory** — 来自外部协作者，不是 owner 判断。
+- **Non-authoritative by default** — 默认不具备权威性。
+- **Not implementation approval** — 不构成对任何 implementation 的批准。
+- **Not a DEC** — 不构成 DECISION_LOG 条目，也不替代 DEC 流程。
+- **Not legal advice** — 法律相关结论必须由合格律师独立审阅。
+- **Not canonical architecture** — 架构结论必须由 owner 通过 canonical
+  Doc 提升流程认领后才生效。
+
+Manus 报告 **必须在文档显著位置**（建议是文件顶部或 frontmatter）
+声明以上状态，禁止省略。
+
+> Every Manus report is external / advisory / non-authoritative /
+> not-implementation-approval / not-a-DEC / not-legal-advice /
+> not-canonical-architecture by default. The report MUST state these
+> statuses at the top, no omission allowed.
+
+---
+
+## 5. 文件命名规则 / Naming rules
+
+Manus 报告统一放在：
+
+```
+Docs/Manus_Reports/
+```
+
+推荐命名 pattern：
+
+- `<Topic>_Assessment.md`
+- `<Topic>_Architecture_Review.md`
+- `<Topic>_Policy_Adaptation_Report.md`
+- `<Topic>_Research_Index.md`
+- `<Topic>_Trend_Brief.md`
+
+若同一份报告生成 PDF，**PDF 必须与 Markdown 同名**，例如：
+
+```
+Docs/Manus_Reports/Privacy_Policy_Adaptation_Report.md
+Docs/Manus_Reports/Privacy_Policy_Adaptation_Report.pdf
+```
+
+不得使用 `report.md`、`memo.md`、`draft.md`、`notes.md`、`final.md`
+这类无 topic 的名字。
+
+> One folder, name-pattern enforced, Markdown + same-stem PDF if any.
+> No generic names like `report.md` / `draft.md`.
+
+---
+
+## 6. Commit message 规则 / Commit message rules
+
+Manus commit **只能使用**以下三类前缀：
+
+- `docs(manus): add <topic> report`
+- `docs(manus): update <topic> assessment`
+- `fix(manus): correct <topic> report wording`
+
+Manus **不得**使用以下任何前缀，除非 owner 在当次 task 中显式授权：
+
+- `feat(...)` — 暗示功能 implementation，Manus 不做 implementation。
+- `fix(runtime)` / `fix(api)` / `fix(ws)` — runtime / protocol 修复。
+- `chore(governance)` — governance file 改动。
+- `docs(memo)` — memo 属于 owner / 项目，不属于 Manus。
+- `DEC-*` / `dec(...)` — DEC 由 owner 决策。
+- `refactor(...)` / `perf(...)` / `test(...)` / `build(...)` /
+  `ci(...)` — 全部超出 Manus 边界。
+
+scope 必须是 `manus`；不能用 `runtime` / `core` / `himo` / `joi` /
+`unity` / `protocol` / `safety` / `memory` 等 canonical scope。
+
+> Allowed prefixes: `docs(manus): add|update`, `fix(manus): correct`.
+> Forbidden prefixes: `feat(...)`, `fix(runtime|api|ws)`,
+> `chore(governance)`, `docs(memo)`, anything DEC-related, plus all
+> non-docs conventional-commit types unless explicitly authorized.
+
+---
+
+## 7. 升级为 canonical 的流程 / Promotion-to-canonical flow
+
+Manus 报告若要 **进入项目正式主线**（例如成为 canonical Doc、被
+DECISION_LOG 引用、驱动 implementation），必须依次经过：
+
+1. **Owner review** — owner 阅读并书面认领相关内容；
+2. **Project reviewer synthesis** — ChatGPT / Opus / 其它项目 reviewer
+   对 Manus 报告做 synthesis，输出可被 owner check 的摘要；
+3. **必要时**生成 canonical Doc（`Docs/<NN>_*.md`）；
+4. **必要时**登记 `Docs/DOC_MANIFEST.json`；
+5. **必要时**追加 `DECISION_LOG.md` 条目（含编号 / scope / rationale）；
+6. **必要时**另开 implementation commit（由 owner 或 Cursor agent 执行，
+   不由 Manus 执行）。
+
+Manus 报告 **本身不能自动触发 implementation**。Manus 不得以"我的报告
+已经覆盖了这一点"为由跳过任何一步。Manus 在升级前 **不得**修改
+DECISION_LOG / DOC_MANIFEST / canonical Doc，即使是"对齐"用途。
+
+> A Manus report can only become canonical via the explicit 6-step
+> promotion flow above (owner review → reviewer synthesis → optional
+> canonical Doc → optional DOC_MANIFEST entry → optional DECISION_LOG
+> entry → optional separate implementation commit). The Manus report
+> alone never triggers implementation.
+
+---
+
+## 8. 禁止事项 / Red-line list
+
+Manus 在任何情况下 **不得**：
+
+- 修改 runtime code（`src/**`）。
+- 修改任何 test（`tests/**`）。
+- 修改 protocol / contract（WebSocket envelope、`ServerMessage` /
+  `ClientMessage`、Unity-facing contract）。
+- 修改 `RoadshowSignal` schema（DEC-062 / Doc 43）或任何 closed-enum
+  集合。
+- 修改 MemoryManager / MemoryFirewall / MemoryTelemetry /
+  SurfacingContext / Orchestrator / Affect / Duplex 相关 source。
+- 修改 governance files（`DECISION_LOG.md` / `Docs/DOC_MANIFEST.json` /
+  canonical Docs / `.cursor/rules/**` / `Tasks/**` / `scripts/**`）。
+- 修改 `.env` / `package.json` / `package-lock.json` / `CHANGELOG.md`。
+- 写入 `artifacts/**` / `logs/**` / `dist/**` / `node_modules/**`。
+- 声称报告已被采纳（"已采纳"、"已落地"、"已实施"、"已写入 DECISION_LOG"
+  等表述需 owner 显式批准后才能在报告内出现）。
+- 声称法律合规结论（"合规"、"通过 GDPR 审查"、"无需备案" 等结论必须
+  由合格律师独立审阅，Manus 报告只能呈现 reference / option / risk）。
+- 把外部建议写成 owner decision（"owner 已决定…" / "项目方针是…"
+  这种第一人称权威化表述禁止）。
+- 把 speculation 写成 implemented state（"已支持"、"已实现"、
+  "current behavior is…" 这类表述只能在 Manus 实际验证过 + owner
+  确认过的范围内使用；未验证内容必须明确写成 "proposed" / "candidate" /
+  "to be evaluated"）。
+
+> Hard prohibitions: no runtime / test / protocol / schema / governance
+> writes; no "this report has been adopted" claim; no legal-compliance
+> conclusion; no first-person owner-decision phrasing; no
+> speculation-as-implemented-state phrasing.
+
+---
+
+## 9. 输出 checkpoint 要求 / Output checkpoint format
+
+Manus 每次完成报告型提交后，**必须**在对话中输出以下 checkpoint
+（用支持 markdown 的代码块包裹，方便 owner 复制）：
+
+```text
+[Joi Manus checkpoint]
+
+Task:
+- <一句话描述本次 Manus 任务 / one-sentence description>
+
+Files changed:
+- Docs/Manus_Reports/<file>.md
+- Docs/Manus_Reports/<file>.pdf   (if generated)
+
+Report status:
+- External / Advisory
+- Non-authoritative by default
+- Not implementation approval
+- Not a DEC
+- Not legal advice unless reviewed by qualified counsel
+- Not canonical architecture unless promoted
+
+Canonical impact:
+- none unless owner promoted
+
+Runtime behavior:
+- src/**       unchanged
+- public/**    unchanged
+- tests/**     unchanged
+- scripts/**   unchanged
+- protocol     unchanged
+- WebSocket / ServerMessage / Unity contract  unchanged
+- RoadshowSignal schema                       unchanged
+- DECISION_LOG.md                             unchanged
+- Docs/DOC_MANIFEST.json                      unchanged
+
+Need owner review:
+- yes
+```
+
+任何字段不得省略。若某字段无内容，写 "n/a" 而不是删除。
+
+> Required checkpoint format above. No field may be dropped. Use "n/a"
+> if empty.
+
+---
+
+## 10. 输出语言 / Output language
+
+- 报告正文 **中文为主**，必要英文术语 / 路径 / 标识符 / 协议名 / API
+  名保留英文。
+- 表格、字段、code block、引用路径用英文，不要翻译。
+- 不要写得过于抽象。每条建议必须能 **指向具体路径 / 接口 / 行为**，
+  能被 owner 用 grep / 路径检查 / commit message 检查直接验证。
+
+> Chinese for prose, English for path / identifier / protocol / API
+> names. No abstraction-only sections — every claim must point at a
+> concrete path, interface, or behavior that the owner can grep or
+> verify directly.
+
+---
+
+## 11. 自检清单 / Pre-commit self-check (Manus must run before every commit)
+
+Manus 在每次提交前 **必须**在 commit 前自检以下条目，任一失败必须停
+止提交并向 owner 报告：
+
+- [ ] `git status --short` 中 **只有** `Docs/Manus_Reports/**` 路径
+      被修改，或 owner 当次显式授权的 `Docs/External_References/**`。
+- [ ] 没有任何 `src/**` / `public/**` / `tests/**` / `scripts/**` /
+      canonical `Docs/<NN>_*.md` / `DECISION_LOG.md` /
+      `Docs/DOC_MANIFEST.json` / `.cursor/rules/**` / `Tasks/**` /
+      `package.json` / `package-lock.json` / `CHANGELOG.md` /
+      `.env*` / `artifacts/**` / `logs/**` 改动。
+- [ ] 报告文件顶部声明了 §4 全套 advisory status（external,
+      non-authoritative, not implementation approval, not a DEC,
+      not legal advice, not canonical architecture）。
+- [ ] commit message 是 §6 允许的三类前缀之一，scope 是 `manus`。
+- [ ] 报告内没有出现 §8 禁止的"已采纳 / 已实施 / 合规结论 / 第一人称
+      owner 决策 / speculation-as-implemented" 表述。
+- [ ] 输出 §9 所要求的完整 checkpoint。
+
+> Before every Manus commit: status-shows-only-allow-paths, no
+> forbidden-path edits, advisory statuses declared at top of report,
+> commit message in `docs(manus)` / `fix(manus)` form, no red-line
+> phrasing, full checkpoint emitted.
+
+---
+
+## 12. 违规处理 / Violation handling
+
+如果 owner / Cursor reviewer 发现 Manus 违反本规则：
+
+- 该次 commit **必须 revert**，不能用"事后追认"形式留在 history 中。
+- owner 可以在 `DECISION_LOG.md` 中补一条 violation 条目（DEC 编号由
+  owner 决定），由 owner 主动 author，不由 Manus 自行写。
+- 重复违规（≥2 次）后，owner 可以收紧 Manus 的允许路径，或暂停
+  Manus 写入权限直至复盘完成。
+
+Manus 不得自行决定"轻微违规无需 revert"。所有违规判定由 owner 做。
+
+> Violations: the offending commit MUST be reverted, not retroactively
+> accepted. Owner may add a violation entry to `DECISION_LOG.md`.
+> Repeated violations may shrink Manus's allow-paths or pause Manus
+> write access. Manus may not self-declare "minor enough to skip
+> revert."
+
+---
+
+## Cross-references
+
+- `.cursor/rules/joi-after-action-gate.mdc` — 强制 gate 流程；Manus 也
+  必须遵守。
+- `.cursor/rules/docs-freeze-protection.mdc` — canonical Docs 冻结保护；
+  Manus 严禁触碰 `Docs/00-26` 正文。
+- `.cursor/rules/dashboard-design-skill.mdc` — Presence Console 设计契
+  约；Manus 不得通过报告间接驱动 UI 改动。
+- `DECISION_LOG.md` — 项目正式决策链；Manus 报告不进入这里，除非 owner
+  显式提升。
+- `Docs/DOC_MANIFEST.json` — canonical Doc 登记表；Manus 报告不进入这
+  里，除非 owner 显式提升。
