@@ -24,6 +24,15 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StreamingTTSProvider } from "./interfaces.js";
+import { sanitizeStageDirections } from "./stageDirectionSanitizer.js";
+
+// Backward-compatible re-export — the implementation moved into
+// `./stageDirectionSanitizer.ts` so the Mock TTS provider can share the
+// exact same function via a single source of truth (Doc 28 GAP-06 P0
+// integration). External callers that historically imported
+// `sanitizeStageDirections` from this module continue to resolve to the
+// same pure function with identical behavior.
+export { sanitizeStageDirections } from "./stageDirectionSanitizer.js";
 
 /**
  * Subset of per-turn context used to build the TTS `instructions` field.
@@ -547,33 +556,6 @@ function latentEmotionToInstruction(latentEmotion: readonly string[] | undefined
     default:
       return undefined;
   }
-}
-
-/**
- * Remove markdown-style stage directions like `*安静地在这里*` from TTS input
- * so they are not read aloud literally. Extract any keywords from the removed
- * text that may hint at desired prosody (for downstream fallback instructions).
- *
- * This addresses Doc 28 GAP-06 in Phase 2 P0: strip the markers, do not narrate
- * the system's own sensing. The returned `hints` array holds the stripped raw
- * tokens verbatim; callers may inspect them for keywords like "安静 / 靠近 / 停顿"
- * when building fallback instructions.
- */
-export function sanitizeStageDirections(text: string): { cleanText: string; hints: string[] } {
-  const hints: string[] = [];
-  // Match balanced `*...*` (non-greedy, no newline inside). Supports CJK and ASCII.
-  const stagePattern = /\*([^\n*]+)\*/g;
-  const cleanText = text
-    .replace(stagePattern, (_match, inner: string) => {
-      const trimmed = inner.trim();
-      if (trimmed) hints.push(trimmed);
-      return "";
-    })
-    // Collapse accidentally adjacent whitespace left by removal.
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return { cleanText, hints };
 }
 
 /**

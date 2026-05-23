@@ -1,3 +1,5 @@
+import { stripStageDirections } from "./stageDirectionSanitizer.js";
+
 export class MockTTSProvider {
   private readonly active = new Map<string, AbortController>();
 
@@ -10,7 +12,12 @@ export class MockTTSProvider {
     const key = `${sessionId}:${turnId}`;
     const controller = new AbortController();
     this.active.set(key, controller);
-    const chunks = chunkText(text, 8);
+    // Phase 2 P0 GAP-06: strip `*...*` stage directions before chunking so
+    // the mock-TTS branch matches the real OpenRouter branch and `tts_chunk`
+    // never narrates a direction the LLM meant as a non-verbal cue. Raw text
+    // on the assistant/debug/memory/avatar branches is unaffected.
+    const speakText = stripStageDirections(text);
+    const chunks = chunkText(speakText, 8);
     for (let i = 0; i < chunks.length; i += 1) {
       if (controller.signal.aborted) return;
       const isFinal = i === chunks.length - 1;
