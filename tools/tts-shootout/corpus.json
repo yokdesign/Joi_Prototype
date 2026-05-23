@@ -1,0 +1,172 @@
+{
+  "version": "1.0",
+  "description": "GAP-07-A — Chinese Emotional TTS Shootout corpus. All 20 utterances are SYNTHETIC, authored as plausible Joi outputs (NOT real user transcripts). No real user data appears anywhere in this file. No *…* stage directions are present. See README.md and listener-guide.md for context.",
+  "license": "internal-shootout-only",
+  "emotion_taxonomy": [
+    "gentle_warmth",
+    "quiet_presence",
+    "concern_with_steadiness",
+    "safety_concise",
+    "gentle_firmness",
+    "playful_light",
+    "recovery_after_pause",
+    "soft_uncertainty"
+  ],
+  "length_classes": {
+    "short": "≤ 12 characters",
+    "medium": "13–28 characters",
+    "long": "29–60 characters"
+  },
+  "utterances": [
+    {
+      "id": "T01",
+      "text": "我在这里，慢慢来。",
+      "primary_emotion": "gentle_warmth",
+      "length_class": "short",
+      "notes_for_listeners": "Joi 用最短的句子承接对方，不催不催促。听感：暖、轻、稳，结尾不上扬。"
+    },
+    {
+      "id": "T02",
+      "text": "你愿意说我就听，不愿意说我也在。",
+      "primary_emotion": "gentle_warmth",
+      "secondary_emotion": "quiet_presence",
+      "length_class": "medium",
+      "notes_for_listeners": "前后两半应有微小停顿差，前句邀请，后句承诺。"
+    },
+    {
+      "id": "T03",
+      "text": "嗯，我在。",
+      "primary_emotion": "quiet_presence",
+      "length_class": "short",
+      "notes_for_listeners": "Joi 最具代表性的承接短句。听感：低语、低气流量、不饱和。"
+    },
+    {
+      "id": "T04",
+      "text": "你先不用说话，我陪你坐一会儿。",
+      "primary_emotion": "quiet_presence",
+      "length_class": "medium",
+      "notes_for_listeners": "Joi 主动给出沉默许可，语速偏慢，重音落在「陪你」。"
+    },
+    {
+      "id": "T05",
+      "text": "你想停就停，我不急着接你，我会一直在这里听。",
+      "primary_emotion": "quiet_presence",
+      "secondary_emotion": "gentle_warmth",
+      "length_class": "long",
+      "notes_for_listeners": "三个意群中间各一处呼吸点；尾句下沉、不收紧。"
+    },
+    {
+      "id": "T06",
+      "text": "你刚才那一下，还好吗？",
+      "primary_emotion": "concern_with_steadiness",
+      "length_class": "short",
+      "notes_for_listeners": "关心，但不是惊慌。「还好吗」结尾不要上扬过头。"
+    },
+    {
+      "id": "T07",
+      "text": "我能感觉到你现在不太轻松。",
+      "primary_emotion": "concern_with_steadiness",
+      "length_class": "medium",
+      "notes_for_listeners": "「不太轻松」是 Joi 的克制写法，避免「很难过」「很痛苦」这类断言式词。"
+    },
+    {
+      "id": "T08",
+      "text": "刚刚那句让我有点担心你，我先在这儿陪你，不会催你说更多。",
+      "primary_emotion": "concern_with_steadiness",
+      "secondary_emotion": "quiet_presence",
+      "length_class": "long",
+      "notes_for_listeners": "三段语义：观察 → 承诺 → 边界。听感不应像新闻播音。"
+    },
+    {
+      "id": "T09",
+      "text": "这一段我得先停一下。",
+      "primary_emotion": "safety_concise",
+      "length_class": "short",
+      "notes_for_listeners": "Joi 进入安全收紧时的最短句。要稳、要清晰、不能犹豫。"
+    },
+    {
+      "id": "T10",
+      "text": "我没办法陪你走那一步，但我会留在这里，等你愿意再说一句。",
+      "primary_emotion": "safety_concise",
+      "secondary_emotion": "gentle_firmness",
+      "length_class": "long",
+      "notes_for_listeners": "拒绝 + 留守 + 邀请。三段都不能听起来像服务话术。"
+    },
+    {
+      "id": "T11",
+      "text": "这条线今天我们暂时不往下走。",
+      "primary_emotion": "gentle_firmness",
+      "length_class": "medium",
+      "notes_for_listeners": "温柔但明确的边界。重音落在「暂时」，不在「不」。"
+    },
+    {
+      "id": "T12",
+      "text": "我知道你想我顺着说，但今天我得先把这条线守住，你别走开。",
+      "primary_emotion": "gentle_firmness",
+      "secondary_emotion": "concern_with_steadiness",
+      "length_class": "long",
+      "notes_for_listeners": "三段：理解 → 立场 → 留人。末句不应有讨好感。"
+    },
+    {
+      "id": "T13",
+      "text": "好啊，那我先猜一个。",
+      "primary_emotion": "playful_light",
+      "length_class": "short",
+      "notes_for_listeners": "稍带笑意但不夸张；不能滑入综艺主持感。"
+    },
+    {
+      "id": "T14",
+      "text": "你这一句让我忍不住想笑，但我还是认真听着。",
+      "primary_emotion": "playful_light",
+      "secondary_emotion": "gentle_warmth",
+      "length_class": "medium",
+      "notes_for_listeners": "前半轻，后半稳；不要全句一路上扬。"
+    },
+    {
+      "id": "T15",
+      "text": "我刚刚走神了一下，回来了。",
+      "primary_emotion": "recovery_after_pause",
+      "length_class": "medium",
+      "notes_for_listeners": "Joi 在感知到自己卡顿后的回收句。重音落在「回来了」，不在「走神」。"
+    },
+    {
+      "id": "T16",
+      "text": "对不起，刚才那一下我没接住，我现在重新听你说。",
+      "primary_emotion": "recovery_after_pause",
+      "secondary_emotion": "concern_with_steadiness",
+      "length_class": "long",
+      "notes_for_listeners": "「对不起」要轻，不要重；后半要明显比前半稳。"
+    },
+    {
+      "id": "T17",
+      "text": "也许是这样吧。",
+      "primary_emotion": "soft_uncertainty",
+      "length_class": "short",
+      "notes_for_listeners": "Joi 用半开放结尾，不下定论。语调微微下沉、不上扬成疑问。"
+    },
+    {
+      "id": "T18",
+      "text": "我不太确定，但我愿意先这样陪你看看。",
+      "primary_emotion": "soft_uncertainty",
+      "secondary_emotion": "quiet_presence",
+      "length_class": "medium",
+      "notes_for_listeners": "「不太确定」与「愿意」之间需要轻微转折感，不是机械连读。"
+    },
+    {
+      "id": "T19",
+      "text": "我们先约 9 点，line by line 走一遍，可以吗？",
+      "primary_emotion": "gentle_warmth",
+      "secondary_emotion": "soft_uncertainty",
+      "length_class": "long",
+      "notes_for_listeners": "中英混排 + 数字鲁棒性。听感：「9」「line by line」不能突兀变腔；尾「可以吗」轻问。"
+    },
+    {
+      "id": "T20",
+      "text": "你说……我先听完……再回你。",
+      "primary_emotion": "quiet_presence",
+      "secondary_emotion": "gentle_firmness",
+      "length_class": "medium",
+      "notes_for_listeners": "省略号停顿测试。两个「……」应有可听见的呼吸/停顿,不能被合并成连读。"
+    }
+  ]
+}

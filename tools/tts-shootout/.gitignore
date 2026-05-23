@@ -1,0 +1,26 @@
+# GAP-07-A — shootout harness local secrets and per-listener artefacts.
+# Every line below covers files the harness writes locally during a run
+# that must NEVER enter git history.
+
+# Owner-managed local secret file. Loaded by shootout.mjs at start.
+.env.tts-shootout
+.env.tts-shootout.*
+
+# Sealed vendor mapping for blinded listening; opened only after scoring
+# is collected.
+key.json
+
+# Local scratch files (per-listener notes, owner-side drafts, etc.).
+*.local
+*.secret
+
+# Editor / OS metadata.
+.DS_Store
+*.swp
+*.swo
+
+# Defensive: even if a future harness change writes to a sibling location
+# the harness controls (e.g., a forgotten `out/` or `runs/` directory),
+# keep it out of git until the file is explicitly added back.
+out/
+runs/
