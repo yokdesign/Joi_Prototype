@@ -13,10 +13,10 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-A0 |
-| 名称 / Name | Governance Hygiene Micro-commit |
+| ID | WP-A1 |
+| 名称 / Name | Roadshow Rehearsal Script (Doc 46) + Doc 44 §13 fallback extension |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `d21e346` |
+| 基线 commit / Baseline | `230b951` |
 | 启动时间 / Started | 2026-05-24 |
 | 状态 / Status | in-progress（本 commit 落地后由 Owner 移至 Recently Completed） |
 
@@ -24,7 +24,6 @@
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
-- **WP-A1** — Roadshow Rehearsal Script (Doc 46) + Doc 44 §6 fallback extension
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（合并 GAP-03 fix；待 Owner D-3 决策）
 - **WP-A4** — MacBook Pro Apple Bridge Dry-Run（可与 A2/A3 物理并行）
@@ -32,7 +31,7 @@
 
 ## 最近完成 / Recently Completed
 
-- 2026-05-24 WP-A0 — Governance Hygiene Micro-commit（`d21e346` → 本 commit；本条目由 Owner 在 commit 后填入实际 hash）
+- 2026-05-24 WP-A0 — Governance Hygiene Micro-commit（`d21e346` → `230b951`）
 - 2026-05-24 AUDIT-01-ARCHIVE — Doc 45 archived（`0cc1194` → `d21e346`）
 - 2026-05-23 GAP-07-A — TTS shootout harness（`0cc1194`）
 - 2026-05-23 GAP-02-C — TTS throw cleanup, DEC-073（`26e03d0`）
@@ -57,4 +56,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-24（WP-A0 创建本文件 / WP-A0 created this file）
+最后更新 / Last update: 2026-05-24（WP-A1 切换 Active 到 WP-A1 / WP-A1 set Active to itself）

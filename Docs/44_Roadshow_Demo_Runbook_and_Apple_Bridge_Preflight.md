@@ -534,10 +534,86 @@ The complete and authoritative list is `FORBIDDEN_RAW_KEYS` in `src/roadshow/roa
 
 ---
 
+## 13. Rehearsal / Fallback / Recording — Pointer to Doc 46
+
+> 本节为 **post-baseline 扩展**（baseline `230b951`，WP-A1 落地）：把 §9 候选 C5-D / C5-E 升级为已交付的 Doc 46 引用，**不**修改本文件 §0..§12 任何原文，**不**修改 non-claims / safety 边界。
+>
+> This section is a **post-baseline extension** (baseline `230b951`, WP-A1 landing): it promotes the §9 candidates C5-D / C5-E into a reference to the now-delivered Doc 46. It does NOT modify §0..§12 of this document and does NOT touch non-claims / safety boundaries.
+
+### 13.1 Relationship to Doc 46
+
+| 项 / Field | 取值 / Value |
+| --- | --- |
+| 目标文件 / Target | `Docs/46_Roadshow_Rehearsal_Script.md` |
+| 状态 / Status | Operational · Rehearsal Script · Non-frozen · Roadshow-only · Not implementation approval |
+| 关系 / Relationship | Doc 46 是 Doc 44 的**使用层 / consumption layer**；遇到具体技术 / Origin / endpoint / 错误码问题仍以 Doc 44 §5–§8 / §11 / §12 为准。Doc 46 仅提供：5 分钟剧本 / Joi State Narrative talk track / scenario 讲解 / 失败兜底话术 / 录屏计划 / 禁止话术。 |
+| Doc 44 替代关系 / Replacement | **不替代** Doc 44；不替代 Doc 44 §5 preflight checklist；不替代 Doc 44 §6 scenario 字段表；不替代 Doc 44 §7 manual test commands；不替代 Doc 44 §8 failure triage 表；不替代 Doc 44 §10 non-claims；不替代 Doc 44 §11 Appendix A RoadshowSignal schema 速查；不替代 Doc 44 §12 Appendix B mirror references。 |
+| C5-D 状态 | **landed** as Doc 46（rehearsal script）。 |
+| C5-E 状态 | **partially landed**（fallback / recording plan summary 已写入 Doc 46 §6 / §7；runtime / UI 双面权衡仍需未来独立 DEC 推进 emitter 自动回退等行为变更）。 |
+| 阅读顺序 / Reading order | (a) Doc 44 §1–§12 → (b) Doc 46 §0–§11 → (c) 演练前 owner 复审两份文档 §Document Status / Expiry 触发条件 |
+
+### 13.2 Fallback Mode Summary（高层摘要 / high-level summary）
+
+> 详尽 fallback playbook 在 Doc 46 §6 + §10.2 Mermaid。本节仅是 Doc 44 层面的速查。
+>
+> Detailed fallback playbook lives in Doc 46 §6 + §10.2 Mermaid. This subsection is only the Doc 44-level cheatsheet.
+
+- **主通道**：`apple_bridge` (MacBook Pro emitter → SSH tunnel → POST → VPS ingester → Presence Console)
+- **备通道 1**：浏览器本地 `demo_simulator`（不走 HTTP，不依赖 MacBook，不依赖 VPS ingest）
+- **备通道 2**：历史录屏回放 + 口头讲解
+- **备通道 3**：纯口播 — 直接讲设计哲学，不演 demo
+- **通用绿色按钮**：任何拿不准的状况 → 切 `demo_simulator` → 复现 → 若 simulator 也异常 → 退到纯口播
+- **不在台上 debug 代码 / Never debug code on stage**
+
+### 13.3 Recording Plan Summary（高层摘要 / high-level summary）
+
+> 详尽录屏计划在 Doc 46 §7。本节仅是 Doc 44 层面的速查。
+>
+> Detailed recording plan lives in Doc 46 §7. This subsection is only the Doc 44-level cheatsheet.
+
+- **录什么**：Presence Console **窗口录制**（不全屏）；可选 Owner 讲解音轨
+- **不录什么**：终端 / SSH tunnel 窗口 / Cursor IDE / 任何含 API key / `.env` 路径 / 完整 `sessionId` 字符串的画面
+- **存储**：`~/joi-roadshow-recordings/<YYYY-MM-DD>/` 本机目录；**不入仓**，**不进** Google Drive mirror，除非 Owner 单独授权
+- **保留期**：Owner 决定；建议 ≤ 30 天
+- **对外分享**：默认禁止；需 Owner 个人 redaction 一遍
+- **不录真实用户数据 / 不录 API key / .env / token**
+
+### 13.4 Non-claims Preservation（safety 边界保持不变）
+
+Doc 44 §10 的全部 ❌ non-claims 在本 §13 中**未被放宽**：
+
+- ❌ 仍不实现真实 Apple capture
+- ❌ 仍不接 camera / mic / depth / Vision / CoreML
+- ❌ 仍不修改 `src/**` / `public/**` / `tests/**` / `scripts/**` / `DECISION_LOG.md`
+- ❌ 仍不新增 endpoint / WebSocket message / ServerMessage 字段
+- ❌ 仍不放宽 Origin policy；`JOI_ROADSHOW_INGEST_TRUST_REMOTE` 仍不实现
+- ❌ 仍不采集任何 real-user data
+- ❌ 仍不贡献 training data
+- ❌ 仍不主张 production / legal / privacy / GDPR / PIPL 合规
+- ❌ 仍不取代 Doc 39 §15 14 项 readiness gate
+
+Doc 46 与 Doc 44 在 non-claims 上**完全一致**；若两者出现冲突，以更严格者为准。
+
+The §10 non-claims of Doc 44 are NOT relaxed by this §13. Doc 46 mirrors all of them; in case of conflict the stricter wording prevails.
+
+### 13.5 Next Review Trigger（针对本 §13）
+
+本 §13 在以下情形之一发生时需 owner 复审：
+
+- (a) Doc 46 status 从 `Operational · Rehearsal Script · Non-frozen` 变更
+- (b) Doc 46 §6 fallback 表或 §7 recording plan 章节出现 owner-approved 重大修订
+- (c) `RoadshowSignal` schema 变更（同 Doc 44 §Document Status Expiry 触发）
+- (d) DEC-063 endpoint / Origin / `JOI_ROADSHOW_INGEST_ENABLED` 语义变更
+- (e) Presence Console DEC-064..071 视觉契约变更
+- (f) GAP-07 vendor 选型落地（WP-A3）— Doc 46 §6 fallback 表的「TTS vendor 效果不好」段需同步
+
+---
+
 ## Document Footer
 
 - **Author**: Joi runtime owner (single).
 - **Created**: 2026-05-20 (UTC+8).
 - **Baseline commit at creation**: `7e2e3fd`.
-- **Next review trigger**: 任一 DEC-067..069 / Doc 45 落地、或 DEC-063 endpoint / Origin / `RoadshowSignal` schema 变动。
+- **Post-baseline extension**: §13 added at baseline `230b951` under Work Package WP-A1 (per PLAN-01 Route A), pointing to the newly landed `Docs/46_Roadshow_Rehearsal_Script.md`.
+- **Next review trigger**: 任一 DEC-067..069 / Doc 45 落地、或 DEC-063 endpoint / Origin / `RoadshowSignal` schema 变动；§13 额外触发条件见 §13.5。
 - **Lifecycle**: living runbook；允许 in-place 更新；每次更新必须 (a) 走 `joi-after-action-gate.sh verify`，(b) 在文件顶部记录 baseline commit 跃迁，(c) **不**升级为 DEC 也**不**移入 `DOC_MANIFEST.json`，除非 owner 显式授权。

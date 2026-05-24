@@ -155,6 +155,12 @@
       "status": "Operational · Audit Report · Non-frozen",
       "role": "project_audit_2026_05_24",
       "note": "Comprehensive engineering audit of HIMO Core Runtime / Joi Prototype at baseline 0cc1194. Includes design-to-implementation traceability, feature completion status, technical debt, test debt, data governance, roadshow readiness, OPC 4x4090 readiness, collaborator governance, feature flags, failure modes, cost/performance review, real-user data red-line checklist, next-stage path, and Mermaid implementation/data-flow diagrams. Audit report only — not a DEC, not implementation approval, no runtime change, no telemetry enablement, no real-user data collection, no legal compliance claim."
+    },
+    {
+      "file": "Docs/46_Roadshow_Rehearsal_Script.md",
+      "status": "Operational · Rehearsal Script · Non-frozen",
+      "role": "roadshow_rehearsal_script",
+      "note": "Roadshow rehearsal script and fallback playbook for HIMO Core Runtime / JOI Presence Console demo. Covers five roadshow scenarios, Joi State Narrative talk track, operator checklists, failure fallback, recording plan, and non-claims. Does not authorize real Apple capture, camera/mic access, real-user data collection, telemetry, production deployment, legal compliance, or runtime changes."
     }
   ],
   "historical_docs": [
