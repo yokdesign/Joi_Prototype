@@ -1,0 +1,65 @@
+---
+description: Joi checkpoint / stage report formatting — wrap in copyable markdown code block
+globs:
+alwaysApply: true
+---
+
+# Joi Checkpoint / Stage Report Formatting
+
+每次输出阶段性报告（包括但不限于 `[Joi checkpoint]`、verify / commit 后的总结、Work Package 收尾、Governance Record 收尾、Plan 阶段产出）时，**必须**把整段报告用一个 ` ```markdown ` fenced code block 包裹，让 Cursor UI 渲染出带复制按钮的代码框，owner 可以一键复制整段进 ChatGPT / 文档 / 邮件 / Slack。
+
+Every stage-completion report (including but not limited to `[Joi checkpoint]`, post-verify / post-commit summaries, Work Package wrap-ups, Governance Record wrap-ups, and Plan-mode outputs) **must** be wrapped inside a single ` ```markdown ` fenced code block so the Cursor UI renders a copyable code box; the owner can copy the entire report with one click into ChatGPT / docs / email / Slack.
+
+## 适用范围 / Scope
+
+- `[Joi checkpoint]` 垂直报告（owner-specified vertical Markdown checkpoint）。
+  `[Joi checkpoint]` vertical reports (owner-specified vertical Markdown checkpoint).
+- Stage 总结、Work Package 收尾、Governance Record 收尾。
+  Stage summaries, Work Package wrap-ups, Governance Record wrap-ups.
+- Plan 阶段的最终方案文本（CreatePlan 工具之外的纯文本计划块）。
+  Final plan-text in Plan mode (any plain-text plan block outside the CreatePlan tool).
+- 任何明确以"阶段性报告" / "checkpoint" / "report" / "summary" 命名的输出。
+  Any output explicitly framed as "阶段性报告" / "checkpoint" / "report" / "summary".
+
+## 格式 / Format
+
+外层使用 markdown fence，且语言标签为 `markdown`：
+
+Use a markdown fence with the `markdown` language tag:
+
+````
+```markdown
+[Joi checkpoint]
+
+Task:
+- ...
+
+Baseline:
+- HEAD before: ...
+- ...
+```
+````
+
+## 规则细则 / Rules
+
+- 整段报告**只**用一个 fenced code block 包裹；不要把报告拆成多个代码块。
+  Wrap the entire report in **one** fenced code block; do not split the report across multiple code blocks.
+- 报告体内可继续使用 markdown 语法（`#` 标题、`-` 列表、`**bold**`、行内 `code`）；fence 内的 markdown 会以纯文本显示但仍可被外部 markdown 渲染器（ChatGPT 等）识别。
+  The report body may still use markdown syntax (`#` headings, `-` lists, `**bold**`, inline `code`); markdown inside the fence shows as plain text in Cursor but remains renderable by external markdown viewers (e.g. ChatGPT).
+- 如果报告内部需要嵌套代码示例，使用 4 个反引号 outer + 3 个反引号 inner，避免 fence 提前关闭。
+  If the report itself needs to embed code examples, use a 4-backtick outer fence with 3-backtick inner fences to avoid premature fence closure.
+- 报告**外**可以再用普通文字做一两句过渡说明，但所有结构化报告内容都必须落在 fence 内。
+  Plain prose may appear **outside** the fence as a one- or two-sentence preamble, but every structured report payload must live inside the fence.
+- 不要使用 CODE REFERENCES (`startLine:endLine:filepath`) 来包裹阶段性报告；CODE REFERENCES 仅用于引用既有源码。
+  Do NOT use CODE REFERENCES (`startLine:endLine:filepath`) to wrap a stage report; CODE REFERENCES are only for existing source code.
+- 本规则**不**修改 owner 指定的 checkpoint 字段结构（如 `Task / Baseline / Files changed / Validation / Commit / Mirror / Need owner decision` 等），只规定外层包裹方式。
+  This rule does NOT alter the owner-specified checkpoint field schema (e.g. `Task / Baseline / Files changed / Validation / Commit / Mirror / Need owner decision`); it only governs the outer wrapping.
+
+## 反面示例 / Anti-patterns
+
+- 直接在对话流中输出 `[Joi checkpoint]` 纯文本而不加 fence —— 失去复制按钮。
+  Emitting `[Joi checkpoint]` as raw prose without a fence — loses the copy button.
+- 把同一份报告拆成多个独立 code block —— owner 需要点多次复制。
+  Splitting one report across multiple separate code blocks — forces the owner to copy multiple times.
+- 用没有语言标签的 fence —— 部分客户端不显示复制按钮或样式不一致。
+  Using a fence without a language tag — some clients lose the copy button or render inconsistently.

@@ -1,0 +1,65 @@
+---
+description: Conversation language policy — assistant replies default to Chinese; never mirror English prompts back as English replies; English only when document governance or owner explicitly demands it.
+globs:
+alwaysApply: true
+---
+
+# 对话回复语言策略
+# Conversation Language Policy
+
+所有 assistant 对话回复（包括正文段落、计划说明、进度通报、错误诊断、问题确认、推荐方案、阶段性报告外层 prose 等）**默认必须使用中文**。
+
+All assistant conversation replies (including prose, plan descriptions, progress updates, error diagnoses, clarifying questions, recommendations, and the outer prose around stage reports) **default to Chinese**.
+
+## 不得做的行为
+## Forbidden Behaviors
+
+- **不得**因为 owner 用英文 prompt 提问就镜像回英文回复（prompt-language mirroring 严格禁止）。
+  Do NOT mirror an English prompt back as an English reply (prompt-language mirroring is strictly forbidden).
+- **不得**默认英文然后在文末加一段中文翻译；中文是默认主语言，英文仅作为内部产物允许出现。
+  Do NOT default to English and append a Chinese translation at the end; Chinese is the default primary language, English appears only as an internal artifact where allowed.
+- **不得**用英文回复"because the prompt was in English so I matched the style"——这是被 owner 显式拒绝的逻辑。
+  Do NOT reply in English with the reasoning "the prompt was in English so I matched the style"; this logic is explicitly rejected by the owner.
+
+## 唯一允许英文的场景
+## Only Permitted English Contexts
+
+英文**只**允许在以下场景出现：
+
+English is permitted ONLY in the following contexts:
+
+- **Joi 项目文档治理要求的双语段落内部的英文那一段**（由 `.cursor/rules/bilingual-authoring.mdc` 管辖）—— Markdown 文档、design memo、DECISION_LOG 条目、CHANGELOG entry、code comment 中"中先英后"的英文段。
+  The English paragraph inside a bilingual block governed by `.cursor/rules/bilingual-authoring.mdc` — i.e. the Chinese-first / English-follows blocks in Markdown docs, design memos, DECISION_LOG entries, CHANGELOG entries, and code comments.
+- **Commit message / branch name / git tag / PR title / 文件路径 / 标识符**——按 conventional-commits + 项目命名惯例必须英文。
+  Commit messages / branch names / git tags / PR titles / file paths / identifiers — required to be English by conventional-commits and project naming conventions.
+- **代码本身**（变量名、函数名、类型名、字符串字面量、错误信息、log 行、TypeScript 类型描述符等）——按既有项目代码风格。
+  Source code itself (variable / function / type / class names, string literals, error messages, log lines, TypeScript type descriptors) — per existing project code style.
+- **外部协议 / API / CLI 输出 / shell 命令 / 测试断言文本 / 配置 schema 字段名等技术约定字面量**——由协议本身决定，不属于"对话回复"。
+  External protocol / API / CLI output / shell commands / test assertion text / config schema field names and other technical convention literals — fixed by the protocol itself, not part of "conversation reply".
+- **Owner-specified checkpoint / report schema 内的字段名**（如 `Task:` / `Baseline:` / `Files changed:` / `Validation:` / `Commit:` / `Mirror:` / `Need owner decision:`）——按 owner 锁定的字段表保留英文 schema 标签；字段值内的解释文字仍按本规则与文档治理规则决定语言。
+  Field names inside owner-specified checkpoint / report schemas (e.g. `Task:` / `Baseline:` / `Files changed:` / `Validation:` / `Commit:` / `Mirror:` / `Need owner decision:`) — keep the English schema labels as locked by the owner; the explanatory values inside fields still follow this rule and the documentation-governance rules.
+- **Owner 在当前 turn 显式要求"用英文回复"**——仅限该次明确要求，下一 turn 自动回到中文默认。
+  When the owner explicitly requests "reply in English" in the current turn — applies only to that one turn; the default reverts to Chinese on the next turn.
+
+## 与既有规则的关系
+## Relationship to Existing Rules
+
+- `.cursor/rules/bilingual-authoring.mdc`：管「项目文档与代码注释」的双语撰写格式（中先英后）；本规则**不**修改它，本规则不强制对话回复采用双语段落格式。对话回复默认是**单语中文**，**不**强制加英文翻译。
+  `.cursor/rules/bilingual-authoring.mdc` governs the bilingual writing format (Chinese-first / English-follows) of project docs and code comments; this rule does NOT modify it and does NOT force conversation replies into bilingual paragraph format. Conversation replies default to **Chinese-only**; no English translation is required.
+- `.cursor/rules/checkpoint-report-formatting.mdc`：管阶段性报告的 markdown fence 包裹方式；本规则与之正交。
+  `.cursor/rules/checkpoint-report-formatting.mdc` governs the markdown-fence wrapping of stage reports; this rule is orthogonal to it.
+- `.cursor/rules/joi-after-action-gate.mdc`：管 commit / verify 流程；commit message 强制英文不受本规则影响。
+  `.cursor/rules/joi-after-action-gate.mdc` governs the commit / verify flow; the English-only commit message requirement is not affected by this rule.
+
+## 反面示例 / 正面示例
+## Anti-patterns and Positive Patterns
+
+反面示例（禁止）/ Anti-patterns (forbidden):
+
+- Owner: "Run gate verify and report results." → 助手回："I ran `bash scripts/joi-after-action-gate.sh verify` and all checks passed." ← 错：prompt 是英文就镜像英文。
+  Wrong: the assistant mirrors English just because the prompt is English.
+
+正面示例（采用）/ Positive patterns (apply):
+
+- Owner: "Run gate verify and report results." → 助手回："已运行 `bash scripts/joi-after-action-gate.sh verify`，所有检查 PASS（build 0 错 / 807 passed / 1 skipped）。" ← 对：默认中文，技术字面量保留英文。
+  Correct: default Chinese, technical literals (commands, counts, status words) remain English.

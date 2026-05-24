@@ -2,7 +2,35 @@
 
 ## Unreleased
 
-- docs(audit): add Doc 45 HIMO Core Runtime comprehensive engineering audit at baseline 0cc1194. Operational audit report only; not a DEC; does not modify Doc 01–44 bodies; does not change runtime behavior; does not enable telemetry / real-user data / Apple capture / training data; does not constitute a legal compliance claim. Source: `/home/agent/HIMO_Core_Runtime_Audit_AUDIT-01_0cc1194_2026-05-24.md`. Archived under Work Package AUDIT-01-ARCHIVE (option C).
+- chore(governance): WP-A0 governance hygiene — commit two previously-untracked `.cursor/rules/*.mdc` (`checkpoint-report-formatting.mdc` + `conversation-language-policy.mdc`); add `Docs/*.base` to `.gitignore` to silence editor scratchpads; add minimal `WORKING_ON.md` worker coordination board; add minimal `Tasks/` queue skeleton (`Tasks/README.md` + `QUEUE/ACTIVE/DONE` placeholders). No `src/**` change; no `public/**` change; no `tests/**` change; no `tools/**` change; no `scripts/**` change; no `Docs/**` change; no `package.json` change; no DEC issued; no frozen-exception ledger touched.
+- Note: `package.json` version remains `0.15.3`; subsequent `## [2026-05-24] v0.16.0` and `## [2026-05-23] v0.15.4..v0.15.7` entries below are CHANGELOG backfill of in-tree milestones for historical readability. A formal `npm version` bump is deferred to a future work package per WP-A0 scope.
+
+## [2026-05-24] v0.16.0 — Doc 45 archived (AUDIT-01-ARCHIVE)
+
+- docs(audit): add Doc 45 HIMO Core Runtime comprehensive engineering audit at baseline `0cc1194` (commit `d21e346`). Operational audit report; not a DEC; does not modify Doc 01–44 bodies; does not change runtime behavior; does not enable telemetry / real-user data / Apple capture / training data; not a legal compliance claim. Archived under Work Package AUDIT-01-ARCHIVE (option C).
+
+## [2026-05-23] v0.15.7 — GAP-07-A Chinese emotional TTS shootout harness
+
+- tools(tts): add Chinese emotional TTS shootout harness (`tools/tts-shootout/`, commit `0cc1194`). Offline vendor evaluation harness — 20-utterance Chinese corpus (8 emotion categories), `listener-guide.md` (5 scoring axes with 0/3/5 anchors), zero-dep Node ESM CLI (`corpus / run / report / compare` subcommands), 4 vendor adapters (`openai`, `minimax`, `fish` — `volcengine` adapter is `not_implemented`). Secrets via gitignored `.env.tts-shootout`; `auth_error` graceful; post-run substring redaction. No `src/**` runtime change. No real-user data.
+
+## [2026-05-23] v0.15.6 — GAP-02-C TTS throw cleanup, DEC-073
+
+- fix(orchestrator): finalise turn on TTS throw (GAP-02-C, DEC-073, commit `26e03d0`). Outer `try/catch` in `runAssistantTurn` performs a 9-step failure finalization on `streamSpeak` throw: `finishTurn("failed")` → `speech_playback_state="error"` → `speaking_stopped(playback_error)` → `turn_finished(status="failed")` → state back to `listening (reason="error")` → `syncClock` cleanup. Zero protocol change; reuses existing `TurnStatus` / `SpeechPlaybackState` / `StopReason` / `DuplexReason` enums. Frozen-exception ledger: `DEC-073_GAP-02_TTS_THROW_CLEANUP`.
+
+## [2026-05-23] v0.15.5 — GAP-02-B single streamSpeak per turn, DEC-072
+
+- fix(orchestrator): single `streamSpeak` per turn (GAP-02-B, DEC-072, commit `0b620c7`). Hoist `responsePipeline.streamSpeak` out of the per-LLM-chunk `for-await` loop into a single post-loop invocation guarded by `isActiveTurn` + `finalPayload` present. Eliminates `N × streamSpeak` per turn. Frozen-exception ledger: `DEC-072_GAP-02_SINGLE_STREAMSPEAK_PER_TURN`. Restores credibility of `first_audio_latency_ms` and `turn_finished` timestamps.
+
+## [2026-05-23] v0.15.4 — GAP-02-A streamSpeak tracing + Roadshow / Presence Console / Apple Bridge / governance landings
+
+- test(orchestrator): trace `streamSpeak` call count per turn (GAP-02-A, commit `c62f7c5`). `SpyingTtsProvider` + `MockLLMProvider` in `tests/orchestrator/streamSpeakCallCount.test.ts` reproduces GAP-02 baseline (Case 4 currently `skip`, see DEC-073 scope note).
+- Roadshow signal stack landed in this band (DEC-062 `RoadshowSignal` v1 contract + `demo_simulator` + Debug Console section / DEC-063 HTTP Ingest Bridge with 8 KiB cap + Origin allowlist + `JOI_ROADSHOW_INGEST_ENABLED` default false).
+- Presence Console visual upgrade landed in this band (DEC-064 layout shell / DEC-065 Roadshow Visual Board + source UX / DEC-066 Runtime Flow + Face Card + Raw Debug JSON wiring / DEC-070 Joi State Narrative language tokens / DEC-071 visual emphasis pass).
+- Apple Bridge minimal emitter shipped (`tools/apple-bridge/apple_bridge_emitter.mjs` + `scenarios.json` + `README.md`). Manual emitter only — no `AVFoundation` / `Vision` / `CoreML` access.
+- GAP-06 stage-direction sanitizer wired into the default `streamSpeak` path (commit `1d43bbb`); TTS input strips `*...*` while `assistantText.raw` preserved for memory / debug / Unity contract.
+- `.cursor/rules/dashboard-design-skill.mdc` and `.cursor/rules/manus-collaboration-policy.mdc` added as governance rules.
+- DEC-059 / DEC-060 / DEC-061 Layer 1 `AffectiveSignalSnapshot` synthetic seam + `MemoryUseModeResolver` derived-input migration + production-wiring (flag-gated `JOI_LAYER1_PRODUCTION_WIRING_ENABLED` default false).
+- See `DECISION_LOG.md` DEC-059..073 for per-DEC details.
 
 ## [2026-05-15] v0.15.3 — Phase 2 P0 GAP triage + project audit
 
