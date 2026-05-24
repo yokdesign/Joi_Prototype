@@ -33,7 +33,8 @@
 
 ## 最近完成 / Recently Completed
 
-- 2026-05-25 ROUTE-A-TECHDEBT-01 Task 4 — Codex worker policies (Win11 / MacBook Pro / MacBook Air) 落地，覆盖 WP-A4-0.5 范围
+- 2026-05-25 ROUTE-A-TECHDEBT-01 Task 5 — Doc 47 OPC 4×4090 private inference readiness assessment 落地（`938153d` → 本 commit）
+- 2026-05-25 ROUTE-A-TECHDEBT-01 Task 4 — Codex worker policies (Win11 / MacBook Pro / MacBook Air) 落地，覆盖 WP-A4-0.5 范围（`b43be12` → `938153d`）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 Task 3 — skipped tests rationale `tests/README.md` 索引（`a5a0665` → `b43be12`）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 Task 2 — E2E happy path test `tests/orchestrator/e2eHappyPath.test.ts`（`d483b37` → `a5a0665`）
 - 2026-05-24 WP-A1 — Roadshow Rehearsal Script (Doc 46) + Doc 44 §13 fallback extension（`230b951` → `d483b37`）
@@ -62,4 +63,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-25（ROUTE-A-TECHDEBT-01 Task 4 — Codex worker policies landed）
+最后更新 / Last update: 2026-05-25（ROUTE-A-TECHDEBT-01 Task 5 — Doc 47 OPC readiness landed）

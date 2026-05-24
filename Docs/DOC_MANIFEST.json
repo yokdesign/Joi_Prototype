@@ -161,6 +161,12 @@
       "status": "Operational · Rehearsal Script · Non-frozen",
       "role": "roadshow_rehearsal_script",
       "note": "Roadshow rehearsal script and fallback playbook for HIMO Core Runtime / JOI Presence Console demo. Covers five roadshow scenarios, Joi State Narrative talk track, operator checklists, failure fallback, recording plan, and non-claims. Does not authorize real Apple capture, camera/mic access, real-user data collection, telemetry, production deployment, legal compliance, or runtime changes."
+    },
+    {
+      "file": "Docs/47_OPC_4x4090_Private_Inference_Readiness_Assessment.md",
+      "status": "Operational · Infrastructure Readiness Assessment · Non-frozen",
+      "role": "opc_4x4090_readiness_assessment",
+      "note": "Readiness assessment for the OPC 4x RTX 4090 three-month dedicated free private-inference compute window. Covers OPC resource snapshot, suitable PoC categories (Fish/CosyVoice/SenseVoice/Qwen-Audio private deploy, latency/throughput tests, gateway design), explicit non-use cases (no main-runtime migration, no real-user data, no public callback, no training dataset, no Apple capture), readiness checklist (hardware, driver/CUDA, container, model cache, network, persistence, logs, permissions, egress, callback assumption), relationship to GAP-07 vendor selection, relationship to Apple Bridge low-dimensional contract, fourteen risk items, and five candidate sub-work-packages PLAN-02-A..E. Does not authorize runtime migration, real-user data storage, public callback, training dataset construction, OPC-to-JOI production wiring, legal compliance, or any DEC."
     }
   ],
   "historical_docs": [
