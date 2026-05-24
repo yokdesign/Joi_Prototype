@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- docs(audit): add Doc 45 HIMO Core Runtime comprehensive engineering audit at baseline 0cc1194. Operational audit report only; not a DEC; does not modify Doc 01–44 bodies; does not change runtime behavior; does not enable telemetry / real-user data / Apple capture / training data; does not constitute a legal compliance claim. Source: `/home/agent/HIMO_Core_Runtime_Audit_AUDIT-01_0cc1194_2026-05-24.md`. Archived under Work Package AUDIT-01-ARCHIVE (option C).
+
 ## [2026-05-15] v0.15.3 — Phase 2 P0 GAP triage + project audit
 
 - 新增 `Docs/27_Phase2_P0_Baseline_Measurement_Report.md`（Round 1 PPR 测量报告）。
