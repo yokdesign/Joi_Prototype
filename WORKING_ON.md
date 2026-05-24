@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-A1 |
-| 名称 / Name | Roadshow Rehearsal Script (Doc 46) + Doc 44 §13 fallback extension |
+| ID | ROUTE-A-TECHDEBT-01 |
+| 名称 / Name | Autonomous Technical Debt Batch (5 sub-tasks) |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `230b951` |
-| 启动时间 / Started | 2026-05-24 |
-| 状态 / Status | in-progress（本 commit 落地后由 Owner 移至 Recently Completed） |
+| 基线 commit / Baseline | `d483b37` |
+| 启动时间 / Started | 2026-05-25 |
+| 状态 / Status | in-progress（最终 checkpoint 输出后由 Owner 移至 Recently Completed） |
 
 ## 排队中 / Queued
 
@@ -26,11 +26,17 @@
 
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（合并 GAP-03 fix；待 Owner D-3 决策）
-- **WP-A4** — MacBook Pro Apple Bridge Dry-Run（可与 A2/A3 物理并行）
+- **WP-A4** — MacBook Pro Apple Bridge Dry-Run（onboarding plan ready；待 Owner kickoff）
+- **WP-A4-0.5** — Codify MacBook Pro Codex Policy as `.cursor/rule`（已通过本任务包 Task 4 一并落地，移到 Recently Completed）
 - **WP-A5** — Roadshow Full Rehearsal
+- **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
 
+- 2026-05-25 ROUTE-A-TECHDEBT-01 Task 4 — Codex worker policies (Win11 / MacBook Pro / MacBook Air) 落地，覆盖 WP-A4-0.5 范围
+- 2026-05-25 ROUTE-A-TECHDEBT-01 Task 3 — skipped tests rationale `tests/README.md` 索引（`a5a0665` → `b43be12`）
+- 2026-05-25 ROUTE-A-TECHDEBT-01 Task 2 — E2E happy path test `tests/orchestrator/e2eHappyPath.test.ts`（`d483b37` → `a5a0665`）
+- 2026-05-24 WP-A1 — Roadshow Rehearsal Script (Doc 46) + Doc 44 §13 fallback extension（`230b951` → `d483b37`）
 - 2026-05-24 WP-A0 — Governance Hygiene Micro-commit（`d21e346` → `230b951`）
 - 2026-05-24 AUDIT-01-ARCHIVE — Doc 45 archived（`0cc1194` → `d21e346`）
 - 2026-05-23 GAP-07-A — TTS shootout harness（`0cc1194`）
@@ -56,4 +62,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-24（WP-A1 切换 Active 到 WP-A1 / WP-A1 set Active to itself）
+最后更新 / Last update: 2026-05-25（ROUTE-A-TECHDEBT-01 Task 4 — Codex worker policies landed）

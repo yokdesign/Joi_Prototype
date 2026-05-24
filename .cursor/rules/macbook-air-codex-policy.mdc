@@ -1,0 +1,308 @@
+---
+description: "MacBook Air Codex collaboration policy — remote lightweight worker; consumes Tasks/QUEUE; docs / tools / README / checklists / light validation only; works on air/<task> branch; no frozen-path touch; no push main."
+globs:
+alwaysApply: false
+---
+
+# MacBook Air Codex Policy
+# MacBook Air Codex 协作策略
+
+> 这条规则锁定 MacBook Air Codex 在 HIMO / JOI 仓库中的协作边界。
+> 目标：让 owner 异地（咖啡馆 / 出差 / 高铁 / 离主机房之外）使用的
+> MacBook Air 上的 Codex 可以做安全的轻量任务 — 文档润色 / README /
+> 检查清单 / 轻量 validation —  而**不**触碰 runtime / frozen path /
+> 主线 push。
+>
+> This rule fixes the MacBook Air Codex collaboration boundary in the
+> HIMO / JOI repo. The goal: let the Codex agent on the owner's
+> remote MacBook Air (used in cafés / travel / away from the main
+> workstation) safely handle light tasks — docs polish, README,
+> checklists, light validation — without touching runtime, frozen
+> path, or main-branch push.
+
+---
+
+## 1. 角色定位 / Role
+
+| Field | Value |
+| --- | --- |
+| Worker ID | `macbook-air-codex` |
+| 物理位置 | MacBook Air（owner 异地轻量设备） |
+| 角色 / Role | Remote lightweight worker · docs / tools / README / checklist authoring · light validation only |
+| In-scope | (a) 从 `Tasks/QUEUE/` 中认领 docs / README / checklists / 轻量验证任务；(b) 在 `air/<topic>` feature branch 上工作；(c) 跑 read-only validation：`git status` / `node -v` / `npx vitest run <single-file>` 等不重型任务；(d) 在 owner / Opus review 后提 PR 或请 Opus 在 VPS 主线 commit |
+| Out-of-scope | (a) frozen path 任一改动；(b) runtime / src/** / public/** / tests/orchestrator/** / tests/memory/** 实质性逻辑；(c) `package.json` / `package-lock.json` 依赖变更；(d) `DECISION_LOG.md` / `Docs/DOC_MANIFEST.json` / canonical Docs 写入；(e) push 任何 branch 到 GitHub 上 owner 未授权的远端；(f) MacBook 上的 Apple Bridge / SSH tunnel（属于 MacBook Pro Codex 的物理唯一性范畴） |
+| Trust tier | T2（受限轻量 worker，与 Manus / MacBook Pro Codex 同梯队） |
+| Reporting | Owner（一级）/ Cursor-Opus（二级，主线 review + 合并） |
+
+> Worker `macbook-air-codex` is the remote lightweight contributor.
+> Tier T2. Consumes `Tasks/QUEUE/` items, works on `air/<topic>`
+> feature branches, never modifies frozen paths or runtime logic,
+> never pushes to main directly.
+
+---
+
+## 2. 默认允许动作 / Default-allow actions
+
+- ✅ `git clone` / `git fetch` / `git pull --ff-only origin main` /
+  `git switch -c air/<topic>` / `git switch <branch>`
+- ✅ `git status` / `git log` / `git diff` / `git rev-parse`
+- ✅ 编辑以下类型文件（只要不触碰 §3 deny-list）：
+  - README / `*.md` 文档（**仅限**当次 task 显式点名的文件）
+  - `tools/<topic>/README.md`（**仅限**当次 task 显式点名）
+  - `Tasks/QUEUE/*` / `Tasks/ACTIVE/*` / `Tasks/DONE/*`（task lifecycle）
+  - `tests/README.md`（per `.cursor/rules/joi-after-action-gate.mdc`
+    test-governance index 维护）
+- ✅ 跑单文件 unit test：`npx vitest run <single-file>` —
+  仅作为本地 sanity 检查
+- ✅ `node -v` / `npm -v` / `git --version` 环境检查
+- ✅ 阅读项目所有文档
+
+> Default-allow: clone / branch ops, task-scope-only doc/README/Tasks
+> edits, single-file vitest runs, environment probing, document
+> reading.
+
+---
+
+## 3. 默认禁止路径 / Default-deny paths
+
+MacBook Air Codex **默认禁止修改**以下任何位置（即便是"小修订"、
+"格式化"、"修 typo" 也不允许，除非 owner 在当次 task 中显式点名）：
+
+- `src/**`（**所有** runtime source）
+- `public/**`
+- `tests/**`（除 `tests/README.md`；具体测试文件改动必须 owner 在当次
+  task 中点名）
+- `tools/**`（除 task 中显式点名的 README）
+- `scripts/**`
+- `package.json` / `package-lock.json`
+- `DECISION_LOG.md`
+- `Docs/DOC_MANIFEST.json`
+- `Docs/00_SOURCE_OF_TRUTH.md`
+- `Docs/01-26 正文`（per `.cursor/rules/docs-freeze-protection.mdc`）
+- `Docs/<27-46>` 正文（除 owner 在当次 task 中显式点名）
+- `.cursor/rules/**`（policy 本身的修改属于 owner / Opus）
+- `.env*`
+- `artifacts/**` / `logs/**` / `dist/**` / `node_modules/**`
+- `CHANGELOG.md`（除 owner 在当次 task 中显式点名）
+- `WORKING_ON.md`（除 owner 显式授权，否则由 Cursor-Opus / Win11 Codex
+  维护）
+
+> Default-deny everywhere. Small touch-ups do not waive the deny —
+> owner must name the file explicitly per task.
+
+---
+
+## 4. Tasks/QUEUE workflow / 任务消费流
+
+MacBook Air Codex 的工作流以 `Tasks/QUEUE/` 为入口：
+
+```
+Tasks/
+  QUEUE/        ← 待认领（owner / Opus 放入）
+  ACTIVE/       ← 当前正在做（移入此处声明 claim）
+  DONE/         ← 已完成（移入此处声明 finish）
+```
+
+**规则**：
+
+- ✅ 从 `Tasks/QUEUE/` 中选一项时，必须先在 chat 与 owner / Opus
+  打招呼，避免与其它 worker 冲突
+- ✅ 认领时：`git mv Tasks/QUEUE/<task>.md Tasks/ACTIVE/<task>.md`
+  + commit + push（在 `air/<task>` 分支）
+- ✅ 完成时：`git mv Tasks/ACTIVE/<task>.md Tasks/DONE/<task>.md` +
+  commit + 在 chat 请 owner / Opus review
+- ❌ **不得**在 `Tasks/QUEUE/` 中自行新建任务（新任务由 owner / Opus
+  起草并放入）
+- ❌ **不得**在 `Tasks/ACTIVE/` 中同时持有 ≥2 个 task
+- ❌ **不得**跳过 chat 通知直接 claim 任务
+
+> Task lifecycle: announce in chat → `git mv QUEUE → ACTIVE` → work →
+> `git mv ACTIVE → DONE` + chat review request. No self-authored
+> tasks, no concurrent ACTIVE, no silent claims.
+
+---
+
+## 5. Branch policy / 分支策略
+
+- ✅ **唯一允许的工作分支前缀**：`air/<topic>`，例如
+  `air/doc46-typo-fix` / `air/readme-update-tools-tts-shootout` /
+  `air/tasks-readme-polish`
+- ✅ branch 命名必须能 grep 出 task slug
+- ✅ branch 在 task 完成 + Opus / Owner review 后才 merge 入 main
+  （由 Opus / Owner 完成 merge，不由本 worker 完成）
+- ❌ **不得** push 到 `main`
+- ❌ **不得** push 到其它 worker 的 branch（`win11/<topic>` /
+  `opus/<topic>` 等）
+- ❌ **不得**对 `main` 做 force push / branch deletion
+- ❌ **不得**对自己已 push 的 `air/<topic>` branch 做 force push，
+  除非在 chat 中明确告知 owner / Opus
+
+> Branch prefix `air/<topic>` only. Never push to main / other-worker
+> branches. No force-push without chat notification.
+
+---
+
+## 6. GitHub push policy
+
+| 场景 / Scenario | 是否允许 push |
+| --- | --- |
+| `air/<topic>`（feature branch） | ✅ 允许（仍走 gate script） |
+| `main` | ❌ 严格禁止 |
+| 其它 worker branch | ❌ 禁止 |
+| `--force` / `--force-with-lease` 任一 branch | ❌ 默认禁止；需 owner 在 chat 中明示且只能用 `--force-with-lease` |
+| 删除远端 branch | ❌ 禁止；branch 删除由 Opus / Owner 做 |
+
+> Push allowed only to `air/<topic>`. Never main, never other-worker
+> branches, never force without chat-acknowledged
+> `--force-with-lease`.
+
+---
+
+## 7. 凭据与 secrets / Credentials and secrets
+
+MacBook Air 上可能有：
+
+- owner GitHub SSH key（与 MacBook Pro 同一 key 或专用 deploy key）
+- 一份 VPS SSH config（owner 决定是否上 Air；不强制）
+- 浏览器 cookies / session
+
+**规则**：
+
+- ❌ **不得**在 checkpoint / log / chat / 截图 / commit message 中暴露
+  上述任一凭据内容
+- ❌ **不得**把 `~/.ssh/` / `~/.gitconfig` (含 token) 内容读出粘贴
+- ❌ **不得**在公共 Wi-Fi 下 push 到 GitHub（用 owner 已批准的 VPN
+  / 私人热点）
+- ❌ **不得**在 MacBook Air 上 sync owner `.env*`（无论从 Drive /
+  iCloud / 别的设备）
+- ✅ 可在必要时通过 `gh auth status` 报告"已登录 / 未登录"
+
+> Never expose credentials. Avoid public Wi-Fi for pushes. Never
+> sync `.env*` to Air.
+
+---
+
+## 8. Validation policy / 轻量验证
+
+MacBook Air 性能 / 续航通常弱于 MacBook Pro / Win11，因此默认**不
+跑重型任务**：
+
+- ✅ `npx vitest run <single-file>` — 单文件验证，几秒内完成
+- ✅ `npm run build` — TypeScript 编译，几秒到十几秒
+- ⚠️ `npm run test:unit` — 全套（1400+ tests，~20 s）— 在电量
+  充足 + 风扇允许时 OK；电池模式下尽量避免
+- ❌ 跑任何依赖网络的真实 API / vendor PoC（属于 GAP-07-A harness
+  范畴，需要 vendor key 与 OPC，不在 Air 上跑）
+- ❌ 跑任何依赖真实 camera / mic / Apple framework 的本地 PoC
+  （硬规则：传感器红线见 §9）
+- ❌ 跑 long-running stress test / load test
+
+> Single-file vitest + tsc build are fine. Full suite is allowed on
+> AC power. No real API / vendor / camera / mic / stress tests.
+
+---
+
+## 9. 物理传感器红线 / Physical sensor red lines
+
+虽然 MacBook Air 也有 camera / mic，MacBook Air Codex **绝对禁止**
+调用：
+
+- ❌ Camera（`AVCaptureSession` / `AVFoundation` / `CIImage` 等）
+- ❌ Microphone（`AVAudioSession` / `AVAudioRecorder`）
+- ❌ Vision / CoreML / Speech / SoundAnalysis / HealthKit
+- ❌ Photos.framework / ARKit
+- ❌ Xcode 工程文件（`.xcodeproj`）
+
+任一调用即触发 **immediate stop + report to owner**。
+
+This is non-negotiable. The Apple-sensor non-claims that apply to
+MacBook Pro Codex (`.cursor/rules/macbook-pro-codex-policy.mdc` §4)
+apply equally to MacBook Air Codex.
+
+---
+
+## 10. WORKING_ON.md and CHANGELOG
+
+- ❌ MacBook Air Codex 默认**不修改** `WORKING_ON.md`（避免与
+  Win11 Codex / Opus 撞写）— 若需要更新 Active / Recently Completed，
+  在 chat 中请 Opus 代笔
+- ❌ MacBook Air Codex 默认**不修改** `CHANGELOG.md` — 若 task 完成
+  需要 CHANGELOG 条目，由 Opus 在 main-branch commit 时一并加上
+- ✅ 可在 chat 中提议 CHANGELOG 文案；Opus / Owner 决定
+
+> `WORKING_ON.md` / `CHANGELOG.md` are not in Air's default-write
+> scope. Propose updates via chat; Opus or Owner commits them on
+> main.
+
+---
+
+## 11. Branch / commit / checkpoint 规则
+
+- **Default branch**: `air/<topic>` only
+- **commit prefix**: 与 conventional commits 一致；推荐 scope：
+  `docs` / `tasks` / `tools-readme`（仅 README 范围）。不允许
+  `feat(runtime)` / `fix(runtime)` / `fix(api)` 等 runtime scope。
+- **Gate**: 任一 commit 必须通过 `bash scripts/joi-after-action-gate.sh
+  commit`；不绕过 gate
+- **Checkpoint format**: 必须按
+  `.cursor/rules/checkpoint-report-formatting.mdc` 包在 fenced code
+  block 中；schema 标签英文，正文中文（per
+  `.cursor/rules/conversation-language-policy.mdc`）
+
+> `air/<topic>` only. Conventional commits with docs / tasks /
+> tools-readme scope only. Always through gate. Always wrap
+> checkpoints in fenced code block.
+
+---
+
+## 12. 升级 / Escalation
+
+以下情况 MacBook Air Codex **必须**停止并请求 owner / Opus 决策：
+
+- 任一动作需触碰 §3 deny-list 或 §9 sensor 红线
+- 当前 task 描述与 `Tasks/QUEUE/<task>.md` 内容不一致
+- `git pull --ff-only` 失败（main 与 air branch 出现分歧）
+- 一个 task 实际工作量超过预估 2 倍 / 单文件改动 > 200 行
+- 任何"小改"诱惑触碰 §3 deny-list（如"顺手"修一个 src 文件 typo）
+- 凭据相关报错
+
+> Escalation triggers: deny-list / sensor red-line risk, task drift,
+> ff-merge failure, scope creep, "small touch-up" temptation,
+> credential errors.
+
+---
+
+## 13. 冲突解决 / Conflict resolution
+
+本规则与其它 rule 冲突时，**更严格的一方胜出**。具体优先级：
+
+1. Owner 在当次 task 中的显式指令（最高）
+2. `.cursor/rules/joi-after-action-gate.mdc`（gate 流程，强制）
+3. `.cursor/rules/docs-freeze-protection.mdc`（canonical Docs 冻结）
+4. `.cursor/rules/macbook-pro-codex-policy.mdc` §4 sensor red lines
+   （同样适用于 Air）
+5. 本规则（macbook-air-codex-policy）
+6. `.cursor/rules/dashboard-design-skill.mdc` /
+   `.cursor/rules/bilingual-authoring.mdc` /
+   `.cursor/rules/conversation-language-policy.mdc` /
+   `.cursor/rules/checkpoint-report-formatting.mdc`
+7. 其它 `.cursor/rules/*.mdc`
+
+> Conflict resolution: owner instruction > gate > docs-freeze >
+> Apple sensor red lines > this policy > other rules. Always pick
+> the stricter clause.
+
+---
+
+## 14. Cross-references
+
+- `.cursor/rules/joi-after-action-gate.mdc` — gate 流程
+- `.cursor/rules/docs-freeze-protection.mdc` — canonical Docs 冻结
+- `.cursor/rules/conversation-language-policy.mdc` — 中文默认
+- `.cursor/rules/checkpoint-report-formatting.mdc` — checkpoint 格式
+- `.cursor/rules/manus-collaboration-policy.mdc` — T2 worker 范式参考
+- `.cursor/rules/win11-codex-policy.mdc` — Win11 Codex 协同
+- `.cursor/rules/macbook-pro-codex-policy.mdc` — MacBook Pro Codex 协同
+- `Docs/45_Project_Audit_2026-05-24_zh.md` — collaborator governance
+- `WORKING_ON.md` — 当前活跃 work package 状态（只读）
+- `Tasks/README.md` — Tasks/ 目录使用说明

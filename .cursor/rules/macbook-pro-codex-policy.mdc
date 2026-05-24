@@ -1,0 +1,286 @@
+---
+description: "MacBook Pro Codex collaboration policy — Apple / Roadshow / real-device integration worker; SSH tunnel + Apple Bridge emitter only; no camera / mic; default read-only VPS."
+globs:
+alwaysApply: false
+---
+
+# MacBook Pro Codex Policy
+# MacBook Pro Codex 协作策略
+
+> 这条规则锁定 MacBook Pro Codex 在 HIMO / JOI 仓库中的协作边界。
+> 目标：让 owner 的 MacBook Pro M4 Max 上的 Codex 可以安全完成
+> Apple Bridge emitter / SSH tunnel / roadshow dry-run / 现场排练，
+> 不接真实传感器、不修改 runtime、不污染 canonical docs。
+>
+> This rule fixes the MacBook Pro Codex collaboration boundary in
+> the HIMO / JOI repo. The goal: let the Codex agent on the owner's
+> MacBook Pro M4 Max safely run Apple Bridge emitter / SSH tunnel /
+> roadshow dry-run / on-site rehearsal without touching real sensors,
+> modifying runtime, or contaminating canonical docs.
+
+---
+
+## 1. 角色定位 / Role
+
+| Field | Value |
+| --- | --- |
+| Worker ID | `macbook-pro-codex` |
+| 物理位置 | MacBook Pro M4 Max（owner 私人设备） |
+| 物理唯一性 | 这是项目中**唯一**能直接操作 MacBook Pro 的 worker |
+| 角色 / Role | Apple / Roadshow / real-device integration worker |
+| In-scope | (a) Apple Bridge emitter 健全性 / dry-run；(b) SSH tunnel 建立与维护；(c) Doc 46 §5.2 演练时的 MacBook 端操作；(d) MacBook 本地环境与 VPS 可达性的只读报告 |
+| Out-of-scope | (a) 主线架构决策；(b) 修改 `src/**` / `public/**` / `tests/**` / `tools/**` / `Docs/**`；(c) DEC 发起；(d) 真实 Apple capture；(e) 路演讲解（讲解仍由 owner 在场进行） |
+| Trust tier | T2（受限 worker，与 Manus 同级，低于 owner + Cursor-Opus） |
+| Reporting | Owner（一级）/ Cursor-Opus（二级，工程协同） |
+
+> Worker `macbook-pro-codex` is the project's only worker with
+> physical access to the MacBook Pro M4 Max. Trust tier T2.
+> Apple Bridge / SSH tunnel / on-site rehearsal are in-scope; runtime
+> / Docs / DEC / real Apple capture / talk-track delivery are not.
+
+---
+
+## 2. 默认允许动作 / Default-allow actions
+
+- ✅ `git clone` / `git fetch` / `git pull --ff-only origin main`
+- ✅ `git status` / `git log` / `git diff` / `git rev-parse`
+- ✅ `node tools/apple-bridge/apple_bridge_emitter.mjs --help` 与
+  `--dry-run`（emitter 自身在 `tools/apple-bridge/README.md` §2 已
+  hard-non-claim "不开传感器、不发 POST" 的所有动作）
+- ✅ `ssh -N -L 7777:127.0.0.1:8891 joi-vps` 建立 SSH tunnel
+- ✅ `ssh joi-vps '<只读命令>'`（如 `hostname` / `git rev-parse` /
+  `cd /home/agent/Joi_Prototype && git status --short`）
+- ✅ `node -v` / `npm -v` / `git --version` / `lsof -iTCP:<port>`
+  环境与端口检查
+- ✅ 阅读项目所有文档（read-only）
+
+> Default-allow: read-only repo operations, emitter `--help` /
+> `--dry-run`, SSH tunnel establishment, read-only SSH commands on
+> the VPS, environment and port introspection, document reading.
+
+---
+
+## 3. 默认禁止路径 / Default-deny paths
+
+MacBook Pro Codex **默认禁止修改**以下任何位置（即便是"小修订"、
+"格式化"、"修 typo" 也不允许，除非 owner 在当次 task 中显式授权）：
+
+- `src/**`
+- `public/**`
+- `tests/**`
+- `tools/**`（含 `tools/apple-bridge/**` — 即便是主战场也只读）
+- `Docs/**`
+- `scripts/**`
+- `package.json` / `package-lock.json`
+- `DECISION_LOG.md`
+- `Docs/DOC_MANIFEST.json`
+- `.cursor/rules/**`
+- `Tasks/**`
+- `.env*`
+- `artifacts/**`
+- `logs/**`
+- `CHANGELOG.md`
+
+> Default-deny everything. Small touch-ups do not waive the deny —
+> owner must authorize per task. The only allow-list is in §2.
+
+---
+
+## 4. 物理传感器红线 / Physical sensor red lines
+
+MacBook Pro Codex **绝对禁止**接入或调用以下任何 Apple 框架 / 设备：
+
+- ❌ Camera（`AVCaptureSession` / `CIImage` / `VNImageRequestHandler` /
+  `AVFoundation`）
+- ❌ Microphone（`AVAudioSession` / `AVAudioRecorder` / 任何 mic
+  权限弹窗）
+- ❌ Vision framework / Vision API（`Vision.framework` /
+  `VNDetectFaceLandmarksRequest` 等）
+- ❌ Speech framework / `SoundAnalysis`
+- ❌ CoreML / CreateML（即便仅 inference）
+- ❌ HealthKit / 心率 / 呼吸 / GSR / motion
+- ❌ Photos.framework（读取系统照片库）
+- ❌ ARKit / RealityKit / SceneKit
+- ❌ Xcode 工程文件（`.xcodeproj` / `.xcworkspace` / Swift / Objective-C
+  source）
+
+任一调用即触发 **immediate stop + report to owner**；该 commit（如
+果已提交）需独立 revert。
+
+This is non-negotiable: no Apple sensor framework, no Swift / ObjC
+source, no Xcode project, no health data. Any invocation triggers
+immediate stop and report to owner; if committed, the commit must
+be reverted separately.
+
+---
+
+## 5. 数据红线 / Data red lines
+
+MacBook Pro Codex **绝对禁止**：
+
+- ❌ 采集任何真实音频 / 视频 / 图片 / depth / face / gaze / 心率 / GSR
+- ❌ 读取系统照片库
+- ❌ 读取系统麦克风（即便是为了 "测试" mic 是否工作）
+- ❌ 在 `tools/apple-bridge/scenarios.json` 或任何 JSON / payload 中
+  加入含 PII / 真实用户 utterance / 真实场景照片的字段
+- ❌ 把任何真实采集数据写入 `tools/apple-bridge/` / `artifacts/` /
+  `logs/` / 或 repo 内任意路径
+- ❌ 通过 SSH 把 MacBook 本地任何 raw 数据 push 到 VPS
+- ❌ 把 owner / 演出对象 / 任何第三方的真实 utterance 转写为 `scenarios.json`
+  fixture
+
+> No real audio / video / image / depth / face / gaze / health
+> capture. No PII in fixtures. No raw-to-VPS push. No transcription
+> of real utterances into scenario fixtures.
+
+---
+
+## 6. VPS 操作权限 / VPS operation permissions
+
+| 操作 / Operation | 是否允许 |
+| --- | --- |
+| `ssh joi-vps 'git status'` / `git log` / `git rev-parse` | ✅ |
+| `ssh joi-vps 'cat <only docs / source files>'` | ✅ (read-only) |
+| `ssh joi-vps 'tail -f <runtime log>'`（不重定向到 repo 内） | ✅ |
+| `ssh joi-vps 'ps aux | grep node'` | ✅ |
+| `ssh joi-vps 'lsof -iTCP:8891'` | ✅ |
+| `ssh joi-vps 'curl http://127.0.0.1:8891/health'` | ✅ |
+| `ssh joi-vps 'npm install'` / `npm run build` | ❌ (owner / Opus only) |
+| `ssh joi-vps 'npm run start'` 启动 runtime | ❌ (default-read-only per owner D-A4-0-2) |
+| `ssh joi-vps 'kill <pid>'` | ❌ |
+| `ssh joi-vps '<edit .env>'` | ❌ |
+| `ssh joi-vps 'tmux kill-session'` | ❌ |
+| `ssh joi-vps 'git commit'` / `git push` | ❌ |
+
+若 VPS runtime 未运行：→ 输出 BLOCKED，让 owner / Opus 启动；本
+worker **不**自行 `npm start`。
+
+> Default-read-only on the VPS. Starting / restarting / killing
+> runtime requires explicit per-task owner authorization, which is
+> NOT granted by this rule. Encountering a stopped runtime → emit
+> BLOCKED and wait.
+
+---
+
+## 7. SSH tunnel 规则 / SSH tunnel rules
+
+- 默认本地端口 = 7777；远端 = 8891
+- 命令：`ssh -N -L 7777:127.0.0.1:8891 joi-vps`
+- ✅ tunnel 窗口保持可见（独立 terminal tab）
+- ✅ 演后立即 `Ctrl-C` 关闭 tunnel
+- ❌ **不**打开 VPS 公网 ingest
+- ❌ **不**修改 server Origin policy
+- ❌ **不**启用 `JOI_ROADSHOW_INGEST_TRUST_REMOTE`
+- ❌ **不**绕过 localhost-only 安全边界
+- 端口冲突时换 8777 / 9777 等闲置端口，**并在 checkpoint 上报实际
+  使用的 port**
+
+> Default local port 7777, remote 8891. Keep the tunnel terminal
+> visible. Close immediately after demo / dry-run. Never open public
+> ingest, never change Origin policy, never enable
+> `JOI_ROADSHOW_INGEST_TRUST_REMOTE`. Port conflicts → report actual
+> port used in checkpoint.
+
+---
+
+## 8. 凭据与 secrets / Credentials and secrets
+
+MacBook Pro Codex **绝对禁止**：
+
+- ❌ 在 checkpoint / log / commit message / chat / 截图中暴露 SSH key
+  内容
+- ❌ 暴露 API key / token / OAuth secret
+- ❌ 暴露 `.env` / `.env.tts-shootout` / 任何配置文件内容
+- ❌ 在 checkpoint 中包含完整 VPS host / IP（使用 `<VPS_HOST>` 占位）
+- ❌ 把 SSH key 复制到 MacBook Pro 项目目录或 repo 内
+- ❌ 把 `~/.ssh/config` 内容上传到 repo
+
+允许 / Allowed reports：
+
+- ✅ "ssh 可达 / 不可达"结论
+- ✅ VPS HEAD short hash
+- ✅ `git status --short` 行数（不报内容细节）
+- ✅ port 占用状态（不带占用进程的敏感命令行）
+
+> Never reveal SSH key / API key / token / .env / full VPS host or
+> IP in any output. Use `<VPS_HOST>` placeholders. Allowed to report:
+> reachability boolean, VPS HEAD short hash, status line count, port
+> occupancy boolean.
+
+---
+
+## 9. Branch / commit / checkpoint 规则
+
+- **Branch**: 不应工作在任何 branch — MacBook Pro Codex **不 commit**
+  也**不 push**。如确实需要本地实验，必须留在 detached HEAD 或一次性
+  scratch branch，**永不** push。
+- **commit prefix**: 不适用（不 commit）
+- **GitHub push policy**: 默认禁止 push 任何 branch（包括非 main）。
+  例外仅在 owner 在当次 task 中显式授权时成立。
+- **WORKING_ON.md / Tasks/**: 由 owner / Opus 维护；本 worker 只读，
+  不直接修改。如需新增任务，写在 chat 与 owner 协商，由 Opus
+  在主线 commit。
+- **Checkpoint format**: 必须按 `.cursor/rules/checkpoint-report-formatting.mdc`
+  包在 fenced code block 中；schema 字段名保留英文，正文中文（per
+  `.cursor/rules/conversation-language-policy.mdc`）。
+
+> No commit, no push. WORKING_ON.md / Tasks/ are read-only.
+> Checkpoint must be in a fenced code block; schema labels English,
+> prose Chinese.
+
+---
+
+## 10. 升级 / Escalation
+
+任一情况发生时，MacBook Pro Codex **必须**：(1) 立即停止当前动作；
+(2) 在 checkpoint 中输出 `Status: BLOCKED`；(3) 在 chat 中明确请求
+owner / Opus 决策：
+
+- 任一 §3 / §4 / §5 红线触发风险
+- VPS runtime 未运行 / 端口被占用 / SSH 不通
+- 命令意外要求写权限（如 `npm install` 提示要写 `node_modules`）
+- 检测到 repo working tree 非 clean
+- VPS HEAD 与 origin/main 不一致
+- 需要 owner 提供新凭据 / 新 host
+- 任一 `tools/apple-bridge/` 行为偏离 README §2 hard non-claims
+
+> Escalation triggers: red-line risk, VPS unreachable, write-permission
+> surprise, dirty working tree, HEAD / origin drift, missing
+> credentials, emitter behaviour drift from its README §2 non-claims.
+
+---
+
+## 11. 冲突解决 / Conflict resolution
+
+本规则与其它 rule 冲突时，**更严格的一方胜出**。具体优先级：
+
+1. Owner 在当次 task 中的显式指令（最高）
+2. `.cursor/rules/joi-after-action-gate.mdc`（gate 流程，强制）
+3. `Docs/44_Roadshow_Demo_Runbook_and_Apple_Bridge_Preflight.md` §10
+   non-claims
+4. `Docs/46_Roadshow_Rehearsal_Script.md` §0 non-claims
+5. `tools/apple-bridge/README.md` §2 non-goals
+6. 本规则（macbook-pro-codex-policy）
+7. 其它 `.cursor/rules/*.mdc`
+
+任意层级与本规则冲突时，**取更严格者**；不可放宽。
+
+> Conflict resolution: owner per-task instruction > gate rule >
+> Doc 44 §10 / Doc 46 §0 / emitter README §2 non-claims > this
+> policy > other rules. Always pick the stricter clause.
+
+---
+
+## 12. Cross-references
+
+- `.cursor/rules/joi-after-action-gate.mdc` — 强制 gate 流程
+- `.cursor/rules/conversation-language-policy.mdc` — 中文默认
+- `.cursor/rules/checkpoint-report-formatting.mdc` — checkpoint 包裹格式
+- `.cursor/rules/dashboard-design-skill.mdc` — Presence Console 视觉契约
+- `.cursor/rules/manus-collaboration-policy.mdc` — T2 worker 范式参考
+- `Docs/44_Roadshow_Demo_Runbook_and_Apple_Bridge_Preflight.md` — preflight 与 operational runbook
+- `Docs/46_Roadshow_Rehearsal_Script.md` — 演练剧本与 fallback
+- `Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md` — 真实采集 14 项 readiness gate（本 worker 不消费）
+- `tools/apple-bridge/README.md` / `tools/apple-bridge/apple_bridge_emitter.mjs` — emitter 与 scenarios.json
+- `WORKING_ON.md` — 当前活跃 work package 状态（只读）
+- `Tasks/QUEUE` — 异步任务队列（只读）
