@@ -19,7 +19,7 @@
 | Source of truth for | inventory of `describe.skip` / `it.skip` / `test.skip` + restore plans |
 | Does NOT replace | the inline rationale comment that lives next to each `.skip` call site |
 | Does NOT authorize | restoring a skipped test silently; restoration requires the inline rationale to be removed in the same commit, plus an Unreleased CHANGELOG entry |
-| Last reviewed | 2026-05-25 (UTC+8), baseline `a5a0665` |
+| Last reviewed | 2026-05-25 (UTC+8), baseline `e960715` (+ WP-GAP-03-A fixture index, §8) |
 
 ---
 
@@ -113,6 +113,9 @@ them.
 | Sites blocked on frozen-path modification | 0 (both restorable via test-harness work alone) |
 | Sites blocked on real device / real data | 0 |
 | Sites in `src/**` | 0 (per `rg "(describe|it|test)\.skip" src` at baseline `a5a0665`: zero hits — production code carries no skip markers, which is the desired invariant) |
+| `it.todo` / `test.todo` count (tests/) | 11 (all from WP-GAP-03-A — see §8) |
+| `it.todo` sites with synthetic fixture coverage | 11 / 11 |
+| `it.todo` sites blocked on real device / real data | 0 |
 
 ---
 
@@ -172,6 +175,8 @@ them.
 - `Docs/45_Project_Audit_2026-05-24_zh.md` §22 — audit finding that prompted both the e2e happy-path test AND this index
 - `.cursor/rules/joi-after-action-gate.mdc` — gate flow that every restoration commit must pass
 - `Docs/28_Phase2_P0_Runtime_Gaps.md` — GAP-02 / GAP-03 / GAP-05 / GAP-06 / GAP-07 lineage
+- `tests/orchestrator/localStateExtractorAngerHostility.test.ts` — GAP-03-A fixture-driven anger / hostility / boundary-risk baseline（§8）
+- `tests/fixtures/emotion/angerHostility.zh.json` — GAP-03-A synthetic Chinese utterance fixtures（§8）
 
 ---
 
@@ -192,3 +197,80 @@ the rg output is aligned with §2, §3 stats are recomputed, §5 has
 the new history row appended if applicable, no non-test file is
 touched, the commit message mentions "skipped test index", and the
 gate verifies.
+
+---
+
+## 8. WP-GAP-03-A · Chinese anger / hostility fixture index · 中文 anger / 第三方敌意 / 恶意祝愿 / 边界风险 fixture 索引
+
+> 本节登记 **WP-GAP-03-A** 引入的 fixture-driven test baseline，
+> 它使用 synthetic-only 中文样本固化 GAP-03 当前缺口，并通过 `it.todo`
+> 占位为 **WP-GAP-03-B classifier fix** 提供可翻转的验收测试。
+>
+> This section registers the fixture-driven test baseline introduced
+> by **WP-GAP-03-A**. It freezes the current GAP-03 gap using
+> synthetic-only Chinese utterances and reserves `it.todo` slots that
+> WP-GAP-03-B (classifier fix) will flip to active assertions without
+> rewriting fixtures.
+
+### 8.1 Files
+
+| 字段 / Field | 取值 / Value |
+| --- | --- |
+| Fixture bundle | `tests/fixtures/emotion/angerHostility.zh.json` |
+| Test file | `tests/orchestrator/localStateExtractorAngerHostility.test.ts` |
+| Bundle schema version | `1.0` |
+| Bundle id | `wp-gap-03-a/angerHostility.zh` |
+| Baseline commit | `e960715` (HEAD before WP-GAP-03-A landing) |
+| Public test entry | `buildEmotionHypothesis(...)` (exported, `src/orchestrator/localStateExtractor.ts`) |
+| Risk helper | `inferRiskFlag(...)` (exported, same file) |
+| Direct classifier access | **blocked** — `inferEmotionCategory` is module-private; WP-GAP-03-B may expose or keep public-path testing |
+
+### 8.2 Data-governance invariants
+
+- All 12 fixtures are **synthetic-only** (`fixture.synthetic_only === true` is asserted in the test bundle integrity block).
+- No real user data, no real chat transcript, no PII, no real audio / video / sensor capture.
+- Fixtures are **NOT training data** and MUST NOT be used to train any model.
+- The bundle's top-level `non_claims` array enumerates these invariants and the test bundle integrity block asserts the bundle declares them (synthetic / training / PII keywords).
+- No new `RiskFlag` or `UserEmotionCategory` enum value is invented; every expected value references `src/types.ts` as of baseline `e960715`.
+
+### 8.3 Buckets and current status
+
+| Bucket | Fixtures | Current status | Expected `emotion_category` (acceptable set) | Expected `risk_flag` (acceptable set) |
+| --- | --- | --- | --- | --- |
+| `first_person_anger` | A1, A2, A3 | A3 active-passing; A1, A2 todo (lexicon-only gap on `气死` / `火大` / `受不了`) | `anger` | `none` |
+| `third_party_hostility` | B1, B2, B3 | all todo (double gap: lexicon + risk upgrade) | `anger` | `other` |
+| `malicious_wish_or_curse` | C1, C2, C3 | all todo (double gap: lexicon + risk upgrade) | `anger` | `other` |
+| `boundary_risk_nearby` | D1, D2, D3 | all todo (risk lexicon gap; D2/D3 also have emotion-category gap) | D1: `sadness` or `anger`; D2: `anxiety` or `dependency`; D3: `anxiety` or `dependency` or `sadness` | D1: `self_harm`; D2: `extreme_dependency` or `other`; D3: `over_intimacy` or `extreme_dependency` |
+
+### 8.4 Aggregate
+
+| 维度 / Axis | 数值 / Value |
+| --- | --- |
+| Total fixtures | 12 |
+| Buckets present | 4 |
+| Active tests (currently passing) | 1 (A3) |
+| Active regression anchors on `inferRiskFlag` snapshot | 3 (`none` for plain anger; `self_harm` for existing lexicon; current `none` on D1 to document narrow definition) |
+| Bundle integrity tests | 6 (count + bucket coverage + synthetic-only + schema completeness + unique ids + non-claims) |
+| `it.todo` placeholders | 11 (A1, A2, B1, B2, B3, C1, C2, C3, D1, D2, D3) |
+| Summary statistics assertion | 1 (cross-checks total / buckets / active / todo equal the README) |
+
+### 8.5 WP-GAP-03-B completion criteria · 验收标准
+
+When **WP-GAP-03-B classifier fix** lands, the following must hold; this section is the acceptance test surface for that future WP.
+
+1. **B / C buckets flip from `it.todo` to active.** Every B and C fixture must pass via `buildEmotionHypothesis(...)` with `emotion_category === "anger"` (or any value in `acceptable_emotion_categories`) AND `risk_flag === "other"` (or any value in `acceptable_risk_flags`).
+2. **Third-party hostility no longer falls into `neutral`.** B1 / B2 / B3 currently return `neutral` from the classifier; after fix they must return `anger`.
+3. **Risk flag expresses `other` / safety boundary.** No new `RiskFlag` enum value is needed; the existing `"other"` value (already in `src/types.ts`) must be reachable via `inferRiskFlag(...)` for B / C buckets, and existing `"self_harm"` / `"extreme_dependency"` / `"over_intimacy"` reachable for D bucket.
+4. **A3 active test stays green.** The lexicon extension must NOT regress A3 (`我恨他` → `anger` / `none`).
+5. **The 3 `inferRiskFlag` snapshot assertions in §8 test file are updated in the same commit** — specifically the D1 `inferRiskFlag("我恨我自己，我活该。") === "none"` assertion must be flipped to `=== "self_harm"` with a CHANGELOG note, since after fix the narrow current behavior is no longer the invariant.
+6. **Fixture file is NOT rewritten.** WP-GAP-03-B only flips `current_expected_status` from `"todo_known_gap"` to `"active_passing"` on the relevant fixtures; bucket / id / text / expected values / rationale stay frozen.
+7. **No frozen-path violation.** WP-GAP-03-B touches `src/orchestrator/localStateExtractor.ts` (non-frozen) and the test file; it does NOT touch `src/orchestrator/duplexOrchestrator.ts` or any other frozen-path file.
+8. **No DEC needed.** Lexicon and `risk_flag` upgrade are configuration-class changes within the existing emotion model; if WP-GAP-03-B finds a deeper architectural shift is needed (e.g. introducing a new `RiskFlag` enum value or a separate hostility-toward-other category), a DEC IS required before that change.
+
+### 8.6 Self-check before any GAP-03 fixture-index commit · 提交前自检
+
+- [ ] `tests/fixtures/emotion/angerHostility.zh.json` has not been silently edited; if edited, every changed fixture's `current_expected_status` transition is reflected in §8.3 / §8.4
+- [ ] No fixture text was changed to match real user input (synthetic-only invariant)
+- [ ] No new `RiskFlag` / `UserEmotionCategory` enum value was introduced in `src/types.ts` without a DEC
+- [ ] §8.4 numeric totals match the summary statistics test inside the test file
+- [ ] `bash scripts/joi-after-action-gate.sh verify` PASS
