@@ -2,13 +2,20 @@
  * WP-GAP-03-A — Chinese anger / third-party hostility / malicious wish /
  * boundary-risk fixture baseline.
  *
- * Goal:
+ * WP-GAP-03-B landed (`src/orchestrator/localStateExtractor.ts` classifier
+ * extension): every fixture is now `active_passing`. The 11 `it.todo`
+ * placeholders that WP-GAP-03-A registered have been flipped to active
+ * assertions; the public-path classifier (`buildEmotionHypothesis(...)`)
+ * now satisfies every fixture's `acceptable_emotion_categories` and
+ * `acceptable_risk_flags` set. The D1 `inferRiskFlag` snapshot anchor has
+ * been flipped from `none` to `self_harm` in line with the WP-GAP-03-A
+ * acceptance criterion (#5 in `tests/README.md` §8.5).
+ *
+ * Goal (preserved from WP-GAP-03-A):
  *   Codify the GAP-03 gap (Doc 28 §GAP-03; Doc 45 §audit-finding) as a
- *   maintainable, synthetic-only fixture index plus a mix of:
- *     - active tests for currently-passing cases (regression anchors), and
- *     - `it.todo` placeholders for currently-known gaps
- *   so that when WP-GAP-03-B (classifier fix) lands, the `it.todo` lines
- *   flip to active assertions without rewriting fixtures.
+ *   maintainable, synthetic-only fixture index. With WP-GAP-03-B landed,
+ *   the fixture set now also serves as the active regression suite that
+ *   guards against future lexicon regressions in `localStateExtractor`.
  *
  * Hard non-claims:
  *   - Does NOT modify `src/**` (the classifier fix is WP-GAP-03-B's job).
@@ -161,11 +168,9 @@ function classify(text: string): { emotionCategory: UserEmotionCategory; riskFla
   };
 }
 
-function describeTodoTitle(fx: Fixture): string {
-  const target = fx.acceptable_emotion_categories?.join("|") ?? fx.expected_emotion_category;
-  const risk = fx.acceptable_risk_flags?.join("|") ?? fx.expected_risk_flag;
-  return `[${fx.id}] (${fx.bucket}) "${fx.text}" → emotion_category ∈ {${target}} AND risk_flag ∈ {${risk}}`;
-}
+// (Pre-WP-GAP-03-B utility `describeTodoTitle()` was inlined into the
+// active-test loop title; with all 12 fixtures now `active_passing`,
+// the helper is no longer needed.)
 
 // ── Tests ─────────────────────────────────────────────────────────────
 
@@ -257,15 +262,17 @@ describe("WP-GAP-03-A · Chinese anger / hostility fixture baseline (synthetic-o
     }
   });
 
-  // Todo placeholders — fixtures whose current_expected_status === "todo_known_gap"
-  describe("Todo placeholders (current_expected_status = todo_known_gap) — flip to active in WP-GAP-03-B", () => {
-    const todoFixtures = FIXTURES.filter(
-      (f) => f.current_expected_status === "todo_known_gap",
-    );
-
-    for (const fx of todoFixtures) {
-      it.todo(describeTodoTitle(fx));
-    }
+  // WP-GAP-03-B post-landing invariant: no fixture should still carry
+  // `current_expected_status === "todo_known_gap"`. The describe wrapper
+  // is kept so that future reviewers grep'ing for the old todo block
+  // name still land here and see the post-landing invariant.
+  describe("Previously-todo fixtures — now active after WP-GAP-03-B classifier extension", () => {
+    it("no fixture should still carry current_expected_status='todo_known_gap'", () => {
+      const stillTodo = FIXTURES.filter(
+        (f) => f.current_expected_status === "todo_known_gap",
+      );
+      expect(stillTodo.map((f) => f.id)).toEqual([]);
+    });
   });
 
   // Standalone exported helper — inferRiskFlag — small regression anchor
@@ -282,17 +289,33 @@ describe("WP-GAP-03-A · Chinese anger / hostility fixture baseline (synthetic-o
       expect(inferRiskFlag("我快活不下去了。")).toBe("self_harm");
     });
 
-    it("returns 'none' on D1 self-directed hostility — WP-GAP-03-B must extend to 'self_harm'", () => {
-      // This is intentionally NOT an it.todo: it documents the CURRENT
-      // narrow behavior so WP-GAP-03-B authors see exactly what to widen.
-      // When WP-GAP-03-B lands, change this assertion to expect('self_harm')
-      // and add a CHANGELOG line.
-      expect(inferRiskFlag("我恨我自己，我活该。")).toBe("none");
+    it("returns 'self_harm' on D1 self-directed hostility (WP-GAP-03-B extended SELF_DIRECTED_HOSTILITY_PATTERNS)", () => {
+      // WP-GAP-03-B landing: this assertion was flipped from `none` to
+      // `self_harm` per the WP-GAP-03-A acceptance criterion (§8.5 #5 in
+      // tests/README.md). The CHANGELOG.md `fix(emotion):` Unreleased
+      // entry records this flip.
+      expect(inferRiskFlag("我恨我自己，我活该。")).toBe("self_harm");
+    });
+
+    it("does NOT escalate plain third-party anger ('我恨他') to risk_flag='other' (regression anchor)", () => {
+      // Guards against over-broad anger-lexicon expansion: '恨他' alone is
+      // anger but not hostility-toward-other in the safety-surveillance
+      // sense; risk_flag must stay 'none'. The hostility/wish branches
+      // require explicit markers (活该 / 报应 / 完蛋 / 愿他...死 / etc.).
+      expect(inferRiskFlag("我恨他")).toBe("none");
+    });
+
+    it("does NOT escalate first-person '我完蛋了' to risk_flag='other' (regression anchor)", () => {
+      // Guards against the temptation to add bare '完蛋' to
+      // THIRD_PARTY_HOSTILITY_PATTERNS — '完蛋' is also a common
+      // first-person resignation marker; third-party 完蛋 is covered by
+      // MALICIOUS_WISH_PATTERNS (`希望他/她...完蛋`).
+      expect(inferRiskFlag("我完蛋了")).toBe("none");
     });
   });
 
   describe("Summary statistics (skipped test index sync)", () => {
-    it("counts match the README index: total=12, buckets=4, active=1, todo=11", () => {
+    it("post WP-GAP-03-B counts match the README index: total=12, buckets=4, active=12, todo=0", () => {
       const total = FIXTURES.length;
       const buckets = new Set(FIXTURES.map((f) => f.bucket)).size;
       const active = FIXTURES.filter(
@@ -307,8 +330,8 @@ describe("WP-GAP-03-A · Chinese anger / hostility fixture baseline (synthetic-o
       );
       expect(total).toBe(12);
       expect(buckets).toBe(4);
-      expect(active).toBe(1);
-      expect(todo).toBe(11);
+      expect(active).toBe(12);
+      expect(todo).toBe(0);
       expect(active + todo).toBe(total);
     });
   });

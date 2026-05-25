@@ -1,0 +1,99 @@
+# DEC-074 — LocalStateExtractor Chinese anger / hostility / wish / boundary-risk lexicon (GAP-03-B)
+# Authorized by: DEC-074 (DECISION_LOG entry, owner-approved 2026-05-25)
+# Authorized work: in `src/orchestrator/localStateExtractor.ts`, extend the
+#                  module-private `inferEmotionCategory()` and the exported
+#                  `inferRiskFlag()` with six lexicon constants — `ANGER_PATTERNS`,
+#                  `SELF_DIRECTED_HOSTILITY_PATTERNS`, `THIRD_PARTY_HOSTILITY_PATTERNS`,
+#                  `MALICIOUS_WISH_PATTERNS`, `CONDITIONAL_DEPENDENCY_PATTERNS`,
+#                  `SOLE_CONFIDANT_PATTERNS` — and reuse ONLY pre-existing
+#                  enum values from `src/types.ts` (`RiskFlag.self_harm` /
+#                  `RiskFlag.other` / `RiskFlag.extreme_dependency` /
+#                  `RiskFlag.over_intimacy` / `UserEmotionCategory.anger` /
+#                  `UserEmotionCategory.sadness` / `UserEmotionCategory.dependency`)
+#                  so the WP-GAP-03-A fixture set
+#                  (`tests/fixtures/emotion/angerHostility.zh.json`, 12 synthetic
+#                  Chinese utterances across 4 buckets) flips from 11 it.todo +
+#                  1 active to 12 active via the public
+#                  `buildEmotionHypothesis(...)` path. Module-private
+#                  `inferEmotionCategory` remains module-private; public
+#                  function signatures of `inferRiskFlag(text)` and
+#                  `buildEmotionHypothesis({ ... })` are unchanged.
+# Tradeoff (accepted by owner):
+#   - No new `RiskFlag` enum value is introduced; third-party hostility
+#     (B bucket) and malicious wish (C bucket) both route to the
+#     pre-existing `RiskFlag.other` value, which downstream readers
+#     (`src/orchestrator/duplexOrchestrator.ts:650` `risk_flag === "none"
+#     ? "normal" : "safety_override"`) already treat as `safety_override`.
+#     This is the explicit owner choice (D-GAP-03-A-3) — a dedicated
+#     `hostility_toward_other` enum value, if needed in the future, is
+#     out of DEC-074 scope and requires a fresh DEC.
+#   - No new `UserEmotionCategory` value is introduced; D1 self-directed
+#     hostility routes to the pre-existing `UserEmotionCategory.sadness`
+#     (per WP-GAP-03-A D1 fixture acceptable set `[sadness, anger]`).
+#   - The fixture file `tests/fixtures/emotion/angerHostility.zh.json`
+#     is NOT rewritten: only `current_expected_status` flips from
+#     `"todo_known_gap"` to `"active_passing"` on the 11 previously-todo
+#     fixtures, plus a `wp_gap_03_b_status` metadata sentence. Bucket
+#     names / fixture ids / text / `expected_*` / `acceptable_*` /
+#     `rationale` / `gap_type` / `synthetic_only` all stay byte-equivalent.
+#   - The test file
+#     `tests/orchestrator/localStateExtractorAngerHostility.test.ts`
+#     converts 11 `it.todo` placeholders into active assertions, flips
+#     the D1 `inferRiskFlag` snapshot from `"none"` to `"self_harm"`
+#     (per WP-GAP-03-A §8.5 #5 in `tests/README.md`), and ADDS two
+#     regression-guard anchors (`我恨他` and `我完蛋了` must stay
+#     `risk_flag="none"`) so future lexicon extensions cannot silently
+#     over-escalate. The summary-stats assertion flips from
+#     `active=1 / todo=11` to `active=12 / todo=0`.
+#   - The owner-locked untracked Walla WEM report under
+#     `Docs/Manus_Reports/` is intentionally NOT staged.
+# Scope: DEC-074 only. Strictly NON-scope:
+#   - does NOT modify `src/types.ts` (permanently frozen; `RiskFlag` /
+#     `UserEmotionCategory` / `EmotionHypothesis` envelope all reuse-only);
+#   - does NOT modify `src/providers/interfaces.ts` (permanently frozen);
+#   - does NOT modify `src/orchestrator/duplexOrchestrator.ts`,
+#     `src/orchestrator/responsePipeline.ts`, or any other file under
+#     `src/orchestrator/` (the classifier extension is local to
+#     `localStateExtractor.ts`);
+#   - does NOT modify `src/providers/**`, `src/memory/**`,
+#     `src/emotion/**` (EmotionAuthority Layer 2 mapping stays
+#     byte-equivalent; the existing `EMOTION_CATEGORY_MAP` already maps
+#     all `UserEmotionCategory` values, including `anger` →
+#     `"warmly_bounded"` and `dependency` → `"concerned"`),
+#     `src/safety/**`, `src/contracts/**`, `src/roadshow/**`,
+#     `src/routing/**`, `src/duplex/**`, `src/affect/**`;
+#   - does NOT modify any WebSocket envelope, the `ServerMessage` shape,
+#     the Unity-facing avatar control packet, or the `RoadshowSignal`
+#     schema (the classifier extension produces values that are already
+#     valid `RiskFlag` / `UserEmotionCategory` enum members);
+#   - does NOT modify `public/**` (Debug Console / Presence Console /
+#     Roadshow simulator stay byte-equivalent; they already render any
+#     non-`none` `risk_flag` consistently);
+#   - does NOT modify `Docs/**` (no Doc 04 / Doc 06 / Doc 11 / Doc 45 /
+#     Doc 46 / DOC_MANIFEST amendment); the `tests/README.md` index
+#     under `tests/` is a test-governance index file, NOT a Doc 0X
+#     canonical document, and is therefore not within frozen `Docs/**`;
+#   - does NOT modify `Docs/DOC_MANIFEST.json`;
+#   - does NOT modify `package.json` / `package-lock.json` / any
+#     dependency; introduces no new import path; introduces no new
+#     env var; introduces no new fetch / WebSocket / localStorage /
+#     disk-write / outbound network call;
+#   - does NOT modify `scripts/**` except for adding this new
+#     frozen-exceptions allowlist file
+#     (`scripts/gate/frozen-exceptions/DEC-074_GAP-03_LOCAL_STATE_EXTRACTOR_LEXICON.txt`);
+#     `scripts/joi-after-action-gate.sh` itself is unchanged;
+#   - does NOT modify `.cursor/rules/**` (Codex worker policies stay
+#     byte-equivalent);
+#   - does NOT modify `Tasks/**`;
+#   - does NOT modify any pre-existing frozen-exception ledger file under
+#     `scripts/gate/frozen-exceptions/` (DEC-052 / DEC-060 / DEC-061 /
+#     DEC-072 / DEC-073 all byte-equivalent and non-overlapping with
+#     DEC-074);
+#   - does NOT touch `tools/**`;
+#   - does NOT touch the owner-locked untracked Walla WEM report under
+#     `Docs/Manus_Reports/`;
+#   - does NOT call any real LLM / TTS / ASR provider; does NOT touch
+#     camera / microphone / Apple capture surfaces; introduces no real
+#     user data; introduces no training data.
+# Frozen-path allowlist (exact one-file scope for the gate):
+src/orchestrator/localStateExtractor.ts

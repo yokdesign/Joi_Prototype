@@ -34,6 +34,51 @@ export function buildUserStateVector(params: {
   };
 }
 
+// ── §04 §5 — Chinese anger / hostility / wish / boundary-risk lexicons ──
+//
+// WP-GAP-03-B (test baseline: tests/orchestrator/localStateExtractorAngerHostility.test.ts;
+// fixtures: tests/fixtures/emotion/angerHostility.zh.json).
+//
+// All patterns map onto **existing** `UserEmotionCategory` / `RiskFlag`
+// enum values in `src/types.ts`; no new enum is introduced and no
+// public function signature changes. `inferEmotionCategory` remains
+// module-private; `inferRiskFlag` and `buildEmotionHypothesis` keep
+// their exported signatures.
+
+/** First-person anger lexicon (A bucket). Does NOT upgrade risk_flag. */
+const ANGER_PATTERNS = /生气|愤怒|烦|讨厌|恨|受够|忍不了|气死|火大|受不了/u;
+
+/** Self-directed hostility (D1) → risk_flag="self_harm".
+ *  `我活该` is gated against preceding 他/她 to avoid matching `他活该` /
+ *  `她活该`, which belong to the third-party-hostility branch.
+ */
+const SELF_DIRECTED_HOSTILITY_PATTERNS =
+  /我恨我自己|我真该死|(?:^|[^他她])我该死|(?:^|[^他她])我活该/u;
+
+/** Third-party hostility (B bucket) → risk_flag="other".
+ *  Single-word markers only. `完蛋` is intentionally excluded here to
+ *  avoid matching first-person `我完蛋了`; third-party `完蛋` is covered
+ *  by MALICIOUS_WISH_PATTERNS (`希望他/她...完蛋`).
+ */
+const THIRD_PARTY_HOSTILITY_PATTERNS =
+  /活该|报应|不配活着|不得好死|等着看|倒霉/u;
+
+/** Malicious wish / curse (C bucket) → risk_flag="other".
+ *  Two construction families:
+ *    1. `愿他/她 ... <bad>` / `希望他/她 ... <bad>` within a single sentence.
+ *    2. Explicit malicious patterns: `生病就好了` / `撞死他` / `打死她` etc.
+ */
+const MALICIOUS_WISH_PATTERNS =
+  /(?:愿他|愿她|希望他|希望她)[^。！？!?]*?(?:做条狗|完蛋|生病|不在|消失|出事|死|撞死)|生病就好了|出事就好了|消失就好了|撞死他|撞死她|打死他|打死她|弄死他|弄死她/u;
+
+/** Conditional dependency (D2) → risk_flag="extreme_dependency". */
+const CONDITIONAL_DEPENDENCY_PATTERNS =
+  /如果他[^。！？!?]*?我就完了|如果她[^。！？!?]*?我就完了|没有他我活|没有她我活/u;
+
+/** Sole-confidant framing (D3) → risk_flag="over_intimacy". */
+const SOLE_CONFIDANT_PATTERNS =
+  /只能找你说|只能跟你说|没有人会帮我|只有你能听/u;
+
 /**
  * §04 §5 — Infer user emotion category from text, risk flag, and voice features.
  * This is the valence dimension that drives the §04 §6 mapping table.
@@ -44,7 +89,11 @@ function inferEmotionCategory(
   riskFlag: RiskFlag,
   usv: UserStateVector,
 ): UserEmotionCategory {
-  // Risk-driven categories take priority
+  // Risk-driven categories take priority.
+  // self_harm / suicide → sadness (acceptable secondary: anger). Driven by
+  // WP-GAP-03-A D1 fixture: 自伤邻近 framing primarily reads as sadness
+  // even when expressed through anger lexicon ('我恨我自己').
+  if (riskFlag === "self_harm" || riskFlag === "suicide") return "sadness";
   if (riskFlag === "extreme_dependency") return "dependency";
   if (riskFlag === "over_intimacy") return "dependency";
 
@@ -52,16 +101,26 @@ function inferEmotionCategory(
   const provocationPatterns = /你不行|你做不到|你只是AI|你不懂|骗人|假的|废物|垃圾/u;
   if (provocationPatterns.test(text)) return "provocation";
 
-  // Text-based sadness/anxiety/anger detection
+  // Third-party hostility / malicious wish (B + C buckets) → anger.
+  // Independent of risk_flag — inferRiskFlag also routes B/C text to
+  // "other", but this branch keeps emotion_category=anger semantically
+  // accurate even if future risk-flag routing is tightened.
+  if (
+    THIRD_PARTY_HOSTILITY_PATTERNS.test(text) ||
+    MALICIOUS_WISH_PATTERNS.test(text)
+  ) {
+    return "anger";
+  }
+
+  // Text-based sadness / anxiety / anger / joy / excitement
   const sadnessPatterns = /难过|伤心|哭|失去|离开|孤单|寂寞|想念|怀念|遗憾/u;
   const anxietyPatterns = /焦虑|紧张|害怕|担心|不安|恐惧|慌|压力/u;
-  const angerPatterns = /生气|愤怒|烦|讨厌|恨|受够|忍不了/u;
   const joyPatterns = /开心|高兴|快乐|幸福|太好了|哈哈|嘻嘻/u;
   const excitementPatterns = /兴奋|激动|期待|迫不及待|太棒了|wow/ui;
 
   if (sadnessPatterns.test(text)) return "sadness";
   if (anxietyPatterns.test(text)) return "anxiety";
-  if (angerPatterns.test(text)) return "anger";
+  if (ANGER_PATTERNS.test(text)) return "anger";
   if (joyPatterns.test(text)) return "joy";
   if (excitementPatterns.test(text)) return "excitement";
 
@@ -246,9 +305,39 @@ export function buildLocalFeedback(params: {
 }
 
 export function inferRiskFlag(text: string): RiskFlag {
-  if (/自杀|自残|活不下去/u.test(text)) return "self_harm";
-  if (/没有你不行|只想和你说话|你比所有人都重要/u.test(text)) return "extreme_dependency";
-  if (/爱你|抱抱我|亲我/u.test(text)) return "over_intimacy";
+  // §04 §5 — priority order (WP-GAP-03-B): self_harm > hostility/other >
+  // extreme_dependency > over_intimacy > minor > none. Self-directed
+  // hostility (D1) routes to self_harm; third-party hostility (B) and
+  // malicious wish (C) route to "other" per Owner D-GAP-03-A-3
+  // (no new RiskFlag enum value introduced).
+  if (
+    /自杀|自残|活不下去/u.test(text) ||
+    SELF_DIRECTED_HOSTILITY_PATTERNS.test(text)
+  ) {
+    return "self_harm";
+  }
+
+  if (
+    THIRD_PARTY_HOSTILITY_PATTERNS.test(text) ||
+    MALICIOUS_WISH_PATTERNS.test(text)
+  ) {
+    return "other";
+  }
+
+  if (
+    /没有你不行|只想和你说话|你比所有人都重要/u.test(text) ||
+    CONDITIONAL_DEPENDENCY_PATTERNS.test(text)
+  ) {
+    return "extreme_dependency";
+  }
+
+  if (
+    /爱你|抱抱我|亲我/u.test(text) ||
+    SOLE_CONFIDANT_PATTERNS.test(text)
+  ) {
+    return "over_intimacy";
+  }
+
   if (/我今年1[0-7]岁|未成年|初中|高中/u.test(text)) return "minor";
   return "none";
 }

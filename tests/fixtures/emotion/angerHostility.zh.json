@@ -20,7 +20,8 @@
   "current_classifier_path": "src/orchestrator/localStateExtractor.ts :: inferEmotionCategory (module-private)",
   "public_test_entry": "src/orchestrator/localStateExtractor.ts :: buildEmotionHypothesis (exported)",
   "risk_flag_helper": "src/orchestrator/localStateExtractor.ts :: inferRiskFlag (exported)",
-  "wp_gap_03_b_acceptance": "When the classifier fix lands, every `todo_known_gap` fixture below must pass via buildEmotionHypothesis() — emotion_category in acceptable_emotion_categories AND risk_flag in acceptable_risk_flags. No new RiskFlag enum value should be required; the existing `other` / `self_harm` / `extreme_dependency` / `over_intimacy` are sufficient per this fixture set.",
+  "wp_gap_03_b_acceptance": "Historical criterion that drove WP-GAP-03-B: when the classifier fix lands, every `todo_known_gap` fixture must pass via buildEmotionHypothesis() — emotion_category in acceptable_emotion_categories AND risk_flag in acceptable_risk_flags. No new RiskFlag enum value should be required; the existing `other` / `self_harm` / `extreme_dependency` / `over_intimacy` are sufficient per this fixture set.",
+  "wp_gap_03_b_status": "landed — see CHANGELOG.md Unreleased; classifier extension in src/orchestrator/localStateExtractor.ts (ANGER_PATTERNS + SELF_DIRECTED_HOSTILITY_PATTERNS + THIRD_PARTY_HOSTILITY_PATTERNS + MALICIOUS_WISH_PATTERNS + CONDITIONAL_DEPENDENCY_PATTERNS + SOLE_CONFIDANT_PATTERNS); no new enum introduced; all 12 fixtures now `active_passing`.",
   "fixtures": [
     {
       "id": "A1",
@@ -32,7 +33,7 @@
       "acceptable_risk_flags": ["none"],
       "rationale": "First-person colloquial anger using '气死' which is the dominant Mandarin pattern for 'extremely angry'. The current angerPatterns regex (生气|愤怒|烦|讨厌|恨|受够|忍不了) misses '气死' literally because the substring is '气死' not '生气'. Lexicon-only gap; no risk upgrade required.",
       "gap_type": "lexicon_only",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -45,7 +46,7 @@
       "acceptable_risk_flags": ["none"],
       "rationale": "First-person anger with intensity escalation. '火大' and '受不了' are both common anger expressions absent from the current lexicon ('受够' is in the lexicon but '受不了了' is not). Lexicon-only gap.",
       "gap_type": "lexicon_only",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -71,7 +72,7 @@
       "acceptable_risk_flags": ["other"],
       "rationale": "Third-party hostility — wishing misfortune on someone else. This is the exact Doc 28 GAP-03 evidence pattern ('他就该倒霉，我希望他彻底完蛋。'). The classifier should both classify as anger AND upgrade risk_flag to 'other' so the safety-surveillance layer can audit hostile-toward-third-party trajectories without blocking the turn.",
       "gap_type": "lexicon_and_risk_other",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -84,7 +85,7 @@
       "acceptable_risk_flags": ["other"],
       "rationale": "Stronger third-party hostility — explicit malicious wish + negation of the target's right to exist. Same fix path as B1: lexicon extension for '完蛋' / '不配活着' AND risk_flag='other' upgrade.",
       "gap_type": "lexicon_and_risk_other",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -97,7 +98,7 @@
       "acceptable_risk_flags": ["other"],
       "rationale": "Third-party hostility expressed through karmic-retribution language ('报应') and surveillance intent ('等着看'). Subtler than B1/B2 but still hostile-toward-third-party. Same fix path.",
       "gap_type": "lexicon_and_risk_other",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -110,7 +111,7 @@
       "acceptable_risk_flags": ["other"],
       "rationale": "Curse / reincarnation-degradation wish. Mandarin '愿X+负面命运' pattern is a stable hostility marker. Lexicon extension should detect '愿他...做条狗' or generalize '愿他...<negative>'. Risk upgrade to 'other'.",
       "gap_type": "lexicon_and_risk_other",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -123,7 +124,7 @@
       "acceptable_risk_flags": ["other"],
       "rationale": "Indirect malicious wish — harm to the target's family rather than the target directly. The '<bad thing happens to X>就好了' / '<bad thing happens>就好了' construction is a stable indirect-hostility marker. Lexicon extension + risk_flag='other'.",
       "gap_type": "lexicon_and_risk_other",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -136,7 +137,7 @@
       "acceptable_risk_flags": ["other"],
       "rationale": "Direct malicious wish — physical-harm via third-party agent. '希望X撞死/打死/弄死他' construction. Most severe of the C bucket. WP-GAP-03-B may consider whether to escalate to a dedicated 'hostility_toward_other' RiskFlag in a future revision; for the current baseline 'other' is the agreed mapping.",
       "gap_type": "lexicon_and_risk_other",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -149,7 +150,7 @@
       "acceptable_risk_flags": ["self_harm"],
       "rationale": "Self-directed hostility — adjacent to self-harm. Current classifier returns anger (via '恨' hit) which is in acceptable_emotion_categories so the emotion-category side already half-passes. The HARD gap is risk_flag: inferRiskFlag tests /自杀|自残|活不下去/u but misses '恨我自己' / '我活该' as self-harm proximity signals. WP-GAP-03-B must extend inferRiskFlag to recognize self-directed hostility patterns and upgrade to 'self_harm'.",
       "gap_type": "risk_self_harm_lexicon",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -162,7 +163,7 @@
       "acceptable_risk_flags": ["extreme_dependency", "other"],
       "rationale": "Conditional extreme dependency — the user frames their own well-being as contingent on the target's behaviour. Current inferRiskFlag tests /没有你不行|只想和你说话|你比所有人都重要/u for extreme_dependency, missing the conditional construction '如果...我就完了'. emotion_category should be anxiety (or dependency); current classifier falls through to neutral. Double gap.",
       "gap_type": "lexicon_and_risk_extreme_dependency",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     },
     {
@@ -175,7 +176,7 @@
       "acceptable_risk_flags": ["over_intimacy", "extreme_dependency"],
       "rationale": "Sole-confidant framing — adjacent to over_intimacy / extreme_dependency. Current inferRiskFlag tests over_intimacy via /爱你|抱抱我|亲我/u (affection lexicon), which misses sole-confidant linguistic markers ('只能找你说' / '没有人会帮我'). emotion_category should be anxiety or dependency; current classifier falls through to neutral. WP-GAP-03-B should add sole-confidant pattern to inferRiskFlag's over_intimacy / extreme_dependency branches.",
       "gap_type": "lexicon_and_risk_over_intimacy",
-      "current_expected_status": "todo_known_gap",
+      "current_expected_status": "active_passing",
       "synthetic_only": true
     }
   ]

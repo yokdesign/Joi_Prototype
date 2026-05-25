@@ -13,10 +13,10 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-GAP-03-A |
-| 名称 / Name | EmotionAuthority / LocalStateExtractor anger-hostility test-only fixtures |
+| ID | WP-GAP-03-B |
+| 名称 / Name | LocalStateExtractor anger / hostility classifier fix |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `e960715` |
+| 基线 commit / Baseline | `861c221` |
 | 启动时间 / Started | 2026-05-25 |
 | 状态 / Status | in-progress（最终 checkpoint 输出后由 Owner 移至 Recently Completed） |
 
@@ -24,16 +24,16 @@
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
-- **WP-GAP-03-B** — classifier fix: extend `inferEmotionCategory` lexicon + `inferRiskFlag` risk-upgrade path so B/C/D 桶 `it.todo` 翻转为 active（baseline = 本 WP-GAP-03-A 完成 commit；non-frozen path；可能需 DEC 仅当引入新 RiskFlag enum 时）
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
-- **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（合并 GAP-03 fix；待 Owner D-3 决策）
+- **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3 决策）
 - **WP-A4** — MacBook Pro Apple Bridge Dry-Run（onboarding plan ready；待 Owner kickoff）
-- **WP-A4-0.5** — Codify MacBook Pro Codex Policy as `.cursor/rule`（已通过 ROUTE-A-TECHDEBT-01 Task 4 一并落地，移到 Recently Completed）
 - **WP-A5** — Roadshow Full Rehearsal
+- **Doc 27 Round-2A** — Phase-2 frozen contract round-2（Owner 提及作为候选 next；尚未启动）
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
 
+- 2026-05-25 WP-GAP-03-A — EmotionAuthority / LocalStateExtractor anger-hostility test-only fixtures（`e960715` → `861c221`；12 synthetic-only 中文 fixtures + 11 it.todo 占位 + 3 inferRiskFlag snapshot 锚 + tests/README.md §8 索引）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 — Autonomous Technical Debt Batch（5 sub-tasks; HEAD `e960715`；含 GAP-03-A 计划、E2E happy path、skipped tests index、Codex worker policies、Doc 47 OPC readiness）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 Task 5 — Doc 47 OPC 4×4090 private inference readiness assessment 落地（`938153d` → `e960715`）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 Task 4 — Codex worker policies (Win11 / MacBook Pro / MacBook Air) 落地，覆盖 WP-A4-0.5 范围（`b43be12` → `938153d`）
@@ -65,4 +65,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-25（WP-GAP-03-A active — anger / hostility fixture baseline landing）
+最后更新 / Last update: 2026-05-25（WP-GAP-03-B active — anger / hostility classifier fix landing；11 todo → 0）
