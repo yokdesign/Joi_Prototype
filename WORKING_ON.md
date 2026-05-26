@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-GAP-03-B |
-| 名称 / Name | LocalStateExtractor anger / hostility classifier fix |
+| ID | WP-A4-DOC-ARCHIVE-IMPLEMENT |
+| 名称 / Name | Doc 48 MacBook Pro Apple Bridge Sync Handoff archive (P-1) |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `861c221` |
-| 启动时间 / Started | 2026-05-25 |
-| 状态 / Status | in-progress（最终 checkpoint 输出后由 Owner 移至 Recently Completed） |
+| 基线 commit / Baseline | `e7f5a25` |
+| 启动时间 / Started | 2026-05-26 |
+| 状态 / Status | in-progress（docs-only; historical_docs registration; no DEC; no frozen exception; Doc 44 untouched; `_zh` suffix preserved） |
 
 ## 排队中 / Queued
 
@@ -26,13 +26,17 @@
 
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3 决策）
-- **WP-A4** — MacBook Pro Apple Bridge Dry-Run（onboarding plan ready；待 Owner kickoff）
+- **WP-A4 续 sessions** — additional MacBook Pro Apple Bridge dry-run rounds（initial dry-run 已完成；后续 round 仍需 Owner kickoff）
 - **WP-A5** — Roadshow Full Rehearsal
 - **Doc 27 Round-2A** — Phase-2 frozen contract round-2（Owner 提及作为候选 next；尚未启动）
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
 
+- 2026-05-26 WP-A4-DOC-ARCHIVE-PREP — MacBook Pro handoff 归档方案 P-1..P-4 评估，Owner 选定 P-1（plan-only，无 commit）
+- 2026-05-26 tools(apple-bridge) dry-run safety latch — `ac31876` → `e7f5a25`（HEAD；为 MacBook Pro Codex dry-run 提供 emitter 安全闸；非 Opus 落地，repo-state delta 登记）
+- 2026-05-25/26 WP-A4 — MacBook Pro Apple Bridge Dry-Run initial session（由 MacBook Pro Codex 在 `e7f5a25` baseline 上执行；5 apple_bridge signals 已写入 `/api/dev/roadshow/history`；GitHub 侧归档由本 WP-A4-DOC-ARCHIVE-IMPLEMENT 落地为 Doc 48）
+- 2026-05-25 WP-GAP-03-B / DEC-074 — LocalStateExtractor Chinese anger / hostility classifier fix（`861c221` → `ac31876`；6 新 lexicon constants；11 it.todo → active passing；inferRiskFlag D1 snapshot 翻转 + 2 新 regression anchors；DEC-074 + frozen-exception allowlist）
 - 2026-05-25 WP-GAP-03-A — EmotionAuthority / LocalStateExtractor anger-hostility test-only fixtures（`e960715` → `861c221`；12 synthetic-only 中文 fixtures + 11 it.todo 占位 + 3 inferRiskFlag snapshot 锚 + tests/README.md §8 索引）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 — Autonomous Technical Debt Batch（5 sub-tasks; HEAD `e960715`；含 GAP-03-A 计划、E2E happy path、skipped tests index、Codex worker policies、Doc 47 OPC readiness）
 - 2026-05-25 ROUTE-A-TECHDEBT-01 Task 5 — Doc 47 OPC 4×4090 private inference readiness assessment 落地（`938153d` → `e960715`）
@@ -65,4 +69,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-25（WP-GAP-03-B active — anger / hostility classifier fix landing；11 todo → 0）
+最后更新 / Last update: 2026-05-26（WP-A4-DOC-ARCHIVE-IMPLEMENT active — Doc 48 MacBook Pro Apple Bridge sync handoff archive on baseline `e7f5a25`；docs-only；P-1）
