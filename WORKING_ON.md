@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-A5-DOC-ARCHIVE-IMPLEMENT |
-| 名称 / Name | Doc 50 HIMO Core Runtime TUI design memo (Phase 0, N-1) |
+| ID | WP-A5-PHASE-1-DEC-IMPLEMENT |
+| 名称 / Name | DEC-075 HIMO Core Runtime TUI Phase 1 Code Landing Authorization |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `242cce4` |
+| 基线 commit / Baseline | `a598c02` |
 | 启动时间 / Started | 2026-05-26 |
-| 状态 / Status | in-progress（docs-only；operational_docs registration；design-only / Phase 0；no DEC；no frozen exception；no new npm dep；`src/**` / `public/**` / `tools/**` / `scripts/**` / `package.json` / lockfile untouched；`_zh` suffix preserved；no Google Drive mirror direct edit） |
+| 状态 / Status | in-progress（governance-only / DEC-075；`DECISION_LOG.md` + `CHANGELOG.md` + `WORKING_ON.md` 三文件落地；不创建 `src/tools/tui/` 任何文件；不写 TUI 代码；不修改 runtime；不新增 npm 依赖；不修改 `package.json` / lockfile / `tsconfig.json`；不创建 frozen-exception ledger（`src/tools/` 不在 `FROZEN_PATTERNS` 内）；不修改 Doc 50 / `Docs/DOC_MANIFEST.json` / `required_reading` / `core_docs`；不发 roadshow signal；不触 HIMO-KL-JOI runtime / OPC container / Walla WEM untracked report；不直接编辑 Google Drive mirror；后续 WP-A5-PHASE-1-IMPLEMENT 仍需 Owner kickoff） |
 
 ## 排队中 / Queued
 
@@ -28,13 +28,19 @@
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3 决策）
 - **WP-A4 续 sessions** — additional MacBook Pro Apple Bridge dry-run rounds（Round 1 + Round 2 已归档为 Doc 48 / Doc 49；后续 round 仍需 Owner kickoff）
 - **WP-A5 Full Rehearsal** — Roadshow Full Rehearsal（与 Phase 0 TUI design memo Doc 50 平行赛道；rehearsal 仍 pending Owner kickoff）
-- **WP-A5-PHASE-1-DEC** — 解锁 himo-tui 代码落点 + 授权 Phase 1 zero-dep ANSI prototype（基于 Doc 50 §10/§11/§12；待 Owner 启动）
+- **WP-A5-PHASE-1-IMPLEMENT** — himo-tui Phase 1 zero-dep ANSI prototype 落地（基于 DEC-075；`src/tools/tui/index.ts` 入口；`tsx src/tools/tui/index.ts --target http://127.0.0.1:8891` 启动；read-only；内置 JSON fixture 不连 runtime；boot attestation `READ-ONLY MODE v1 · no POST · no inject · no mutation`；待 Owner 显式 kickoff）
+- **WP-A5-PHASE-2-IMPLEMENT** — TUI Phase 2 read-only HTTP polling（同 `src/tools/tui/` 落点；同 zero-dep；同 read-only；待 Owner kickoff；DEC-075 §Lifecycle 预声明范围）
+- **WP-A5-PHASE-3-IMPLEMENT** — TUI Phase 3 WS `debug_snapshot` pull（同 `src/tools/tui/` 落点；同 zero-dep；同 read-only；待 Owner kickoff；DEC-075 §Lifecycle 预声明范围）
+- **WP-A5-PHASE-4-DEC** — TUI Phase 4 dependency-introduction DEC（评估 `blessed` / `blessed-contrib` / `ink` / `terminal-kit` 等；必须独立新 DEC；不在 DEC-075 范围内）
+- **WP-A5-PHASE-5-DEC** — TUI Phase 5 mutation-actions DEC（必须独立新 DEC + 可能新 frozen-exception ledger；不在 DEC-075 范围内）
 - **Doc 27 Round-2A** — Phase-2 frozen contract round-2（Owner 提及作为候选 next；尚未启动）
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 - **(governance hygiene chore)** — home-agent `~/.ssh/config` 别名 + `id_ed25519` 双通道收敛（per Doc 48/49 落地 checkpoint）
 
 ## 最近完成 / Recently Completed
 
+- 2026-05-26 WP-A5-PHASE-1-DEC-PREP — DEC-075 plan-mode 方案评审（10-section 草案 + 5 节惯例核查 + DEC 编号建议 + 落点建议 `src/tools/tui/` + zero-dep 建议 + frozen-exception 必要性判定 = 不需要；Owner 回复 `defaults ok` 拍板全部默认值）（plan-only，无 commit）
+- 2026-05-26 WP-A5-DOC-ARCHIVE-IMPLEMENT — Doc 50 HIMO Core Runtime TUI design memo（`242cce4` → `a598c02`；N-1；operational_docs registration；docs-only；no DEC；no frozen exception；no new npm dep；`src/**` / `public/**` / `tools/**` / `scripts/**` / `package.json` / lockfile 未触；`_zh` 保留）
 - 2026-05-26 WP-A5-TERMINAL-OBSERVABILITY-CONSOLE-DESIGN — Phase 0 himo-tui 设计 plan-mode 评审（N-1..N-4 选项；Owner 选定 N-1 → 归档为 Doc 50）（plan-only，无 commit）
 - 2026-05-26 WP-A4-DOC-ARCHIVE-2-IMPLEMENT — Doc 49 WP-A4 Round 2 Roadshow Session Verify evidence archive（`ca166ca` → `242cce4`；P-1；historical_docs registration；sibling to Doc 48；docs-only；no DEC；no frozen exception；Doc 44 / 46 / 48 untouched；`_zh` suffix preserved）
 - 2026-05-26 WP-A4-DOC-ARCHIVE-2-PREP — WP-A4 Round 2 verify evidence 归档方案 P-1..P-4 评估，Owner 选定 P-1（plan-only，无 commit）
@@ -76,4 +82,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-26（WP-A5-DOC-ARCHIVE-IMPLEMENT active — Doc 50 HIMO Core Runtime TUI design memo on baseline `242cce4`；docs-only；N-1；Phase 0 design-only；zero new dep）
+最后更新 / Last update: 2026-05-26（WP-A5-PHASE-1-DEC-IMPLEMENT active — DEC-075 HIMO Core Runtime TUI Phase 1 Code Landing Authorization on baseline `a598c02`；governance-only；解锁 `src/tools/tui/` 单点；zero new npm dep 锁定；frozen-exception ledger 不需创建；后续 WP-A5-PHASE-1-IMPLEMENT 仍需 Owner kickoff）
