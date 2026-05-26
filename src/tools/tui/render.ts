@@ -20,6 +20,7 @@
 import {
   HISTORY_CAP_DEFAULT,
   READ_ONLY_BANNER,
+  type EndpointStatsSnapshot,
   type RoadshowSignal,
   type Snapshot,
 } from "./types.js";
@@ -63,7 +64,7 @@ export function renderSnapshot(snapshot: Snapshot): string {
   lines.push(...renderTopBar(snapshot, width));
 
   lines.push(panelHeader("runtime health", width));
-  lines.push(renderHealth(snapshot));
+  lines.push(...renderHealth(snapshot));
 
   lines.push(panelHeader("roadshow latest", width));
   lines.push(...renderLatest(snapshot, width));
@@ -72,7 +73,7 @@ export function renderSnapshot(snapshot: Snapshot): string {
   lines.push(...renderHistory(snapshot, width));
 
   lines.push(panelHeader("latency", width));
-  lines.push(renderLatency(snapshot));
+  lines.push(...renderLatency(snapshot));
 
   lines.push(panelHeader("footer", width));
   lines.push(renderFooter());
@@ -91,14 +92,20 @@ function renderTopBar(s: Snapshot, width: number): string[] {
   return rows.map(([k, v]) => clip(`  ${k}=${v}`, width));
 }
 
-function renderHealth(s: Snapshot): string {
+function renderHealth(s: Snapshot): string[] {
+  const lines: string[] = [];
+  lines.push(`  target=${s.target}`);
   if (!s.health.ok || s.health.data == null) {
-    return colorize(
-      `  unreachable · ${s.health.error ?? "no response"} (status=${
-        s.health.status ?? "n/a"
-      })`,
-      ansi.fg.yellow,
+    lines.push(
+      colorize(
+        `  ok=unreachable  status=${s.health.status ?? "n/a"}`,
+        ansi.fg.yellow,
+      ),
     );
+    lines.push(
+      colorize(`  last_error=${sanitizeError(s.health.error)}`, ansi.fg.yellow),
+    );
+    return lines;
   }
   const h = s.health.data;
   const ok = h.ok === true;
@@ -106,7 +113,11 @@ function renderHealth(s: Snapshot): string {
     ? colorize("ok", ansi.fg.green)
     : colorize("not-ok", ansi.fg.yellow);
   const service = String(h.service ?? "unknown");
-  return `  ok=${okLabel}  service=${service}`;
+  lines.push(
+    `  ok=${okLabel}  service=${service}  status=${s.health.status ?? "n/a"}`,
+  );
+  lines.push(`  last_error=—`);
+  return lines;
 }
 
 function renderLatest(s: Snapshot, width: number): string[] {
@@ -160,21 +171,54 @@ function renderHistory(s: Snapshot, width: number): string[] {
   return lines;
 }
 
-function renderLatency(s: Snapshot): string {
-  const parts = [
-    `last=${s.latencyLastMs}ms`,
-    `health=${s.health.latencyMs}ms`,
-    `latest=${s.latest.latencyMs}ms`,
-    `history=${s.history.latencyMs}ms`,
-  ];
-  return `  ${parts.join("  ")}`;
+function renderLatency(s: Snapshot): string[] {
+  const lines: string[] = [];
+  lines.push(`  current  last=${s.latencyLastMs}ms`);
+  if (s.stats == null) {
+    lines.push(`  health   last=${s.health.latencyMs}ms`);
+    lines.push(`  latest   last=${s.latest.latencyMs}ms`);
+    lines.push(`  history  last=${s.history.latencyMs}ms`);
+    return lines;
+  }
+  lines.push(formatEndpointStatsLine("health ", s.stats.health));
+  lines.push(formatEndpointStatsLine("latest ", s.stats.latest));
+  lines.push(formatEndpointStatsLine("history", s.stats.history));
+  lines.push(
+    `  errors=${s.stats.errorCount}  timeouts=${s.stats.timeoutCount}  frames=${s.stats.frames}`,
+  );
+  const lastSuccess =
+    s.stats.lastSuccessAtMs != null
+      ? new Date(s.stats.lastSuccessAtMs).toISOString()
+      : "—";
+  lines.push(`  last_success=${lastSuccess}`);
+  return lines;
+}
+
+function formatEndpointStatsLine(
+  label: string,
+  s: EndpointStatsSnapshot,
+): string {
+  const last = s.last == null ? "?" : `${s.last}ms`;
+  const min = s.min == null ? "?" : `${s.min}ms`;
+  const max = s.max == null ? "?" : `${s.max}ms`;
+  const avg = s.avg == null ? "?" : `${s.avg}ms`;
+  return `  ${label}  last=${last}  min=${min}  max=${max}  avg=${avg}  n=${s.samples}`;
 }
 
 function renderFooter(): string {
   return colorize(
-    "  [q] quit (Phase 2)  [r] refresh (Phase 2)  [h] help (Phase 2)  · all read-only",
+    "  Ctrl+C quit  · all read-only  · [q]/[r]/[h] deferred to Phase 3 (no mutation hotkey)",
     ansi.dim,
   );
+}
+
+/** Strip control characters from an error message so a malformed error
+ * cannot break the ANSI layout or smuggle a fake banner. */
+function sanitizeError(err: string | null | undefined): string {
+  if (err == null || err === "") return "no response";
+  // Remove ASCII control bytes (0x00–0x1F + 0x7F) and ANSI escape sequences.
+  // eslint-disable-next-line no-control-regex
+  return err.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "").replace(/[\u0000-\u001f\u007f]/g, " ");
 }
 
 function oneLineSignal(sig: RoadshowSignal): string {

@@ -15,7 +15,13 @@
  * `read-only error` row without an unhandled stack trace.
  */
 
-import type { FetchOutcome } from "./types.js";
+import type {
+  FetchOutcome,
+  HealthResponse,
+  HistoryResponse,
+  LatestResponse,
+  SnapshotFetcher,
+} from "./types.js";
 
 const DEFAULT_TIMEOUT_MS = 2000;
 
@@ -59,4 +65,35 @@ function joinUrl(base: string, path: string): string {
   const b = base.replace(/\/+$/, "");
   const p = path.startsWith("/") ? path : `/${path}`;
   return `${b}${p}`;
+}
+
+/** Phase 2 — read-only HTTP fetcher bound to a single target base URL.
+ *
+ * Each method is a thin wrapper over `getJson` against a fixed runtime
+ * endpoint. No mutation verb exists in this module. The set of bound paths
+ * is closed:
+ *   - GET /health
+ *   - GET /api/dev/roadshow/latest
+ *   - GET /api/dev/roadshow/history
+ *
+ * Returning a typed `SnapshotFetcher` makes the poller testable: `mock.ts`
+ * provides an equivalent in-memory fetcher with the same interface.
+ */
+export function createHttpFetcher(
+  target: string,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): SnapshotFetcher {
+  return {
+    getHealth: () => getJson<HealthResponse>(target, "/health", timeoutMs),
+    getLatest: () =>
+      getJson<LatestResponse>(target, "/api/dev/roadshow/latest", timeoutMs),
+    getHistory: () =>
+      getJson<HistoryResponse>(target, "/api/dev/roadshow/history", timeoutMs),
+  };
+}
+
+/** Heuristic — does the failure look like a fetch abort / network timeout? */
+export function isTimeoutError(error: string | null | undefined): boolean {
+  if (error == null) return false;
+  return /abort|timeout/i.test(error);
 }

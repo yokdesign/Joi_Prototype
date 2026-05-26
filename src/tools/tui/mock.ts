@@ -15,6 +15,7 @@ import {
   type HistoryResponse,
   type LatestResponse,
   type Snapshot,
+  type SnapshotFetcher,
 } from "./types.js";
 
 const MOCK_BASE_TS = 1779800813654;
@@ -118,5 +119,24 @@ export function buildMockSnapshot(args: {
     }),
     historyCap: HISTORY_CAP_DEFAULT,
     latencyLastMs: 0,
+    stats: null,
+  };
+}
+
+/** Phase 2 — in-memory `SnapshotFetcher` for `--mock` mode and unit tests.
+ *
+ * Returns fresh deep-cloned fixture objects on each call so polling-mode
+ * mutations to the rendered signal cannot leak across frames. No network
+ * access happens. Latency is reported as 0ms since no real I/O occurs. */
+export function createMockFetcher(): SnapshotFetcher {
+  return {
+    getHealth: async () => okOutcome({ ...mockHealth }),
+    getLatest: async () =>
+      okOutcome({ ok: true, signal: { ...mockLatestSignal } }),
+    getHistory: async () =>
+      okOutcome({
+        ok: true,
+        signals: (mockHistory.signals ?? []).map((s) => ({ ...s })),
+      }),
   };
 }
