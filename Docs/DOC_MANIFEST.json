@@ -199,6 +199,12 @@
       "status": "Historical · Sync Handoff · Non-frozen",
       "role": "wp_a4_apple_bridge_dry_run_sync_handoff_archive",
       "note": "GitHub canonical mirror entry for the MacBook Pro Codex post-dry-run sync handoff originally written at macOS-local /Users/mac/JOI/WP-A4_Apple_Bridge_Roadshow_Sync_Handoff_zh.md. Applicable Base e7f5a25. Pins the WP-A4 dry-run event with verifiable runtime evidence (port 8891, /health OK, /roadshow-simulator.js 200, /api/dev/roadshow/history with five apple_bridge signals: approach_screen / long_silence / fast_speech / fragile_memory / leaving_frame). Non-authoritative; does not modify runtime contract, frozen docs, src/**, or RoadshowSignal schema. Per Owner WP-A4-DOC-ARCHIVE-IMPLEMENT decision (P-1): no DEC, no frozen exception, Doc 44 untouched, _zh suffix preserved."
+    },
+    {
+      "file": "Docs/49_WP-A4_Round2_Roadshow_Session_Verify_zh.md",
+      "status": "Historical · Verify Evidence · Non-frozen",
+      "role": "wp_a4_round2_roadshow_session_verify_evidence",
+      "note": "GitHub canonical mirror entry for the MacBook Pro Codex WP-A4 Round-2 verify event. Applicable Base ca166ca (post-Doc-48). Pins Round-2 runtime evidence: HEAD parity (MacBook Pro local + VPS both at ca166ca), port 8891 listening, /health {ok:true}, /roadshow-simulator.js HTTP 200, SSH tunnel 7777<->8891 verified-up-then-closed, emitter --help/validate/dry-run ok, five authorized single scenario sends each 202 (approach_screen / long_silence / fast_speech / fragile_memory / leaving_frame), Debug Console GET 200 with Roadshow Panel and State Narrative present, /api/dev/roadshow/history with five apple_bridge entries at snapshot time. Sibling counterpart to Doc 48 per Doc 48 §7 follow-ups (WP-A4 续 sessions). Non-authoritative; does NOT claim Round-1 entries still co-exist in /history; does not modify runtime contract, frozen docs, src/**, RoadshowSignal schema, Doc 44 / 46 / 48, or .cursor/rules/macbook-pro-codex-policy.mdc. Per Owner WP-A4-DOC-ARCHIVE-2-IMPLEMENT decision (P-1): no DEC, no frozen exception, _zh suffix preserved, no Google Drive mirror direct edit."
     }
   ]
 }

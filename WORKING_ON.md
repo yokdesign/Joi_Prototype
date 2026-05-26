@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-A4-DOC-ARCHIVE-IMPLEMENT |
-| 名称 / Name | Doc 48 MacBook Pro Apple Bridge Sync Handoff archive (P-1) |
+| ID | WP-A4-DOC-ARCHIVE-2-IMPLEMENT |
+| 名称 / Name | Doc 49 WP-A4 Round 2 Roadshow Session Verify evidence archive (P-1) |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `e7f5a25` |
+| 基线 commit / Baseline | `ca166ca` |
 | 启动时间 / Started | 2026-05-26 |
-| 状态 / Status | in-progress（docs-only; historical_docs registration; no DEC; no frozen exception; Doc 44 untouched; `_zh` suffix preserved） |
+| 状态 / Status | in-progress（docs-only；historical_docs registration；sibling to Doc 48；no DEC；no frozen exception；Doc 44 / 46 / 48 untouched；`_zh` suffix preserved；no Google Drive mirror direct edit） |
 
 ## 排队中 / Queued
 
@@ -33,6 +33,9 @@
 
 ## 最近完成 / Recently Completed
 
+- 2026-05-26 WP-A4-DOC-ARCHIVE-2-PREP — WP-A4 Round 2 verify evidence 归档方案 P-1..P-4 评估，Owner 选定 P-1（plan-only，无 commit）
+- 2026-05-26 WP-A4 Round 2 Roadshow Session Verify — MacBook Pro Codex 在 baseline `ca166ca` 上完成 verify：HEAD parity、port 8891 /health ok、/roadshow-simulator.js 200、SSH tunnel 7777↔8891 verified-up-then-closed、emitter --help/validate/dry-run ok、5 个 authorized single sends 各 202（approach_screen / long_silence / fast_speech / fragile_memory / leaving_frame）、Debug Console GET 200 + Roadshow Panel + State Narrative present、/history 5 条 source=apple_bridge；零 commit / 零 push / 零 working-tree 改动；Apple-sensor 红线全部守住；归档由本 WP-A4-DOC-ARCHIVE-2-IMPLEMENT 落地为 Doc 49
+- 2026-05-26 WP-A4-DOC-ARCHIVE-IMPLEMENT — Doc 48 MacBook Pro Apple Bridge Sync Handoff archive（`e7f5a25` → `ca166ca`；P-1；historical_docs registration；docs-only；no DEC；no frozen exception；Doc 44 untouched；`_zh` suffix preserved）
 - 2026-05-26 WP-A4-DOC-ARCHIVE-PREP — MacBook Pro handoff 归档方案 P-1..P-4 评估，Owner 选定 P-1（plan-only，无 commit）
 - 2026-05-26 tools(apple-bridge) dry-run safety latch — `ac31876` → `e7f5a25`（HEAD；为 MacBook Pro Codex dry-run 提供 emitter 安全闸；非 Opus 落地，repo-state delta 登记）
 - 2026-05-25/26 WP-A4 — MacBook Pro Apple Bridge Dry-Run initial session（由 MacBook Pro Codex 在 `e7f5a25` baseline 上执行；5 apple_bridge signals 已写入 `/api/dev/roadshow/history`；GitHub 侧归档由本 WP-A4-DOC-ARCHIVE-IMPLEMENT 落地为 Doc 48）
@@ -69,4 +72,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-26（WP-A4-DOC-ARCHIVE-IMPLEMENT active — Doc 48 MacBook Pro Apple Bridge sync handoff archive on baseline `e7f5a25`；docs-only；P-1）
+最后更新 / Last update: 2026-05-26（WP-A4-DOC-ARCHIVE-2-IMPLEMENT active — Doc 49 WP-A4 Round 2 Roadshow Session Verify evidence archive on baseline `ca166ca`；docs-only；P-1；sibling to Doc 48）
