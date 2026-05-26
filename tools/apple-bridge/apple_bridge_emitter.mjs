@@ -80,6 +80,17 @@ const SCENARIO_SLUGS = [
   "leaving_frame",
 ];
 
+const KNOWN_FLAGS = new Set([
+  "help",
+  "host",
+  "port",
+  "scheme",
+  "session",
+  "turn",
+  "timeout-ms",
+  "dry-run",
+]);
+
 // ── Defence-in-depth allowlist (Doc 43 §4 reverse gate) ──────────────────
 //
 // The server validator (validateRoadshowSignal) rejects any unknown key
@@ -153,6 +164,21 @@ function buildOptsFromFlags(flags) {
 
 function targetLabel(opts) {
   return `${opts.scheme}://${opts.host}:${opts.port}`;
+}
+
+function findUnknownFlags(flags) {
+  return Object.keys(flags).filter((flag) => !KNOWN_FLAGS.has(flag));
+}
+
+function validateFlagUsage(command, flags) {
+  const unknown = findUnknownFlags(flags);
+  if (unknown.length > 0) {
+    return `unknown option(s): ${unknown.map((f) => `--${f}`).join(", ")}`;
+  }
+  if (flags["dry-run"] && command !== "send") {
+    return "--dry-run is only valid with `send <scenario>`; use `validate <scenario>` for no-network validation";
+  }
+  return null;
 }
 
 // ── Scenario loading ─────────────────────────────────────────────────────
@@ -496,6 +522,46 @@ async function sendScenario(slug, opts) {
   };
 }
 
+function validateScenarioLocally(slug, opts) {
+  const scenarios = loadScenarios();
+  const preset = scenarios.scenarios[slug];
+  if (!preset) {
+    throw new Error(`unknown scenario "${slug}"`);
+  }
+  const body = buildBody(slug, preset, opts);
+  const verdict = validateBody(body);
+  return {
+    slug,
+    body,
+    errors: verdict.errors,
+    byteLength: verdict.byteLength,
+    serialized: verdict.serialized,
+  };
+}
+
+function sanitizedPreviewBody(body) {
+  const preview = { ...body };
+  if ("sessionId" in preview) preview.sessionId = "[redacted]";
+  if ("turnId" in preview) preview.turnId = "[redacted]";
+  return preview;
+}
+
+function reportLocalValidation(result, opts, label = "validate") {
+  console.log(`[${label}] scenario = ${result.slug}`);
+  console.log(`[${label}] target = ${targetLabel(opts)}${ENDPOINT_SIGNAL}`);
+  console.log(`[${label}] payload bytes = ${result.byteLength}B`);
+  if (result.errors.length > 0) {
+    console.error(`[${label}] result = FAIL`);
+    for (const e of result.errors) console.error(`  - ${e}`);
+    console.error(`[${label}] network = not attempted`);
+    return 1;
+  }
+  console.log(`[${label}] result = ok`);
+  console.log(`[${label}] network = not attempted`);
+  console.log(JSON.stringify(sanitizedPreviewBody(result.body), null, 2));
+  return 0;
+}
+
 function reportSendOutcome(outcome, opts) {
   if (outcome.kind === "client-reject") {
     console.error(`[err pre-send] ${outcome.slug} · client-side validation failed:`);
@@ -746,10 +812,11 @@ function printHelp() {
     "  node tools/apple-bridge/apple_bridge_emitter.mjs <command> [options]",
     "",
     "Commands:",
-    "  preflight                 Run the 7-step DEC-063 ingest health check.",
-    "  send <scenario>           Send one RoadshowSignal envelope.",
-    "  burst                     Send all 5 scenarios in sequence (~1.3 s).",
-    "  menu                      Interactive picker (1-5, a, p, q).",
+    "  validate <scenario>       Build and validate one payload locally; no network.",
+    "  preflight                 Run the 7-step DEC-063 ingest health check; sends POST probes.",
+    "  send <scenario>           Send one RoadshowSignal envelope unless --dry-run is set.",
+    "  burst                     Send all 5 scenarios in sequence (~1.3 s); live signals.",
+    "  menu                      Interactive picker (1-5, a, p, q); can send live signals.",
     "  help, --help, -h          Show this help.",
     "",
     "Scenarios (Doc 43 §8, frozen):",
@@ -766,6 +833,12 @@ function printHelp() {
     "  --session <id>            optional opaque sessionId",
     "  --turn <id>               optional opaque turnId",
     "  --timeout-ms <n>          default 5000",
+    "  --dry-run                 with send: validate and preview locally; no network",
+    "",
+    "Safety:",
+    "  validate and send --dry-run never call the HTTP transport.",
+    "  preflight sends POST {} and POST approach_screen canary.",
+    "  send without --dry-run, burst, and menu can emit real apple_bridge signals.",
     "",
     "Defaults assume an SSH tunnel from the MacBook to the VPS, for example:",
     "  ssh -N -L 7777:127.0.0.1:<vps-port> <user>@<vps-host>",
@@ -800,8 +873,15 @@ async function main() {
     return command ? 0 : 1;
   }
 
-  if (!["preflight", "send", "burst", "menu"].includes(command)) {
+  if (!["validate", "preflight", "send", "burst", "menu"].includes(command)) {
     console.error(`unknown command: ${command}`);
+    console.error(`run \`node ${process.argv[1]} --help\` for usage.`);
+    return 1;
+  }
+
+  const flagUsageError = validateFlagUsage(command, flags);
+  if (flagUsageError) {
+    console.error(flagUsageError);
     console.error(`run \`node ${process.argv[1]} --help\` for usage.`);
     return 1;
   }
@@ -825,6 +905,20 @@ async function main() {
   }
 
   switch (command) {
+    case "validate": {
+      const slug = positional[1];
+      if (!slug) {
+        console.error(`\`validate\` requires a scenario slug: ${SCENARIO_SLUGS.join(" | ")}`);
+        return 1;
+      }
+      if (!SCENARIO_SLUGS.includes(slug)) {
+        console.error(`unknown scenario "${slug}"`);
+        console.error(`valid: ${SCENARIO_SLUGS.join(" | ")}`);
+        return 1;
+      }
+      const result = validateScenarioLocally(slug, opts);
+      return reportLocalValidation(result, opts, "validate");
+    }
     case "preflight":
       return await runPreflight(opts);
     case "send": {
@@ -837,6 +931,10 @@ async function main() {
         console.error(`unknown scenario "${slug}"`);
         console.error(`valid: ${SCENARIO_SLUGS.join(" | ")}`);
         return 1;
+      }
+      if (flags["dry-run"]) {
+        const result = validateScenarioLocally(slug, opts);
+        return reportLocalValidation(result, opts, "dry-run");
       }
       const outcome = await sendScenario(slug, opts);
       return reportSendOutcome(outcome, opts);

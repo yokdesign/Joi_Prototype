@@ -138,6 +138,11 @@ Before showing the demo to anyone, run:
 node tools/apple-bridge/apple_bridge_emitter.mjs preflight
 ```
 
+This command is **not read-only**: it performs GET checks, sends a
+malformed `POST {}` feature-flag probe, and sends an `approach_screen`
+canary signal. Use `validate <scenario>` or `send <scenario> --dry-run`
+when you need a zero-network local check.
+
 The preflight runs seven sequential checks against the local tunnel end
 (`127.0.0.1:7777` by default):
 
@@ -171,6 +176,21 @@ demo end-to-end before showing it.
 
 ## 6. Send commands
 
+### 6.0 Local validate / dry-run (no network)
+
+Before sending a live signal, validate the payload locally:
+
+```bash
+node tools/apple-bridge/apple_bridge_emitter.mjs validate approach_screen
+node tools/apple-bridge/apple_bridge_emitter.mjs send approach_screen --dry-run \
+  --host 127.0.0.1 --port 7777 --timeout-ms 5000
+```
+
+Both forms build the same `RoadshowSignal v1` envelope, run client-side
+validation, print a sanitized preview, target URL, endpoint, scenario
+name, and payload byte size, then exit before any HTTP request is made.
+They do not require the SSH tunnel or the VPS runtime to be up.
+
 ### 6.1 Single scenario
 
 ```bash
@@ -194,8 +214,8 @@ like:
 node tools/apple-bridge/apple_bridge_emitter.mjs burst
 ```
 
-The five scenarios are sent in fixed order with ~250 ms spacing. Use this
-during the demo as a quick "show every state" cue.
+The five scenarios are POSTed in fixed order with ~250 ms spacing. Use
+this during the demo as a quick "show every state" cue.
 
 ### 6.3 Interactive menu
 
@@ -222,7 +242,8 @@ without alt-tabbing to the browser.
 
 ### 6.4 Overriding the target
 
-All commands accept the same flags:
+Network-targeted commands accept these target flags; `--dry-run` is only
+valid with `send <scenario>`:
 
 | Flag             | Default       | Meaning                                       |
 | :--------------- | :------------ | :-------------------------------------------- |
@@ -232,6 +253,7 @@ All commands accept the same flags:
 | `--session <id>` | (none)        | Opaque `sessionId` echoed on every send       |
 | `--turn <id>`    | (none)        | Opaque `turnId` echoed on every send          |
 | `--timeout-ms <n>` | `5000`      | Per-request timeout                           |
+| `--dry-run`      | `false`       | With `send`: validate and preview locally; no network |
 
 Example:
 
