@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | WP-A4-DOC-ARCHIVE-2-IMPLEMENT |
-| 名称 / Name | Doc 49 WP-A4 Round 2 Roadshow Session Verify evidence archive (P-1) |
+| ID | WP-A5-DOC-ARCHIVE-IMPLEMENT |
+| 名称 / Name | Doc 50 HIMO Core Runtime TUI design memo (Phase 0, N-1) |
 | 负责 worker / Owner | Opus / Cursor |
-| 基线 commit / Baseline | `ca166ca` |
+| 基线 commit / Baseline | `242cce4` |
 | 启动时间 / Started | 2026-05-26 |
-| 状态 / Status | in-progress（docs-only；historical_docs registration；sibling to Doc 48；no DEC；no frozen exception；Doc 44 / 46 / 48 untouched；`_zh` suffix preserved；no Google Drive mirror direct edit） |
+| 状态 / Status | in-progress（docs-only；operational_docs registration；design-only / Phase 0；no DEC；no frozen exception；no new npm dep；`src/**` / `public/**` / `tools/**` / `scripts/**` / `package.json` / lockfile untouched；`_zh` suffix preserved；no Google Drive mirror direct edit） |
 
 ## 排队中 / Queued
 
@@ -26,13 +26,17 @@
 
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3 决策）
-- **WP-A4 续 sessions** — additional MacBook Pro Apple Bridge dry-run rounds（initial dry-run 已完成；后续 round 仍需 Owner kickoff）
-- **WP-A5** — Roadshow Full Rehearsal
+- **WP-A4 续 sessions** — additional MacBook Pro Apple Bridge dry-run rounds（Round 1 + Round 2 已归档为 Doc 48 / Doc 49；后续 round 仍需 Owner kickoff）
+- **WP-A5 Full Rehearsal** — Roadshow Full Rehearsal（与 Phase 0 TUI design memo Doc 50 平行赛道；rehearsal 仍 pending Owner kickoff）
+- **WP-A5-PHASE-1-DEC** — 解锁 himo-tui 代码落点 + 授权 Phase 1 zero-dep ANSI prototype（基于 Doc 50 §10/§11/§12；待 Owner 启动）
 - **Doc 27 Round-2A** — Phase-2 frozen contract round-2（Owner 提及作为候选 next；尚未启动）
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
+- **(governance hygiene chore)** — home-agent `~/.ssh/config` 别名 + `id_ed25519` 双通道收敛（per Doc 48/49 落地 checkpoint）
 
 ## 最近完成 / Recently Completed
 
+- 2026-05-26 WP-A5-TERMINAL-OBSERVABILITY-CONSOLE-DESIGN — Phase 0 himo-tui 设计 plan-mode 评审（N-1..N-4 选项；Owner 选定 N-1 → 归档为 Doc 50）（plan-only，无 commit）
+- 2026-05-26 WP-A4-DOC-ARCHIVE-2-IMPLEMENT — Doc 49 WP-A4 Round 2 Roadshow Session Verify evidence archive（`ca166ca` → `242cce4`；P-1；historical_docs registration；sibling to Doc 48；docs-only；no DEC；no frozen exception；Doc 44 / 46 / 48 untouched；`_zh` suffix preserved）
 - 2026-05-26 WP-A4-DOC-ARCHIVE-2-PREP — WP-A4 Round 2 verify evidence 归档方案 P-1..P-4 评估，Owner 选定 P-1（plan-only，无 commit）
 - 2026-05-26 WP-A4 Round 2 Roadshow Session Verify — MacBook Pro Codex 在 baseline `ca166ca` 上完成 verify：HEAD parity、port 8891 /health ok、/roadshow-simulator.js 200、SSH tunnel 7777↔8891 verified-up-then-closed、emitter --help/validate/dry-run ok、5 个 authorized single sends 各 202（approach_screen / long_silence / fast_speech / fragile_memory / leaving_frame）、Debug Console GET 200 + Roadshow Panel + State Narrative present、/history 5 条 source=apple_bridge；零 commit / 零 push / 零 working-tree 改动；Apple-sensor 红线全部守住；归档由本 WP-A4-DOC-ARCHIVE-2-IMPLEMENT 落地为 Doc 49
 - 2026-05-26 WP-A4-DOC-ARCHIVE-IMPLEMENT — Doc 48 MacBook Pro Apple Bridge Sync Handoff archive（`e7f5a25` → `ca166ca`；P-1；historical_docs registration；docs-only；no DEC；no frozen exception；Doc 44 untouched；`_zh` suffix preserved）
@@ -72,4 +76,4 @@
 
 ---
 
-最后更新 / Last update: 2026-05-26（WP-A4-DOC-ARCHIVE-2-IMPLEMENT active — Doc 49 WP-A4 Round 2 Roadshow Session Verify evidence archive on baseline `ca166ca`；docs-only；P-1；sibling to Doc 48）
+最后更新 / Last update: 2026-05-26（WP-A5-DOC-ARCHIVE-IMPLEMENT active — Doc 50 HIMO Core Runtime TUI design memo on baseline `242cce4`；docs-only；N-1；Phase 0 design-only；zero new dep）
