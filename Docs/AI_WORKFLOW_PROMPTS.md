@@ -13,15 +13,24 @@ It applies to:
 - Claude / Opus
 - Any other AI assistant used for Joi planning, engineering, review, or documentation work
 
-## Canonical Source
+## Canonical Source (per DEC-076)
 
 The canonical Joi repository is:
 
-- JP VPS: `/home/agent/Joi_Prototype`
-- GitHub Private Repo: `git@github.com:yokdesign/Joi_Prototype.git`
-- Windows local working copy: `K:\JOI\JoiPrototype_canonical`
+- **HIMO-KL-JOI VPS**: `/home/agent/Joi_Prototype` — sole engineering source of truth
 
-Google Drive is only a mirror. Do not edit Google Drive mirror files directly.
+## Mirrors / Workers / Backups (per DEC-076)
+
+These are NOT canonical; they are sync / worker / backup surfaces only:
+
+- GitHub Private Repo: `git@github.com:yokdesign/Joi_Prototype.git` — mirror / sync channel for CI / cross-worker sync / web-UI browsing
+- Win11 Cursor via Remote SSH — remote operating surface on top of the HIMO-KL-JOI canonical working tree
+- Windows local clone: `K:\JOI\JoiPrototype_canonical` — mirror clone (directory name historically retains `_canonical` suffix but is NOT canonical)
+- MacBook Pro / MacBook Air local clones — mirror clones
+- Manus sandbox: `/home/ubuntu/Joi_Prototype` (separate sandbox VPS) — sandbox-only working copy
+- Google Drive mirror: `L:\My Drive\JOI_Canonical_Docs_Mirror` — read-only backup
+
+Do not edit Google Drive mirror files directly. See `Docs/00_SOURCE_OF_TRUTH.md` §2.5 for the full role matrix.
 
 ## Current Baseline
 
@@ -62,7 +71,7 @@ For Phase 2 P0 runtime/provider work, also read:
 - Make formal changes in the Git repository.
 - Commit changes through Git.
 - Push to GitHub after review.
-- JP VPS and GitHub are the source of truth; ChatGPT Project and Google Drive are only context snapshots or mirrors.
+- HIMO-KL-JOI VPS (`/home/agent/Joi_Prototype`) is the sole engineering source of truth (per DEC-076); GitHub, Win11 / MacBook local clones, ChatGPT Project, and Google Drive are mirrors / workers / backups.
 
 ## Standard Preflight Commands
 
@@ -185,16 +194,20 @@ Do not propose rewriting core project principles unless explicitly asked.
 
 You are assisting with the Joi project.
 
-Current canonical source:
+Current canonical source (per DEC-076):
 
-- JP VPS: `/home/agent/Joi_Prototype`
-- GitHub private repository: `git@github.com:yokdesign/Joi_Prototype.git`
-- Windows local working copy: `K:\JOI\JoiPrototype_canonical`
+- **HIMO-KL-JOI VPS**: `/home/agent/Joi_Prototype` — sole engineering source of truth
+
+Mirrors / workers / backups (NOT canonical):
+
+- GitHub private repository: `git@github.com:yokdesign/Joi_Prototype.git` — sync channel
+- Win11 local clone: `K:\JOI\JoiPrototype_canonical` — mirror (directory name historical only)
+- Google Drive mirror: read-only backup
 
 When answering project questions:
 
 1. Prefer canonical repository files over memory.
-2. Treat Google Drive as a mirror only.
+2. Treat GitHub, Win11 local, and Google Drive as mirrors only — never as canonical.
 3. Treat ChatGPT Project uploads as possible snapshots, not guaranteed latest.
 4. Preserve the Phase 1 frozen architecture.
 5. Keep Joi's north star: presence first, not feature stacking.
@@ -245,6 +258,8 @@ git status --short
 Google Drive mirror path:
 
 `L:\My Drive\JOI_Canonical_Docs_Mirror`
+
+Note (per DEC-076): the path name retains the historical `Canonical` string for backward compatibility, but this mirror is **NOT** canonical — it is a read-only backup. The sole canonical source is HIMO-KL-JOI VPS `/home/agent/Joi_Prototype`.
 
 This mirror is for reading, sharing, review, and temporary AI context export.
 

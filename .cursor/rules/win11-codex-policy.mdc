@@ -96,11 +96,14 @@ Win11 PC 是 Google Drive desktop client 的物理宿主，本地有一份
 "Joi_Prototype" 的 desktop mirror 副本（用于跨设备查阅 / Owner
 离线检索）。
 
-**严格规则**：
+**严格规则**（per DEC-076）：
 
 - ❌ **不得**在 Google Drive mirror 内直接修改任何文件（即使是 typo /
-  格式化）— Drive mirror **不是** canonical source；canonical source
-  是 GitHub `origin/main` 与 VPS `/home/agent/Joi_Prototype`。
+  格式化）— Drive mirror **不是** canonical source。**Canonical
+  source 是 HIMO-KL-JOI VPS `/home/agent/Joi_Prototype`，且仅此一
+  处**。GitHub `origin/main` 是 mirror / worker / sync channel，不是
+  canonical。Win11 PC 上的本地 clone（含 `K:\JOI\JoiPrototype_canonical`
+  目录，名字仅历史保留）也是 mirror / worker，不是 canonical。
 - ❌ **不得**把 Drive mirror 路径当作 git working tree —
   Drive mirror 不是 git checkout（即便看起来像）。
 - ❌ **不得**从 Drive mirror 反向 push 到 GitHub。
@@ -110,9 +113,13 @@ Win11 PC 是 Google Drive desktop client 的物理宿主，本地有一份
 - ✅ **可**在 owner 主动询问时，把"GitHub 当前 HEAD"与"Drive mirror
   时间戳"做对比并报告漂移。
 
-> Google Drive mirror is read-only reference. Canonical source is
-> GitHub `origin/main` and the VPS repo. Never edit the mirror, never
-> treat it as a git working tree, never reverse-push from it.
+> Google Drive mirror is read-only reference. **Canonical source is
+> HIMO-KL-JOI VPS `/home/agent/Joi_Prototype` only.** GitHub
+> `origin/main` is a mirror / worker / sync channel. The Win11 PC
+> local clone (including `K:\JOI\JoiPrototype_canonical` — name
+> historical only) is also a mirror / worker. Never edit the Drive
+> mirror, never treat it as a git working tree, never reverse-push
+> from it.
 
 ---
 

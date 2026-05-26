@@ -6,19 +6,21 @@
 
 ---
 
-## 1. 唯一真相源 (Single Source of Truth)
+## 1. 唯一真相源 (Single Source of Truth) — per DEC-076
 
-本项目的权威来源层级如下，**优先级从高到低**：
+本项目的角色矩阵如下（**Canonical 仅一处；其余全部为 mirror / worker / backup**，per DEC-076）：
 
-| 层级 | 路径 | 角色 |
+| 角色 / Role | 路径 / Location | 性质 / Nature |
 |------|------|------|
-| **权威仓库** | `/home/agent/Joi_Prototype` (JP VPS) | Canonical — 唯一真相源 |
-| **GitHub 镜像** | `github.com/yokdesign/Joi_Prototype` | 与 VPS 保持同步的主要分发渠道 |
-| **Manus sandbox** | `/home/ubuntu/Joi_Prototype` | Working copy — 仅供 Manus 读写 |
-| **Cursor / ChatGPT 本地** | 各自工作目录 | Working copy — 仅供各 AI 读写 |
-| **Google Drive** | — | Mirror & Backup only，不得直接编辑 |
+| **Canonical (sole source of truth)** | `/home/agent/Joi_Prototype` (HIMO-KL-JOI VPS) | 唯一权威工程真相源；唯一 `npm run` / `gate verify` / `git commit` 权威 working tree |
+| **Mirror (sync channel)** | `github.com/yokdesign/Joi_Prototype` | GitHub 镜像；CI / Manus / 其它 worker 跨设备同步通道；**不是 canonical**；不承担"事实源"职能 |
+| **Worker — remote operating surface** | Win11 Cursor via Remote SSH | owner 主控台；通过 SSH 直连 HIMO-KL-JOI 编辑 canonical working tree；本身**不**是本地 canonical |
+| **Worker — Win11 local clone** | `K:\JOI\JoiPrototype_canonical` (Win11) | mirror clone；目录名历史保留 `_canonical` 字样不改变其 mirror 性质 |
+| **Worker — Manus sandbox** | `/home/ubuntu/Joi_Prototype` (sandbox VPS) | Manus 专用 working copy；通过 GitHub mirror 与 canonical 同步 |
+| **Worker — Cursor / ChatGPT local clones** | 各自工作目录 | working copy / mirror — 仅供各 AI 在自己设备上读写 |
+| **Backup** | Google Drive `L:\My Drive\JOI_Canonical_Docs_Mirror` | read-only mirror；路径名历史保留 "Canonical" 字样但**不是** canonical；不得直接编辑 |
 
-> **重要**：`/home/ubuntu/Joi_Prototype` 是 Manus sandbox 的工作副本，**不是** JP VPS 上的权威仓库 `/home/agent/Joi_Prototype`。Manus 的所有操作均在 sandbox 副本上进行，通过 GitHub 与其他 AI 同步。
+> **重要**：`/home/ubuntu/Joi_Prototype` 是 Manus sandbox 的工作副本，**不是** HIMO-KL-JOI VPS 上的权威仓库 `/home/agent/Joi_Prototype`。Manus 的所有操作均在 sandbox 副本上进行，通过 GitHub mirror 与其他 worker 同步。GitHub mirror 是同步通道，**不**承担 canonical 角色。
 
 ---
 

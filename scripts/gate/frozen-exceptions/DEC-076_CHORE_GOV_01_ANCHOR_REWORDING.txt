@@ -1,0 +1,90 @@
+# DEC-076 — Canonical Source Realign anchor reword (CHORE-GOV-01 Phase 1)
+# Authorized by: DEC-076 (DECISION_LOG entry, owner-approved 2026-05-27)
+# Owner kickoff: chat message "进入 CHORE-GOV-01-IMPLEMENT Phase 1" with
+#                decisions D-1..D-10, in which §"实施边界" explicitly lists
+#                `Docs/00_SOURCE_OF_TRUTH.md` in the allowed-modification
+#                set. This per-task owner authorisation is the basis for
+#                treating the frozen-path hit on `Docs/00_SOURCE_OF_TRUTH.md`
+#                as an audited per-task override.
+# Authorized work: in `Docs/00_SOURCE_OF_TRUTH.md`, three surgical edits:
+#                  (a) prepend a new "## 0. HIMO-KL-JOI Alias Definition
+#                      (per DEC-076)" section that formally defines the
+#                      `HIMO-KL-JOI` alias = owner-given engineering alias
+#                      for the Malaysia Premium VPS hosting
+#                      `/home/agent/Joi_Prototype` (per D-8);
+#                  (b) replace the second sentence of "## Canonical Source"
+#                      so it reads `HIMO-KL-JOI VPS` instead of `JP VPS`,
+#                      and adds the "sole engineering source of truth"
+#                      clause + a one-line pointer to §2.5; the canonical
+#                      path string `/home/agent/Joi_Prototype` itself is
+#                      byte-equivalent;
+#                  (c) append a new "## 2.5 Mirrors / Workers / Backups
+#                      role matrix (per DEC-076)" table listing the
+#                      canonical (HIMO-KL-JOI VPS) plus six mirror /
+#                      worker / backup endpoints — GitHub `origin/main`,
+#                      Win11 Cursor via Remote SSH, Win11 local clone
+#                      `K:\JOI\JoiPrototype_canonical`, MacBook Pro /
+#                      MacBook Air clones, Manus sandbox
+#                      `/home/ubuntu/Joi_Prototype`, and the Google Drive
+#                      backup `L:\My Drive\JOI_Canonical_Docs_Mirror`.
+# Tradeoff (accepted by owner):
+#   - This is a one-shot anchor reword. After Phase 1 lands,
+#     `Docs/00_SOURCE_OF_TRUTH.md` reverts to its normal frozen status
+#     (the file is not removed from FROZEN_PATTERNS); future edits
+#     require a fresh DEC + a fresh frozen-exception ledger.
+#   - No new file is created under `Docs/00_*`; no `Docs/51_*` is
+#     created (per D-5); no `README_DO_NOT_EDIT_HERE.md` is created
+#     (per D-2). The governance payload of CHORE-GOV-01-IMPLEMENT-PHASE-1
+#     is carried by DEC-076 + the wording fixes in 9 existing
+#     in-repo files + a SUPERSEDED block appended to the off-repo
+#     CHORE-GIT-02 memo.
+#   - The pre-DEC-076 wording of `Docs/00_SOURCE_OF_TRUTH.md`
+#     (12 lines, "JP VPS" / "the only authoritative source") is
+#     preserved in the git history under baseline `2c87bb2` and is
+#     visible via `git show 2c87bb2:Docs/00_SOURCE_OF_TRUTH.md`.
+#   - The frozen Doc 25 / Doc 45 bodies remain byte-equivalent
+#     (per D-7); their legacy canonical-source wording is addressed
+#     via the DEC-076 supersede rather than direct edits.
+# Scope: DEC-076 only. Strictly NON-scope:
+#   - does NOT modify any file under `src/**` / `public/**` /
+#     `tools/**` / `tests/**` / `scripts/**` (this ledger file is
+#     under `scripts/gate/frozen-exceptions/` which is the only
+#     `scripts/` modification, and the gate script itself is
+#     unchanged);
+#   - does NOT modify `package.json` / `package-lock.json` /
+#     `tsconfig.json` / any dependency / any import path / any
+#     env var / any fetch / any WebSocket / any localStorage /
+#     any disk-write / any outbound network call;
+#   - does NOT modify any runtime contract, any event schema,
+#     any `RoadshowSignal`, the `ServerMessage` shape, the
+#     Unity-facing avatar control packet, or any WebSocket
+#     envelope;
+#   - does NOT modify any file under `Docs/01–26`; does NOT
+#     touch the frozen Doc 25 / Doc 45 bodies (per D-7); does
+#     NOT modify Doc 47 / Doc 48 / Doc 49 / Doc 50 bodies;
+#   - does NOT modify `Docs/DOC_MANIFEST.json` (DEC-076 governance
+#     payload lives in `DECISION_LOG.md` + anchor files; no new
+#     `Docs/` doc is created so the manifest needs no update);
+#   - does NOT modify any pre-existing frozen-exception ledger
+#     file under `scripts/gate/frozen-exceptions/` (DEC-052 /
+#     DEC-060 / DEC-061 / DEC-072 / DEC-073 / DEC-074 all
+#     byte-equivalent and non-overlapping with DEC-076);
+#   - does NOT modify `scripts/joi-after-action-gate.sh` itself;
+#   - does NOT modify `Tasks/**`;
+#   - does NOT touch `.gitignore` / `.gitattributes` /
+#     `.editorconfig`;
+#   - does NOT touch the owner-locked untracked Walla WEM report
+#     under `Docs/Manus_Reports/`;
+#   - does NOT touch the HIMO-KL-JOI runtime on port 8891;
+#   - does NOT touch the OPC container;
+#   - does NOT actually rewrite `~/.ssh/config` or run
+#     `git remote set-url origin ...` (that work is deferred to
+#     the follow-up chore `CHORE-GOV-02-SSH-CHANNEL-RENAME-AND-WRITABLE-ORIGIN`,
+#     per DEC-076 D-10 revised option C); this commit still uses
+#     the Doc 48 / Doc 49 / Doc 50 / DEC-075 owner-key direct-URL
+#     push workaround;
+#   - does NOT call any real LLM / TTS / ASR provider;
+#   - does NOT touch camera / microphone / Apple capture surfaces;
+#   - introduces no real user data; introduces no training data.
+# Frozen-path allowlist (exact one-file scope for the gate):
+Docs/00_SOURCE_OF_TRUTH.md

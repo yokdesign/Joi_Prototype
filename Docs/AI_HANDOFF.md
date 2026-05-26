@@ -20,7 +20,7 @@ The current engineering priority is:
 
 `/home/agent/Joi_Prototype`
 
-This path is the canonical working repository on the **primary dev VPS (Malaysia Premium)**. The previous JP VPS is now **legacy / fallback** only. GitHub `origin/main` remains the canonical code source. The Google Drive mirror remains a read-only mirror.
+This path is the canonical working repository on the **primary dev VPS (HIMO-KL-JOI, hosted on Malaysia Premium)** — the sole engineering source of truth for the project (per DEC-076). The previous JP VPS is now **legacy / fallback** only. GitHub `origin/main` is a **mirror / worker / sync channel** (used for CI, cross-worker sync, and web-UI browsing), **not** canonical. The Google Drive mirror is a read-only backup, **not** canonical. Win11 / MacBook clones are mirror / worker clones; the Win11 Cursor environment, when connected via Remote SSH to HIMO-KL-JOI, acts as a **remote operating surface** on top of the canonical working tree.
 
 ## Non-Negotiable Principles
 

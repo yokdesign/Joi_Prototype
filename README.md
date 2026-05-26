@@ -4,6 +4,24 @@ Joi Phase 1 的核心技术原型（**v0.13.0**）：可运行、可观测、可
 
 ---
 
+## Canonical Source (per DEC-076)
+
+The sole engineering source of truth for this project is:
+
+**`/home/agent/Joi_Prototype` on the HIMO-KL-JOI VPS** (owner-given engineering alias for the Malaysia Premium VPS).
+
+All other presences are **mirrors / workers / backups** and are NOT canonical:
+
+- GitHub `origin/main` (`git@github.com:yokdesign/Joi_Prototype.git`) — mirror / sync channel
+- Win11 Cursor via Remote SSH — remote operating surface on top of HIMO-KL-JOI canonical
+- Win11 local clone `K:\JOI\JoiPrototype_canonical` — mirror (name historical only)
+- MacBook Pro / MacBook Air / Manus sandbox local clones — worker / sandbox
+- Google Drive `L:\My Drive\JOI_Canonical_Docs_Mirror` — read-only backup
+
+If you are reading this file inside any of the above mirrors, **do not edit there** — changes will not be canonical. See `Docs/00_SOURCE_OF_TRUTH.md` for the full role matrix and `DECISION_LOG.md` DEC-076 for the governance rationale.
+
+---
+
 ## 快速启动
 
 ```bash
