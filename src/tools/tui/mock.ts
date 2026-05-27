@@ -120,6 +120,7 @@ export function buildMockSnapshot(args: {
     historyCap: HISTORY_CAP_DEFAULT,
     latencyLastMs: 0,
     stats: null,
+    ws: null,
   };
 }
 

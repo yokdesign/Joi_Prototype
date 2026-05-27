@@ -24,6 +24,21 @@ export interface CliArgs {
   noClear: boolean;
   /** Test-only: exit after this many rendered frames. `null` = unlimited. */
   maxFrames: number | null;
+  /** Phase 3: WebSocket URL for read-only debug_snapshot observer. `null` =
+   * WebSocket disabled; only HTTP polling runs (Phase 2 behaviour). */
+  ws: string | null;
+  /** Phase 3: max ms to wait for the first WS event under `--once` before
+   * rendering and exiting. Default 1000 ms. */
+  wsTimeoutMs: number;
+  /** Phase 3: optional sessionId to enable pull-mode. When `null`, the
+   * observer stays in pure passive-listen mode and sends NOTHING — even the
+   * read-only `debug_snapshot` request is suppressed. The owner must opt in
+   * explicitly because pull-mode causes the runtime to write a server-side
+   * recorder audit log (no state mutation). */
+  wsSessionId: string | null;
+  /** Phase 3: pull-mode cadence in ms when `wsSessionId` is provided.
+   * Default 2000 ms. Ignored when `wsSessionId` is `null`. */
+  wsPullIntervalMs: number;
   unknownArgs: string[];
 }
 
@@ -81,6 +96,87 @@ export interface Snapshot {
    * outside a polling context (legacy callers); `Snapshot`s built by the
    * Phase 2 `pollLoop` always carry a populated `stats`. */
   stats: PollStatsSnapshot | null;
+  /** Phase 3: WebSocket observer state. `null` when `--ws` is not provided
+   * (HTTP-only Phase 2 behaviour preserved). */
+  ws: WsObserverStateSnapshot | null;
+}
+
+// ---------- Phase 3 — WebSocket read-only observer types ----------------------
+
+/** Phase 3 — allowed outgoing WebSocket message types. This is the CLOSED
+ * SET of verbs the observer is ever permitted to send. Anything not listed
+ * here MUST NOT be sent (enforced by a source-grep test on `ws.ts`).
+ *
+ * `debug_snapshot` is read-only at the orchestrator level (it calls
+ * `sessions.snapshot()`); the server-side `recorder.recordSnapshot()` is
+ * an internal audit log write, not a session-state mutation.
+ *
+ * Even `debug_snapshot` is opt-in: the observer only sends it when the
+ * owner explicitly provides `--ws-session-id`. With `--ws` alone the
+ * observer is purely passive — no message is ever sent. */
+export const WS_ALLOWED_OUTGOING_TYPES = ["debug_snapshot"] as const;
+export type WsAllowedOutgoingType = (typeof WS_ALLOWED_OUTGOING_TYPES)[number];
+
+export type WsStatus =
+  | "disabled"
+  | "idle"
+  | "connecting"
+  | "open"
+  | "closed"
+  | "error";
+
+export type WsMode =
+  | "disabled" // no --ws flag
+  | "passive" // --ws but no --ws-session-id
+  | "pull"; // --ws + --ws-session-id
+
+export interface WsSnapshotSummary {
+  /** Last received seq on the wire (untrusted, raw from server). */
+  lastSeq: number | null;
+  /** Truncated/redacted sessionId — never the raw string. */
+  lastSessionIdRedacted: string | null;
+  /** Last RTT measurement if the observer can safely correlate request to
+   * response (pull-mode only). `null` in passive mode or before first
+   * successful pull. */
+  lastRttMs: number | null;
+  /** Five flat string summaries (avatar / duplex / userTurn / playback /
+   * safety). The observer extracts these defensively from the server
+   * snapshot when keys are present and known-safe; missing keys yield
+   * `null`. No raw JSON is ever included. */
+  duplexState: string | null;
+  userTurnState: string | null;
+  playbackState: string | null;
+  safetyState: string | null;
+  avatarMode: string | null;
+}
+
+export interface WsObserverStateSnapshot {
+  url: string;
+  mode: WsMode;
+  status: WsStatus;
+  /** Epoch ms when the observer last received ANY message; `null` if none. */
+  lastMessageAtMs: number | null;
+  /** Total number of (re)connection attempts since the observer started. */
+  reconnectCount: number;
+  /** Total number of connect-timeout events (distinct from generic errors). */
+  timeoutCount: number;
+  /** Total number of generic error events (close abnormal / parse failure /
+   * etc.). */
+  errorCount: number;
+  /** Total number of WS messages received from the server. */
+  messagesReceived: number;
+  /** Subset of `messagesReceived` whose `type` field parsed as
+   * `"debug_snapshot"`. */
+  debugSnapshotsReceived: number;
+  /** Total number of `debug_snapshot` requests this observer has SENT
+   * (only ever non-zero in pull-mode). */
+  debugSnapshotsSent: number;
+  /** Sanitized last error string for display. `null` if no error has
+   * occurred. */
+  lastError: string | null;
+  /** Defensively-extracted last-snapshot summary (5 known-safe fields).
+   * `null` until first `debug_snapshot` is received. */
+  summary: WsSnapshotSummary | null;
 }
 
 /** Phase 2 — read-only fetcher interface. Each method is GET-only; no other

@@ -31,6 +31,7 @@ import { renderSnapshot } from "../../../src/tools/tui/render.js";
 import { StatsTracker } from "../../../src/tools/tui/stats.js";
 import {
   READ_ONLY_BANNER,
+  WS_ALLOWED_OUTGOING_TYPES,
   type CliArgs,
   type FetchOutcome,
   type HealthResponse,
@@ -38,7 +39,15 @@ import {
   type LatestResponse,
   type Snapshot,
   type SnapshotFetcher,
+  type WsObserverStateSnapshot,
 } from "../../../src/tools/tui/types.js";
+import {
+  WsObserver,
+  createDisabledWsState,
+  redactSessionId,
+  sanitizeError,
+  type ObservableSocket,
+} from "../../../src/tools/tui/ws.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC_TUI = resolve(HERE, "../../../src/tools/tui");
@@ -53,6 +62,10 @@ function baseCliArgs(overrides: Partial<CliArgs> = {}): CliArgs {
     historyIntervalMs: 5000,
     noClear: true,
     maxFrames: 1,
+    ws: null,
+    wsTimeoutMs: 1000,
+    wsSessionId: null,
+    wsPullIntervalMs: 2000,
     unknownArgs: [],
     ...overrides,
   };
@@ -73,7 +86,7 @@ function fail<T>(
 // ---------- Phase 1 + Phase 2 CLI parsing -----------------------------------
 
 describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
-  it("returns Phase 2 defaults when argv is empty", () => {
+  it("returns Phase 2 + Phase 3 defaults when argv is empty", () => {
     const args = parseArgs([]);
     expect(args.target).toBe("http://127.0.0.1:8891");
     expect(args.label).toBe("himo-kl-joi");
@@ -83,7 +96,39 @@ describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
     expect(args.historyIntervalMs).toBe(5000);
     expect(args.noClear).toBe(false);
     expect(args.maxFrames).toBeNull();
+    expect(args.ws).toBeNull();
+    expect(args.wsTimeoutMs).toBe(1000);
+    expect(args.wsSessionId).toBeNull();
+    expect(args.wsPullIntervalMs).toBe(2000);
     expect(args.unknownArgs).toEqual([]);
+  });
+
+  it("parses --ws / --ws-timeout-ms / --ws-session-id / --ws-pull-interval-ms", () => {
+    const args = parseArgs([
+      "--ws",
+      "ws://example.test:8891",
+      "--ws-timeout-ms",
+      "2500",
+      "--ws-session-id",
+      "demo-session-xyz",
+      "--ws-pull-interval-ms",
+      "3000",
+    ]);
+    expect(args.ws).toBe("ws://example.test:8891");
+    expect(args.wsTimeoutMs).toBe(2500);
+    expect(args.wsSessionId).toBe("demo-session-xyz");
+    expect(args.wsPullIntervalMs).toBe(3000);
+  });
+
+  it("rejects non-positive numbers for --ws-timeout-ms / --ws-pull-interval-ms", () => {
+    const args = parseArgs([
+      "--ws-timeout-ms",
+      "-10",
+      "--ws-pull-interval-ms",
+      "abc",
+    ]);
+    expect(args.wsTimeoutMs).toBe(1000);
+    expect(args.wsPullIntervalMs).toBe(2000);
   });
 
   it("parses --target / --label / --once / --mock together", () => {
@@ -183,12 +228,13 @@ describe("himo-tui — mock snapshot render", () => {
     expect(output).toContain("no mutation");
   });
 
-  it("contains all six panel headers in stable order", () => {
+  it("contains all seven panel headers in stable order (Phase 3 adds WS panel)", () => {
     const panels = [
       "TOPBAR",
       "RUNTIME HEALTH",
       "ROADSHOW LATEST",
       "ROADSHOW HISTORY",
+      "WS · DEBUG_SNAPSHOT",
       "LATENCY",
       "FOOTER",
     ];
@@ -198,6 +244,12 @@ describe("himo-tui — mock snapshot render", () => {
       expect(idx).toBeGreaterThanOrEqual(0);
       cursor = idx;
     }
+  });
+
+  it("renders WS panel as 'disabled' when ws is null in mock snapshot", () => {
+    expect(output).toContain("status=disabled");
+    expect(output).toContain("no --ws flag");
+    expect(output).toContain("HTTP polling is the only data source");
   });
 
   it("renders the TopBar with target, label, source=mock, ISO timestamp", () => {
@@ -572,11 +624,384 @@ describe("himo-tui — source-grep read-only invariants", () => {
   });
 
   it("mock.ts and index.ts do not contain any mutation-verb HTTP request", () => {
-    for (const f of ["mock.ts", "index.ts", "stats.ts", "screen.ts", "render.ts"]) {
+    for (const f of ["mock.ts", "index.ts", "stats.ts", "screen.ts", "render.ts", "ws.ts"]) {
       const src = readFileSync(resolve(SRC_TUI, f), "utf8");
       for (const pat of mutationVerbs) {
         expect(src).not.toMatch(pat);
       }
     }
+  });
+
+  // ---- Phase 3 — WS mutation-verb grep -------------------------------------
+
+  it("ws.ts contains NO WS mutation-verb literals (start_session / inject_text_turn / audio_chunk / set_mode / barge_in / inject_text)", () => {
+    const src = readFileSync(resolve(SRC_TUI, "ws.ts"), "utf8");
+    // The verbs MUST NOT appear as string literals (i.e. quoted) anywhere in
+    // ws.ts — that is what would let a `socket.send()` smuggle them onto the
+    // wire. Doc references and comments are also rejected to keep the closed
+    // set unambiguous.
+    const forbiddenLiterals = [
+      "start_session",
+      "inject_text_turn",
+      "audio_chunk",
+      "set_mode",
+      "barge_in",
+      "inject_text",
+    ];
+    for (const verb of forbiddenLiterals) {
+      expect(src.includes(verb)).toBe(false);
+    }
+  });
+
+  it("index.ts does not contain any WS mutation-verb literals either", () => {
+    const src = readFileSync(resolve(SRC_TUI, "index.ts"), "utf8");
+    const forbiddenLiterals = ["start_session", "inject_text_turn", "audio_chunk", "set_mode", "barge_in"];
+    for (const verb of forbiddenLiterals) {
+      expect(src.includes(verb)).toBe(false);
+    }
+  });
+
+  it("ws.ts contains exactly ONE socket.send call site (the debug_snapshot path)", () => {
+    const src = readFileSync(resolve(SRC_TUI, "ws.ts"), "utf8");
+    const sendCalls = src.match(/\.send\s*\(/g) ?? [];
+    // exactly one allowed; we never expose a generic helper that lets other
+    // verbs reach the wire.
+    expect(sendCalls.length).toBe(1);
+  });
+
+  it("WS_ALLOWED_OUTGOING_TYPES is the closed-set whitelist of WS verbs", () => {
+    expect(WS_ALLOWED_OUTGOING_TYPES).toEqual(["debug_snapshot"] as const);
+  });
+});
+
+// ---------- Phase 3 — sanitizer / redactor unit tests -----------------------
+
+describe("himo-tui — Phase 3 redaction + error sanitization", () => {
+  it("redactSessionId truncates to last 4 chars with leading ellipsis", () => {
+    expect(redactSessionId("session-abcdef0123")).toBe("…0123");
+    expect(redactSessionId("xyz")).toBe("[REDACTED]");
+  });
+
+  it("sanitizeError strips ANSI escapes and limits length", () => {
+    const ansiy = `\u001b[31mFAKE_RED\u001b[0m`;
+    const msg = sanitizeError(new Error(ansiy), "test_tag");
+    expect(msg).toContain("test_tag:");
+    expect(msg).not.toContain("\u001b[");
+    expect(msg).toContain("FAKE_RED");
+  });
+
+  it("sanitizeError redacts messages that mention secret-like words (excluding abort/timeout heuristics)", () => {
+    const msg = sanitizeError(new Error("password leaked"), "tag");
+    expect(msg).toContain("[redacted sensitive error]");
+  });
+
+  it("sanitizeError keeps abort/timeout messages readable (they are diagnostic)", () => {
+    const msg = sanitizeError(new Error("AbortError: connect_timeout"), "tag");
+    expect(msg).toContain("AbortError");
+    expect(msg).toContain("connect_timeout");
+  });
+});
+
+// ---------- Phase 3 — WsObserver with injected MockSocket -------------------
+
+type SocketEvent = "open" | "message" | "close" | "error";
+
+class MockSocket implements ObservableSocket {
+  private handlers: Map<SocketEvent, Array<(...args: unknown[]) => void>> = new Map();
+  public sent: string[] = [];
+  public closed = false;
+
+  on(event: SocketEvent, listener: (...args: unknown[]) => void): unknown {
+    if (!this.handlers.has(event)) this.handlers.set(event, []);
+    this.handlers.get(event)!.push(listener);
+    return this;
+  }
+  send(data: string): void {
+    this.sent.push(data);
+  }
+  close(): void {
+    this.closed = true;
+    this.fire("close", 1000, "ok");
+  }
+  fire(event: SocketEvent, ...args: unknown[]): void {
+    for (const h of this.handlers.get(event) ?? []) h(...args);
+  }
+}
+
+describe("himo-tui — Phase 3 WsObserver (passive mode)", () => {
+  it("starts in idle/connecting and reaches 'open' after socket fires open", () => {
+    const sock = new MockSocket();
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: null,
+      pullIntervalMs: 1000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => 1_000_000,
+    });
+    expect(obs.getState().status).toBe("idle");
+    obs.start();
+    expect(["connecting", "open"]).toContain(obs.getState().status);
+    sock.fire("open");
+    const s = obs.getState();
+    expect(s.status).toBe("open");
+    expect(s.mode).toBe("passive");
+    expect(s.reconnectCount).toBe(1);
+    obs.stop();
+  });
+
+  it("PASSIVE MODE — never calls socket.send (zero side-effect)", () => {
+    const sock = new MockSocket();
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: null,
+      pullIntervalMs: 100,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => 1_000_000,
+    });
+    obs.start();
+    sock.fire("open");
+    sock.fire("message", JSON.stringify({ type: "heartbeat", sessionId: "x" }));
+    expect(sock.sent.length).toBe(0);
+    expect(obs.getState().debugSnapshotsSent).toBe(0);
+    obs.stop();
+  });
+
+  it("ingests a debug_snapshot message and updates summary fields defensively", () => {
+    const sock = new MockSocket();
+    let now = 1_000_000;
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: null,
+      pullIntervalMs: 1000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => now,
+    });
+    obs.start();
+    sock.fire("open");
+    now += 10;
+    sock.fire(
+      "message",
+      JSON.stringify({
+        type: "debug_snapshot",
+        sessionId: "session-abc-9999",
+        seq: 7,
+        timestamp: now,
+        payload: {
+          session: {
+            duplex_state: "listening",
+            user_turn_state: "speech_active",
+            playback: "idle",
+            safety: "safe",
+            avatar_mode: "calm",
+          },
+        },
+      }),
+    );
+    const s = obs.getState();
+    expect(s.messagesReceived).toBe(1);
+    expect(s.debugSnapshotsReceived).toBe(1);
+    expect(s.summary).not.toBeNull();
+    expect(s.summary!.lastSeq).toBe(7);
+    expect(s.summary!.lastSessionIdRedacted).toBe("…9999");
+    expect(s.summary!.duplexState).toBe("listening");
+    expect(s.summary!.userTurnState).toBe("speech_active");
+    expect(s.summary!.playbackState).toBe("idle");
+    expect(s.summary!.safetyState).toBe("safe");
+    expect(s.summary!.avatarMode).toBe("calm");
+    obs.stop();
+  });
+
+  it("drops non-string-enum fields (defensive against raw user text leakage)", () => {
+    const sock = new MockSocket();
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: null,
+      pullIntervalMs: 1000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => 1_000_000,
+    });
+    obs.start();
+    sock.fire("open");
+    sock.fire(
+      "message",
+      JSON.stringify({
+        type: "debug_snapshot",
+        sessionId: "session-1",
+        seq: 1,
+        timestamp: 1,
+        payload: {
+          session: {
+            duplex_state: "this should leak <evil> raw user text",
+            user_turn_state: { wrongShape: true },
+          },
+        },
+      }),
+    );
+    const s = obs.getState().summary!;
+    expect(s.duplexState).toBeNull(); // failed SAFE_ENUM_PATTERN
+    expect(s.userTurnState).toBeNull(); // not a string
+    obs.stop();
+  });
+
+  it("records an error and transitions to 'error' status when socket emits error", () => {
+    const sock = new MockSocket();
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: null,
+      pullIntervalMs: 1000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => 1_000_000,
+    });
+    obs.start();
+    sock.fire("error", new Error("ECONNREFUSED"));
+    const s = obs.getState();
+    expect(s.status).toBe("error");
+    expect(s.errorCount).toBe(1);
+    expect(s.lastError).toContain("ECONNREFUSED");
+    obs.stop();
+  });
+});
+
+describe("himo-tui — Phase 3 WsObserver (pull mode)", () => {
+  it("PULL MODE — sends exactly one outgoing message; type is 'debug_snapshot' and includes sessionId/seq/timestamp", () => {
+    const sock = new MockSocket();
+    let now = 5_000_000;
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: "sess-LIVE-2024",
+      // pullIntervalMs > test scope -> initial send only, no setInterval fire
+      pullIntervalMs: 60_000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => now,
+    });
+    obs.start();
+    sock.fire("open");
+    expect(sock.sent.length).toBe(1);
+    const parsed = JSON.parse(sock.sent[0]);
+    expect(parsed.type).toBe("debug_snapshot");
+    expect(parsed.sessionId).toBe("sess-LIVE-2024");
+    expect(typeof parsed.seq).toBe("number");
+    expect(parsed.timestamp).toBe(5_000_000);
+    expect(parsed.payload).toEqual({});
+    expect(obs.getState().debugSnapshotsSent).toBe(1);
+    obs.stop();
+  });
+
+  it("PULL MODE — correlates response by seq to compute RTT", () => {
+    const sock = new MockSocket();
+    let now = 9_000_000;
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: "sess-rtt",
+      pullIntervalMs: 60_000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => now,
+    });
+    obs.start();
+    sock.fire("open");
+    const sentMsg = JSON.parse(sock.sent[0]);
+    now += 23; // server takes 23ms
+    sock.fire(
+      "message",
+      JSON.stringify({
+        type: "debug_snapshot",
+        sessionId: "sess-rtt",
+        seq: sentMsg.seq,
+        timestamp: now,
+        payload: { session: {} },
+      }),
+    );
+    expect(obs.getState().summary!.lastRttMs).toBe(23);
+    obs.stop();
+  });
+});
+
+describe("himo-tui — Phase 3 render WS panel", () => {
+  it("renders 'mode=passive status=open' when ws is open in passive mode", () => {
+    const ws: WsObserverStateSnapshot = {
+      url: "ws://mock.test/",
+      mode: "passive",
+      status: "open",
+      lastMessageAtMs: 1_700_000_000_000,
+      reconnectCount: 1,
+      timeoutCount: 0,
+      errorCount: 0,
+      messagesReceived: 3,
+      debugSnapshotsReceived: 0,
+      debugSnapshotsSent: 0,
+      lastError: null,
+      summary: null,
+    };
+    const snapshot: Snapshot = { ...buildMockSnapshot({ target: "t", label: "l" }), ws };
+    const out = renderSnapshot(snapshot);
+    expect(out).toContain("WS · DEBUG_SNAPSHOT");
+    expect(out).toContain("mode=passive");
+    expect(out).toContain("status=open");
+    expect(out).toContain("snapshots_sent=0");
+    expect(out).toContain("passive listen");
+    expect(out).toContain("zero side-effect");
+  });
+
+  it("renders error state without stack and with sanitized message", () => {
+    const ws: WsObserverStateSnapshot = {
+      ...createDisabledWsState(),
+      url: "ws://broken.test/",
+      mode: "passive",
+      status: "error",
+      errorCount: 1,
+      reconnectCount: 1,
+      lastError: "socket_error: ECONNREFUSED",
+    };
+    const snapshot: Snapshot = { ...buildMockSnapshot({ target: "t", label: "l" }), ws };
+    const out = renderSnapshot(snapshot);
+    expect(out).toContain("status=");
+    expect(out).toContain("ECONNREFUSED");
+    expect(out).not.toContain("at WsObserver"); // no stack
+  });
+
+  it("renders a summary line with redacted sessionId after pull-mode snapshot received", () => {
+    const ws: WsObserverStateSnapshot = {
+      url: "ws://mock.test/",
+      mode: "pull",
+      status: "open",
+      lastMessageAtMs: 1_700_000_000_000,
+      reconnectCount: 1,
+      timeoutCount: 0,
+      errorCount: 0,
+      messagesReceived: 2,
+      debugSnapshotsReceived: 1,
+      debugSnapshotsSent: 1,
+      lastError: null,
+      summary: {
+        lastSeq: 42,
+        lastSessionIdRedacted: "…abcd",
+        lastRttMs: 9,
+        duplexState: "listening",
+        userTurnState: "speech_active",
+        playbackState: "idle",
+        safetyState: "safe",
+        avatarMode: "calm",
+      },
+    };
+    const snapshot: Snapshot = { ...buildMockSnapshot({ target: "t", label: "l" }), ws };
+    const out = renderSnapshot(snapshot);
+    expect(out).toContain("mode=pull");
+    expect(out).toContain("last_seq=42");
+    expect(out).toContain("last_session=…abcd");
+    expect(out).toContain("rtt=9ms");
+    expect(out).toContain("duplex=listening");
+    expect(out).toContain("userTurn=speech_active");
+    expect(out).toContain("playback=idle");
+    expect(out).toContain("safety=safe");
+    expect(out).toContain("avatar=calm");
+    // raw sessionId MUST NOT leak
+    expect(out).not.toMatch(/session[-_]?[A-Za-z0-9]{6,}/);
   });
 });

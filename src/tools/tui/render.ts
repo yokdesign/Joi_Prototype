@@ -23,6 +23,7 @@ import {
   type EndpointStatsSnapshot,
   type RoadshowSignal,
   type Snapshot,
+  type WsObserverStateSnapshot,
 } from "./types.js";
 import { ansi, clip, colorize, panelHeader, termWidth } from "./ansi.js";
 
@@ -71,6 +72,9 @@ export function renderSnapshot(snapshot: Snapshot): string {
 
   lines.push(panelHeader("roadshow history", width));
   lines.push(...renderHistory(snapshot, width));
+
+  lines.push(panelHeader("ws · debug_snapshot", width));
+  lines.push(...renderWs(snapshot.ws));
 
   lines.push(panelHeader("latency", width));
   lines.push(...renderLatency(snapshot));
@@ -168,6 +172,54 @@ function renderHistory(s: Snapshot, width: number): string[] {
   signals.slice(0, cap).forEach((sig, idx) => {
     lines.push(clip(`  [${idx}] ${oneLineSignal(sig)}`, width));
   });
+  return lines;
+}
+
+function renderWs(ws: WsObserverStateSnapshot | null): string[] {
+  const lines: string[] = [];
+  if (ws == null || ws.mode === "disabled") {
+    lines.push(`  status=disabled  (no --ws flag)`);
+    lines.push(colorize(`  HTTP polling is the only data source.`, ansi.dim));
+    return lines;
+  }
+  const statusLabel =
+    ws.status === "open"
+      ? colorize("open", ansi.fg.green)
+      : ws.status === "connecting"
+        ? colorize("connecting", ansi.fg.yellow)
+        : ws.status === "error"
+          ? colorize("error", ansi.fg.yellow)
+          : ws.status;
+  lines.push(`  url=${ws.url}  mode=${ws.mode}  status=${statusLabel}`);
+  lines.push(
+    `  msgs=${ws.messagesReceived}  snapshots_recv=${ws.debugSnapshotsReceived}  snapshots_sent=${ws.debugSnapshotsSent}`,
+  );
+  lines.push(
+    `  reconnects=${ws.reconnectCount}  timeouts=${ws.timeoutCount}  errors=${ws.errorCount}`,
+  );
+  const ageLabel =
+    ws.lastMessageAtMs == null
+      ? "—"
+      : `${new Date(ws.lastMessageAtMs).toISOString()}`;
+  lines.push(`  last_msg_at=${ageLabel}`);
+  if (ws.lastError != null) {
+    lines.push(colorize(`  last_error=${ws.lastError}`, ansi.fg.yellow));
+  }
+  if (ws.summary != null) {
+    lines.push(`  last_seq=${ws.summary.lastSeq ?? "—"}  last_session=${ws.summary.lastSessionIdRedacted ?? "—"}  rtt=${ws.summary.lastRttMs == null ? "—" : `${ws.summary.lastRttMs}ms`}`);
+    lines.push(
+      `  duplex=${ws.summary.duplexState ?? "—"}  userTurn=${ws.summary.userTurnState ?? "—"}  playback=${ws.summary.playbackState ?? "—"}  safety=${ws.summary.safetyState ?? "—"}  avatar=${ws.summary.avatarMode ?? "—"}`,
+    );
+  } else if (ws.mode === "passive") {
+    lines.push(
+      colorize(
+        `  passive listen — no debug_snapshot request sent (zero side-effect).`,
+        ansi.dim,
+      ),
+    );
+  } else {
+    lines.push(colorize(`  no debug_snapshot received yet.`, ansi.dim));
+  }
   return lines;
 }
 

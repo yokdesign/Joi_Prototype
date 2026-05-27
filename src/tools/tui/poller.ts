@@ -39,6 +39,7 @@ import {
   type LatestResponse,
   type Snapshot,
   type SnapshotFetcher,
+  type WsObserverStateSnapshot,
 } from "./types.js";
 
 export interface PollLoopOptions {
@@ -58,6 +59,11 @@ export interface PollLoopOptions {
    * Used by unit tests to capture rendered snapshots without parsing
    * stdout. */
   onFrame?: (snapshot: Snapshot, frameIndex: number) => void;
+  /** Phase 3: optional read-only WebSocket observer. The poller only ever
+   * READS `wsStateProvider()` once per frame and threads the immutable
+   * snapshot into `Snapshot.ws`; it never starts, stops, or sends through
+   * the observer (lifecycle stays in `index.ts:main`). */
+  wsStateProvider?: () => WsObserverStateSnapshot | null;
 }
 
 const FETCH_NOT_YET_ATTEMPTED: FetchOutcome<HistoryResponse> = {
@@ -125,6 +131,7 @@ export async function runPollLoop(options: PollLoopOptions): Promise<void> {
       historyCap: HISTORY_CAP_DEFAULT,
       latencyLastMs,
       stats: stats.snapshot(),
+      ws: options.wsStateProvider != null ? options.wsStateProvider() : null,
     };
 
     if (onFrame != null) onFrame(snapshot, frame);
