@@ -25,8 +25,10 @@
  */
 
 import { createHttpFetcher } from "./http.js";
+import { createInputController, type InputController } from "./input.js";
 import { createMockFetcher } from "./mock.js";
-import { runPollLoop } from "./poller.js";
+import { createResizeController, type ResizeController } from "./resize.js";
+import { createWakeupSignal, runPollLoop, type UiState } from "./poller.js";
 import { WsObserver, createDisabledWsState } from "./ws.js";
 import type { CliArgs, WsObserverStateSnapshot } from "./types.js";
 
@@ -51,6 +53,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     wsTimeoutMs: DEFAULT_WS_TIMEOUT_MS,
     wsSessionId: null,
     wsPullIntervalMs: DEFAULT_WS_PULL_INTERVAL_MS,
+    noInteractive: false,
     unknownArgs: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -93,6 +96,8 @@ export function parseArgs(argv: readonly string[]): CliArgs {
       const v = argv[++i];
       const n = Number(v);
       if (Number.isFinite(n) && n > 0) args.wsPullIntervalMs = Math.floor(n);
+    } else if (flag === "--no-interactive") {
+      args.noInteractive = true;
     } else if (flag === "--help" || flag === "-h") {
       args.unknownArgs.push("--help");
     } else if (flag != null) {
@@ -138,7 +143,15 @@ Flags:
   --ws-timeout-ms <n>          First-event wait under --once (default ${DEFAULT_WS_TIMEOUT_MS} ms)
   --ws-session-id <id>         Enable pull-mode: send debug_snapshot (read-only) for this sessionId
   --ws-pull-interval-ms <n>    Pull-mode cadence (default ${DEFAULT_WS_PULL_INTERVAL_MS} ms)
+  --no-interactive             Skip raw-mode keystroke / resize handling even on TTY
   --help, -h                   Show this message
+
+Phase 4A-ii hotkeys (active only when both stdin AND stdout are TTYs and
+neither --once / --max-frames / --no-clear / --no-interactive is in effect):
+  q            quit (also Ctrl+C)
+  r            refresh now (cancel current sleep)
+  h            toggle help overlay
+  p            pause / resume polling (no mutation; stats / fetch suspended)
 
 Phase 3 boundaries (per DEC-075 §Lifecycle):
   - read-only: only HTTP GET, plus at most ONE outgoing WS verb
@@ -150,6 +163,35 @@ Phase 3 boundaries (per DEC-075 §Lifecycle):
     suite's mutation-grep section (see tests/tools/tui/tui.test.ts).
   - no roadshow signal injection; no runtime restart; no mutation hotkey.
 `;
+
+/** Phase 4A-ii — decide whether to install raw-mode input + resize.
+ *
+ * Default is ON, but the gate falls back to OFF for every situation
+ * where interactive raw mode would be wrong or unsafe:
+ *   - stdin or stdout is not a TTY (piped / vitest / CI / `tee`)
+ *   - `--once`               — single-shot has no time for input
+ *   - `--max-frames` set     — test mode
+ *   - `--no-clear`           — scrollback-friendly capture mode
+ *   - `--no-interactive`     — explicit owner opt-out
+ *   - `setRawMode` is absent on stdin (defensive; non-`tty.ReadStream`)
+ *
+ * In every other case (default `tsx src/tools/tui/index.ts --target ...`
+ * inside a real terminal) interactive is enabled. */
+export function shouldEnableInteractive(args: CliArgs): boolean {
+  if (args.noInteractive) return false;
+  if (args.once) return false;
+  if (args.maxFrames != null) return false;
+  if (args.noClear) return false;
+  const stdin = process.stdin as unknown as {
+    isTTY?: boolean;
+    setRawMode?: unknown;
+  };
+  const stdout = process.stdout as unknown as { isTTY?: boolean };
+  if (stdin.isTTY !== true) return false;
+  if (stdout.isTTY !== true) return false;
+  if (typeof stdin.setRawMode !== "function") return false;
+  return true;
+}
 
 export async function main(argv: readonly string[]): Promise<number> {
   const args = parseArgs(argv);
@@ -187,10 +229,82 @@ export async function main(argv: readonly string[]): Promise<number> {
     wsStateProvider = () => disabled;
   }
 
+  // Phase 4A-ii — install raw-mode keystroke + resize handlers when the
+  // interactive gate accepts. `uiState` is shared mutable state: input
+  // events flip its flags, the polling loop reads them. `wakeup`
+  // interrupts the inter-frame sleeper so the next iteration runs
+  // immediately on keystroke / resize.
+  const uiState: UiState = {
+    paused: false,
+    showHelp: false,
+    shouldQuit: false,
+  };
+  const wakeup = createWakeupSignal();
+  let inputCtrl: InputController = createInputController({ onEvent: () => {} });
+  let resizeCtrl: ResizeController = createResizeController({ onResize: () => {} });
+  if (shouldEnableInteractive(args)) {
+    inputCtrl = createInputController({
+      onEvent(ev) {
+        switch (ev.kind) {
+          case "quit":
+            uiState.shouldQuit = true;
+            break;
+          case "refresh":
+            // No state change — the wake() below cuts the sleep short.
+            break;
+          case "help":
+            uiState.showHelp = !uiState.showHelp;
+            break;
+          case "pause":
+            uiState.paused = !uiState.paused;
+            break;
+          case "ignored":
+            return;
+        }
+        wakeup.wake();
+      },
+    });
+    resizeCtrl = createResizeController({ onResize: () => wakeup.wake() });
+    inputCtrl.start();
+    resizeCtrl.start();
+  }
+
+  let cleanupInvoked = false;
+  const cleanup = (): void => {
+    if (cleanupInvoked) return;
+    cleanupInvoked = true;
+    try {
+      inputCtrl.stop();
+    } catch {
+      // best-effort raw-mode restore; the `process.once("exit")` below is the
+      // last-resort fallback. If the terminal is stuck, run `stty sane`.
+    }
+    try {
+      resizeCtrl.stop();
+    } catch {
+      // ignore
+    }
+    if (observer != null) {
+      try {
+        observer.stop();
+      } catch {
+        // ignore
+      }
+    }
+  };
+  process.once("exit", cleanup);
+
   try {
-    await runPollLoop({ args, fetcher, maxFrames, wsStateProvider });
+    await runPollLoop({
+      args,
+      fetcher,
+      maxFrames,
+      wsStateProvider,
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+    });
   } finally {
-    if (observer != null) observer.stop();
+    cleanup();
   }
   return 0;
 }

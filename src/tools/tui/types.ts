@@ -39,6 +39,14 @@ export interface CliArgs {
   /** Phase 3: pull-mode cadence in ms when `wsSessionId` is provided.
    * Default 2000 ms. Ignored when `wsSessionId` is `null`. */
   wsPullIntervalMs: number;
+  /** Phase 4A-ii: when `true`, the raw-mode keystroke handler and the
+   * `process.stdout.on("resize")` listener are NOT installed even when
+   * stdin/stdout are TTYs. Useful for `tee` / pipe capture or paranoid
+   * read-only inspection. The interactive runtime is ALSO skipped when
+   * `--once` / `--max-frames` / `--no-clear` is set, regardless of this
+   * flag (those modes have non-interactive expectations baked into
+   * tests / CI). */
+  noInteractive: boolean;
   unknownArgs: string[];
 }
 
@@ -99,6 +107,17 @@ export interface Snapshot {
   /** Phase 3: WebSocket observer state. `null` when `--ws` is not provided
    * (HTTP-only Phase 2 behaviour preserved). */
   ws: WsObserverStateSnapshot | null;
+  /** Phase 4A-ii: when `true`, polling is suspended (no `fetcher.*` call,
+   * no `stats.recordFrame`, the snapshot reuses the prior frame's fields
+   * except `capturedAtMs`). Renderer adds a `[PAUSED]` indicator at the
+   * top of the TOPBAR panel. Missing / `false` / `undefined` means
+   * normal polling. */
+  paused?: boolean;
+  /** Phase 4A-ii: when `true`, the renderer appends a help overlay
+   * after the FOOTER panel listing the four hotkeys and the READ-ONLY
+   * reminder. The 7-panel order is unchanged (the overlay is appended,
+   * not inserted as an 8th panel). */
+  showHelp?: boolean;
 }
 
 // ---------- Phase 3 — WebSocket read-only observer types ----------------------

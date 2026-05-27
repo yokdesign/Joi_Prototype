@@ -21,12 +21,20 @@ import { dirname, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { parseArgs, resolveMaxFrames } from "../../../src/tools/tui/index.js";
+import {
+  parseArgs,
+  resolveMaxFrames,
+  shouldEnableInteractive,
+} from "../../../src/tools/tui/index.js";
 import {
   buildMockSnapshot,
   createMockFetcher,
 } from "../../../src/tools/tui/mock.js";
-import { runPollLoop } from "../../../src/tools/tui/poller.js";
+import {
+  createWakeupSignal,
+  runPollLoop,
+  type UiState,
+} from "../../../src/tools/tui/poller.js";
 import { renderSnapshot } from "../../../src/tools/tui/render.js";
 import { StatsTracker } from "../../../src/tools/tui/stats.js";
 import {
@@ -66,6 +74,7 @@ function baseCliArgs(overrides: Partial<CliArgs> = {}): CliArgs {
     wsTimeoutMs: 1000,
     wsSessionId: null,
     wsPullIntervalMs: 2000,
+    noInteractive: false,
     unknownArgs: [],
     ...overrides,
   };
@@ -100,7 +109,15 @@ describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
     expect(args.wsTimeoutMs).toBe(1000);
     expect(args.wsSessionId).toBeNull();
     expect(args.wsPullIntervalMs).toBe(2000);
+    expect(args.noInteractive).toBe(false);
     expect(args.unknownArgs).toEqual([]);
+  });
+
+  it("Phase 4A-ii: parses --no-interactive into noInteractive=true", () => {
+    expect(parseArgs(["--no-interactive"]).noInteractive).toBe(true);
+    expect(
+      parseArgs(["--target", "http://x", "--no-interactive"]).noInteractive,
+    ).toBe(true);
   });
 
   it("parses --ws / --ws-timeout-ms / --ws-session-id / --ws-pull-interval-ms", () => {
@@ -298,6 +315,122 @@ describe("himo-tui — mock snapshot render", () => {
     expect(output).toContain("Ctrl+C quit");
     expect(output).toContain("all read-only");
     expect(output).toContain("no mutation hotkey");
+  });
+
+  it("Phase 4A-ii: footer advertises q/r/h/p hotkeys without breaking read-only wording", () => {
+    expect(output).toContain("q quit");
+    expect(output).toContain("r refresh");
+    expect(output).toContain("h help");
+    expect(output).toContain("p pause");
+    // legacy substrings still present (asserted again here so this test
+    // catches a regression that drops them while keeping the new four)
+    expect(output).toContain("Ctrl+C quit");
+    expect(output).toContain("all read-only");
+    expect(output).toContain("no mutation hotkey");
+  });
+
+  it("Phase 4A-ii: default mock snapshot does NOT show the [PAUSED] indicator", () => {
+    expect(output).not.toContain("[PAUSED]");
+  });
+
+  it("Phase 4A-ii: default mock snapshot does NOT render the help overlay", () => {
+    expect(output).not.toContain("Help — toggle with [h]");
+  });
+});
+
+// ---------- Phase 4A-ii — paused TopBar + help overlay rendering ------------
+
+describe("himo-tui — Phase 4A-ii paused / help-overlay rendering", () => {
+  const baseSnap = buildMockSnapshot({
+    target: "http://127.0.0.1:8891",
+    label: "himo-kl-joi",
+  });
+
+  it("renders [PAUSED] indicator inside the TOPBAR panel when paused=true", () => {
+    const paused = renderSnapshot({ ...baseSnap, paused: true });
+    const lines = paused.split("\n");
+    const topbarIdx = lines.findIndex((l) => l.includes("TOPBAR"));
+    const runtimeIdx = lines.findIndex((l) => l.includes("RUNTIME HEALTH"));
+    expect(topbarIdx).toBeGreaterThanOrEqual(0);
+    expect(runtimeIdx).toBeGreaterThan(topbarIdx);
+    const topbarBlock = lines.slice(topbarIdx, runtimeIdx).join("\n");
+    expect(topbarBlock).toContain("[PAUSED]");
+    expect(topbarBlock).toMatch(/press 'p' to resume/);
+  });
+
+  it("paused=true preserves the 7-panel order (overlay is NOT an 8th panel)", () => {
+    const paused = renderSnapshot({ ...baseSnap, paused: true });
+    const panels = [
+      "TOPBAR",
+      "RUNTIME HEALTH",
+      "ROADSHOW LATEST",
+      "ROADSHOW HISTORY",
+      "WS · DEBUG_SNAPSHOT",
+      "LATENCY",
+      "FOOTER",
+    ];
+    let cursor = 0;
+    for (const panel of panels) {
+      const idx = paused.indexOf(panel, cursor);
+      expect(idx).toBeGreaterThanOrEqual(0);
+      cursor = idx;
+    }
+  });
+
+  it("paused=false (default) does NOT show [PAUSED] anywhere", () => {
+    const normal = renderSnapshot({ ...baseSnap, paused: false });
+    expect(normal).not.toContain("[PAUSED]");
+  });
+
+  it("showHelp=true appends help overlay AFTER the FOOTER panel", () => {
+    const withHelp = renderSnapshot({ ...baseSnap, showHelp: true });
+    const helpIdx = withHelp.indexOf("Help — toggle with [h]");
+    const footerIdx = withHelp.indexOf("FOOTER");
+    expect(footerIdx).toBeGreaterThanOrEqual(0);
+    expect(helpIdx).toBeGreaterThan(footerIdx);
+  });
+
+  it("help overlay contains all four hotkeys [q]/[r]/[h]/[p] and READ-ONLY reminder", () => {
+    const withHelp = renderSnapshot({ ...baseSnap, showHelp: true });
+    expect(withHelp).toContain("[q]");
+    expect(withHelp).toContain("Ctrl+C");
+    expect(withHelp).toContain("[r]");
+    expect(withHelp).toContain("[h]");
+    expect(withHelp).toContain("[p]");
+    expect(withHelp).toContain("READ-ONLY");
+    expect(withHelp).toContain("no POST");
+    expect(withHelp).toContain("no inject");
+    expect(withHelp).toContain("no mutation");
+  });
+
+  it("showHelp=true still preserves the 7-panel order BEFORE the overlay", () => {
+    const withHelp = renderSnapshot({ ...baseSnap, showHelp: true });
+    const panels = [
+      "TOPBAR",
+      "RUNTIME HEALTH",
+      "ROADSHOW LATEST",
+      "ROADSHOW HISTORY",
+      "WS · DEBUG_SNAPSHOT",
+      "LATENCY",
+      "FOOTER",
+    ];
+    let cursor = 0;
+    for (const panel of panels) {
+      const idx = withHelp.indexOf(panel, cursor);
+      expect(idx).toBeGreaterThanOrEqual(0);
+      cursor = idx;
+    }
+  });
+
+  it("paused + showHelp simultaneously: [PAUSED] in TOPBAR AND overlay after FOOTER", () => {
+    const both = renderSnapshot({
+      ...baseSnap,
+      paused: true,
+      showHelp: true,
+    });
+    expect(both).toContain("[PAUSED]");
+    expect(both).toContain("Help — toggle with [h]");
+    expect(both).toContain("[q]");
   });
 });
 
@@ -673,6 +806,282 @@ describe("himo-tui — runPollLoop (Phase 2)", () => {
     // at least one sparkline glyph (U+2581..U+2588) appears in the rendered blob
     expect(blob).toMatch(/[\u2581-\u2588]/);
   });
+
+  // ---- Phase 4A-ii — UiState / wakeup integration -------------------------
+
+  it("Phase 4A-ii: uiState.shouldQuit aborts the loop after the current paint", async () => {
+    const { fetcher, counts } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    let frames = 0;
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 10, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 10,
+      sleeper: async () => undefined,
+      writer: () => undefined,
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: (_snap, idx) => {
+        frames += 1;
+        if (idx === 1) {
+          uiState.shouldQuit = true;
+          wakeup.wake();
+        }
+      },
+    });
+    // frame 0 paints, frame 1 paints + flips shouldQuit + wakes,
+    // post-frame check at the top of iter-3 sees shouldQuit -> return.
+    expect(frames).toBe(2);
+    expect(counts.health).toBe(2);
+    expect(counts.latest).toBe(2);
+  });
+
+  it("Phase 4A-ii: uiState.paused suspends fetcher calls AND stats.recordFrame", async () => {
+    const { fetcher, counts } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const frameStats: Array<number> = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 4, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 4,
+      sleeper: async () => undefined,
+      writer: () => undefined,
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: (snap, idx) => {
+        frameStats.push(snap.stats?.frames ?? -1);
+        if (idx === 0) {
+          uiState.paused = true;
+          wakeup.wake();
+        }
+      },
+    });
+    // Frame 0 fetched normally (counts each = 1). Frames 1/2/3 are paused →
+    // no fetcher call, no stats.recordFrame, snapshot.paused === true.
+    expect(counts.health).toBe(1);
+    expect(counts.latest).toBe(1);
+    expect(counts.history).toBe(1);
+    // stats.frames must stay at 1 across the paused frames
+    expect(frameStats).toEqual([1, 1, 1, 1]);
+  });
+
+  it("Phase 4A-ii: paused snapshot carries paused=true and reuses prior fetched fields", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const frames: Snapshot[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 3, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 3,
+      sleeper: async () => undefined,
+      writer: () => undefined,
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: (snap, idx) => {
+        frames.push(snap);
+        if (idx === 0) {
+          uiState.paused = true;
+          wakeup.wake();
+        }
+      },
+    });
+    expect(frames[0].paused).toBe(false);
+    expect(frames[1].paused).toBe(true);
+    expect(frames[2].paused).toBe(true);
+    // Reused field: health / latest are the same objects as frame 0.
+    expect(frames[1].health).toBe(frames[0].health);
+    expect(frames[1].latest).toBe(frames[0].latest);
+    expect(frames[1].history).toBe(frames[0].history);
+    // But capturedAtMs is refreshed per frame.
+    expect(frames[1].capturedAtMs).toBeGreaterThanOrEqual(frames[0].capturedAtMs);
+  });
+
+  it("Phase 4A-ii: uiState.showHelp is threaded into snapshot.showHelp every frame", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: true,
+      shouldQuit: false,
+    };
+    const frames: Snapshot[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 2, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 2,
+      sleeper: async () => undefined,
+      writer: () => undefined,
+      uiState,
+      onFrame: (snap) => frames.push(snap),
+    });
+    expect(frames.every((s) => s.showHelp === true)).toBe(true);
+  });
+
+  it("Phase 4A-ii: wakeup signal cuts the inter-frame sleep short (refresh path)", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const sleepers: Array<{ ms: number; resolved: boolean }> = [];
+    const neverResolveSleeper = (ms: number): Promise<void> => {
+      const rec = { ms, resolved: false };
+      sleepers.push(rec);
+      return new Promise<void>(() => {
+        // never resolves — only the wakeup arm of the race can win
+      });
+    };
+    let frames = 0;
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 3, intervalMs: 60_000 }),
+      fetcher,
+      maxFrames: 3,
+      sleeper: neverResolveSleeper,
+      writer: () => undefined,
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: () => {
+        frames += 1;
+        // wake AFTER paint and BEFORE the next race begins; the wake is
+        // latched as `pending` and the next waitForWake() consumes it.
+        wakeup.wake();
+      },
+    });
+    expect(frames).toBe(3);
+    // Two inter-frame sleeps (between frame 0/1 and 1/2) were initiated
+    // but neither resolved naturally — wakeup won the race both times.
+    expect(sleepers.length).toBe(2);
+    expect(sleepers.every((s) => s.resolved === false)).toBe(true);
+  });
+
+  it("Phase 4A-ii: resize-style wakeup from outside the loop also cuts the sleep short", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const slowSleeper = (_ms: number): Promise<void> =>
+      new Promise<void>(() => {
+        // never resolves
+      });
+    let frames = 0;
+    const run = runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 3, intervalMs: 60_000 }),
+      fetcher,
+      maxFrames: 3,
+      sleeper: slowSleeper,
+      writer: () => undefined,
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: () => {
+        frames += 1;
+      },
+    });
+    // Pump: each setImmediate tick we wake() once, simulating a resize
+    // event firing during the inter-frame sleep. Within a handful of
+    // ticks the loop should reach maxFrames=3 and resolve.
+    for (let i = 0; i < 20 && frames < 3; i++) {
+      await new Promise<void>((r) => setImmediate(r));
+      wakeup.wake();
+    }
+    await run;
+    expect(frames).toBe(3);
+  });
+
+  it("Phase 4A-ii: createWakeupSignal latches a pre-wait wake and resolves a post-wait wake", async () => {
+    const w = createWakeupSignal();
+    // pre-wait wake is latched and immediately consumed by the next waitForWake
+    w.wake();
+    await w.waitForWake(); // resolves synchronously
+    // subsequent waitForWake has no pending → returns an unresolved promise
+    let resolved = false;
+    const p = w.waitForWake().then(() => {
+      resolved = true;
+    });
+    await new Promise<void>((r) => setImmediate(r));
+    expect(resolved).toBe(false);
+    w.wake();
+    await p;
+    expect(resolved).toBe(true);
+  });
+
+  it("Phase 4A-ii: createWakeupSignal coalesces multiple pre-wait wakes into one consumption", async () => {
+    const w = createWakeupSignal();
+    w.wake();
+    w.wake();
+    w.wake();
+    await w.waitForWake();
+    let resolved = false;
+    const p = w.waitForWake().then(() => {
+      resolved = true;
+    });
+    await new Promise<void>((r) => setImmediate(r));
+    expect(resolved).toBe(false);
+    w.wake();
+    await p;
+    expect(resolved).toBe(true);
+  });
+});
+
+// ---------- Phase 4A-ii — shouldEnableInteractive gate ----------------------
+
+describe("himo-tui — Phase 4A-ii shouldEnableInteractive gate", () => {
+  // NOTE: vitest runs stdin/stdout as non-TTY pipes, so every test in
+  // this file naturally satisfies the "negative" branches of the gate.
+  // Positive-branch coverage (real TTY) is covered by the manual
+  // interactive smoke test in WP-A5-PHASE-4A-ii kickoff.
+
+  it("returns false in vitest (non-TTY stdin/stdout)", () => {
+    expect(shouldEnableInteractive(baseCliArgs({ noInteractive: false }))).toBe(
+      false,
+    );
+  });
+
+  it("returns false when --no-interactive is set", () => {
+    expect(shouldEnableInteractive(baseCliArgs({ noInteractive: true }))).toBe(
+      false,
+    );
+  });
+
+  it("returns false when --once is set", () => {
+    expect(
+      shouldEnableInteractive(baseCliArgs({ once: true, noInteractive: false })),
+    ).toBe(false);
+  });
+
+  it("returns false when --max-frames is set", () => {
+    expect(
+      shouldEnableInteractive(
+        baseCliArgs({ maxFrames: 5, noInteractive: false }),
+      ),
+    ).toBe(false);
+  });
+
+  it("returns false when --no-clear is set", () => {
+    expect(
+      shouldEnableInteractive(
+        baseCliArgs({ noClear: true, noInteractive: false }),
+      ),
+    ).toBe(false);
+  });
 });
 
 // ---------- read-only source-grep guarantee ---------------------------------
@@ -703,6 +1112,58 @@ describe("himo-tui — source-grep read-only invariants", () => {
         expect(src).not.toMatch(pat);
       }
     }
+  });
+
+  // ---- Phase 4A-ii — input.ts / resize.ts read-only invariants ------------
+
+  it("input.ts contains NO mutation-verb HTTP method literals", () => {
+    const src = readFileSync(resolve(SRC_TUI, "input.ts"), "utf8");
+    for (const pat of mutationVerbs) {
+      expect(src).not.toMatch(pat);
+    }
+    // also no raw fetch() call sites — the controller is pure stdin
+    expect(src).not.toMatch(/\bfetch\s*\(/);
+  });
+
+  it("resize.ts contains NO mutation-verb HTTP method literals", () => {
+    const src = readFileSync(resolve(SRC_TUI, "resize.ts"), "utf8");
+    for (const pat of mutationVerbs) {
+      expect(src).not.toMatch(pat);
+    }
+    expect(src).not.toMatch(/\bfetch\s*\(/);
+  });
+
+  it("input.ts / resize.ts contain NO WS mutation-verb literals", () => {
+    const forbiddenLiterals = [
+      "start_session",
+      "inject_text_turn",
+      "audio_chunk",
+      "set_mode",
+      "barge_in",
+      "inject_text",
+    ];
+    for (const f of ["input.ts", "resize.ts"]) {
+      const src = readFileSync(resolve(SRC_TUI, f), "utf8");
+      for (const verb of forbiddenLiterals) {
+        expect(src.includes(verb)).toBe(false);
+      }
+    }
+  });
+
+  it("input.ts contains NO socket.send / process.stdout.write / fs write call sites", () => {
+    const src = readFileSync(resolve(SRC_TUI, "input.ts"), "utf8");
+    // input.ts is supposed to be pure stdin-side; it must not call back
+    // into stdout, into the WS socket, or into the filesystem.
+    expect(src).not.toMatch(/\.send\s*\(/);
+    expect(src).not.toMatch(/process\.stdout\.write\s*\(/);
+    expect(src).not.toMatch(/\bwriteFileSync\b/);
+  });
+
+  it("resize.ts contains NO socket.send / process.stdout.write / fs write call sites", () => {
+    const src = readFileSync(resolve(SRC_TUI, "resize.ts"), "utf8");
+    expect(src).not.toMatch(/\.send\s*\(/);
+    expect(src).not.toMatch(/process\.stdout\.write\s*\(/);
+    expect(src).not.toMatch(/\bwriteFileSync\b/);
   });
 
   // ---- Phase 3 — WS mutation-verb grep -------------------------------------

@@ -97,18 +97,35 @@ export function renderSnapshot(snapshot: Snapshot): string {
   lines.push(panelHeader("footer", width));
   lines.push(renderFooter());
 
+  if (snapshot.showHelp === true) {
+    lines.push("");
+    lines.push(...renderHelpOverlay());
+  }
+
   return lines.join("\n");
 }
 
 function renderTopBar(s: Snapshot, width: number): string[] {
   const tsIso = new Date(s.capturedAtMs).toISOString();
-  const rows: Array<[string, string]> = [
+  const rows: string[] = [];
+  if (s.paused === true) {
+    rows.push(
+      colorize(
+        "  [PAUSED]  polling suspended  (press 'p' to resume)",
+        ansi.fg.yellow,
+      ),
+    );
+  }
+  const entries: Array<[string, string]> = [
     ["target", s.target],
     ["label", s.label],
     ["source", s.source],
     ["t", tsIso],
   ];
-  return rows.map(([k, v]) => clip(`  ${k}=${v}`, width));
+  for (const [k, v] of entries) {
+    rows.push(clip(`  ${k}=${v}`, width));
+  }
+  return rows;
 }
 
 function renderHealth(s: Snapshot): string[] {
@@ -293,9 +310,28 @@ function formatEndpointStatsLine(
 
 function renderFooter(): string {
   return colorize(
-    "  Ctrl+C quit  · all read-only  · [q]/[r]/[h] deferred to Phase 3 (no mutation hotkey)",
+    "  Ctrl+C quit  ·  q quit  ·  r refresh  ·  h help  ·  p pause  ·  all read-only  ·  no mutation hotkey",
     ansi.dim,
   );
+}
+
+/** Phase 4A-ii — help overlay appended AFTER the FOOTER when `showHelp`
+ * is `true`. NOT an 8th panel — it has no `panelHeader` so the 7-panel
+ * order assertion stays intact. All hotkeys are read-only (q/r/h/p +
+ * Ctrl+C); no mutation, no inject, no roadshow signal. */
+function renderHelpOverlay(): string[] {
+  return [
+    colorize("  Help — toggle with [h]", ansi.bold),
+    colorize("    [q]            quit the read-only TUI", ansi.dim),
+    colorize("    Ctrl+C         quit (raw-mode aware)", ansi.dim),
+    colorize("    [r]            refresh now (cancel current sleep)", ansi.dim),
+    colorize("    [h]            toggle this help overlay", ansi.dim),
+    colorize("    [p]            pause / resume polling (no mutation)", ansi.dim),
+    colorize(
+      "    READ-ONLY      no POST · no inject · no mutation",
+      ansi.dim,
+    ),
+  ];
 }
 
 /** Strip control characters from an error message so a malformed error
