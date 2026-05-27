@@ -58,6 +58,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     wsSessionId: null,
     wsPullIntervalMs: DEFAULT_WS_PULL_INTERVAL_MS,
     noInteractive: false,
+    noColor: false,
     unknownArgs: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -102,6 +103,8 @@ export function parseArgs(argv: readonly string[]): CliArgs {
       if (Number.isFinite(n) && n > 0) args.wsPullIntervalMs = Math.floor(n);
     } else if (flag === "--no-interactive") {
       args.noInteractive = true;
+    } else if (flag === "--no-color") {
+      args.noColor = true;
     } else if (flag === "--help" || flag === "-h") {
       args.unknownArgs.push("--help");
     } else if (flag != null) {
@@ -148,6 +151,7 @@ Flags:
   --ws-session-id <id>         Enable pull-mode: send debug_snapshot (read-only) for this sessionId
   --ws-pull-interval-ms <n>    Pull-mode cadence (default ${DEFAULT_WS_PULL_INTERVAL_MS} ms)
   --no-interactive             Skip raw-mode keystroke / resize handling even on TTY
+  --no-color                   Suppress ANSI color (equivalent to NO_COLOR=1); box drawing kept
   --help, -h                   Show this message
 
 Phase 4A-ii hotkeys (active only when both stdin AND stdout are TTYs and
@@ -205,6 +209,14 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   for (const u of args.unknownArgs.filter((a) => a !== "--help")) {
     process.stderr.write(`warn: ignoring unknown flag: ${u}\n`);
+  }
+
+  // Phase 4A-v: --no-color honours the cross-tool convention by setting
+  // NO_COLOR=1 for this process. `ansi.ts::supportsColor()` already
+  // checks this var, so every `colorize(...)` call downstream becomes a
+  // no-op. Box-drawing characters are NOT colors and remain visible.
+  if (args.noColor) {
+    process.env.NO_COLOR = "1";
   }
 
   const fetcher = args.mock ? createMockFetcher() : createHttpFetcher(args.target);

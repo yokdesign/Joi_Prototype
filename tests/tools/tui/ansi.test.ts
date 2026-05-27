@@ -18,12 +18,21 @@ import { describe, expect, it } from "vitest";
 
 import {
   alignLabelValue,
+  boxBottom,
+  boxEmpty,
+  boxLine,
+  boxTop,
   cellWidth,
   clip,
+  color256,
+  hotkeyColor,
   padLeftByCellWidth,
   padRightByCellWidth,
+  panelColor,
   panelHeader,
+  stateColor,
   stripAnsi,
+  zipColumns,
 } from "../../../src/tools/tui/ansi.js";
 
 describe("Phase 4A-i — cellWidth", () => {
@@ -220,5 +229,148 @@ describe("Phase 4A-i — panelHeader (cellWidth-aware)", () => {
     const h = panelHeader("verylonglabelname", 8);
     expect(h.startsWith("──")).toBe(true);
     expect(h.toUpperCase().includes("VERYLONGLABELNAME")).toBe(true);
+  });
+});
+
+describe("Phase 4A-v — color256 + panel/state/hotkey palettes", () => {
+  it("color256 emits the standard xterm-256 foreground escape", () => {
+    expect(color256(0)).toBe("\x1b[38;5;0m");
+    expect(color256(51)).toBe("\x1b[38;5;51m");
+    expect(color256(255)).toBe("\x1b[38;5;255m");
+  });
+
+  it("panelColor contains a distinct entry for each of the seven panels + border", () => {
+    const keys = [
+      "topbar",
+      "health",
+      "latest",
+      "history",
+      "ws",
+      "latency",
+      "footer",
+      "border",
+    ] as const;
+    for (const k of keys) {
+      expect(panelColor[k]).toMatch(/^\x1b\[38;5;\d{1,3}m$/);
+    }
+    // distinct → at least seven different codes across the eight roles
+    const set = new Set(keys.map((k) => panelColor[k]));
+    expect(set.size).toBeGreaterThanOrEqual(7);
+  });
+
+  it("stateColor exposes ok/warn/err/dim/accent", () => {
+    expect(stateColor.ok).toMatch(/^\x1b\[38;5;\d{1,3}m$/);
+    expect(stateColor.warn).toMatch(/^\x1b\[38;5;\d{1,3}m$/);
+    expect(stateColor.err).toMatch(/^\x1b\[38;5;\d{1,3}m$/);
+    expect(stateColor.dim).toMatch(/^\x1b\[38;5;\d{1,3}m$/);
+    expect(stateColor.accent).toMatch(/^\x1b\[38;5;\d{1,3}m$/);
+  });
+
+  it("hotkeyColor maps each of q/r/h/p to a distinct xterm-256 code", () => {
+    const set = new Set([
+      hotkeyColor.q,
+      hotkeyColor.r,
+      hotkeyColor.h,
+      hotkeyColor.p,
+    ]);
+    expect(set.size).toBe(4);
+  });
+});
+
+describe("Phase 4A-v — boxTop / boxLine / boxBottom (rounded box)", () => {
+  it("boxTop emits a rounded corner top edge with bracketed UPPERCASE title", () => {
+    const top = boxTop("topbar", 30);
+    expect(stripAnsi(top).startsWith("╭─")).toBe(true);
+    expect(stripAnsi(top).endsWith("─╮")).toBe(true);
+    expect(stripAnsi(top).includes("[ TOPBAR ]")).toBe(true);
+  });
+
+  it("boxTop total cellWidth equals the requested width (ASCII title)", () => {
+    expect(cellWidth(boxTop("topbar", 30))).toBe(30);
+    expect(cellWidth(boxTop("runtime health", 60))).toBe(60);
+    expect(cellWidth(boxTop("ws · debug_snapshot", 80))).toBe(80);
+  });
+
+  it("boxTop falls back to a plain edge when the budget cannot fit the title", () => {
+    const tight = boxTop("verylonglabelname", 5);
+    expect(stripAnsi(tight).startsWith("╭")).toBe(true);
+    expect(stripAnsi(tight).endsWith("╮")).toBe(true);
+    expect(cellWidth(tight)).toBe(5);
+  });
+
+  it("boxLine wraps content in │ … │ and pads to full cell width", () => {
+    const line = boxLine("hello", 20);
+    expect(stripAnsi(line).startsWith("│")).toBe(true);
+    expect(stripAnsi(line).endsWith("│")).toBe(true);
+    expect(cellWidth(line)).toBe(20);
+    expect(stripAnsi(line)).toBe("│hello             │");
+  });
+
+  it("boxLine clips overflowing content with ellipsis and respects width invariant", () => {
+    const long = "this content is much wider than the box can hold";
+    const line = boxLine(long, 20);
+    expect(cellWidth(line)).toBe(20);
+    expect(stripAnsi(line).endsWith("…│")).toBe(true);
+  });
+
+  it("boxLine keeps cell-width invariant when content carries ANSI codes", () => {
+    const colored = `${color256(76)}ok${color256(0)}\x1b[0m`; // "ok" with color
+    const line = boxLine(colored, 10);
+    expect(cellWidth(line)).toBe(10);
+  });
+
+  it("boxLine emits an explicit ANSI reset before the right border when content was colored", () => {
+    const colored = `${color256(76)}ok\x1b[0m`;
+    const line = boxLine(colored, 10);
+    // reset (\x1b[0m) must appear after content and BEFORE the closing │
+    const idxReset = line.lastIndexOf("\x1b[0m");
+    const idxClose = line.lastIndexOf("│");
+    expect(idxReset).toBeGreaterThan(0);
+    expect(idxReset).toBeLessThan(idxClose);
+  });
+
+  it("boxLine does NOT emit a stray reset when content is plain (no ANSI)", () => {
+    const line = boxLine("hello", 10);
+    expect(line.includes("\x1b[")).toBe(false);
+  });
+
+  it("boxBottom emits rounded corners and full-width dashes", () => {
+    const bot = boxBottom(20);
+    const plain = stripAnsi(bot);
+    expect(plain.startsWith("╰")).toBe(true);
+    expect(plain.endsWith("╯")).toBe(true);
+    expect(cellWidth(bot)).toBe(20);
+  });
+
+  it("boxEmpty produces a │ … │ pair with interior spaces only", () => {
+    const e = boxEmpty(8);
+    expect(cellWidth(e)).toBe(8);
+    expect(stripAnsi(e)).toBe("│      │");
+  });
+});
+
+describe("Phase 4A-v — zipColumns (2-column joiner)", () => {
+  it("joins same-height arrays with a 2-space gap", () => {
+    const out = zipColumns(["aaa", "bbb"], ["xxx", "yyy"], 3);
+    expect(out).toEqual(["aaa  xxx", "bbb  yyy"]);
+  });
+
+  it("pads the left column with cellWidth-aware right padding", () => {
+    const out = zipColumns(["hi", "byebye"], ["A", "B"], 6);
+    expect(out[0]).toBe("hi      A");
+    expect(out[1]).toBe("byebye  B");
+  });
+
+  it("fills missing rows on the shorter side with empty padding", () => {
+    const out = zipColumns(["a", "b", "c"], ["X"], 3);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toBe("a    X");
+    expect(out[1]).toBe("b    ");
+    expect(out[2]).toBe("c    ");
+  });
+
+  it("uses a custom gap when provided", () => {
+    const out = zipColumns(["a"], ["b"], 1, " │ ");
+    expect(out).toEqual(["a │ b"]);
   });
 });

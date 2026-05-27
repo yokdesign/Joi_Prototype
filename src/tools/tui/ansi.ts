@@ -263,3 +263,173 @@ export function alignLabelValue(
 ): string {
   return `${padRightByCellWidth(label, labelWidth)} ${value}`;
 }
+
+// ─── Phase 4A-v: 256-color palette + box drawing + 2-col joiner ────────
+//
+// These helpers extend the Phase 4A-i width-aware foundation with the
+// utilities required by the boxed + multi-color + adaptive 2-column
+// layout. Pure ANSI; zero new dependency. All helpers degrade gracefully
+// when `supportsColor()` is false (NO_COLOR env, non-TTY, or
+// CliArgs.noColor → NO_COLOR=1 set in index.ts:main) — colorize returns
+// the input verbatim so the visual structure (box characters + plain
+// content) is still legible in pipe / tee / CI captures.
+
+/** xterm-256 foreground escape. `n` must be 0..255. */
+export function color256(n: number): string {
+  return `${ESC}38;5;${n}m`;
+}
+
+/** Phase 4A-v — per-panel theme colors (xterm-256). Chosen for
+ * distinguishability on dark backgrounds; 16-color-only terminals fall
+ * back to the nearest base color via the terminal's own approximation. */
+export const panelColor = {
+  topbar: color256(51),    // bright cyan — identity / connectivity
+  health: color256(76),    // lime — alive / connected
+  latest: color256(220),   // gold — freshest signal
+  history: color256(75),   // sky blue — past trail
+  ws: color256(171),       // orchid — debug side-channel
+  latency: color256(141),  // lavender — performance metrics
+  footer: color256(245),   // dim white
+  border: color256(238),   // very dim — box outline (deliberately quiet)
+} as const;
+
+/** Phase 4A-v — semantic value-state colors (xterm-256). */
+export const stateColor = {
+  ok: color256(76),        // lime
+  warn: color256(220),     // gold
+  err: color256(203),      // rose red
+  dim: color256(243),      // dim gray
+  accent: color256(171),   // orchid
+} as const;
+
+/** Phase 4A-v — hotkey identity colors (footer). */
+export const hotkeyColor = {
+  q: color256(203),        // red — quit
+  r: color256(76),         // green — refresh
+  h: color256(220),        // yellow — help
+  p: color256(171),        // orchid — pause
+} as const;
+
+/** Phase 4A-v — rounded-corner box drawing glyphs. */
+export const roundedBox = {
+  hLine: "─",
+  vLine: "│",
+  topLeft: "╭",
+  topRight: "╮",
+  bottomLeft: "╰",
+  bottomRight: "╯",
+} as const;
+
+/** Phase 4A-v — render a rounded-box top edge with an embedded
+ *   `[ TITLE ]` tag.
+ *
+ * Title is uppercased so the existing 7-panel-order substring tests
+ * (which look for `"TOPBAR"`, `"RUNTIME HEALTH"`, etc.) still hit on the
+ * boxed layout. `titleColor` styles the `[ TITLE ]` bracket region;
+ * `borderColor` styles the corners + dashes. `width` is the TOTAL cell
+ * width of the line (including the two corners).
+ *
+ * When `width < 4 + cellWidth([ TITLE ])` the title is dropped and the
+ * top edge degrades to a plain `╭───╮` of `width` cells.
+ */
+export function boxTop(
+  title: string,
+  width: number,
+  titleColor: string = "",
+  borderColor: string = "",
+): string {
+  if (width < 2) return "";
+  const tag = `[ ${title.toUpperCase()} ]`;
+  const tagW = cellWidth(tag);
+  // ╭─[ TITLE ]──...──╮ → 2 corners + 1 leading dash + tag + N trailing dashes
+  const fixed = 2 + 1 + tagW;
+  if (width < fixed + 1) {
+    // no room for title; emit unlabeled top edge
+    return (
+      colorize(roundedBox.topLeft, borderColor) +
+      colorize(roundedBox.hLine.repeat(Math.max(0, width - 2)), borderColor) +
+      colorize(roundedBox.topRight, borderColor)
+    );
+  }
+  const suffix = width - fixed;
+  return (
+    colorize(`${roundedBox.topLeft}${roundedBox.hLine}`, borderColor) +
+    colorize(tag, titleColor) +
+    colorize(`${roundedBox.hLine.repeat(suffix)}${roundedBox.topRight}`, borderColor)
+  );
+}
+
+/** Phase 4A-v — render a single content line inside the rounded box.
+ *
+ * `content` may carry ANSI codes (e.g. colored values); padding uses the
+ * Phase 4A-i `cellWidth`-aware helpers so visible alignment is correct
+ * regardless of escape-byte count. An explicit `ansi.reset` is emitted
+ * before the right border WHEN the padded content contained any ANSI
+ * sequence — this prevents color from bleeding into the right `│` or
+ * (when zipColumns runs) into the inter-panel gap.
+ */
+export function boxLine(
+  content: string,
+  width: number,
+  borderColor: string = "",
+): string {
+  if (width < 2) return "";
+  const inner = width - 2;
+  if (inner <= 0) {
+    return (
+      colorize(roundedBox.vLine, borderColor) +
+      colorize(roundedBox.vLine, borderColor)
+    );
+  }
+  const clipped = clip(content, inner);
+  const padded = padRightByCellWidth(clipped, inner);
+  const needsReset = padded.includes("\x1b[");
+  return (
+    colorize(roundedBox.vLine, borderColor) +
+    padded +
+    (needsReset ? ansi.reset : "") +
+    colorize(roundedBox.vLine, borderColor)
+  );
+}
+
+/** Phase 4A-v — render a rounded-box bottom edge of `width` cells. */
+export function boxBottom(width: number, borderColor: string = ""): string {
+  if (width < 2) return "";
+  return (
+    colorize(roundedBox.bottomLeft, borderColor) +
+    colorize(roundedBox.hLine.repeat(Math.max(0, width - 2)), borderColor) +
+    colorize(roundedBox.bottomRight, borderColor)
+  );
+}
+
+/** Phase 4A-v — produce a `width`-cell empty content line inside the
+ * box (no content, just left/right borders + interior spaces). Used to
+ * vertically align side-by-side panels with different row counts. */
+export function boxEmpty(width: number, borderColor: string = ""): string {
+  return boxLine("", width, borderColor);
+}
+
+/** Phase 4A-v — combine two side-by-side panels' line arrays into a
+ * single line array. Each output line is
+ *   `left[i] (padded to leftWidth) + gap + right[i] (verbatim)`.
+ *
+ * If one array is shorter, the missing rows are filled with empty
+ * cell-padded strings on that side so the columns stay aligned. The
+ * Phase 4A-v `boxLine` helper always emits an explicit `ansi.reset`
+ * before the right border when ANSI is present, so the gap cannot
+ * inherit a stray color from the previous line. */
+export function zipColumns(
+  left: ReadonlyArray<string>,
+  right: ReadonlyArray<string>,
+  leftWidth: number,
+  gap: string = "  ",
+): string[] {
+  const rows = Math.max(left.length, right.length);
+  const out: string[] = [];
+  for (let i = 0; i < rows; i++) {
+    const l = padRightByCellWidth(left[i] ?? "", leftWidth);
+    const r = right[i] ?? "";
+    out.push(`${l}${gap}${r}`);
+  }
+  return out;
+}

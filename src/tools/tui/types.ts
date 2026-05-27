@@ -47,6 +47,14 @@ export interface CliArgs {
    * flag (those modes have non-interactive expectations baked into
    * tests / CI). */
   noInteractive: boolean;
+  /** Phase 4A-v: when `true`, ALL ANSI color escape sequences are
+   * suppressed at the `colorize()` boundary by setting the standard
+   * `NO_COLOR` env var on entry to `index.ts:main`. Box-drawing
+   * Unicode glyphs are still emitted (they are layout, not color), so
+   * the structure remains legible. Honoured in interactive AND
+   * non-interactive runs. Equivalent to running with `NO_COLOR=1`
+   * exported in the shell. */
+  noColor: boolean;
   unknownArgs: string[];
 }
 

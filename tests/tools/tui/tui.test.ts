@@ -75,6 +75,7 @@ function baseCliArgs(overrides: Partial<CliArgs> = {}): CliArgs {
     wsSessionId: null,
     wsPullIntervalMs: 2000,
     noInteractive: false,
+    noColor: false,
     unknownArgs: [],
     ...overrides,
   };
@@ -117,6 +118,18 @@ describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
     expect(parseArgs(["--no-interactive"]).noInteractive).toBe(true);
     expect(
       parseArgs(["--target", "http://x", "--no-interactive"]).noInteractive,
+    ).toBe(true);
+  });
+
+  it("Phase 4A-v: defaults noColor=false when --no-color is absent", () => {
+    expect(parseArgs([]).noColor).toBe(false);
+    expect(parseArgs(["--target", "http://x"]).noColor).toBe(false);
+  });
+
+  it("Phase 4A-v: parses --no-color into noColor=true", () => {
+    expect(parseArgs(["--no-color"]).noColor).toBe(true);
+    expect(
+      parseArgs(["--target", "http://x", "--no-color"]).noColor,
     ).toBe(true);
   });
 
@@ -1537,5 +1550,102 @@ describe("himo-tui — Phase 3 render WS panel", () => {
     expect(out).toContain("avatar=calm");
     // raw sessionId MUST NOT leak
     expect(out).not.toMatch(/session[-_]?[A-Za-z0-9]{6,}/);
+  });
+});
+
+// ---------- Phase 4A-v: boxed layout + adaptive 2-column ------------------
+
+describe("himo-tui — Phase 4A-v boxed layout invariants", () => {
+  const snapshot = buildMockSnapshot({
+    target: "http://127.0.0.1:8891",
+    label: "himo-kl-joi",
+  });
+
+  it("renders rounded-corner top edges (╭...╮) for each of the six boxed panels", () => {
+    const out = renderSnapshot(snapshot);
+    // six boxes: topbar / health / latest / history / ws / latency.
+    // FOOTER is intentionally NOT boxed.
+    const topCorners = (out.match(/╭/g) ?? []).length;
+    const bottomCorners = (out.match(/╰/g) ?? []).length;
+    expect(topCorners).toBeGreaterThanOrEqual(6);
+    expect(bottomCorners).toBe(topCorners);
+  });
+
+  it("each box title is wrapped in [ ... ] uppercase markers", () => {
+    const out = renderSnapshot(snapshot);
+    expect(out).toContain("[ TOPBAR ]");
+    expect(out).toContain("[ RUNTIME HEALTH ]");
+    expect(out).toContain("[ ROADSHOW LATEST ]");
+    expect(out).toContain("[ ROADSHOW HISTORY ]");
+    expect(out).toContain("[ WS · DEBUG_SNAPSHOT ]");
+    expect(out).toContain("[ LATENCY ]");
+  });
+
+  it("forceWidth>=130 produces a two-column upper grid (TOPBAR adjacent to RUNTIME HEALTH on the same row)", () => {
+    const out = renderSnapshot(snapshot, { forceWidth: 140 });
+    const linesOut = out.split("\n");
+    const idxTopbarRow = linesOut.findIndex((l) => l.includes("[ TOPBAR ]"));
+    const idxHealthRow = linesOut.findIndex((l) =>
+      l.includes("[ RUNTIME HEALTH ]"),
+    );
+    expect(idxTopbarRow).toBeGreaterThan(0);
+    expect(idxHealthRow).toBe(idxTopbarRow); // same line in 2-col mode
+    const idxLatestRow = linesOut.findIndex((l) =>
+      l.includes("[ ROADSHOW LATEST ]"),
+    );
+    const idxHistoryRow = linesOut.findIndex((l) =>
+      l.includes("[ ROADSHOW HISTORY ]"),
+    );
+    expect(idxLatestRow).toBeGreaterThan(idxTopbarRow);
+    expect(idxHistoryRow).toBe(idxLatestRow);
+  });
+
+  it("forceWidth<130 keeps the single-column stack (each box on its own row)", () => {
+    const out = renderSnapshot(snapshot, { forceWidth: 80 });
+    const linesOut = out.split("\n");
+    const idxTopbarRow = linesOut.findIndex((l) => l.includes("[ TOPBAR ]"));
+    const idxHealthRow = linesOut.findIndex((l) =>
+      l.includes("[ RUNTIME HEALTH ]"),
+    );
+    expect(idxTopbarRow).toBeGreaterThan(0);
+    expect(idxHealthRow).toBeGreaterThan(idxTopbarRow); // not same line
+  });
+
+  it("preserves the 7-panel substring order (TOPBAR → RUNTIME HEALTH → ROADSHOW LATEST → ROADSHOW HISTORY → WS · DEBUG_SNAPSHOT → LATENCY → FOOTER) in 2-col mode", () => {
+    const out = renderSnapshot(snapshot, { forceWidth: 140 });
+    const panels = [
+      "TOPBAR",
+      "RUNTIME HEALTH",
+      "ROADSHOW LATEST",
+      "ROADSHOW HISTORY",
+      "WS · DEBUG_SNAPSHOT",
+      "LATENCY",
+      "FOOTER",
+    ];
+    let cursor = 0;
+    for (const p of panels) {
+      const idx = out.indexOf(p, cursor);
+      expect(idx, `panel ${p} after cursor ${cursor}`).toBeGreaterThanOrEqual(
+        0,
+      );
+      cursor = idx;
+    }
+  });
+
+  it("footer keeps the substring 'q quit', 'r refresh', 'h help', 'p pause' contiguous (color tokens applied at segment scope)", () => {
+    const out = renderSnapshot(snapshot);
+    // contiguous → not split by ANSI escape bytes — important for the
+    // Phase 4A-ii footer hotkey assertions in test mode.
+    expect(out).toContain("q quit");
+    expect(out).toContain("r refresh");
+    expect(out).toContain("h help");
+    expect(out).toContain("p pause");
+  });
+
+  it("two-column joined rows have a 2-space inter-panel gap (no zero-width seam)", () => {
+    const out = renderSnapshot(snapshot, { forceWidth: 140 });
+    // The topbar / health joined row must contain "╮  ╭" (right-edge of
+    // left box, gap, left-edge of right box) somewhere on the top row.
+    expect(out).toMatch(/╮  ╭/);
   });
 });
