@@ -1,65 +1,105 @@
 ---
-description: Joi checkpoint / stage report formatting — wrap in copyable markdown code block
+description: Joi checkpoint / stage report formatting — rendered body + appended copyable markdown block
 globs:
 alwaysApply: true
 ---
 
 # Joi Checkpoint / Stage Report Formatting
 
-每次输出阶段性报告（包括但不限于 `[Joi checkpoint]`、verify / commit 后的总结、Work Package 收尾、Governance Record 收尾、Plan 阶段产出）时，**必须**把整段报告用一个 ` ```markdown ` fenced code block 包裹，让 Cursor UI 渲染出带复制按钮的代码框，owner 可以一键复制整段进 ChatGPT / 文档 / 邮件 / Slack。
+每次输出阶段性报告（包括但不限于 `[Joi checkpoint]`、verify / commit 后的总结、Work Package 收尾、Governance Record 收尾、Plan 阶段产出）时，**必须**采用「渲染主体 + 末尾可复制块」**双格式**：
 
-Every stage-completion report (including but not limited to `[Joi checkpoint]`, post-verify / post-commit summaries, Work Package wrap-ups, Governance Record wrap-ups, and Plan-mode outputs) **must** be wrapped inside a single ` ```markdown ` fenced code block so the Cursor UI renders a copyable code box; the owner can copy the entire report with one click into ChatGPT / docs / email / Slack.
+Every stage-completion report (including but not limited to `[Joi checkpoint]`, post-verify / post-commit summaries, Work Package wrap-ups, Governance Record wrap-ups, and Plan-mode outputs) **must** use the dual format «rendered body + appended copyable block»:
+
+1. **主体部分** — 直接以渲染后的 Markdown 输出（标题 `#` / 表格 `|` / 列表 `-` / 行内 `code` / `**bold**` 等），让 Cursor IDE 把它当成普通 Markdown 自然渲染，owner 能直接阅读漂亮的版式。
+   **Body** — emit rendered Markdown directly (headings `#`, tables `|`, lists `-`, inline `code`, `**bold**`, etc.) so the Cursor IDE renders it as native Markdown for the owner to read.
+2. **复制块** — 在报告主体结束之后，再追加**一个**单独的 ` ```markdown … ``` ` fenced code block，把**同一份** checkpoint 全文以 Markdown 源码形式放进去；Cursor 会给这个代码框右上角自动加复制按钮，owner 可以一键复制整段去 ChatGPT / 文档 / 邮件 / Slack。
+   **Copy block** — after the rendered body, append exactly **one** `markdown`-tagged fenced code block containing the **same** checkpoint text in raw Markdown form; Cursor adds a copy button to the top-right of that block so the owner can one-click-copy the whole report into ChatGPT / docs / email / Slack.
+
+外层 fence 必须使用 **4 个反引号**（或 `~~~` 波浪号 fence），以允许内部出现 3 反引号子代码块（例如 `git diff --stat` 输出）而不被提前关闭。
+
+The outer fence MUST use **four backticks** (or `~~~` tilde fence) so 3-backtick inner code blocks (e.g. `git diff --stat` output) inside the body do not prematurely close it.
 
 ## 适用范围 / Scope
 
-- `[Joi checkpoint]` 垂直报告（owner-specified vertical Markdown checkpoint）。
-  `[Joi checkpoint]` vertical reports (owner-specified vertical Markdown checkpoint).
+- `[Joi checkpoint]` 垂直报告。
 - Stage 总结、Work Package 收尾、Governance Record 收尾。
-  Stage summaries, Work Package wrap-ups, Governance Record wrap-ups.
-- Plan 阶段的最终方案文本（CreatePlan 工具之外的纯文本计划块）。
-  Final plan-text in Plan mode (any plain-text plan block outside the CreatePlan tool).
+- Plan 阶段的最终方案文本。
 - 任何明确以"阶段性报告" / "checkpoint" / "report" / "summary" 命名的输出。
-  Any output explicitly framed as "阶段性报告" / "checkpoint" / "report" / "summary".
 
-## 格式 / Format
+`[Joi checkpoint]` vertical reports / stage summaries / Work Package wrap-ups / Governance Record wrap-ups / Plan-mode final-plan text / any output explicitly framed as "阶段性报告" / "checkpoint" / "report" / "summary".
 
-外层使用 markdown fence，且语言标签为 `markdown`：
+## 结构模板 / Structure Template
 
-Use a markdown fence with the `markdown` language tag:
+```text
+（一两句过渡说明，可选）
 
-````
-```markdown
-[Joi checkpoint]
+# [Joi checkpoint] <WP-ID>
 
-Task:
-- ...
+**Task** — …
+**Branch** — `…`
+**状态** — …
 
-Baseline:
-- HEAD before: ...
-- ...
+---
+
+## 1. 修改文件列表
+| 类型 | 路径 | 行变化 | 角色 |
+| --- | --- | --- | --- |
+| … | … | … | … |
+
+## 2. … （其余 sections 按 kickoff 模板）
+
+---
+
+（在主体结束后，追加一个 4-backtick markdown fence）
+
+`​`​`​`markdown
+# [Joi checkpoint] <WP-ID>
+
+**Task** — …
+（与上方完全一致的同一份 Markdown 源文本）
+`​`​`​`
 ```
-````
 
 ## 规则细则 / Rules
 
-- 整段报告**只**用一个 fenced code block 包裹；不要把报告拆成多个代码块。
-  Wrap the entire report in **one** fenced code block; do not split the report across multiple code blocks.
-- 报告体内可继续使用 markdown 语法（`#` 标题、`-` 列表、`**bold**`、行内 `code`）；fence 内的 markdown 会以纯文本显示但仍可被外部 markdown 渲染器（ChatGPT 等）识别。
-  The report body may still use markdown syntax (`#` headings, `-` lists, `**bold**`, inline `code`); markdown inside the fence shows as plain text in Cursor but remains renderable by external markdown viewers (e.g. ChatGPT).
-- 如果报告内部需要嵌套代码示例，使用 4 个反引号 outer + 3 个反引号 inner，避免 fence 提前关闭。
-  If the report itself needs to embed code examples, use a 4-backtick outer fence with 3-backtick inner fences to avoid premature fence closure.
-- 报告**外**可以再用普通文字做一两句过渡说明，但所有结构化报告内容都必须落在 fence 内。
-  Plain prose may appear **outside** the fence as a one- or two-sentence preamble, but every structured report payload must live inside the fence.
-- 不要使用 CODE REFERENCES (`startLine:endLine:filepath`) 来包裹阶段性报告；CODE REFERENCES 仅用于引用既有源码。
-  Do NOT use CODE REFERENCES (`startLine:endLine:filepath`) to wrap a stage report; CODE REFERENCES are only for existing source code.
-- 本规则**不**修改 owner 指定的 checkpoint 字段结构（如 `Task / Baseline / Files changed / Validation / Commit / Mirror / Need owner decision` 等），只规定外层包裹方式。
-  This rule does NOT alter the owner-specified checkpoint field schema (e.g. `Task / Baseline / Files changed / Validation / Commit / Mirror / Need owner decision`); it only governs the outer wrapping.
+- 主体部分**不要**整段裹进 fence，否则 owner 在 Cursor 看到的是 raw md 源码而不是渲染版。
+  Do NOT wrap the body in a fence — that would force the owner to read raw markdown source instead of rendered output.
+- 复制块的内容必须和主体**字节一致**（同一份 checkpoint，两种呈现），便于 owner 复制后粘贴到 ChatGPT / Markdown 渲染器中得到与 Cursor 主体一致的视觉效果。
+  The copy block MUST be byte-identical to the body — same checkpoint, two presentations — so pasting it into ChatGPT / any Markdown viewer yields the same visuals as the Cursor body.
+- 复制块**只有一个**，位于主体末尾；不要把同一份报告拆成多个 copy block。
+  There is exactly **one** copy block, at the end of the body; do not split one report across multiple copy blocks.
+- 复制块使用 4-backtick fence 加 `markdown` 语言标签：
+  Use a 4-backtick fence with the `markdown` language tag:
+
+  ````
+  ```​`markdown
+  ... checkpoint markdown source ...
+  ```​`
+  ````
+
+  这样内部任意 3-backtick 子代码块（例如 `git diff --stat` 输出、bash 片段）都不会破坏外层。
+  This lets any 3-backtick inner code block inside (e.g. `git diff --stat` output, bash snippets) coexist without breaking the outer fence.
+- 主体外可以再用一两句普通文字做过渡说明（在主体上方或下方均可，但**所有结构化报告内容必须出现在主体里**，复制块只是镜像）。
+  Plain prose may appear above or below the body as a one- or two-sentence preamble; all structured report payload still lives in the body itself, while the copy block is a verbatim mirror.
+- 不要使用 CODE REFERENCES (`startLine:endLine:filepath`) 来包裹阶段性报告。
+  Do NOT use CODE REFERENCES (`startLine:endLine:filepath`) for stage reports.
+- 本规则**不**修改 owner 指定的 checkpoint 字段结构（如「修改文件列表 / 是否新增依赖 / 是否修改 package.json / 新增参数 / 行为说明 / 验证结果 / git diff stat / git status / 是否可以 commit」等），只规定外层呈现方式。
+  This rule does NOT alter the owner-specified checkpoint field schema; it only governs the outer presentation.
 
 ## 反面示例 / Anti-patterns
 
-- 直接在对话流中输出 `[Joi checkpoint]` 纯文本而不加 fence —— 失去复制按钮。
-  Emitting `[Joi checkpoint]` as raw prose without a fence — loses the copy button.
-- 把同一份报告拆成多个独立 code block —— owner 需要点多次复制。
-  Splitting one report across multiple separate code blocks — forces the owner to copy multiple times.
-- 用没有语言标签的 fence —— 部分客户端不显示复制按钮或样式不一致。
-  Using a fence without a language tag — some clients lose the copy button or render inconsistently.
+- 整段 checkpoint 只用一个外层 fence 包裹（owner 在 Cursor 看到 raw md 源码、无渲染） — 旧 v1 规则的做法，已废弃。
+  Wrapping the entire checkpoint in a single outer fence (owner sees raw md without rendering) — the deprecated v1 behaviour.
+- 直接以纯渲染主体输出但**省略**末尾 copy block — owner 失去一键复制按钮。
+  Emitting only the rendered body without the appended copy block — the owner loses the one-click copy button.
+- 在 copy block 内嵌套 3-backtick fence 但外层只用 3-backtick — 内层 ``` 会提前关闭外层。
+  Putting a 3-backtick inner fence inside a 3-backtick outer fence — the inner ``` closes the outer fence prematurely.
+- 把主体和 copy block 内容写成不同版本 — owner 复制后得到的版本和 Cursor 里看到的不一致，造成沟通漂移。
+  Letting the body and the copy block drift out of sync — the copied text no longer matches what the owner saw in Cursor.
+
+## 历史 / History
+
+- v1（已废弃 / deprecated）：整段 checkpoint 单一 fence 包裹。问题：Cursor 内显示 raw md，owner 不可读。
+  v1 (deprecated): single outer fence wrapping the entire checkpoint. Problem: Cursor shows raw md, unreadable for owner.
+- v2（当前 / current）：渲染主体 + 末尾 copy block 双格式。owner 在 Cursor 看渲染版，需要复制时点末尾 copy block。
+  v2 (current): rendered body + trailing copy block. The owner reads the rendered body in Cursor and uses the trailing copy block when sharing externally.
