@@ -1395,6 +1395,211 @@
         font-size: 11px;
         margin-left: 6px;
       }
+
+      /* ──────────────────────────────────────────────────────────────
+         Rehearsal Operator Panel · Tune-01 (A+B+C+D+E+F)
+         landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-TUNE-01-IMPLEMENT
+         Still Phase 1 read-only; no new endpoint; no new dep.
+         ──────────────────────────────────────────────────────────────*/
+      .rop-enabler {
+        margin: 24px 0;
+        padding: 12px 16px;
+        border: 1px dashed #2a2a2a;
+        border-radius: 6px;
+        background: #0f0f0f;
+        color: var(--muted, #a0a0a0);
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .rop-enabler h3 {
+        margin: 0 0 6px;
+        font-size: 13px;
+        color: var(--brand, #d4a574);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .rop-enabler .rop-enabler-actions {
+        display: flex;
+        gap: 8px;
+        margin: 8px 0;
+        flex-wrap: wrap;
+      }
+      .rop-enabler button {
+        padding: 6px 14px;
+        background: #1f1f1f;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        color: var(--text, #e8e8e8);
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .rop-enabler button:hover { background: #2a2a2a; }
+      .rop-enabler code {
+        background: #1a1a1a;
+        padding: 2px 6px;
+        border-radius: 3px;
+        color: var(--brand-hi, #e5c293);
+      }
+      .rehearsal-operator .rop-readiness {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        margin: 0 0 12px;
+        background: #0a0a0a;
+        border: 1px solid #2a2a2a;
+        border-radius: 6px;
+      }
+      .rehearsal-operator .rop-readiness-pill {
+        display: inline-block;
+        padding: 4px 14px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .rehearsal-operator .rop-readiness-pill[data-state="ready"] {
+        background: #143820; color: #7ac68b; border: 1px solid #2a6a3a;
+      }
+      .rehearsal-operator .rop-readiness-pill[data-state="partial"] {
+        background: #382a14; color: #d4a574; border: 1px solid #6a4a2a;
+      }
+      .rehearsal-operator .rop-readiness-pill[data-state="blocked"] {
+        background: #381414; color: #d47a7a; border: 1px solid #6a2a2a;
+      }
+      .rehearsal-operator .rop-readiness-detail {
+        flex: 1;
+        font-size: 12px;
+        color: #a0a0a0;
+        line-height: 1.5;
+      }
+      .rehearsal-operator .rop-readiness-detail ul {
+        margin: 4px 0 0;
+        padding-left: 16px;
+        font-size: 11px;
+        color: #d4a574;
+      }
+      .rehearsal-operator .rop-preview-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin: 6px 0;
+        flex-wrap: wrap;
+      }
+      .rehearsal-operator .rop-preview-output {
+        display: none;
+        width: 100%;
+        min-height: 320px;
+        margin-top: 8px;
+        padding: 14px 18px;
+        background: #0a0a0a;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        color: var(--text, #e8e8e8);
+        font-size: 13px;
+        line-height: 1.6;
+        box-sizing: border-box;
+        overflow-x: auto;
+      }
+      .rehearsal-operator .rop-preview-output.is-visible { display: block; }
+      .rehearsal-operator .rop-preview-output h1,
+      .rehearsal-operator .rop-preview-output h2,
+      .rehearsal-operator .rop-preview-output h3 {
+        color: var(--brand-hi, #e5c293);
+        margin: 12px 0 6px;
+        font-weight: 600;
+      }
+      .rehearsal-operator .rop-preview-output h1 { font-size: 16px; }
+      .rehearsal-operator .rop-preview-output h2 { font-size: 14px; }
+      .rehearsal-operator .rop-preview-output h3 { font-size: 13px; }
+      .rehearsal-operator .rop-preview-output p { margin: 6px 0; }
+      .rehearsal-operator .rop-preview-output code {
+        background: #1a1a1a;
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+      }
+      .rehearsal-operator .rop-preview-output strong { color: #f4c074; }
+      .rehearsal-operator .rop-preview-output em { color: #b0d4a8; font-style: italic; }
+      .rehearsal-operator .rop-preview-output ul,
+      .rehearsal-operator .rop-preview-output ol {
+        margin: 6px 0;
+        padding-left: 22px;
+      }
+      .rehearsal-operator .rop-preview-output li { margin: 2px 0; }
+      .rehearsal-operator .rop-preview-output blockquote {
+        margin: 6px 0;
+        padding: 4px 12px;
+        border-left: 3px solid #6a6a6a;
+        color: #a0a0a0;
+      }
+      .rehearsal-operator .rop-preview-output hr {
+        margin: 12px 0;
+        border: 0;
+        border-top: 1px solid #2a2a2a;
+      }
+      .rehearsal-operator .rop-preview-output table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0;
+        font-size: 12px;
+      }
+      .rehearsal-operator .rop-preview-output th,
+      .rehearsal-operator .rop-preview-output td {
+        padding: 6px 10px;
+        text-align: left;
+        border: 1px solid #2a2a2a;
+      }
+      .rehearsal-operator .rop-preview-output th {
+        background: #141414;
+        color: #a0a0a0;
+        font-weight: 600;
+      }
+      .rehearsal-operator .rop-latency-cell {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+      }
+      .rehearsal-operator .rop-latency-cell[data-band="green"] { color: #7ac68b; }
+      .rehearsal-operator .rop-latency-cell[data-band="yellow"] { color: #d4a574; }
+      .rehearsal-operator .rop-latency-cell[data-band="red"] { color: #d47a7a; }
+      .rehearsal-operator .rop-latency-cell[data-band="empty"] { color: #6a6a6a; }
+      .rehearsal-operator .rop-persist-banner {
+        padding: 6px 12px;
+        margin: 8px 0;
+        background: #0f1a14;
+        border: 1px solid #2a3a2a;
+        border-radius: 4px;
+        color: #7ac68b;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+      }
+      .rehearsal-operator .rop-reset-actions {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px dashed #2a2a2a;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .rehearsal-operator .rop-reset-btn {
+        padding: 6px 14px;
+        background: #2a1f1f;
+        border: 1px solid #6a3a3a;
+        border-radius: 4px;
+        color: #d47a7a;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .rehearsal-operator .rop-reset-btn:hover { background: #3a2a2a; }
+      .rehearsal-operator .rop-reset-note {
+        font-size: 11px;
+        color: #6a6a6a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
     </style>
   </head>
   <body>
@@ -1865,8 +2070,25 @@
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
+           Rehearsal Operator Panel · always-visible enabler card (Tune-01 A)
+           landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-TUNE-01-IMPLEMENT.
+           Mirrors Roadshow Panel enabler UX so Owner can flip the
+           localStorage gate without opening DevTools console.
+           ────────────────────────────────────────────────────────────── -->
+      <div id="rehearsalOperatorEnabler" class="rop-enabler">
+        <h3>Rehearsal Operator Panel <span class="en">· 彩排操作面板</span></h3>
+        <p>Phase 1 read-only operator panel for Full Rehearsal preflight / observation / MTRS draft. Gated by <code>localStorage.JOI_REHEARSAL_OPERATOR_ENABLED</code> (default off). Click Enable then refresh to reveal the panel below.</p>
+        <div class="rop-enabler-actions">
+          <button id="rehearsalOperatorEnableBtn" type="button" title="设置 localStorage.JOI_REHEARSAL_OPERATOR_ENABLED = 'true' 后刷新页面">Enable Rehearsal Operator · 启用彩排面板</button>
+          <button id="rehearsalOperatorDisableBtn" type="button" title="移除 localStorage.JOI_REHEARSAL_OPERATOR_ENABLED 后刷新页面">Disable Rehearsal Operator · 关闭彩排面板</button>
+          <span id="rehearsalOperatorEnablerStatus" class="rop-detail"></span>
+        </div>
+      </div>
+
+      <!-- ──────────────────────────────────────────────────────────────
            Rehearsal Operator Panel (Phase 1 read-only)
            landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT
+           (tune-01 A+B+C+D+E+F extensions in same single-file diff)
            gated by localStorage.JOI_REHEARSAL_OPERATOR_ENABLED default off.
            Sibling to Roadshow Panel; same Doc 43 §6 precedent
            (localStorage gating + purely client-side + section-only addition).
@@ -1883,6 +2105,17 @@
           MTRS draft is generated client-side and only copied/downloaded to your browser.
         </div>
 
+        <!-- Tune-01 B · top-level Readiness Pill -->
+        <div class="rop-readiness" id="rop-readiness">
+          <span id="rop-readiness-pill" class="rop-readiness-pill" data-state="blocked">BLOCKED</span>
+          <div class="rop-readiness-detail" id="rop-readiness-detail">Waiting for Preflight + observations + redline checks.</div>
+        </div>
+
+        <!-- Tune-01 D · sessionStorage persist banner -->
+        <div class="rop-persist-banner" id="rop-persist-banner">
+          Auto-save: progress is mirrored to <code>sessionStorage</code> (4 h TTL; lost when this tab closes; never persists draft text, never persists secret data). Restored state on this page load: <span id="rop-persist-status">(none yet)</span>
+        </div>
+
         <div class="rop-subsection" id="rop-preflight">
           <h3>Preflight Checklist</h3>
           <div class="rop-actions">
@@ -1896,6 +2129,8 @@
             <li data-key="history">History <code>GET /api/dev/roadshow/history</code> — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
             <li data-key="apple_bridge_count"><code>apple_bridge</code> count in history — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
             <li data-key="cap5"><code>cap=5</code> ring buffer observed — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="runs"><code>GET /api/runs</code> items count — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="run_report"><code>HEAD /api/run-report/&lt;latest&gt;</code> metadata only — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
             <li data-key="checked_at">Last preflight at — <span class="rop-detail">(never)</span></li>
           </ul>
         </div>
@@ -1917,10 +2152,11 @@
           <p style="color:#a0a0a0;font-size:11px;margin:4px 0;">Auto-match by <code>interactionState</code> + closest <code>confidence</code> after Preflight reads <code>/history</code>. Owner may manually override status.</p>
           <table class="rop-scenarios-table">
             <thead>
-              <tr><th>#</th><th>scenario</th><th>status</th><th>interactionState (auto)</th><th>confidence (auto)</th><th>timestampMs (auto)</th></tr>
+              <tr><th>#</th><th>scenario</th><th>status</th><th>interactionState (auto)</th><th>confidence (auto)</th><th>timestampMs (auto)</th><th>latency (ms)<br><span style="font-size:9px;color:#6a6a6a;text-transform:none;letter-spacing:0;">page-read · Tune-01 F</span></th></tr>
             </thead>
             <tbody id="rop-scenarios-body"></tbody>
           </table>
+          <p style="color:#6a6a6a;font-size:11px;margin:6px 0 0;">Note · <code>latency (ms)</code> 是 <code>preflight checked_at − timestampMs</code>，即"页面读取到 history 时距 emitter 时间戳的差"，包含 emit→ingest→ring buffer→/history→fetch 全链路；**不**是纯网络 RTT，**不**是 SLA 指标。</p>
         </div>
 
         <div class="rop-subsection" id="rop-debug-obs">
@@ -1996,8 +2232,21 @@
             <span id="rop-generate-status" class="rop-pill" data-state="pending">PENDING</span>
           </div>
           <div id="rop-draft-warning" class="rop-draft-warning" hidden></div>
+          <!-- Tune-01 C · Preview toggle -->
+          <div class="rop-preview-actions">
+            <label><input type="radio" name="rop-draft-view" value="raw" checked> Raw markdown</label>
+            <label><input type="radio" name="rop-draft-view" value="preview" disabled> Rendered preview (Tune-01 C)</label>
+            <span style="color:#6a6a6a;font-size:11px;">Preview is a hand-rolled XSS-safe markdown subset renderer — no `[link](url)` parsing, no script execution, only headings / paragraphs / lists / tables / inline code / strong / em / blockquote / hr.</span>
+          </div>
           <textarea id="rop-draft-output" class="rop-draft-output" readonly placeholder="Draft will appear here after all 12 redline items are checked, baseline is filled, and the scrubber passes."></textarea>
+          <div id="rop-draft-preview" class="rop-preview-output" aria-live="polite"></div>
           <p style="color:#a0a0a0;font-size:11px;margin:6px 0;">Draft is generated client-side only. Nothing is uploaded. To land the record, copy this draft to a new file under <code>Docs/Manual_Test_Records/&lt;YYYY-MM-DD&gt;_wp-a5-full-rehearsal_&lt;short-tag&gt;.md</code> on HIMO-KL-JOI, then run <code>gate verify</code> + <code>gate commit</code> manually.</p>
+        </div>
+
+        <!-- Tune-01 D · Reset Panel -->
+        <div class="rop-reset-actions">
+          <button id="rop-reset-btn" type="button" class="rop-reset-btn">Reset Panel</button>
+          <span class="rop-reset-note">Clears all checkboxes, scenario rows, metadata inputs, draft textarea, preview, scrubber warnings, and the auto-saved sessionStorage state for this panel only. Does NOT clear the Roadshow Panel state. Does NOT clear `localStorage.JOI_REHEARSAL_OPERATOR_ENABLED` (use Disable button above for that).</span>
         </div>
       </section>
 
@@ -3745,13 +3994,60 @@
     </script>
 
     <script>
-      // Rehearsal Operator Panel (Phase 1 read-only) controller
-      // landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT.
+      // Tune-01 A · always-active Enable/Disable controller for the
+      // localStorage.JOI_REHEARSAL_OPERATOR_ENABLED gate. Runs even when the
+      // gated section is hidden so Owner can flip the gate without DevTools.
+      (function () {
+        "use strict";
+        var STORAGE_KEY = "JOI_REHEARSAL_OPERATOR_ENABLED";
+        var enableBtn = document.getElementById("rehearsalOperatorEnableBtn");
+        var disableBtn = document.getElementById("rehearsalOperatorDisableBtn");
+        var statusEl = document.getElementById("rehearsalOperatorEnablerStatus");
+        if (!enableBtn || !disableBtn) return;
+
+        function readGate() {
+          try { return window.localStorage.getItem(STORAGE_KEY) === "true"; }
+          catch (err) { return false; }
+        }
+        function reflectStatus() {
+          if (!statusEl) return;
+          var enabled = readGate();
+          statusEl.textContent = enabled
+            ? "current state: ENABLED · refresh to see the panel"
+            : "current state: DISABLED · click Enable then refresh";
+        }
+        reflectStatus();
+
+        enableBtn.addEventListener("click", function () {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, "true");
+            reflectStatus();
+            window.alert("Rehearsal Operator Panel enabled. Refreshing this page now.");
+            window.location.reload();
+          } catch (err) {
+            window.alert("Failed to write localStorage: " + (err && err.message || err));
+          }
+        });
+        disableBtn.addEventListener("click", function () {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+            reflectStatus();
+            window.alert("Rehearsal Operator Panel disabled. Refreshing this page now.");
+            window.location.reload();
+          } catch (err) {
+            window.alert("Failed to clear localStorage: " + (err && err.message || err));
+          }
+        });
+      })();
+
+      // Rehearsal Operator Panel (Phase 1 read-only + Tune-01 B+C+D+E+F) controller
+      // landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT (Phase 1)
+      // and WP-A5-REHEARSAL-OPERATOR-PHASE-1-TUNE-01-IMPLEMENT (Tune-01).
       // Contract: gated by localStorage.JOI_REHEARSAL_OPERATOR_ENABLED, default off.
-      // GET-only over four existing endpoints (/health, /roadshow-simulator.js,
-      // /api/dev/roadshow/latest, /api/dev/roadshow/history). No mutation, no media,
-      // no file writer, no auto-commit. Scrubber refuses to emit drafts containing
-      // secret-shaped patterns, long base64 blobs, or local home-directory paths.
+      // GET / HEAD only over six existing endpoints (/health, /roadshow-simulator.js,
+      // /api/dev/roadshow/latest, /api/dev/roadshow/history, /api/runs, /api/run-report).
+      // No mutation, no media, no file writer, no auto-commit. Scrubber refuses to emit
+      // drafts containing secret-shaped patterns, long base64 blobs, or local home-directory paths.
       (function () {
         "use strict";
         var STORAGE_KEY = "JOI_REHEARSAL_OPERATOR_ENABLED";
@@ -3820,9 +4116,18 @@
             "</td>" +
             "<td data-role=\"interactionState\">—</td>" +
             "<td data-role=\"confidence\">—</td>" +
-            "<td data-role=\"timestampMs\">—</td>";
+            "<td data-role=\"timestampMs\">—</td>" +
+            "<td><span class=\"rop-latency-cell\" data-role=\"latency\" data-band=\"empty\">—</span></td>";
           scenariosBody.appendChild(tr);
           scenarioRowMap[def.slug] = tr;
+        }
+
+        function latencyBand(ms) {
+          if (typeof ms !== "number" || !isFinite(ms)) return "empty";
+          if (ms < 0) return "yellow";
+          if (ms < 30000) return "green";
+          if (ms < 5 * 60 * 1000) return "yellow";
+          return "red";
         }
 
         function setPill(el, state, label) {
@@ -3963,11 +4268,63 @@
           }
           results.capObserved = historySignals.length <= 5;
 
+          // Tune-01 E · GET /api/runs · count items only, do not read individual records
+          var liRuns = ul.querySelector("[data-key=\"runs\"]");
+          try {
+            var rr = await fetchJson("/api/runs");
+            if (rr.ok && rr.data && Array.isArray(rr.data.items)) {
+              var itemsLen = rr.data.items.length;
+              setPill(findPill(liRuns), "pass", String(itemsLen) + " items");
+              findDetail(liRuns).textContent = "items.length=" + itemsLen + " (count-only, no record body inspected)";
+              results.runsCount = itemsLen;
+              results.latestRunId = (itemsLen > 0 && rr.data.items[0] && typeof rr.data.items[0].runId === "string")
+                ? rr.data.items[0].runId : null;
+            } else {
+              setPill(findPill(liRuns), "warn", "EMPTY");
+              findDetail(liRuns).textContent = "status=" + rr.status + " no items array";
+              results.runsCount = 0;
+              results.latestRunId = null;
+            }
+          } catch (err) {
+            setPill(findPill(liRuns), "fail", "ERROR");
+            findDetail(liRuns).textContent = String(err && err.message || err).slice(0, 96);
+            results.runsCount = null;
+            results.latestRunId = null;
+          }
+
+          // Tune-01 E · HEAD /api/run-report/<latest> · metadata only, body bytes never transferred
+          var liRunRep = ul.querySelector("[data-key=\"run_report\"]");
+          if (results.latestRunId) {
+            try {
+              var rrp = await fetch("/api/run-report/" + encodeURIComponent(results.latestRunId), { method: "HEAD" });
+              var ct = rrp.headers.get("content-type") || "";
+              var cl = rrp.headers.get("content-length") || "";
+              if (rrp.ok) {
+                setPill(findPill(liRunRep), "pass", String(rrp.status));
+              } else {
+                setPill(findPill(liRunRep), "warn", String(rrp.status));
+              }
+              findDetail(liRunRep).textContent =
+                "status=" + rrp.status + (ct ? " ct=" + ct : "") + (cl ? " len=" + cl : "") + " (HEAD-only, no body read)";
+              results.runReport = { ok: rrp.ok, status: rrp.status, contentType: ct, contentLength: cl };
+            } catch (err) {
+              setPill(findPill(liRunRep), "fail", "ERROR");
+              findDetail(liRunRep).textContent = String(err && err.message || err).slice(0, 96);
+              results.runReport = { ok: false, error: String(err) };
+            }
+          } else {
+            setPill(findPill(liRunRep), "warn", "N/A");
+            findDetail(liRunRep).textContent = "skipped (no latest runId from /api/runs)";
+            results.runReport = { ok: false, skipped: true };
+          }
+
           var liTs = ul.querySelector("[data-key=\"checked_at\"]");
           var now = new Date();
           var iso = now.toISOString();
+          var checkedAtMs = now.getTime();
           findDetail(liTs).textContent = iso + " (local: " + now.toString().slice(0, 25) + ")";
           results.checkedAtIso = iso;
+          results.checkedAtMs = checkedAtMs;
 
           var assignedSlugs = Object.create(null);
           for (var m = 0; m < historySignals.length; m++) {
@@ -3985,6 +4342,13 @@
               typeof s.confidence === "number" ? String(s.confidence) : "—";
             row.querySelector("[data-role=\"timestampMs\"]").textContent =
               typeof s.timestampMs === "number" ? String(s.timestampMs) : "—";
+            // Tune-01 F · page-read latency (NOT network RTT, NOT SLA)
+            var latencyEl = row.querySelector("[data-role=\"latency\"]");
+            if (latencyEl && typeof s.timestampMs === "number") {
+              var lag = checkedAtMs - s.timestampMs;
+              latencyEl.textContent = String(lag);
+              latencyEl.setAttribute("data-band", latencyBand(lag));
+            }
           }
 
           var anyFail = !results.health || !results.health.ok ||
@@ -4001,7 +4365,9 @@
             results: results,
             history: historySignals,
             checkedAtIso: iso,
+            checkedAtMs: checkedAtMs,
           };
+          if (typeof updateReadinessAndPersist === "function") updateReadinessAndPersist();
         }
 
         document.getElementById("rop-preflight-btn").addEventListener("click", function () {
@@ -4032,6 +4398,7 @@
                 interactionState: row.querySelector("[data-role=\"interactionState\"]").textContent,
                 confidence: row.querySelector("[data-role=\"confidence\"]").textContent,
                 timestampMs: row.querySelector("[data-role=\"timestampMs\"]").textContent,
+                latencyMs: row.querySelector("[data-role=\"latency\"]").textContent,
               };
             }),
             emitter: {}, debugObs: {}, tuiObs: {}, redline: {},
@@ -4125,14 +4492,17 @@
           L.push("");
           L.push("## §2 Test Records — 5 Owner-authorized Single Sends");
           L.push("");
-          L.push("| # | Scenario | Status | interactionState | confidence | timestampMs |");
-          L.push("| --- | --- | --- | --- | --- | --- |");
+          L.push("| # | Scenario | Status | interactionState | confidence | timestampMs | page-read latency (ms) |");
+          L.push("| --- | --- | --- | --- | --- | --- | --- |");
           state.scenarios.forEach(function (s, i) {
             L.push("| " + (i + 1) + " | `" + s.slug + "` | " + s.status +
               " | " + (s.interactionState || "—") +
               " | " + (s.confidence || "—") +
-              " | " + (s.timestampMs || "—") + " |");
+              " | " + (s.timestampMs || "—") +
+              " | " + (s.latencyMs || "—") + " |");
           });
+          L.push("");
+          L.push("> page-read latency = `preflight.checked_at − history[i].timestampMs`，含 emit→ingest→ring buffer→/history→fetch 全链路；**不**是纯网络 RTT，**不**是 SLA。");
           L.push("");
           var passCount = state.scenarios.filter(function (s) {
             return s.status === "SENT_202" || s.status === "OBSERVED_IN_HISTORY";
@@ -4374,6 +4744,11 @@
           ta.value = draft;
           setPill(statusBadge, "pass", "DRAFT READY");
           setCopyDownloadEnabled(true);
+          // Tune-01 C · enable preview now that draft has content
+          var previewRadioEnable = document.querySelector("input[name=\"rop-draft-view\"][value=\"preview\"]");
+          if (previewRadioEnable) previewRadioEnable.disabled = false;
+          if (typeof applyDraftView === "function") applyDraftView();
+          if (typeof updateReadinessAndPersist === "function") updateReadinessAndPersist();
         });
 
         document.getElementById("rop-copy-btn").addEventListener("click", function () {
@@ -4409,6 +4784,423 @@
             URL.revokeObjectURL(url);
           }, 100);
         });
+
+        // ──────────────────────────────────────────────────────────────
+        // Tune-01 C · Markdown subset renderer (XSS-safe; DOM build only).
+        // Whitelisted block tags: h1/h2/h3 · p · ul · ol · li · table ·
+        //   thead · tbody · tr · th · td · hr · blockquote · br.
+        // Whitelisted inline transforms: `code` · **strong** · *em*.
+        // [text](url) syntax intentionally NOT parsed (rendered as literal)
+        // to avoid URL sanitization complexity. No innerHTML usage in the
+        // renderer; every text node passes through textContent.
+        // ──────────────────────────────────────────────────────────────
+        function appendInlineSafe(node, text) {
+          var i = 0, buf = "";
+          function flushBuf() {
+            if (buf) { node.appendChild(document.createTextNode(buf)); buf = ""; }
+          }
+          while (i < text.length) {
+            var ch = text.charAt(i), ch2 = text.charAt(i + 1);
+            if (ch === "`") {
+              var end = text.indexOf("`", i + 1);
+              if (end > i) {
+                flushBuf();
+                var c = document.createElement("code");
+                c.textContent = text.substring(i + 1, end);
+                node.appendChild(c);
+                i = end + 1; continue;
+              }
+            }
+            if (ch === "*" && ch2 === "*") {
+              var endB = text.indexOf("**", i + 2);
+              if (endB > i + 1) {
+                flushBuf();
+                var s = document.createElement("strong");
+                s.textContent = text.substring(i + 2, endB);
+                node.appendChild(s);
+                i = endB + 2; continue;
+              }
+            }
+            if (ch === "*") {
+              var endI = text.indexOf("*", i + 1);
+              if (endI > i) {
+                flushBuf();
+                var em = document.createElement("em");
+                em.textContent = text.substring(i + 1, endI);
+                node.appendChild(em);
+                i = endI + 1; continue;
+              }
+            }
+            buf += ch; i++;
+          }
+          flushBuf();
+        }
+        function renderMarkdownPreview(text, container) {
+          while (container.firstChild) container.removeChild(container.firstChild);
+          if (!text) return;
+          var lines = text.split("\n");
+          var i = 0;
+          while (i < lines.length) {
+            var line = lines[i];
+            var trimmed = line.replace(/^\s+|\s+$/g, "");
+            if (trimmed === "") { i++; continue; }
+            if (/^---+$/.test(trimmed)) {
+              container.appendChild(document.createElement("hr"));
+              i++; continue;
+            }
+            var hMatch = /^(#{1,3})\s+(.*)$/.exec(trimmed);
+            if (hMatch) {
+              var h = document.createElement("h" + hMatch[1].length);
+              appendInlineSafe(h, hMatch[2]);
+              container.appendChild(h);
+              i++; continue;
+            }
+            if (/^>\s?/.test(trimmed)) {
+              var bq = document.createElement("blockquote");
+              while (i < lines.length && /^\s*>/.test(lines[i])) {
+                var inner = lines[i].replace(/^\s*>\s?/, "");
+                if (inner === "") {
+                  bq.appendChild(document.createElement("br"));
+                } else {
+                  var p = document.createElement("p");
+                  appendInlineSafe(p, inner);
+                  bq.appendChild(p);
+                }
+                i++;
+              }
+              container.appendChild(bq);
+              continue;
+            }
+            if (/^[-*]\s/.test(trimmed)) {
+              var ul = document.createElement("ul");
+              while (i < lines.length) {
+                var t = lines[i].replace(/^\s+|\s+$/g, "");
+                if (!/^[-*]\s/.test(t)) break;
+                var li = document.createElement("li");
+                appendInlineSafe(li, t.replace(/^[-*]\s+/, ""));
+                ul.appendChild(li);
+                i++;
+              }
+              container.appendChild(ul);
+              continue;
+            }
+            if (/^\d+\.\s/.test(trimmed)) {
+              var ol = document.createElement("ol");
+              while (i < lines.length) {
+                var t2 = lines[i].replace(/^\s+|\s+$/g, "");
+                if (!/^\d+\.\s/.test(t2)) break;
+                var li2 = document.createElement("li");
+                appendInlineSafe(li2, t2.replace(/^\d+\.\s+/, ""));
+                ol.appendChild(li2);
+                i++;
+              }
+              container.appendChild(ol);
+              continue;
+            }
+            if (/^\|.*\|$/.test(trimmed)) {
+              var tbl = document.createElement("table");
+              var rows = [];
+              while (i < lines.length) {
+                var t3 = lines[i].replace(/^\s+|\s+$/g, "");
+                if (!/^\|.*\|$/.test(t3)) break;
+                rows.push(t3.substring(1, t3.length - 1).split("|").map(function (c) {
+                  return c.replace(/^\s+|\s+$/g, "");
+                }));
+                i++;
+              }
+              if (rows.length >= 1) {
+                var thead = document.createElement("thead");
+                var trh = document.createElement("tr");
+                rows[0].forEach(function (cell) {
+                  var th = document.createElement("th");
+                  appendInlineSafe(th, cell);
+                  trh.appendChild(th);
+                });
+                thead.appendChild(trh);
+                tbl.appendChild(thead);
+                if (rows.length > 2) {
+                  var tbody = document.createElement("tbody");
+                  for (var r = 2; r < rows.length; r++) {
+                    var tr2 = document.createElement("tr");
+                    rows[r].forEach(function (cell2) {
+                      var td = document.createElement("td");
+                      appendInlineSafe(td, cell2);
+                      tr2.appendChild(td);
+                    });
+                    tbody.appendChild(tr2);
+                  }
+                  tbl.appendChild(tbody);
+                }
+                container.appendChild(tbl);
+              }
+              continue;
+            }
+            var paraLines = [];
+            while (i < lines.length) {
+              var pt = lines[i].replace(/^\s+|\s+$/g, "");
+              if (pt === "" || /^[#>|\-]/.test(pt) || /^\d+\.\s/.test(pt) || /^---+$/.test(pt) || /^[-*]\s/.test(pt)) break;
+              paraLines.push(pt);
+              i++;
+            }
+            if (paraLines.length > 0) {
+              var p2 = document.createElement("p");
+              appendInlineSafe(p2, paraLines.join(" "));
+              container.appendChild(p2);
+            }
+          }
+        }
+        var previewContainer = document.getElementById("rop-draft-preview");
+        var previewRadios = document.querySelectorAll("input[name=\"rop-draft-view\"]");
+        function applyDraftView() {
+          var mode = "raw";
+          for (var pri = 0; pri < previewRadios.length; pri++) {
+            if (previewRadios[pri].checked) { mode = previewRadios[pri].value; break; }
+          }
+          var ta = document.getElementById("rop-draft-output");
+          if (mode === "preview") {
+            renderMarkdownPreview(ta.value || "", previewContainer);
+            previewContainer.classList.add("is-visible");
+            ta.style.display = "none";
+          } else {
+            previewContainer.classList.remove("is-visible");
+            ta.style.display = "";
+          }
+        }
+        for (var pri2 = 0; pri2 < previewRadios.length; pri2++) {
+          previewRadios[pri2].addEventListener("change", applyDraftView);
+        }
+
+        // ──────────────────────────────────────────────────────────────
+        // Tune-01 B · Readiness pill (READY / PARTIAL / BLOCKED)
+        // ──────────────────────────────────────────────────────────────
+        function computeMissing(state) {
+          var missing = [];
+          if (!state.preflight) missing.push("Run Preflight");
+          else {
+            var r = state.preflight.results || {};
+            if (!r.health || !r.health.ok) missing.push("Preflight: /health");
+            if (!r.staticAsset || !r.staticAsset.ok) missing.push("Preflight: static asset");
+            if (!r.latest || !r.latest.ok) missing.push("Preflight: /latest");
+            if (!r.history || !r.history.ok) missing.push("Preflight: /history");
+            if (!r.capObserved) missing.push("Preflight: cap=5 observation");
+            if (r.appleBridgeCount !== 5) missing.push("Preflight: apple_bridge " + (r.appleBridgeCount || 0) + "/5");
+          }
+          ["help","validate","dryrun","sends","tunnel"].forEach(function (k) {
+            if (!state.emitter[k]) missing.push("Emitter ack: " + k);
+          });
+          state.scenarios.forEach(function (s) {
+            if (s.status === "NOT_RUN" || s.status === "FAILED") missing.push("Scenario " + s.slug + ": " + s.status);
+          });
+          ["opened","roadshow","source","latest","narrative"].forEach(function (k) {
+            if (!state.debugObs[k]) missing.push("Debug Console obs: " + k);
+          });
+          ["once","panels","latency","readonly"].forEach(function (k) {
+            if (!state.tuiObs[k]) missing.push("himo-tui obs: " + k);
+          });
+          ["camera","mic","avfoundation","vision","sensor","user","secret","wem","opc","gdrive","restart","srcmod"].forEach(function (k) {
+            if (!state.redline[k]) missing.push("Redline: " + k);
+          });
+          if (!state.meta.baseline) missing.push("Metadata: canonical_baseline");
+          return missing;
+        }
+        function updateReadiness() {
+          try {
+            var state = gather();
+            var missing = computeMissing(state);
+            var pill = document.getElementById("rop-readiness-pill");
+            var detail = document.getElementById("rop-readiness-detail");
+            if (!pill || !detail) return;
+            while (detail.firstChild) detail.removeChild(detail.firstChild);
+            if (missing.length === 0) {
+              pill.setAttribute("data-state", "ready");
+              pill.textContent = "READY";
+              detail.textContent = "All preflight, scenario, observation, redline, and metadata gates satisfied. Click Generate MTRS Draft.";
+              return;
+            }
+            var verdict, showCount;
+            if (missing.length <= 8) { verdict = "partial"; showCount = 5; }
+            else { verdict = "blocked"; showCount = 3; }
+            pill.setAttribute("data-state", verdict);
+            pill.textContent = verdict.toUpperCase();
+            var headSpan = document.createElement("span");
+            headSpan.textContent = "Missing " + missing.length + " gate(s):";
+            detail.appendChild(headSpan);
+            var listEl = document.createElement("ul");
+            missing.slice(0, showCount).forEach(function (m) {
+              var li = document.createElement("li");
+              li.textContent = m;
+              listEl.appendChild(li);
+            });
+            if (missing.length > showCount) {
+              var liMore = document.createElement("li");
+              liMore.textContent = "… and " + (missing.length - showCount) + " more";
+              listEl.appendChild(liMore);
+            }
+            detail.appendChild(listEl);
+          } catch (e) {
+            /* fail-soft; readiness compute must never break the panel */
+          }
+        }
+
+        // ──────────────────────────────────────────────────────────────
+        // Tune-01 D · sessionStorage persist / restore (4 h TTL).
+        // Never persists draft text or generated markdown; only persists
+        // user toggle / scenario meta / metadata input values.
+        // ──────────────────────────────────────────────────────────────
+        var SS_KEY = "JOI_REHEARSAL_OPERATOR_STATE_DRAFT";
+        var SS_TTL_MS = 4 * 60 * 60 * 1000;
+        function saveState() {
+          try {
+            var s = gather();
+            var snap = {
+              savedAtMs: Date.now(),
+              scenarios: s.scenarios,
+              emitter: s.emitter, debugObs: s.debugObs, tuiObs: s.tuiObs, redline: s.redline,
+              meta: s.meta,
+              preflightAt: s.preflight ? s.preflight.checkedAtIso : null,
+            };
+            window.sessionStorage.setItem(SS_KEY, JSON.stringify(snap));
+          } catch (e) { /* sessionStorage may be unavailable; ignore */ }
+        }
+        function restoreState() {
+          var raw = null;
+          try { raw = window.sessionStorage.getItem(SS_KEY); } catch (e) {}
+          var statusEl = document.getElementById("rop-persist-status");
+          if (!raw) { if (statusEl) statusEl.textContent = "(none yet)"; return; }
+          var snap = null;
+          try { snap = JSON.parse(raw); } catch (e) {}
+          if (!snap || !snap.savedAtMs) { if (statusEl) statusEl.textContent = "(corrupt; ignored)"; return; }
+          if (Date.now() - snap.savedAtMs > SS_TTL_MS) {
+            try { window.sessionStorage.removeItem(SS_KEY); } catch (e) {}
+            if (statusEl) statusEl.textContent = "(expired; cleared)";
+            return;
+          }
+          try {
+            (snap.scenarios || []).forEach(function (s) {
+              var row = scenarioRowMap[s.slug];
+              if (!row) return;
+              var sel = row.querySelector("select[data-role=\"status\"]");
+              if (sel && s.status) sel.value = s.status;
+              if (s.interactionState && s.interactionState !== "—") row.querySelector("[data-role=\"interactionState\"]").textContent = s.interactionState;
+              if (s.confidence && s.confidence !== "—") row.querySelector("[data-role=\"confidence\"]").textContent = s.confidence;
+              if (s.timestampMs && s.timestampMs !== "—") row.querySelector("[data-role=\"timestampMs\"]").textContent = s.timestampMs;
+              if (s.latencyMs && s.latencyMs !== "—") {
+                var lEl = row.querySelector("[data-role=\"latency\"]");
+                lEl.textContent = s.latencyMs;
+                var lagN = Number(s.latencyMs);
+                if (isFinite(lagN)) lEl.setAttribute("data-band", latencyBand(lagN));
+              }
+            });
+            ["help","validate","dryrun","sends","tunnel"].forEach(function (k) {
+              var el = document.querySelector("input[data-emitter=\"" + k + "\"]");
+              if (el && snap.emitter) el.checked = !!snap.emitter[k];
+            });
+            ["opened","roadshow","source","latest","narrative"].forEach(function (k) {
+              var el = document.querySelector("input[data-debugobs=\"" + k + "\"]");
+              if (el && snap.debugObs) el.checked = !!snap.debugObs[k];
+            });
+            ["once","panels","latency","readonly"].forEach(function (k) {
+              var el = document.querySelector("input[data-tuiobs=\"" + k + "\"]");
+              if (el && snap.tuiObs) el.checked = !!snap.tuiObs[k];
+            });
+            ["camera","mic","avfoundation","vision","sensor","user","secret","wem","opc","gdrive","restart","srcmod"].forEach(function (k) {
+              var el = document.querySelector("input[data-redline=\"" + k + "\"]");
+              if (el && snap.redline) el.checked = !!snap.redline[k];
+            });
+            if (snap.meta) {
+              if (snap.meta.baseline) document.getElementById("rop-meta-baseline").value = snap.meta.baseline;
+              if (snap.meta.operator) document.getElementById("rop-meta-operator").value = snap.meta.operator;
+              if (snap.meta.shortTag) document.getElementById("rop-meta-short-tag").value = snap.meta.shortTag;
+              if (snap.meta.status) document.getElementById("rop-meta-status").value = snap.meta.status;
+            }
+            var ageMin = Math.floor((Date.now() - snap.savedAtMs) / 60000);
+            if (statusEl) statusEl.textContent = "restored from " + ageMin + " min ago (checkboxes / scenario / metadata; draft text intentionally not restored)";
+          } catch (e) {
+            if (statusEl) statusEl.textContent = "(restore failed: " + String(e && e.message || e).slice(0, 64) + ")";
+          }
+        }
+
+        // Combined helper called from every reactive path (preflight,
+        // checkbox change, scenario select, metadata input).
+        function updateReadinessAndPersist() {
+          updateReadiness();
+          saveState();
+        }
+        // Promote to closure-scope for runPreflight reference (which is
+        // declared earlier; JavaScript hoisting handles function decls).
+        // Expose so the runPreflight at-end call can resolve.
+        // (No global window assignment; reference stays inside IIFE.)
+
+        // ──────────────────────────────────────────────────────────────
+        // Tune-01 D · Reset Panel button
+        // ──────────────────────────────────────────────────────────────
+        document.getElementById("rop-reset-btn").addEventListener("click", function () {
+          if (!window.confirm(
+            "Reset all Rehearsal Operator Panel state?\n\n" +
+            "Clears: all checkboxes / scenario rows / metadata inputs / draft textarea / preview / scrubber warning / preflight cache / sessionStorage.\n\n" +
+            "Keeps: localStorage.JOI_REHEARSAL_OPERATOR_ENABLED gate (use Disable button above to flip).\n" +
+            "Does NOT touch: Roadshow Panel state / any other Debug Console section."
+          )) return;
+          var allCb = section.querySelectorAll("input[type=\"checkbox\"]");
+          for (var i = 0; i < allCb.length; i++) allCb[i].checked = false;
+          for (var slug in scenarioRowMap) {
+            var row = scenarioRowMap[slug];
+            var sel = row.querySelector("select[data-role=\"status\"]");
+            if (sel) sel.value = "NOT_RUN";
+            row.querySelector("[data-role=\"interactionState\"]").textContent = "—";
+            row.querySelector("[data-role=\"confidence\"]").textContent = "—";
+            row.querySelector("[data-role=\"timestampMs\"]").textContent = "—";
+            var lEl2 = row.querySelector("[data-role=\"latency\"]");
+            lEl2.textContent = "—";
+            lEl2.setAttribute("data-band", "empty");
+          }
+          document.getElementById("rop-meta-baseline").value = "";
+          document.getElementById("rop-meta-operator").value = "";
+          document.getElementById("rop-meta-short-tag").value = "standard";
+          document.getElementById("rop-meta-status").value = "Historical · Verify Evidence · Non-frozen";
+          var di = document.getElementById("rop-meta-executed-at");
+          if (di) {
+            var d = new Date();
+            di.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "（UTC+8）";
+          }
+          var ta = document.getElementById("rop-draft-output");
+          ta.value = "";
+          ta.style.display = "";
+          while (previewContainer.firstChild) previewContainer.removeChild(previewContainer.firstChild);
+          previewContainer.classList.remove("is-visible");
+          var rawRadio = document.querySelector("input[name=\"rop-draft-view\"][value=\"raw\"]");
+          var previewRadio = document.querySelector("input[name=\"rop-draft-view\"][value=\"preview\"]");
+          if (rawRadio) rawRadio.checked = true;
+          if (previewRadio) previewRadio.disabled = true;
+          setPill(document.getElementById("rop-generate-status"), "pending", "PENDING");
+          clearWarning();
+          setCopyDownloadEnabled(false);
+          window.__joiRehearsalPreflight = null;
+          var pul = document.getElementById("rop-preflight-results");
+          if (pul) {
+            var pills = pul.querySelectorAll(".rop-pill");
+            for (var p = 0; p < pills.length; p++) setPill(pills[p], "pending", "PENDING");
+            var dets = pul.querySelectorAll(".rop-detail");
+            for (var d2 = 0; d2 < dets.length; d2++) dets[d2].textContent = "";
+            var lits = pul.querySelector("[data-key=\"checked_at\"]");
+            if (lits) lits.querySelector(".rop-detail").textContent = "(never)";
+          }
+          var pBadge = document.getElementById("rop-preflight-status");
+          if (pBadge) setPill(pBadge, "pending", "NOT RUN");
+          try { window.sessionStorage.removeItem(SS_KEY); } catch (e) {}
+          var statusEl = document.getElementById("rop-persist-status");
+          if (statusEl) statusEl.textContent = "(cleared)";
+          updateReadiness();
+        });
+
+        // Wire reactive listeners on the entire section. Every change /
+        // input event triggers readiness recompute + sessionStorage save.
+        section.addEventListener("change", updateReadinessAndPersist);
+        section.addEventListener("input", updateReadinessAndPersist);
+
+        // Initial restore + readiness on panel render
+        restoreState();
+        updateReadiness();
       })();
     </script>
   </body>
