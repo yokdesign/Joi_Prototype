@@ -64,7 +64,7 @@ import {
   termWidth,
   zipColumns,
 } from "./ansi.js";
-import { gauge, sparkline } from "./sparkline.js";
+import { coloredSparkline, gauge } from "./sparkline.js";
 
 /** Phase 4A-iii: visual SLA upper bound (ms) for the "current latency"
  * gauge in the LATENCY panel. */
@@ -524,9 +524,16 @@ function formatEndpointStatsLine(
     s.last != null
       ? `last=${colorize(`${s.last}ms`, latencyColor(s.last))}`
       : `last=?`;
+  // Phase 4A-vi: per-bar gradient color (green<50ms / yellow<500ms /
+  // red≥500ms) so latency spikes are immediately visible. The whole-
+  // sparkline panel-color wrap is replaced by per-glyph band coloring;
+  // `stripAnsi(coloredSparkline(...))` is identical to the old plain
+  // `sparkline(...)` output, so every Phase 4A-iii substring / regex
+  // assertion that walked the sparkline tail continues to hold in
+  // non-TTY test mode.
   const spark =
     s.recentMs.length > 0
-      ? `  ${colorize(sparkline(s.recentMs, { width: 16 }), panelColor.latency)}`
+      ? `  ${coloredSparkline(s.recentMs, { width: 16 })}`
       : "  n/a";
   // `last` substring is still produced verbatim (no ANSI) for the legacy
   // assertion `/health\s+last=\d+ms\s+min=\d+ms.../` to match in test

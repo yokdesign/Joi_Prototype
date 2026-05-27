@@ -1251,12 +1251,36 @@ describe("himo-tui — source-grep read-only invariants", () => {
   });
 
   it("mock.ts and index.ts do not contain any mutation-verb HTTP request", () => {
-    for (const f of ["mock.ts", "index.ts", "stats.ts", "screen.ts", "render.ts", "ws.ts"]) {
+    for (const f of [
+      "mock.ts",
+      "index.ts",
+      "stats.ts",
+      "screen.ts",
+      "render.ts",
+      "ws.ts",
+      // Phase 4A-vi: sparkline.ts is a pure rendering helper (no
+      // network, no fs, no stdin / stdout side-effect) — verify the
+      // mutation-verb invariant continues to hold after the
+      // `coloredSparkline` addition.
+      "sparkline.ts",
+    ]) {
       const src = readFileSync(resolve(SRC_TUI, f), "utf8");
       for (const pat of mutationVerbs) {
         expect(src).not.toMatch(pat);
       }
     }
+  });
+
+  it("Phase 4A-vi: sparkline.ts contains NO fetch / socket.send / write call sites", () => {
+    const src = readFileSync(resolve(SRC_TUI, "sparkline.ts"), "utf8");
+    // sparkline.ts is supposed to be pure string utility — no network,
+    // no WS, no stdout, no fs.
+    expect(src).not.toMatch(/\bfetch\s*\(/);
+    expect(src).not.toMatch(/\.send\s*\(/);
+    expect(src).not.toMatch(/process\.stdout\.write\s*\(/);
+    expect(src).not.toMatch(/\bwriteFileSync\b/);
+    expect(src).not.toMatch(/\brequire\s*\(\s*["']http/);
+    expect(src).not.toMatch(/\brequire\s*\(\s*["']ws/);
   });
 
   // ---- Phase 4A-ii — input.ts / resize.ts read-only invariants ------------

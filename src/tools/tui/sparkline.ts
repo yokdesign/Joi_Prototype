@@ -1,16 +1,35 @@
 /**
- * himo-tui Phase 4A-iii — zero-dependency unicode sparkline + gauge helpers
- * (per DEC-077 §Phase 4A blueprint).
+ * himo-tui Phase 4A-iii + Phase 4A-vi — zero-dependency unicode
+ * sparkline + gauge helpers (per DEC-077 §Phase 4A blueprint).
  *
- * Pure functions, no I/O, no timers, no network. Both helpers produce
- * single-line strings whose cell width is bounded by their `width`
- * option (see `cellWidth` in `./ansi.ts`).
+ * Pure functions, no I/O, no timers, no network. All helpers produce
+ * single-line strings whose visible cell width is bounded by their
+ * `width` option (see `cellWidth` in `./ansi.ts`).
  *
  * Glyph budgets:
  *   - sparkline: U+2581..U+2588 (▁▂▃▄▅▆▇█), East-Asian "Neutral" /
  *     Narrow → 1 cell per glyph.
  *   - gauge fill: U+2588 (█), width 1.
  *   - gauge empty: U+2591 (░), width 1.
+ *
+ * Phase 4A-vi additions:
+ *   - `coloredSparkline(values, opts)` — same shape as `sparkline()`
+ *     but each glyph carries an ANSI 256-color escape chosen by a
+ *     per-sample band function (default: absolute-ms latency bands,
+ *     <50ms green / 50-500ms yellow / >500ms red). Color escapes
+ *     coalesce across consecutive same-color runs, so the output is
+ *     compact (one CSI per band transition, not per glyph).
+ *   - `latencyBandColor(sample)` — exported BandFn that maps an
+ *     absolute-ms sample to one of `stateColor.ok / warn / err`.
+ *     Aligned with `render.ts::latencyColor` so the per-bar color
+ *     agrees with the `last=Xms` value color on the same line.
+ *   - Read-only invariant: `stripAnsi(coloredSparkline(v, o)) ===
+ *     sparkline(v, o)` for every (v, o) — guaranteed by reusing the
+ *     identical filter / window / normalisation / glyph-pick logic
+ *     and only adding pure ANSI CSI bytes around runs of glyphs.
+ *   - NO_COLOR / non-TTY / `--no-color` (via `index.ts:main` setting
+ *     `process.env.NO_COLOR='1'`): `coloredSparkline` becomes a pass-
+ *     through that emits zero ANSI bytes, equal to `sparkline()`.
  *
  * Non-claims:
  *   - NOT a charting library; one-line low-fi visual cue only.
@@ -19,6 +38,8 @@
  *   - sparkline output is purely informational; identical inputs ALWAYS
  *     produce identical output (deterministic per (values, opts)).
  */
+
+import { ansi, stateColor, supportsColor } from "./ansi.js";
 
 const SPARK_CHARS = [
   "\u2581", // ▁ lower one eighth block
@@ -100,6 +121,112 @@ export function sparkline(
     const idx = Math.min(SPARK_CHARS.length - 1, Math.floor(norm * SPARK_CHARS.length));
     out += SPARK_CHARS[idx];
   }
+  return out;
+}
+
+// ─── Phase 4A-vi: coloredSparkline + latency band ────────────────────
+
+/** Phase 4A-vi — absolute-ms latency band thresholds. Aligned with
+ * `render.ts::latencyColor` so the per-bar color in `coloredSparkline`
+ * agrees with the `last=Xms` value color on the same LATENCY row. */
+const LATENCY_GREEN_MAX_MS = 50;
+const LATENCY_YELLOW_MAX_MS = 500;
+
+/** Phase 4A-vi — per-sample color resolver. Returning `""` skips
+ * coloring for that bar (the glyph is emitted plain). NaN / Infinity
+ * samples are NEVER passed to a BandFn — they are filtered out by the
+ * sparkline pipeline first. */
+export type BandFn = (sample: number) => string;
+
+/** Phase 4A-vi — default BandFn used by `coloredSparkline` when no
+ * `opts.bandFn` is supplied. Absolute-ms latency bands:
+ *   - sample <  50 ms → `stateColor.ok`    (green)
+ *   - sample <  500 ms → `stateColor.warn` (yellow)
+ *   - sample ≥ 500 ms → `stateColor.err`   (red)
+ * NaN / Infinity guard: non-finite values fall back to
+ * `stateColor.dim`. Pure: zero side-effects. */
+export const latencyBandColor: BandFn = (sample: number): string => {
+  if (!Number.isFinite(sample)) return stateColor.dim;
+  if (sample < LATENCY_GREEN_MAX_MS) return stateColor.ok;
+  if (sample < LATENCY_YELLOW_MAX_MS) return stateColor.warn;
+  return stateColor.err;
+};
+
+export interface ColoredSparklineOptions extends SparklineOptions {
+  /** Per-sample color resolver. Default: `latencyBandColor` (absolute-
+   * ms bands). May return `""` to skip coloring a specific bar. */
+  bandFn?: BandFn;
+}
+
+/**
+ * Phase 4A-vi — render an array of numbers as a unicode sparkline
+ * with PER-BAR color chosen by `opts.bandFn(sample)`. Identical
+ * filtering / windowing / normalisation pipeline as `sparkline()`,
+ * so the read-only invariant
+ *
+ *   stripAnsi(coloredSparkline(values, opts)) === sparkline(values, opts)
+ *
+ * holds for every (values, opts) pair, including the empty / all-
+ * invalid / flat-line edge cases. Consecutive bars that resolve to
+ * the same color share a single CSI pair (color in / reset out) to
+ * keep the output compact.
+ *
+ * NO_COLOR / non-TTY: when `supportsColor()` returns false, this
+ * function falls through to `sparkline()` byte-for-byte (zero ANSI
+ * escapes emitted). The `--no-color` CLI flag sets `NO_COLOR=1`
+ * inside `index.ts:main`, which `supportsColor()` honours.
+ */
+export function coloredSparkline(
+  values: ReadonlyArray<number>,
+  opts: ColoredSparklineOptions = {},
+): string {
+  const plain = sparkline(values, opts);
+  const empty = opts.empty ?? "n/a";
+  // Empty / all-invalid: plain `n/a` (or custom placeholder) — no color.
+  if (plain === empty) return plain;
+  // Non-TTY or NO_COLOR set: byte-equivalent to plain sparkline.
+  if (!supportsColor()) return plain;
+
+  // Reconstruct the same `trimmed` window `sparkline()` used so the
+  // BandFn sees the SAME samples that produced each glyph. This is
+  // simpler and safer than parsing glyphs back into values.
+  const width =
+    Number.isFinite(opts.width) && opts.width! > 0 ? opts.width! : 24;
+  const finite: number[] = [];
+  for (const v of values) {
+    if (typeof v === "number" && Number.isFinite(v)) finite.push(v);
+  }
+  const trimmed =
+    finite.length > width ? finite.slice(finite.length - width) : finite;
+
+  // Sanity: glyph count must equal trimmed window length. If the
+  // contract above ever drifts, fall back to the plain output rather
+  // than emit a mis-aligned colored string.
+  if (plain.length !== trimmed.length) return plain;
+
+  const bandFn: BandFn = opts.bandFn ?? latencyBandColor;
+  let out = "";
+  let activeColor: string | null = null;
+  for (let i = 0; i < trimmed.length; i++) {
+    const glyph = plain[i];
+    const target = bandFn(trimmed[i]);
+    if (target === "" || target == null) {
+      // explicit "no color for this bar" — close any prior color first
+      if (activeColor !== null) {
+        out += ansi.reset;
+        activeColor = null;
+      }
+      out += glyph;
+      continue;
+    }
+    if (target !== activeColor) {
+      if (activeColor !== null) out += ansi.reset;
+      out += target;
+      activeColor = target;
+    }
+    out += glyph;
+  }
+  if (activeColor !== null) out += ansi.reset;
   return out;
 }
 
