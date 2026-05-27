@@ -920,8 +920,140 @@ describe("himo-tui — runPollLoop (Phase 2)", () => {
     expect(frames[1].health).toBe(frames[0].health);
     expect(frames[1].latest).toBe(frames[0].latest);
     expect(frames[1].history).toBe(frames[0].history);
-    // But capturedAtMs is refreshed per frame.
-    expect(frames[1].capturedAtMs).toBeGreaterThanOrEqual(frames[0].capturedAtMs);
+    // Phase 4A-v hotfix: capturedAtMs is now FROZEN across paused
+    // iterations (not refreshed each frame). Freezing it is what makes
+    // the rendered output byte-stable, which the paint-dedup
+    // short-circuit relies on to eliminate the per-tick clear-screen
+    // flicker. The `[PAUSED]` indicator in the TopBar communicates
+    // that the view (including `t=…`) is frozen; resume restores
+    // live timestamps on the next non-paused frame.
+    expect(frames[1].capturedAtMs).toBe(frames[0].capturedAtMs);
+    expect(frames[2].capturedAtMs).toBe(frames[0].capturedAtMs);
+  });
+
+  it("Phase 4A-v hotfix: paused frames AFTER the transition skip paintFrame (no clear-screen flicker)", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const writes: string[] = [];
+    let composed = 0;
+    await runPollLoop({
+      args: baseCliArgs({ noClear: false, maxFrames: 4, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 4,
+      sleeper: async () => undefined,
+      writer: (s) => writes.push(s),
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: (_snap, idx) => {
+        composed += 1;
+        if (idx === 0) {
+          uiState.paused = true;
+          wakeup.wake();
+        }
+      },
+    });
+    // 4 composed frames: frame 0 (live), frame 1 (paused transition),
+    // frame 2 (paused, identical → skip), frame 3 (paused, identical
+    // → skip). Two paintFrame calls expected: live + paused-transition.
+    expect(composed).toBe(4);
+    // each paint contributes exactly one write under default (clear)
+    // paint mode — `${CSI_CLEAR}${rendered}\n`. So writes.length === paints.
+    expect(writes.length).toBe(2);
+    // frame 0 paint MUST carry the CSI 2J clear-screen prefix (first
+    // paint of a session does one-time alt-buffer setup, see
+    // screen.ts:paintFrame).
+    expect(writes[0].startsWith("\x1b[2J\x1b[H")).toBe(true);
+    // frame 1 (paused transition) uses the Phase 4A-v smooth-redraw
+    // path: CSI H (cursor home, NO CSI 2J clear) so the terminal does
+    // not blink between live → paused. This is the "no flicker"
+    // requirement Owner asked for.
+    expect(writes[1].startsWith("\x1b[H")).toBe(true);
+    expect(writes[1].startsWith("\x1b[2J")).toBe(false);
+    // crucially: no THIRD paint was issued for frames 2 and 3.
+  });
+
+  it("Phase 4A-v hotfix: under --no-clear, identical paused frames do NOT emit duplicate separators", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const writes: string[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 4, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 4,
+      sleeper: async () => undefined,
+      writer: (s) => writes.push(s),
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: (_snap, idx) => {
+        if (idx === 0) {
+          uiState.paused = true;
+          wakeup.wake();
+        }
+      },
+    });
+    // Under --no-clear, each paint produces TWO writes for non-first
+    // frames (separator + content). With dedup: only the live frame
+    // and the paused-transition frame paint → 1 + 2 = 3 writes.
+    // (Frame 0: rendered content only. Frame 1: separator + rendered.)
+    expect(writes.length).toBe(3);
+    const separators = writes.filter((s) => s.includes("═"));
+    // Exactly one separator: between frame 0 (live) and frame 1
+    // (paused transition). Frames 2 and 3 are deduped, so no
+    // separator is emitted for them.
+    expect(separators.length).toBe(1);
+  });
+
+  it("Phase 4A-v hotfix: toggling showHelp while paused re-paints (render differs)", async () => {
+    const { fetcher } = spyMockFetcher();
+    const uiState: UiState = {
+      paused: false,
+      showHelp: false,
+      shouldQuit: false,
+    };
+    const wakeup = createWakeupSignal();
+    const writes: string[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: false, maxFrames: 5, intervalMs: 1 }),
+      fetcher,
+      maxFrames: 5,
+      sleeper: async () => undefined,
+      writer: (s) => writes.push(s),
+      uiState,
+      waitForWake: () => wakeup.waitForWake(),
+      onFrame: (_snap, idx) => {
+        if (idx === 0) {
+          uiState.paused = true;
+          wakeup.wake();
+        } else if (idx === 2) {
+          uiState.showHelp = true;
+          wakeup.wake();
+        }
+      },
+    });
+    // 3 paints expected: frame 0 (live), frame 1 (paused transition),
+    // frame 3 (paused + help overlay added → render differs again).
+    // Frame 2 paints? Let me re-check — idx===2 sets showHelp at end of
+    // frame 2 onFrame; frame 2 itself paints based on uiState seen at
+    // top of iteration (still showHelp=false). So frames 0,1,3 paint
+    // and frames 2,4 dedup.
+    // Actually frame 2 sees showHelp=false (set in this iteration's
+    // onFrame AFTER paint). Frame 2 render === frame 1 render → dedup.
+    // Then onFrame sets showHelp=true, wake. Frame 3 sees showHelp=true
+    // → render includes help overlay → differs → paint.
+    // Frame 4 sees showHelp=true (no change) → render === frame 3 → dedup.
+    expect(writes.length).toBe(3);
+    // last paint must include the help overlay marker.
+    expect(writes[2]).toContain("Help — toggle with [h]");
   });
 
   it("Phase 4A-ii: uiState.showHelp is threaded into snapshot.showHelp every frame", async () => {

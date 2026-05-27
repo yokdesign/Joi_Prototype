@@ -174,6 +174,15 @@ export async function runPollLoop(options: PollLoopOptions): Promise<void> {
   let lastHistoryFetchAt = -Infinity;
   let frame = 0;
   let lastSnapshot: Snapshot | null = null;
+  /** Phase 4A-v hotfix: digest of the most recently *painted* rendered
+   * frame. Used by the paint-dedup short-circuit below to suppress the
+   * `\x1b[2J\x1b[H` clear-screen + repaint when the new render is
+   * byte-identical to the prior painted frame. This is the
+   * "press p → screen flickers every 250 ms" fix: paused iterations
+   * now reuse the prior snapshot verbatim (including capturedAtMs and
+   * ws), so the renderer's output is byte-stable across paused frames
+   * and the redundant clear is never emitted. */
+  let lastPaintedRendered: string | null = null;
 
   while (true) {
     const paused = uiState?.paused === true && lastSnapshot != null;
@@ -181,17 +190,17 @@ export async function runPollLoop(options: PollLoopOptions): Promise<void> {
 
     let snapshot: Snapshot;
     if (paused) {
-      // Paused: reuse the prior frame's fetched fields verbatim. No
-      // fetcher call, no `stats.recordFrame`, no latency measurement.
-      // Only `capturedAtMs`, `paused`, `showHelp`, and (defensively)
-      // `ws` are refreshed so the renderer sees current state.
+      // Paused: reuse the prior frame VERBATIM except for the two
+      // user-toggleable flags (`paused` / `showHelp`). `capturedAtMs`
+      // and `ws` are intentionally NOT refreshed — freezing them is
+      // what makes the rendered output byte-stable across paused
+      // iterations, which the `lastPaintedRendered` dedup below relies
+      // on to skip the clear-screen flicker. The "[PAUSED]" indicator
+      // in the TopBar already communicates that the view is frozen,
+      // so a static `t=…` timestamp is the more honest UX (matches
+      // what `htop`/`btop` do when their "freeze" key is held).
       snapshot = {
         ...lastSnapshot!,
-        capturedAtMs: clock(),
-        ws:
-          options.wsStateProvider != null
-            ? options.wsStateProvider()
-            : null,
         paused: true,
         showHelp,
       };
@@ -251,11 +260,21 @@ export async function runPollLoop(options: PollLoopOptions): Promise<void> {
     if (onFrame != null) onFrame(snapshot, frame);
 
     const rendered = renderSnapshot(snapshot);
-    paintFrame(rendered, {
-      noClear: args.noClear,
-      isFirstFrame: frame === 0,
-      writer,
-    });
+    // Phase 4A-v hotfix: digest-based paint dedup. When the new render
+    // is byte-identical to the most recently painted frame, suppress
+    // the entire `paintFrame(...)` call (which would otherwise write
+    // `\x1b[2J\x1b[H` followed by the same content). This is what
+    // eliminates the "every 250 ms full-screen flicker" symptom while
+    // paused. `onFrame` still fires above so unit tests that inspect
+    // each composed frame see the full sequence regardless of paint.
+    if (rendered !== lastPaintedRendered) {
+      paintFrame(rendered, {
+        noClear: args.noClear,
+        isFirstFrame: lastPaintedRendered === null,
+        writer,
+      });
+      lastPaintedRendered = rendered;
+    }
 
     frame += 1;
 
