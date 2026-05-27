@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-_No unreleased changes yet._
+- docs(qa): introduce Manual Test Record System and archive WP-A4 Round 3. Adds `Docs/51_Manual_Test_Record_System_zh.md` charter (MTRS = Manual Test Record System; Doc-first; no DEC; soft-backfill; status taxonomy; file naming convention; record schema; redaction rules R1-R10; manifest policy; relationship to DECISION_LOG / DOC_MANIFEST / WORKING_ON / CHANGELOG); adds `Docs/Manual_Test_Records/README.md` directory entry with reverse-chronological Index and redaction checklist; adds `Docs/Manual_Test_Records/2026-05-28_wp-a4-round3-apple-bridge.md` as first canonical record (baseline `23487b1`, MacBook Pro / Codex executing, 5 owner-authorized single sends to `/api/dev/roadshow/signal` all 202 Accepted, `/history` count=5 / `apple_bridge` count=5 / `/latest`=`leaving_frame`, Debug Console visual check). Adds 2 entries to `Docs/DOC_MANIFEST.json` `operational_docs` (Doc 51 charter + Records README); single records explicitly out of manifest. Soft-backfill: Doc 48 / Doc 49 byte-equivalent, README Index soft-pointer only. Renames MacBook Air old "Multi-Turn Roadshow Session" expansion to "Manual Test Record System"; multi-turn roadshow session capture direction independent and gated by future DEC. No DEC, no frozen exception, no runtime change, no `src/**` / `tests/**` / `public/**` / `tools/**` / `scripts/**` / `package.json` / lockfile / `tsconfig.json` / `DECISION_LOG.md` / frozen-doc (`Docs/00_*` ~ `Docs/26_*`) touch. No real user data, no raw sensor, no capture authorization, no training dataset, no legal compliance claim.
 
 ## [2026-05-27] v0.17.0 — himo-tui Phase 3 + Phase 4A (i..vi) + governance hygiene wave
 

@@ -1,0 +1,139 @@
+# `Docs/Manual_Test_Records/` — 目录入口
+# `Docs/Manual_Test_Records/` — Directory Entry Point
+
+> 本目录是 **MTRS · Manual Test Record System**（手工测试记录系统）的 record 落地处。
+>
+> **章程见 [`Docs/51_Manual_Test_Record_System_zh.md`](../51_Manual_Test_Record_System_zh.md)。**
+
+---
+
+## §0. 目录用途 / Purpose
+
+本目录归档下列**手工执行**测试的证据快照：
+
+- Roadshow verification（emitter `--validate` / single owner-authorized send / `/api/dev/roadshow/*` 验证）
+- Apple Bridge synthetic signal（MacBook Pro Codex 合成 scenario，**非**真实 Apple 传感器）
+- himo-tui smoke / TTY observation（`--mock --once` / `--target ... --once` / NO_COLOR 变体 / `--ws` opt-in pull）
+- curl health / static / history checks（`/health` / `/roadshow-simulator.js` / `/api/dev/roadshow/history` / `/latest`）
+- SSH tunnel checks（`ssh -L 7777:127.0.0.1:8891` 建立 / `ss -ltnp` 验证 / 关闭）
+- Debug Console / Web UI visual checks（浏览器打开 `debug.html`，观察 Roadshow Panel / State Narrative）
+- Demo dry-run combo（emitter + himo-tui + Debug Console 三视图联合证据）
+
+**不**归档的内容：自动化单测本体、`npm install` 日志、`gate verify` 输出、真实用户数据、原始传感器数据、secrets / tokens / private keys、binary media、CI logs、plan-only 草案。详见章程 §3 / §4。
+
+---
+
+## §1. 关键约定 / Conventions
+
+### Append-only
+- 一条 record 一经 commit，**只允许**通过 `Superseded` + `superseded_by` 字段单向迁移
+- **不允许**软删除；**不允许**追溯改写历史 record 内容
+- 章程改动**不**追溯改写旧 record
+
+### Manifest 策略
+| 文件 | 是否进 `Docs/DOC_MANIFEST.json` |
+| --- | --- |
+| `Docs/51_Manual_Test_Record_System_zh.md`（章程） | **是**（`operational_docs`） |
+| `Docs/Manual_Test_Records/README.md`（本文件） | **是**（`operational_docs`） |
+| `Docs/Manual_Test_Records/<date>_<wp>_*.md`（单条 records） | **否** |
+
+单条 records 不入 manifest 的理由：(1) 高频 append，避免 manifest 膨胀；(2) record 是 evidence snapshot 不是 governance artifact；(3) 下方 `## Index` 已提供导航；(4) `git log -- Docs/Manual_Test_Records/` 是辅助检索手段。
+
+### 文件命名
+```
+Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
+```
+- `<YYYY-MM-DD>`：测试**执行**日期；归档日期写在 record `Front-matter` 的 `archived_at`
+- `<wp-id-lowercase>`：WP ID 全小写连字符化
+- `<short-tag>`：语义化短标签（`apple-bridge` / `tui-smoke` / `roadshow-rehearsal`）
+- 只用 ASCII；不含中文 / emoji / 空格
+- 同日同 WP 多条用 `_r2` / `_followup` 等区分
+
+详细约束见章程 §6。
+
+---
+
+## §2. Redaction Checklist / 红线自核清单
+
+每次落 record 前 worker **必须**自核（与章程 §8 R1-R10 一一对应）：
+
+- [ ] **R1 No secret** — secret-prefix 正则全文扫描命中数 = 0（具体正则在 WP kickoff 验证命令清单中给出，不在本 README 字面化以免 grep 误报）
+- [ ] **R2 No token** — 不嵌入 GitHub PAT / GH CLI token / deploy token / cookie
+- [ ] **R3 No private key** — 不嵌入 `~/.ssh/id_*` / `joi_github_readonly_ed25519` / PEM / PGP block
+- [ ] **R4 No raw sensor** — 不嵌入摄像头帧 / 麦音频 / AVFoundation / Vision / CoreML / HealthKit / ARKit / Photos / depth / lidar / GSR / heart-rate 任一原始输出
+- [ ] **R5 No real user data** — 不嵌入真实 utterance / chat / PII / email / 电话 / 真名 / 地址
+- [ ] **R6 sessionId / turnId redaction** — 末 6 字符 + 前缀 `…`，与 `src/tools/tui/ws.ts` `redactSessionId` 一致
+- [ ] **R7 Local path redaction** — 不嵌入 macOS 个人 home 目录路径（filesystem root 下 `Users` 目录形态）与 Windows 个人 home 目录路径（`C:` 盘下 `Users` 目录形态）；HIMO-KL-JOI 上 `/home/agent/Joi_Prototype/...` 保留为 canonical anchor
+- [ ] **R8 No binary media** — 不附 `.png` / `.jpg` / `.gif` / `.mp3` / `.wav` / `.mp4` / `.mov` / `.zip` 等
+- [ ] **R9 No frozen path touch as record evidence** — record 不作为 frozen-path 改动证据
+- [ ] **R10 No impersonation** — record 不冒充 owner 决策；不替代 DECISION_LOG
+
+> **机器化自核**：完整的 redaction grep 命令以及 forbidden-path diff guard 命令由各 WP kickoff 在验证命令清单中给出（参考 `WP-QA-01-MTRS-IMPLEMENT` kickoff §验证命令 3-4），本 README 不字面化具体正则形态以避免自身触发 redline grep 自指 false positive。
+
+---
+
+## §3. Index / 反向时序索引
+
+> **约定**：本 Index 按 record `executed_at` 倒序；单条 record **不**进 `DOC_MANIFEST.json`，本 Index 是规范导航点。
+>
+> "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
+
+### 2026-05-28 · WP-A4 Round 3 · Apple Bridge
+
+- File: [`2026-05-28_wp-a4-round3-apple-bridge.md`](./2026-05-28_wp-a4-round3-apple-bridge.md)
+- WP: `WP-A4-ROUND-3-APPLE-BRIDGE`
+- Canonical baseline: `23487b1` (`chore(release): roll changelog to v0.17.0`)
+- Executing worker: MacBook Pro · Codex
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Verify Evidence · Non-frozen`
+- Summary: 5 owner-authorized single sends to `/api/dev/roadshow/signal`（approach_screen / long_silence / fast_speech / fragile_memory / leaving_frame）通过 SSH tunnel `7777 ↔ 8891`；每条 202 Accepted；`/history` count=5 / `apple_bridge` count=5 / `latest = leaving_frame`；Debug Console visual check 通过；tunnel 关闭；零 repo 改动、零 commit、零 push、零 runtime restart。
+
+### 2026-05-26 · WP-A4 Round 2 · Roadshow Session Verify · _pre-MTRS sibling_
+
+- File: [`../49_WP-A4_Round2_Roadshow_Session_Verify_zh.md`](../49_WP-A4_Round2_Roadshow_Session_Verify_zh.md)
+- WP: `WP-A4-ROUND-2-ROADSHOW-SESSION-VERIFY`
+- Canonical baseline at the time of archival: `ca166ca`（详见该文 Front-matter）
+- Status: Historical · Verify Evidence · Non-frozen
+- 备注：归档于 MTRS 章程之前，**保持字节等价**；未来不会迁移到本目录、不会重复归档。
+
+### 2026-05-25 · WP-A4 Round 1 · Apple Bridge Sync Handoff · _pre-MTRS sibling_
+
+- File: [`../48_WP-A4_Apple_Bridge_Roadshow_Sync_Handoff_zh.md`](../48_WP-A4_Apple_Bridge_Roadshow_Sync_Handoff_zh.md)
+- WP: `WP-A4-APPLE-BRIDGE-ROADSHOW-SYNC-HANDOFF`
+- Canonical baseline at the time of archival: `e7f5a25`（详见该文 Front-matter）
+- Status: Historical · Sync Handoff · Non-frozen
+- 备注：归档于 MTRS 章程之前，**保持字节等价**；未来不会迁移到本目录、不会重复归档。
+
+---
+
+## §4. 不声明 / Non-claims
+
+本 README：
+
+- **未**授权任何 capture / camera / mic / 真实用户数据 / 训练数据 / 生产部署
+- **未**预占任何 DEC 编号；不冒充 DEC
+- **未**修改 runtime contract / `RoadshowSignal` schema / WebSocket protocol / Unity-facing contract
+- **未**新增 npm dependency / HTTP endpoint / WebSocket endpoint
+- **未**触 frozen docs（`Docs/00_*` ~ `Docs/26_*`）
+- **未**触 frozen-exception ledger / OPC container / Walla WEM untracked report / Google Drive mirror direct edit
+- **未**预排除 "Multi-Turn Roadshow Session" 录制方向；该方向若启动必须独立 DEC（参考章程 §2）
+
+---
+
+## §5. Cross-references / 交叉引用
+
+- 章程 / Charter: [`Docs/51_Manual_Test_Record_System_zh.md`](../51_Manual_Test_Record_System_zh.md)
+- 治理依据 / Governance:
+  - `Docs/00_SOURCE_OF_TRUTH.md`
+  - `DECISION_LOG.md` DEC-075 / DEC-076 / DEC-077
+  - `.cursor/rules/macbook-pro-codex-policy.mdc`
+- 自动化测试治理（互补）/ Complementary:
+  - `tests/README.md`
+  - `scripts/joi-after-action-gate.sh`
+- 数据红线 / Data redlines:
+  - `Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md`
+  - `Docs/43_Roadshow_Multimodal_Signal_Contract_and_Debug_Simulator_Design_Memo.md`
+
+---
+
+> **README 结束** / End of README
