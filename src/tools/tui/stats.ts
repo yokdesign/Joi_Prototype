@@ -15,11 +15,17 @@ import type {
 } from "./types.js";
 
 class EndpointStats {
+  /** Phase 4A-iii: rolling window cap for `recentMs`. Picked to match
+   * the default sparkline width (24); independent change of either
+   * needs to consider the other. */
+  static readonly WINDOW_SIZE = 24;
+
   private _last: number | null = null;
   private _min: number | null = null;
   private _max: number | null = null;
   private _sum = 0;
   private _samples = 0;
+  private _window: number[] = [];
 
   record(latencyMs: number): void {
     if (!Number.isFinite(latencyMs) || latencyMs < 0) return;
@@ -28,6 +34,10 @@ class EndpointStats {
     this._max = this._max == null ? latencyMs : Math.max(this._max, latencyMs);
     this._sum += latencyMs;
     this._samples += 1;
+    this._window.push(latencyMs);
+    if (this._window.length > EndpointStats.WINDOW_SIZE) {
+      this._window.shift();
+    }
   }
 
   snapshot(): EndpointStatsSnapshot {
@@ -41,6 +51,7 @@ class EndpointStats {
       max: this._max,
       avg,
       samples: this._samples,
+      recentMs: [...this._window],
     };
   }
 }

@@ -33,6 +33,14 @@ import {
   panelHeader,
   termWidth,
 } from "./ansi.js";
+import { gauge, sparkline } from "./sparkline.js";
+
+/** Phase 4A-iii: visual SLA upper bound (ms) for the "current latency"
+ * gauge in the LATENCY panel. Picked as a generous 1-second envelope
+ * so a healthy local-loop frame (~30 ms) shows as a near-empty bar,
+ * while a degraded frame (~700 ms) shows as a mostly-filled bar.
+ * Purely a render cue; does not feed back into any policy. */
+const CURRENT_LATENCY_VISUAL_MAX_MS = 1000;
 
 const REDACT_KEYS: ReadonlySet<string> = new Set([
   "sessionId",
@@ -151,9 +159,15 @@ function renderLatest(s: Snapshot, width: number): string[] {
     const raw = (sig as Record<string, unknown>)[key];
     const value =
       key === "confidence" ? formatConfidence(raw) : formatScalar(raw);
-    lines.push(
-      clip(`  ${alignLabelValue(key, maybeRedact(key, value), 16)}`, width),
-    );
+    let row = alignLabelValue(key, maybeRedact(key, value), 16);
+    if (
+      key === "confidence" &&
+      typeof raw === "number" &&
+      Number.isFinite(raw)
+    ) {
+      row += ` ${gauge(raw, { width: 10 })}`;
+    }
+    lines.push(clip(`  ${row}`, width));
   }
   for (const k of Object.keys(sig)) {
     if (!RENDERED_SIGNAL_KEYS.includes(k) && REDACT_KEYS.has(k)) {
@@ -234,13 +248,20 @@ function renderWs(ws: WsObserverStateSnapshot | null): string[] {
 
 function renderLatency(s: Snapshot): string[] {
   const lines: string[] = [];
-  lines.push(`  current  last=${s.latencyLastMs}ms`);
   if (s.stats == null) {
+    lines.push(`  current  last=${s.latencyLastMs}ms`);
     lines.push(`  health   last=${s.health.latencyMs}ms`);
     lines.push(`  latest   last=${s.latest.latencyMs}ms`);
     lines.push(`  history  last=${s.history.latencyMs}ms`);
     return lines;
   }
+  const currentRatio = Math.min(
+    Math.max(s.latencyLastMs, 0) / CURRENT_LATENCY_VISUAL_MAX_MS,
+    1,
+  );
+  lines.push(
+    `  current  last=${s.latencyLastMs}ms  ${gauge(currentRatio, { width: 10 })}`,
+  );
   lines.push(formatEndpointStatsLine("health ", s.stats.health));
   lines.push(formatEndpointStatsLine("latest ", s.stats.latest));
   lines.push(formatEndpointStatsLine("history", s.stats.history));
@@ -263,7 +284,11 @@ function formatEndpointStatsLine(
   const min = s.min == null ? "?" : `${s.min}ms`;
   const max = s.max == null ? "?" : `${s.max}ms`;
   const avg = s.avg == null ? "?" : `${s.avg}ms`;
-  return `  ${label}  last=${last}  min=${min}  max=${max}  avg=${avg}  n=${s.samples}`;
+  const spark =
+    s.recentMs.length > 0
+      ? `  ${sparkline(s.recentMs, { width: 16 })}`
+      : "  n/a";
+  return `  ${label}  last=${last}  min=${min}  max=${max}  avg=${avg}  n=${s.samples}${spark}`;
 }
 
 function renderFooter(): string {

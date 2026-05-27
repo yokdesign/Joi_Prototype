@@ -282,6 +282,11 @@ describe("himo-tui — mock snapshot render", () => {
     expect(output).toContain("cap=5");
   });
 
+  it("Phase 4A-iii: renders a confidence gauge bar after the confidence value", () => {
+    expect(output).toMatch(/confidence\s+0\.60\s+\[/);
+    expect(output).toMatch(/]\s+\d+%/);
+  });
+
   it("legacy latency row (Phase 1 single-shot, stats=null)", () => {
     expect(output).toMatch(/current\s+last=\d+ms/);
     expect(output).toMatch(/health\s+last=\d+ms/);
@@ -443,6 +448,40 @@ describe("himo-tui — StatsTracker (Phase 2)", () => {
     // failure frame must NOT advance lastSuccessAtMs.
     expect(t.snapshot().lastSuccessAtMs).toBe(7777);
   });
+
+  it("Phase 4A-iii: each endpoint snapshot exposes a rolling recentMs window capped at 24 samples", () => {
+    const t = new StatsTracker();
+    for (let i = 0; i < 30; i++) {
+      t.recordFrame({
+        health: ok({}, 10 + i),
+        latest: ok({}, 20 + i),
+        history: ok({}, 30 + i),
+        historyFetched: true,
+        nowMs: 1000 + i,
+      });
+    }
+    const s = t.snapshot();
+    expect(s.health.recentMs.length).toBe(24);
+    expect(s.latest.recentMs.length).toBe(24);
+    expect(s.history.recentMs.length).toBe(24);
+    // tail-biased: the last sample of the window must equal the most recent record (10 + 29 = 39 for health)
+    expect(s.health.recentMs[s.history.recentMs.length - 1]).toBe(39);
+    expect(s.latest.recentMs[s.latest.recentMs.length - 1]).toBe(49);
+    expect(s.history.recentMs[s.history.recentMs.length - 1]).toBe(59);
+    // the first sample of the 24-element window is the 6th record (index 6 in [0..29]): 10+6=16 for health
+    expect(s.health.recentMs[0]).toBe(16);
+    // mutating the returned array must not feed back into the tracker (defensive copy)
+    s.health.recentMs.push(99999);
+    expect(t.snapshot().health.recentMs.length).toBe(24);
+  });
+
+  it("Phase 4A-iii: a fresh tracker yields an empty recentMs window", () => {
+    const t = new StatsTracker();
+    const s = t.snapshot();
+    expect(s.health.recentMs).toEqual([]);
+    expect(s.latest.recentMs).toEqual([]);
+    expect(s.history.recentMs).toEqual([]);
+  });
 });
 
 // ---------- pollLoop ---------------------------------------------------------
@@ -599,6 +638,40 @@ describe("himo-tui — runPollLoop (Phase 2)", () => {
     expect(blob).toContain(READ_ONLY_BANNER);
     expect(blob).toContain("count=5");
     expect(blob).toContain("cap=5");
+  });
+
+  it("Phase 4A-iii: stats!=null current line carries a gauge bar after last=Xms", async () => {
+    const { fetcher } = spyMockFetcher();
+    const writes: string[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 1 }),
+      fetcher,
+      maxFrames: 1,
+      sleeper: async () => undefined,
+      writer: (s) => writes.push(s),
+    });
+    const blob = writes.join("");
+    expect(blob).toMatch(/current\s+last=\d+ms\s+\[/);
+    expect(blob).toMatch(/]\s+\d+%/);
+  });
+
+  it("Phase 4A-iii: stats!=null endpoint lines preserve last/min/max/avg/n and add a sparkline tail", async () => {
+    const { fetcher } = spyMockFetcher();
+    const writes: string[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ noClear: true, maxFrames: 1 }),
+      fetcher,
+      maxFrames: 1,
+      sleeper: async () => undefined,
+      writer: (s) => writes.push(s),
+    });
+    const blob = writes.join("");
+    // legacy fields preserved on each of the three endpoint lines
+    expect(blob).toMatch(/health\s+last=\d+ms\s+min=\d+ms\s+max=\d+ms\s+avg=\d+ms\s+n=\d+/);
+    expect(blob).toMatch(/latest\s+last=\d+ms\s+min=\d+ms\s+max=\d+ms\s+avg=\d+ms\s+n=\d+/);
+    expect(blob).toMatch(/history\s+last=\d+ms\s+min=\d+ms\s+max=\d+ms\s+avg=\d+ms\s+n=\d+/);
+    // at least one sparkline glyph (U+2581..U+2588) appears in the rendered blob
+    expect(blob).toMatch(/[\u2581-\u2588]/);
   });
 });
 

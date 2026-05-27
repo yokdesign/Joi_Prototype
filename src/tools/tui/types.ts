@@ -197,6 +197,12 @@ export interface EndpointStatsSnapshot {
   avg: number | null;
   /** Total number of recorded fetches (success + failure). */
   samples: number;
+  /** Phase 4A-iii: rolling read-only window of the most recent latency
+   * samples (ms), tail-biased. Defensive copy returned by
+   * `EndpointStats.snapshot()`; mutating this array does NOT feed back
+   * into the tracker. Empty array on the first frame before any record
+   * call. Max length is `EndpointStats.WINDOW_SIZE` (currently 24). */
+  recentMs: number[];
 }
 
 export interface PollStatsSnapshot {
