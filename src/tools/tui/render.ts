@@ -25,7 +25,14 @@ import {
   type Snapshot,
   type WsObserverStateSnapshot,
 } from "./types.js";
-import { ansi, clip, colorize, panelHeader, termWidth } from "./ansi.js";
+import {
+  alignLabelValue,
+  ansi,
+  clip,
+  colorize,
+  panelHeader,
+  termWidth,
+} from "./ansi.js";
 
 const REDACT_KEYS: ReadonlySet<string> = new Set([
   "sessionId",
@@ -144,11 +151,13 @@ function renderLatest(s: Snapshot, width: number): string[] {
     const raw = (sig as Record<string, unknown>)[key];
     const value =
       key === "confidence" ? formatConfidence(raw) : formatScalar(raw);
-    lines.push(clip(`  ${key.padEnd(16)} ${maybeRedact(key, value)}`, width));
+    lines.push(
+      clip(`  ${alignLabelValue(key, maybeRedact(key, value), 16)}`, width),
+    );
   }
   for (const k of Object.keys(sig)) {
     if (!RENDERED_SIGNAL_KEYS.includes(k) && REDACT_KEYS.has(k)) {
-      lines.push(clip(`  ${k.padEnd(16)} [REDACTED]`, width));
+      lines.push(clip(`  ${alignLabelValue(k, "[REDACTED]", 16)}`, width));
     }
   }
   return lines;
