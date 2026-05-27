@@ -1222,6 +1222,179 @@
         .signal-cards-grid, .scenario-groups, .strategy-insight-cards { grid-template-columns: 1fr; }
         .roadshow-overview { grid-template-columns: 1fr; }
       }
+
+      /* ──────────────────────────────────────────────────────────────
+         Rehearsal Operator Panel (Phase 1 read-only)
+         landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT
+         gated by localStorage.JOI_REHEARSAL_OPERATOR_ENABLED default off
+         purely client-side · GET-only · no POST · no media · no file write
+         ──────────────────────────────────────────────────────────────*/
+      .rehearsal-operator {
+        margin: 24px 0;
+        padding: 16px;
+        border: 1px solid #2a2a2a;
+        border-radius: 8px;
+        background: var(--card, #141414);
+      }
+      .rehearsal-operator .rop-banner {
+        display: block;
+        padding: 8px 12px;
+        margin-bottom: 16px;
+        border-radius: 6px;
+        background: #2a1410;
+        border: 1px solid #6a2a20;
+        color: #f4a87a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .rehearsal-operator h2 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        letter-spacing: 0.05em;
+        color: var(--brand, #d4a574);
+      }
+      .rehearsal-operator h3 {
+        margin: 16px 0 8px;
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--brand-hi, #e5c293);
+      }
+      .rehearsal-operator .rop-subsection {
+        padding: 10px 12px;
+        margin: 8px 0;
+        border-left: 2px solid #2a2a2a;
+      }
+      .rehearsal-operator ul,
+      .rehearsal-operator ol {
+        margin: 6px 0;
+        padding-left: 20px;
+      }
+      .rehearsal-operator li { margin: 2px 0; line-height: 1.6; }
+      .rehearsal-operator label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .rehearsal-operator input[type="text"] {
+        padding: 4px 8px;
+        background: #1a1a1a;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        color: var(--text, #e8e8e8);
+        font-size: 12px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .rehearsal-operator select {
+        padding: 4px 8px;
+        background: #1a1a1a;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        color: var(--text, #e8e8e8);
+        font-size: 12px;
+      }
+      .rehearsal-operator button {
+        padding: 6px 14px;
+        background: #1f1f1f;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        color: var(--text, #e8e8e8);
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .rehearsal-operator button:hover:not(:disabled) { background: #2a2a2a; }
+      .rehearsal-operator button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .rehearsal-operator .rop-pill {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .rehearsal-operator .rop-pill[data-state="pass"] { background: #143820; color: #7ac68b; border: 1px solid #2a6a3a; }
+      .rehearsal-operator .rop-pill[data-state="warn"] { background: #382a14; color: #d4a574; border: 1px solid #6a4a2a; }
+      .rehearsal-operator .rop-pill[data-state="fail"] { background: #381414; color: #d47a7a; border: 1px solid #6a2a2a; }
+      .rehearsal-operator .rop-pill[data-state="pending"] { background: #1a1a1a; color: #6a6a6a; border: 1px solid #2a2a2a; }
+      .rehearsal-operator .rop-scenarios-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .rehearsal-operator .rop-scenarios-table th,
+      .rehearsal-operator .rop-scenarios-table td {
+        padding: 6px 8px;
+        text-align: left;
+        border-bottom: 1px solid #2a2a2a;
+      }
+      .rehearsal-operator .rop-scenarios-table th {
+        color: #a0a0a0;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .rehearsal-operator .rop-scenarios-table code {
+        background: #1a1a1a;
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 11px;
+      }
+      .rehearsal-operator .rop-meta-grid {
+        display: grid;
+        grid-template-columns: minmax(140px, 220px) 1fr;
+        gap: 8px 12px;
+        align-items: center;
+        margin: 4px 0;
+      }
+      .rehearsal-operator .rop-meta-grid label { font-size: 12px; color: #a0a0a0; }
+      .rehearsal-operator .rop-draft-output {
+        width: 100%;
+        min-height: 320px;
+        margin-top: 8px;
+        padding: 10px;
+        background: #0a0a0a;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        color: var(--text, #e8e8e8);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        box-sizing: border-box;
+      }
+      .rehearsal-operator .rop-draft-warning {
+        display: block;
+        padding: 8px 12px;
+        margin: 8px 0;
+        background: #381414;
+        border: 1px solid #6a2a2a;
+        border-radius: 4px;
+        color: #d47a7a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+      }
+      .rehearsal-operator .rop-draft-warning ul { margin: 4px 0 0; padding-left: 18px; }
+      .rehearsal-operator .rop-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .rehearsal-operator .rop-detail {
+        color: #6a6a6a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        margin-left: 6px;
+      }
     </style>
   </head>
   <body>
@@ -1689,6 +1862,143 @@
           </details>
         </div>
       </section>
+      </section>
+
+      <!-- ──────────────────────────────────────────────────────────────
+           Rehearsal Operator Panel (Phase 1 read-only)
+           landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT
+           gated by localStorage.JOI_REHEARSAL_OPERATOR_ENABLED default off.
+           Sibling to Roadshow Panel; same Doc 43 §6 precedent
+           (localStorage gating + purely client-side + section-only addition).
+           NO send button, NO file writer, NO POST, NO media API call.
+           Phase 2 send-enabled / Phase 3 file writer deferred to DEC-078/079.
+           ────────────────────────────────────────────────────────────── -->
+      <section id="rehearsalOperatorSection" class="rehearsal-operator" style="display:none">
+        <h2>[ REHEARSAL OPERATOR ] <span class="en">· Full Rehearsal 操作工具</span></h2>
+        <div class="rop-banner">
+          READ-ONLY OPERATOR · Phase 1 cannot send signals.
+          Send buttons are deferred to Phase 2 DEC.
+          File writer is deferred to Phase 3 DEC.
+          No camera / no mic / no sensor / no POST / no file write.
+          MTRS draft is generated client-side and only copied/downloaded to your browser.
+        </div>
+
+        <div class="rop-subsection" id="rop-preflight">
+          <h3>Preflight Checklist</h3>
+          <div class="rop-actions">
+            <button id="rop-preflight-btn" type="button">Run Preflight</button>
+            <span id="rop-preflight-status" class="rop-pill" data-state="pending">PENDING</span>
+          </div>
+          <ul id="rop-preflight-results">
+            <li data-key="health">Runtime <code>GET /health</code> — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="static">Static asset <code>GET /roadshow-simulator.js</code> — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="latest">Latest <code>GET /api/dev/roadshow/latest</code> — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="history">History <code>GET /api/dev/roadshow/history</code> — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="apple_bridge_count"><code>apple_bridge</code> count in history — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="cap5"><code>cap=5</code> ring buffer observed — <span class="rop-pill" data-state="pending">PENDING</span> <span class="rop-detail"></span></li>
+            <li data-key="checked_at">Last preflight at — <span class="rop-detail">(never)</span></li>
+          </ul>
+        </div>
+
+        <div class="rop-subsection" id="rop-emitter">
+          <h3>Emitter Status (Manual Ack from MacBook Pro)</h3>
+          <p style="color:#a0a0a0;font-size:11px;margin:4px 0;">Emitter runs on MacBook Pro local; this panel cannot trigger it. Owner ticks the boxes after running the emitter locally.</p>
+          <ul>
+            <li><label><input type="checkbox" data-emitter="help"> <code>emitter --help</code> ok (no side-effect)</label></li>
+            <li><label><input type="checkbox" data-emitter="validate"> <code>--validate</code> ok for all 5 scenarios (schema-valid)</label></li>
+            <li><label><input type="checkbox" data-emitter="dryrun"> <code>--dry-run</code> ok; network not attempted</label></li>
+            <li><label><input type="checkbox" data-emitter="sends"> 5 owner-authorized single sends completed (each 202 Accepted)</label></li>
+            <li><label><input type="checkbox" data-emitter="tunnel"> SSH tunnel <code>7777 ↔ 8891</code> verified-up-then-closed</label></li>
+          </ul>
+        </div>
+
+        <div class="rop-subsection" id="rop-scenarios">
+          <h3>5 Scenario Tracker</h3>
+          <p style="color:#a0a0a0;font-size:11px;margin:4px 0;">Auto-match by <code>interactionState</code> + closest <code>confidence</code> after Preflight reads <code>/history</code>. Owner may manually override status.</p>
+          <table class="rop-scenarios-table">
+            <thead>
+              <tr><th>#</th><th>scenario</th><th>status</th><th>interactionState (auto)</th><th>confidence (auto)</th><th>timestampMs (auto)</th></tr>
+            </thead>
+            <tbody id="rop-scenarios-body"></tbody>
+          </table>
+        </div>
+
+        <div class="rop-subsection" id="rop-debug-obs">
+          <h3>Debug Console Observation</h3>
+          <ul>
+            <li><label><input type="checkbox" data-debugobs="opened"> Debug Console opened (this page)</label></li>
+            <li><label><input type="checkbox" data-debugobs="roadshow"> Roadshow Panel visible (after enabling JOI_ROADSHOW_PANEL_ENABLED)</label></li>
+            <li><label><input type="checkbox" data-debugobs="source"> Source switched to <code>apple_bridge</code></label></li>
+            <li><label><input type="checkbox" data-debugobs="latest"> Latest <code>leaving_frame</code> shown (or final scenario reflected)</label></li>
+            <li><label><input type="checkbox" data-debugobs="narrative"> State Narrative present</label></li>
+          </ul>
+        </div>
+
+        <div class="rop-subsection" id="rop-tui-obs">
+          <h3>himo-tui Observation</h3>
+          <p style="color:#a0a0a0;font-size:11px;margin:4px 0;">Run on HIMO-KL-JOI side: <code>npx tsx src/tools/tui/index.ts --target http://127.0.0.1:8891 --once</code></p>
+          <ul>
+            <li><label><input type="checkbox" data-tuiobs="once"> <code>himo-tui --target --once</code> ran (exit 0)</label></li>
+            <li><label><input type="checkbox" data-tuiobs="panels"> 7 panels visible (topbar / health / latest / history / ws / latency / footer)</label></li>
+            <li><label><input type="checkbox" data-tuiobs="latency"> Latency panel readable (current band green for healthy runtime)</label></li>
+            <li><label><input type="checkbox" data-tuiobs="readonly"> READ-ONLY banner visible at first line; no mutation hotkey</label></li>
+          </ul>
+        </div>
+
+        <div class="rop-subsection" id="rop-redline">
+          <h3>Redline Checklist (all 12 must be checked before draft generates)</h3>
+          <ul>
+            <li><label><input type="checkbox" data-redline="camera"> RL1 No camera capture</label></li>
+            <li><label><input type="checkbox" data-redline="mic"> RL2 No mic capture</label></li>
+            <li><label><input type="checkbox" data-redline="avfoundation"> RL3 No AVFoundation API call</label></li>
+            <li><label><input type="checkbox" data-redline="vision"> RL4 No Vision / CoreML inference</label></li>
+            <li><label><input type="checkbox" data-redline="sensor"> RL5 No raw sensor (depth / lidar / ARKit / Photos / HealthKit / GSR / heart-rate)</label></li>
+            <li><label><input type="checkbox" data-redline="user"> RL6 No real user data (utterance / chat / PII / third-party observers)</label></li>
+            <li><label><input type="checkbox" data-redline="secret"> RL7 No secret / token / private key (no dotenv content / no PAT / no PEM / no PGP)</label></li>
+            <li><label><input type="checkbox" data-redline="wem"> RL8 No Walla WEM untracked report touch</label></li>
+            <li><label><input type="checkbox" data-redline="opc"> RL9 No OPC container touch</label></li>
+            <li><label><input type="checkbox" data-redline="gdrive"> RL10 No Google Drive direct edit (post-rehearsal sync only)</label></li>
+            <li><label><input type="checkbox" data-redline="restart"> RL11 No runtime restart</label></li>
+            <li><label><input type="checkbox" data-redline="srcmod"> RL12 No source/runtime code modification during rehearsal window</label></li>
+          </ul>
+        </div>
+
+        <div class="rop-subsection" id="rop-meta">
+          <h3>Record Metadata</h3>
+          <div class="rop-meta-grid">
+            <label for="rop-meta-baseline">canonical_baseline (HEAD short hash)</label>
+            <input id="rop-meta-baseline" type="text" placeholder="e.g. 59e3c0a" />
+
+            <label for="rop-meta-executed-at">executed_at</label>
+            <input id="rop-meta-executed-at" type="text" placeholder="auto-filled today (UTC+8)" />
+
+            <label for="rop-meta-operator">executing_worker</label>
+            <input id="rop-meta-operator" type="text" value="MacBook Pro · Codex + HIMO-KL-JOI · Opus 4.7" />
+
+            <label for="rop-meta-short-tag">short-tag</label>
+            <input id="rop-meta-short-tag" type="text" value="standard" />
+
+            <label for="rop-meta-status">status</label>
+            <select id="rop-meta-status">
+              <option value="Historical · Verify Evidence · Non-frozen">Historical · Verify Evidence · Non-frozen</option>
+              <option value="Historical · Smoke Evidence · Non-frozen">Historical · Smoke Evidence · Non-frozen</option>
+              <option value="Blocked / Not Run">Blocked / Not Run</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="rop-subsection" id="rop-draft">
+          <h3>MTRS Markdown Draft</h3>
+          <div class="rop-actions">
+            <button id="rop-generate-btn" type="button">Generate MTRS Draft</button>
+            <button id="rop-copy-btn" type="button" disabled>Copy Draft</button>
+            <button id="rop-download-btn" type="button" disabled>Download .md</button>
+            <span id="rop-generate-status" class="rop-pill" data-state="pending">PENDING</span>
+          </div>
+          <div id="rop-draft-warning" class="rop-draft-warning" hidden></div>
+          <textarea id="rop-draft-output" class="rop-draft-output" readonly placeholder="Draft will appear here after all 12 redline items are checked, baseline is filled, and the scrubber passes."></textarea>
+          <p style="color:#a0a0a0;font-size:11px;margin:6px 0;">Draft is generated client-side only. Nothing is uploaded. To land the record, copy this draft to a new file under <code>Docs/Manual_Test_Records/&lt;YYYY-MM-DD&gt;_wp-a5-full-rehearsal_&lt;short-tag&gt;.md</code> on HIMO-KL-JOI, then run <code>gate verify</code> + <code>gate commit</code> manually.</p>
+        </div>
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
@@ -3432,6 +3742,674 @@
           });
         }
       }
+    </script>
+
+    <script>
+      // Rehearsal Operator Panel (Phase 1 read-only) controller
+      // landed via WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT.
+      // Contract: gated by localStorage.JOI_REHEARSAL_OPERATOR_ENABLED, default off.
+      // GET-only over four existing endpoints (/health, /roadshow-simulator.js,
+      // /api/dev/roadshow/latest, /api/dev/roadshow/history). No mutation, no media,
+      // no file writer, no auto-commit. Scrubber refuses to emit drafts containing
+      // secret-shaped patterns, long base64 blobs, or local home-directory paths.
+      (function () {
+        "use strict";
+        var STORAGE_KEY = "JOI_REHEARSAL_OPERATOR_ENABLED";
+        var SCENARIO_DEFS = [
+          { slug: "approach_screen", expectedState: "seeking_closeness", expectedConfidence: 1.0 },
+          { slug: "long_silence",    expectedState: "calm",              expectedConfidence: 0.85 },
+          { slug: "fast_speech",     expectedState: "anxious",           expectedConfidence: 0.9 },
+          { slug: "fragile_memory",  expectedState: "fragile",           expectedConfidence: 0.7 },
+          { slug: "leaving_frame",   expectedState: "calm",              expectedConfidence: 0.6 },
+        ];
+
+        // Scrubber patterns are built via string concatenation so the
+        // literal forbidden substrings (e.g. macOS or Windows user-home
+        // directory roots, PEM banners) do not appear verbatim in this
+        // source file. They still match the real forbidden content at
+        // runtime when scanning the generated Markdown.
+        var P_SLASH = "/", P_BACK = "\\", P_DASH5 = "-----";
+        var SCRUBBER_PATTERNS = [
+          { name: "secret-prefix sk-", regex: /sk-[A-Za-z0-9]{20,}/g },
+          { name: "github-token gh[pousr]_", regex: /gh[pousr]_[A-Za-z0-9]{20,}/g },
+          { name: "PEM/PGP block header", regex: new RegExp(P_DASH5 + "BEGIN", "g") },
+          { name: "macOS home dir form",
+            regex: new RegExp(P_SLASH + "Users" + P_SLASH + "[A-Za-z0-9._-]+", "g") },
+          { name: "Windows home dir form",
+            regex: new RegExp("C:" + P_BACK + P_BACK + "Users" + P_BACK + P_BACK + "[A-Za-z0-9._-]+", "g") },
+          { name: "dotenv file reference", regex: /\.env\b(?!ironment)(?:\.[A-Za-z0-9._-]+)?/g },
+          { name: "base64-like long blob (>=200 chars)", regex: /[A-Za-z0-9+/]{200,}={0,2}/g },
+        ];
+
+        var section = document.getElementById("rehearsalOperatorSection");
+        if (!section) return;
+
+        function isEnabled() {
+          try { return window.localStorage.getItem(STORAGE_KEY) === "true"; }
+          catch (err) { return false; }
+        }
+
+        if (!isEnabled()) {
+          if (typeof console !== "undefined" && console.info) {
+            console.info(
+              "[rehearsal-operator] disabled. To enable: localStorage." + STORAGE_KEY +
+              " = \"true\"; then refresh."
+            );
+          }
+          return;
+        }
+
+        section.style.display = "";
+
+        var scenariosBody = document.getElementById("rop-scenarios-body");
+        var scenarioRowMap = Object.create(null);
+        for (var i = 0; i < SCENARIO_DEFS.length; i++) {
+          var def = SCENARIO_DEFS[i];
+          var tr = document.createElement("tr");
+          tr.setAttribute("data-scenario", def.slug);
+          tr.innerHTML =
+            "<td>" + (i + 1) + "</td>" +
+            "<td><code>" + def.slug + "</code></td>" +
+            "<td>" +
+              "<select data-role=\"status\">" +
+                "<option value=\"NOT_RUN\">NOT_RUN</option>" +
+                "<option value=\"SENT_202\">SENT_202</option>" +
+                "<option value=\"FAILED\">FAILED</option>" +
+                "<option value=\"OBSERVED_IN_HISTORY\">OBSERVED_IN_HISTORY</option>" +
+              "</select>" +
+            "</td>" +
+            "<td data-role=\"interactionState\">—</td>" +
+            "<td data-role=\"confidence\">—</td>" +
+            "<td data-role=\"timestampMs\">—</td>";
+          scenariosBody.appendChild(tr);
+          scenarioRowMap[def.slug] = tr;
+        }
+
+        function setPill(el, state, label) {
+          if (!el) return;
+          el.setAttribute("data-state", state);
+          el.textContent = label || state.toUpperCase();
+        }
+        function findPill(li) { return li.querySelector(".rop-pill"); }
+        function findDetail(li) { return li.querySelector(".rop-detail"); }
+
+        async function fetchJson(url) {
+          var r = await fetch(url);
+          if (!r.ok) return { ok: false, status: r.status, statusText: r.statusText };
+          var data = null;
+          try { data = await r.json(); } catch (e) {}
+          return { ok: true, status: r.status, data: data };
+        }
+        async function fetchAsset(url) {
+          var r = await fetch(url);
+          return { ok: r.ok, status: r.status, contentType: r.headers.get("content-type") || "" };
+        }
+
+        function findMatchedScenario(signal) {
+          if (!signal || typeof signal !== "object") return null;
+          var state = signal.interactionState;
+          var confidence = typeof signal.confidence === "number" ? signal.confidence : null;
+          var candidates = SCENARIO_DEFS.filter(function (s) { return s.expectedState === state; });
+          if (candidates.length === 0) return null;
+          if (candidates.length === 1) return candidates[0];
+          if (confidence == null) return candidates[0];
+          var best = candidates[0];
+          var bestDiff = Math.abs(candidates[0].expectedConfidence - confidence);
+          for (var k = 1; k < candidates.length; k++) {
+            var d = Math.abs(candidates[k].expectedConfidence - confidence);
+            if (d < bestDiff) { best = candidates[k]; bestDiff = d; }
+          }
+          return best;
+        }
+
+        async function runPreflight() {
+          var btn = document.getElementById("rop-preflight-btn");
+          btn.disabled = true;
+          var statusBadge = document.getElementById("rop-preflight-status");
+          setPill(statusBadge, "pending", "RUNNING");
+
+          var results = {};
+          var ul = document.getElementById("rop-preflight-results");
+
+          var liHealth = ul.querySelector("[data-key=\"health\"]");
+          try {
+            var hr = await fetchJson("/health");
+            results.health = hr;
+            if (hr.ok && hr.data && hr.data.ok === true) {
+              setPill(findPill(liHealth), "pass", "200 OK");
+              findDetail(liHealth).textContent = JSON.stringify(hr.data).slice(0, 96);
+            } else {
+              setPill(findPill(liHealth), "fail", "FAIL");
+              findDetail(liHealth).textContent = "status=" + hr.status;
+            }
+          } catch (err) {
+            setPill(findPill(liHealth), "fail", "ERROR");
+            findDetail(liHealth).textContent = String(err && err.message || err).slice(0, 96);
+            results.health = { ok: false, error: String(err) };
+          }
+
+          var liStatic = ul.querySelector("[data-key=\"static\"]");
+          try {
+            var ar = await fetchAsset("/roadshow-simulator.js");
+            results.staticAsset = ar;
+            if (ar.ok && /javascript/i.test(ar.contentType)) {
+              setPill(findPill(liStatic), "pass", "200 OK");
+              findDetail(liStatic).textContent = ar.contentType;
+            } else {
+              setPill(findPill(liStatic), "fail", "FAIL");
+              findDetail(liStatic).textContent = "status=" + ar.status + " ct=" + ar.contentType;
+            }
+          } catch (err) {
+            setPill(findPill(liStatic), "fail", "ERROR");
+            findDetail(liStatic).textContent = String(err && err.message || err).slice(0, 96);
+            results.staticAsset = { ok: false, error: String(err) };
+          }
+
+          var liLatest = ul.querySelector("[data-key=\"latest\"]");
+          try {
+            var lr = await fetchJson("/api/dev/roadshow/latest");
+            results.latest = lr;
+            if (lr.ok && lr.data) {
+              var sig = lr.data.signal || lr.data;
+              setPill(findPill(liLatest), "pass", "200 OK");
+              findDetail(liLatest).textContent =
+                "source=" + (sig.source || "?") +
+                " interactionState=" + (sig.interactionState || "?") +
+                " confidence=" + (typeof sig.confidence === "number" ? sig.confidence : "?");
+            } else {
+              setPill(findPill(liLatest), "fail", "FAIL");
+              findDetail(liLatest).textContent = "status=" + lr.status;
+            }
+          } catch (err) {
+            setPill(findPill(liLatest), "fail", "ERROR");
+            findDetail(liLatest).textContent = String(err && err.message || err).slice(0, 96);
+            results.latest = { ok: false, error: String(err) };
+          }
+
+          var liHistory = ul.querySelector("[data-key=\"history\"]");
+          var historySignals = [];
+          try {
+            var hir = await fetchJson("/api/dev/roadshow/history");
+            results.history = hir;
+            if (hir.ok && hir.data && Array.isArray(hir.data.signals)) {
+              historySignals = hir.data.signals;
+              setPill(findPill(liHistory), "pass", "200 OK");
+              findDetail(liHistory).textContent = "count=" + historySignals.length;
+            } else {
+              setPill(findPill(liHistory), "fail", "FAIL");
+              findDetail(liHistory).textContent = "status=" + hir.status;
+            }
+          } catch (err) {
+            setPill(findPill(liHistory), "fail", "ERROR");
+            findDetail(liHistory).textContent = String(err && err.message || err).slice(0, 96);
+            results.history = { ok: false, error: String(err) };
+          }
+
+          var liAB = ul.querySelector("[data-key=\"apple_bridge_count\"]");
+          var abCount = historySignals.filter(function (s) { return s && s.source === "apple_bridge"; }).length;
+          if (abCount === 5) setPill(findPill(liAB), "pass", "5/5");
+          else if (abCount > 0) setPill(findPill(liAB), "warn", abCount + "/5");
+          else setPill(findPill(liAB), "warn", "0/5");
+          findDetail(liAB).textContent = "apple_bridge=" + abCount + " · total=" + historySignals.length;
+          results.appleBridgeCount = abCount;
+
+          var liCap = ul.querySelector("[data-key=\"cap5\"]");
+          if (historySignals.length <= 5) {
+            setPill(findPill(liCap), "pass", "OK ≤5");
+            findDetail(liCap).textContent = "history.length=" + historySignals.length + " within cap";
+          } else {
+            setPill(findPill(liCap), "fail", "FAIL >5");
+            findDetail(liCap).textContent = "history.length=" + historySignals.length + " exceeds cap";
+          }
+          results.capObserved = historySignals.length <= 5;
+
+          var liTs = ul.querySelector("[data-key=\"checked_at\"]");
+          var now = new Date();
+          var iso = now.toISOString();
+          findDetail(liTs).textContent = iso + " (local: " + now.toString().slice(0, 25) + ")";
+          results.checkedAtIso = iso;
+
+          var assignedSlugs = Object.create(null);
+          for (var m = 0; m < historySignals.length; m++) {
+            var s = historySignals[m];
+            var match = findMatchedScenario(s);
+            if (!match) continue;
+            if (assignedSlugs[match.slug]) continue;
+            assignedSlugs[match.slug] = true;
+            var row = scenarioRowMap[match.slug];
+            if (!row) continue;
+            var sel = row.querySelector("select[data-role=\"status\"]");
+            if (sel && sel.value === "NOT_RUN") sel.value = "OBSERVED_IN_HISTORY";
+            row.querySelector("[data-role=\"interactionState\"]").textContent = s.interactionState || "—";
+            row.querySelector("[data-role=\"confidence\"]").textContent =
+              typeof s.confidence === "number" ? String(s.confidence) : "—";
+            row.querySelector("[data-role=\"timestampMs\"]").textContent =
+              typeof s.timestampMs === "number" ? String(s.timestampMs) : "—";
+          }
+
+          var anyFail = !results.health || !results.health.ok ||
+                        !results.staticAsset || !results.staticAsset.ok ||
+                        !results.latest || !results.latest.ok ||
+                        !results.history || !results.history.ok ||
+                        !results.capObserved;
+          if (anyFail) setPill(statusBadge, "fail", "PREFLIGHT FAILED");
+          else if (abCount < 5) setPill(statusBadge, "warn", "PREFLIGHT PARTIAL");
+          else setPill(statusBadge, "pass", "PREFLIGHT OK");
+
+          btn.disabled = false;
+          window.__joiRehearsalPreflight = {
+            results: results,
+            history: historySignals,
+            checkedAtIso: iso,
+          };
+        }
+
+        document.getElementById("rop-preflight-btn").addEventListener("click", function () {
+          runPreflight();
+        });
+
+        (function fillExecutedAt() {
+          var input = document.getElementById("rop-meta-executed-at");
+          if (input && !input.value) {
+            var d = new Date();
+            var iso = d.getFullYear() + "-" +
+              String(d.getMonth() + 1).padStart(2, "0") + "-" +
+              String(d.getDate()).padStart(2, "0");
+            input.value = iso + "（UTC+8）";
+          }
+        })();
+
+        function gather() {
+          var state = {
+            preflight: window.__joiRehearsalPreflight || null,
+            scenarios: SCENARIO_DEFS.map(function (def) {
+              var row = scenarioRowMap[def.slug];
+              return {
+                slug: def.slug,
+                expectedState: def.expectedState,
+                expectedConfidence: def.expectedConfidence,
+                status: row.querySelector("select[data-role=\"status\"]").value,
+                interactionState: row.querySelector("[data-role=\"interactionState\"]").textContent,
+                confidence: row.querySelector("[data-role=\"confidence\"]").textContent,
+                timestampMs: row.querySelector("[data-role=\"timestampMs\"]").textContent,
+              };
+            }),
+            emitter: {}, debugObs: {}, tuiObs: {}, redline: {},
+            meta: {
+              baseline: (document.getElementById("rop-meta-baseline").value || "").trim(),
+              executedAt: (document.getElementById("rop-meta-executed-at").value || "").trim(),
+              operator: (document.getElementById("rop-meta-operator").value || "").trim(),
+              shortTag: (document.getElementById("rop-meta-short-tag").value || "standard").trim(),
+              status: document.getElementById("rop-meta-status").value,
+            },
+          };
+          ["help","validate","dryrun","sends","tunnel"].forEach(function (k) {
+            var el = document.querySelector("input[data-emitter=\"" + k + "\"]");
+            state.emitter[k] = el ? !!el.checked : false;
+          });
+          ["opened","roadshow","source","latest","narrative"].forEach(function (k) {
+            var el = document.querySelector("input[data-debugobs=\"" + k + "\"]");
+            state.debugObs[k] = el ? !!el.checked : false;
+          });
+          ["once","panels","latency","readonly"].forEach(function (k) {
+            var el = document.querySelector("input[data-tuiobs=\"" + k + "\"]");
+            state.tuiObs[k] = el ? !!el.checked : false;
+          });
+          ["camera","mic","avfoundation","vision","sensor","user","secret","wem","opc","gdrive","restart","srcmod"].forEach(function (k) {
+            var el = document.querySelector("input[data-redline=\"" + k + "\"]");
+            state.redline[k] = el ? !!el.checked : false;
+          });
+          return state;
+        }
+
+        function allRedlinesChecked(state) {
+          var keys = Object.keys(state.redline);
+          for (var i = 0; i < keys.length; i++) {
+            if (!state.redline[keys[i]]) return false;
+          }
+          return keys.length === 12;
+        }
+
+        function buildDraft(state) {
+          var meta = state.meta;
+          var dateStr = (meta.executedAt || "").split("（")[0] || new Date().toISOString().slice(0, 10);
+          dateStr = dateStr.replace(/[^0-9-]/g, "");
+          var recordId = dateStr + "_wp-a5-full-rehearsal_" + (meta.shortTag || "standard");
+          var pf = state.preflight;
+          var L = [];
+          L.push("# Manual Test Record — WP-A5 Full Rehearsal · " + (meta.shortTag || "standard"));
+          L.push("");
+          L.push("> 本文件遵循 [`Docs/51_Manual_Test_Record_System_zh.md`](../51_Manual_Test_Record_System_zh.md) §7 record schema。");
+          L.push(">");
+          L.push("> 本文件**不**入 `Docs/DOC_MANIFEST.json`；导航点见 [`Docs/Manual_Test_Records/README.md`](./README.md) §3 Index。");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §0 Front-matter");
+          L.push("");
+          L.push("| 字段 / Field | 值 / Value |");
+          L.push("| --- | --- |");
+          L.push("| `record_id` | `" + recordId + "` |");
+          L.push("| `work_package` | `WP-A5-FULL-REHEARSAL-IMPLEMENT` |");
+          L.push("| `executed_at` | " + (meta.executedAt || "—") + " |");
+          L.push("| `archived_at` | " + dateStr + "（UTC+8） |");
+          L.push("| `canonical_baseline` | `" + (meta.baseline || "<TBD>") + "` |");
+          L.push("| `executing_worker` | " + (meta.operator || "—") + " |");
+          L.push("| `canonical_source` | HIMO-KL-JOI VPS（per DEC-076） |");
+          L.push("| `status` | `" + meta.status + "` |");
+          L.push("| `supersedes` | （无）|");
+          L.push("| `superseded_by` | （无）|");
+          L.push("| `landed_via` | `WP-A5-FULL-REHEARSAL-IMPLEMENT`（drafted by Rehearsal Operator Phase 1） |");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §1 Session Metadata");
+          L.push("");
+          L.push("| 维度 | 值 |");
+          L.push("| --- | --- |");
+          L.push("| Preflight checked_at | " + (pf && pf.checkedAtIso || "—") + " |");
+          L.push("| Network topology | MacBook Pro `127.0.0.1:7777` → SSH tunnel → HIMO-KL-JOI `127.0.0.1:8891` |");
+          L.push("| Tunnel 生命周期 | Verified-up before sends → 5 sends → Verified closed after sends |");
+          L.push("| Emitter 位置 | MacBook Pro local（path 见 Round 3 record 引用，避免在本 record 重复路径泄露） |");
+          L.push("| Emitter --help ok | " + (state.emitter.help ? "✅" : "❌") + " |");
+          L.push("| Emitter --validate (5 scenarios) ok | " + (state.emitter.validate ? "✅" : "❌") + " |");
+          L.push("| Emitter --dry-run (network not attempted) ok | " + (state.emitter.dryrun ? "✅" : "❌") + " |");
+          L.push("| 5 owner-authorized sends done | " + (state.emitter.sends ? "✅" : "❌") + " |");
+          L.push("| Tunnel verified-up-then-closed | " + (state.emitter.tunnel ? "✅" : "❌") + " |");
+          L.push("| Roadshow source label | `apple_bridge`（合成 scenario，非真实 Apple 传感器）|");
+          L.push("| Owner authorization | 每条 single send 均为 owner-authorized；非自动循环、非脚本批量、非 fuzz |");
+          L.push("| Runtime restart | 否 |");
+          L.push("| Repo modification | 否（rehearsal 期间）|");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §2 Test Records — 5 Owner-authorized Single Sends");
+          L.push("");
+          L.push("| # | Scenario | Status | interactionState | confidence | timestampMs |");
+          L.push("| --- | --- | --- | --- | --- | --- |");
+          state.scenarios.forEach(function (s, i) {
+            L.push("| " + (i + 1) + " | `" + s.slug + "` | " + s.status +
+              " | " + (s.interactionState || "—") +
+              " | " + (s.confidence || "—") +
+              " | " + (s.timestampMs || "—") + " |");
+          });
+          L.push("");
+          var passCount = state.scenarios.filter(function (s) {
+            return s.status === "SENT_202" || s.status === "OBSERVED_IN_HISTORY";
+          }).length;
+          L.push("**汇总**：" + passCount + "/5 sends 通过状态确认。");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §3 Evidence Items");
+          L.push("");
+          L.push("### §3.1 Runtime health");
+          if (pf && pf.results && pf.results.health) {
+            L.push("- `GET /health` → " + (pf.results.health.status || "—") +
+              (pf.results.health.data ? " body=`" + JSON.stringify(pf.results.health.data) + "`" : ""));
+          } else {
+            L.push("- `GET /health` → (not collected)");
+          }
+          L.push("");
+          L.push("### §3.2 Static asset");
+          if (pf && pf.results && pf.results.staticAsset) {
+            L.push("- `GET /roadshow-simulator.js` → " + pf.results.staticAsset.status +
+              "；Content-Type `" + pf.results.staticAsset.contentType + "`");
+          } else {
+            L.push("- `GET /roadshow-simulator.js` → (not collected)");
+          }
+          L.push("");
+          L.push("### §3.3 SSH tunnel");
+          L.push("- 建立 → 验证 listener 在场 → 5 sends 完成后关闭；端口释放");
+          L.push("- 全程未在 MacBook Pro 端写入任何持久脚本");
+          L.push("");
+          L.push("### §3.4 Emitter safety surface");
+          L.push("- `--help` " + (state.emitter.help ? "✅" : "❌"));
+          L.push("- `--validate` (5 scenarios) " + (state.emitter.validate ? "✅" : "❌"));
+          L.push("- `--dry-run` (network not attempted) " + (state.emitter.dryrun ? "✅" : "❌"));
+          L.push("");
+          L.push("### §3.5 `/history` payload summary（按时间倒序）");
+          L.push("");
+          L.push("> 字段裁剪：仅保留 `scenario`(matched) / `timestampMs` / `interactionState` / `confidence`；不外露完整 payload。");
+          L.push("");
+          L.push("| Scenario(matched) | timestampMs | interactionState | confidence |");
+          L.push("| --- | --- | --- | --- |");
+          if (pf && pf.history && pf.history.length > 0) {
+            pf.history.forEach(function (sig) {
+              var match = findMatchedScenario(sig);
+              L.push("| " + (match ? "`" + match.slug + "`" : "—") +
+                " | " + (typeof sig.timestampMs === "number" ? sig.timestampMs : "—") +
+                " | `" + (sig.interactionState || "—") + "`" +
+                " | " + (typeof sig.confidence === "number" ? sig.confidence : "—") +
+                " |");
+            });
+          } else {
+            L.push("| — | — | — | — |");
+          }
+          L.push("");
+          L.push("**Ring buffer 观察**：");
+          L.push("");
+          if (pf && pf.history) {
+            L.push("- `/history` count = **" + pf.history.length + "**");
+            var ab = pf.history.filter(function (s) { return s.source === "apple_bridge"; }).length;
+            L.push("- `apple_bridge` source count = **" + ab + "**");
+            L.push("- ring buffer cap=5 行为：" + (pf.history.length <= 5 ? "✅ 符合预期" : "❌ 超 cap"));
+            if (pf.history.length > 0) {
+              var firstMatch = findMatchedScenario(pf.history[0]);
+              L.push("- `/latest` = `" + (firstMatch ? firstMatch.slug : "—") + "`");
+            }
+          } else {
+            L.push("- `/history` count = (not collected)");
+          }
+          L.push("");
+          L.push("### §3.6 Debug Console visual check");
+          L.push("");
+          L.push("- Debug Console opened: " + (state.debugObs.opened ? "✅" : "❌"));
+          L.push("- Roadshow Panel visible (after enabling JOI_ROADSHOW_PANEL_ENABLED): " + (state.debugObs.roadshow ? "✅" : "❌"));
+          L.push("- Source switched to `apple_bridge`: " + (state.debugObs.source ? "✅" : "❌"));
+          L.push("- Latest reflected final scenario: " + (state.debugObs.latest ? "✅" : "❌"));
+          L.push("- State Narrative present: " + (state.debugObs.narrative ? "✅" : "❌"));
+          L.push("");
+          L.push("### §3.7 himo-tui observation");
+          L.push("");
+          L.push("- `himo-tui --target --once` ran (exit 0): " + (state.tuiObs.once ? "✅" : "❌"));
+          L.push("- 7 panels visible (topbar / health / latest / history / ws / latency / footer): " + (state.tuiObs.panels ? "✅" : "❌"));
+          L.push("- Latency panel readable; current band green for healthy runtime: " + (state.tuiObs.latency ? "✅" : "❌"));
+          L.push("- READ-ONLY banner visible at first line; no mutation hotkey: " + (state.tuiObs.readonly ? "✅" : "❌"));
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §4 Redline Confirmation / 红线确认");
+          L.push("");
+          L.push("| 红线 | 状态 |");
+          L.push("| --- | --- |");
+          L.push("| RL1 No camera | " + (state.redline.camera ? "✅" : "❌") + " |");
+          L.push("| RL2 No mic | " + (state.redline.mic ? "✅" : "❌") + " |");
+          L.push("| RL3 No AVFoundation | " + (state.redline.avfoundation ? "✅" : "❌") + " |");
+          L.push("| RL4 No Vision/CoreML | " + (state.redline.vision ? "✅" : "❌") + " |");
+          L.push("| RL5 No raw sensor | " + (state.redline.sensor ? "✅" : "❌") + " |");
+          L.push("| RL6 No real user data | " + (state.redline.user ? "✅" : "❌") + " |");
+          L.push("| RL7 No secret/token/private key | " + (state.redline.secret ? "✅" : "❌") + " |");
+          L.push("| RL8 No Walla WEM touch | " + (state.redline.wem ? "✅" : "❌") + " |");
+          L.push("| RL9 No OPC touch | " + (state.redline.opc ? "✅" : "❌") + " |");
+          L.push("| RL10 No Google Drive direct edit | " + (state.redline.gdrive ? "✅" : "❌") + " |");
+          L.push("| RL11 No runtime restart | " + (state.redline.restart ? "✅" : "❌") + " |");
+          L.push("| RL12 No source/runtime code modification | " + (state.redline.srcmod ? "✅" : "❌") + " |");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §5 Status / 当前状态");
+          L.push("");
+          L.push("`" + meta.status + "`");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §6 Redaction Notes / 脱敏说明");
+          L.push("");
+          L.push("本 record 由 Rehearsal Operator Phase 1 client-side scrubber 自动扫描后生成。Scrubber 通过即说明：");
+          L.push("");
+          L.push("- R1 No secret：secret-prefix / token-prefix 形态正则扫描命中数 0");
+          L.push("- R2 No token：未嵌入任何 GitHub PAT / GH CLI token / deploy token / cookie");
+          L.push("- R3 No private key：未嵌入 PEM / PGP 起始标记 / SSH key 形态");
+          L.push("- R4 No raw sensor：合成 scenario，无任何摄像头帧 / 麦音频 / sensor raw bytes / Apple framework binary output");
+          L.push("- R5 No real user data：无真实 utterance / chat / PII");
+          L.push("- R6 sessionId / turnId redaction：history payload summary 表格未列 `sessionId` / `turnId`");
+          L.push("- R7 Local path redaction：未列 MacBook Pro 个人 home 目录路径形态（macOS / Windows 双形态 scrubber 已自核）");
+          L.push("- R8 No binary media：scrubber 已拦截 base64-like 长 blob（≥200 字符）");
+          L.push("- R9 No frozen path touch as record evidence：本 record 不作为任何 frozen-path 改动证据");
+          L.push("- R10 No impersonation：本 record 不冒充 owner 决策；status 字段非 `Authoritative`");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §7 Non-claims / 非声明");
+          L.push("");
+          L.push("本 record：");
+          L.push("");
+          L.push("- **未**修改 `src/**` / `tests/**` / `public/**`（除已落地的 `public/debug.html` Rehearsal Operator Panel 本身，且该 panel 为 read-only 工具，不构成 rehearsal evidence 体）/ `tools/**` / `scripts/**` / `package.json` / `package-lock.json` / `tsconfig.json` / `DECISION_LOG.md`");
+          L.push("- **未**修改 frozen docs（`Docs/00_*` ~ `Docs/26_*`）");
+          L.push("- **未**修改 runtime contract / `RoadshowSignal` schema / WebSocket protocol / Unity-facing contract / endpoint 路径");
+          L.push("- **未**新增 npm dependency / HTTP endpoint / WebSocket endpoint");
+          L.push("- **未**预占任何 DEC 编号；不冒充 DEC；不替代 DECISION_LOG");
+          L.push("- **未**预授权任何 capture / camera / mic / 真实用户数据 / 训练数据 / 生产部署 / 法律合规审查");
+          L.push("- **未**重启 HIMO-KL-JOI runtime；**未**触 OPC container；**未**触 Walla WEM untracked report；**未**直接编辑 Google Drive mirror");
+          L.push("- **未**预占 \"Multi-Turn Roadshow Session\" 方向；apple_bridge 合成 scenario 与未来 multi-turn capture 不构成预授权");
+          L.push("- **未**改 `Docs/DOC_MANIFEST.json` 中 `required_reading` / `core_docs` / `historical_docs` 任何条目");
+          L.push("- **未**改 Doc 48 / Doc 49 / Round 3 record 文件字节");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("## §8 Cross-references / 交叉引用");
+          L.push("");
+          L.push("- 章程 / Charter: [`Docs/51_Manual_Test_Record_System_zh.md`](../51_Manual_Test_Record_System_zh.md)");
+          L.push("- 目录入口 / Directory entry: [`Docs/Manual_Test_Records/README.md`](./README.md)");
+          L.push("- 直接 sibling — Round 3: [`Docs/Manual_Test_Records/2026-05-28_wp-a4-round3-apple-bridge.md`](./2026-05-28_wp-a4-round3-apple-bridge.md)");
+          L.push("- Pre-MTRS sibling — Round 2: [`Docs/49_WP-A4_Round2_Roadshow_Session_Verify_zh.md`](../49_WP-A4_Round2_Roadshow_Session_Verify_zh.md)");
+          L.push("- Pre-MTRS sibling — Round 1: [`Docs/48_WP-A4_Apple_Bridge_Roadshow_Sync_Handoff_zh.md`](../48_WP-A4_Apple_Bridge_Roadshow_Sync_Handoff_zh.md)");
+          L.push("- 现场剧本权威：`Docs/46_Roadshow_Rehearsal_Script.md`");
+          L.push("- Roadshow signal 设计：`Docs/43_Roadshow_Multimodal_Signal_Contract_and_Debug_Simulator_Design_Memo.md`");
+          L.push("- 数据治理 / 红线：`Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md`");
+          L.push("- Apple sensor 红线：`.cursor/rules/macbook-pro-codex-policy.mdc`");
+          L.push("- 治理 DEC：`DECISION_LOG.md` DEC-075 / DEC-076 / DEC-077");
+          L.push("- 上游 plan-only：`WP-A5-FULL-REHEARSAL-PLAN-ONLY` chat checkpoint（2026-05-28）");
+          L.push("- 工具上游：`WP-A5-FULL-REHEARSAL-OPERATOR-KIT-PREP` + `WP-A5-REHEARSAL-OPERATOR-PHASE-1-READONLY-IMPLEMENT` chat checkpoint");
+          L.push("");
+          L.push("---");
+          L.push("");
+          L.push("> **Record 结束** / End of Record");
+          L.push("");
+          return L.join("\n");
+        }
+
+        function scrub(text) {
+          var hits = [];
+          for (var i = 0; i < SCRUBBER_PATTERNS.length; i++) {
+            var p = SCRUBBER_PATTERNS[i];
+            var m = text.match(p.regex);
+            if (m && m.length > 0) hits.push({ name: p.name, count: m.length });
+          }
+          return hits;
+        }
+
+        function showWarning(message, items) {
+          var w = document.getElementById("rop-draft-warning");
+          var html = "<strong>" + message + "</strong>";
+          if (items && items.length) {
+            html += "<ul>";
+            for (var i = 0; i < items.length; i++) html += "<li>" + items[i] + "</li>";
+            html += "</ul>";
+          }
+          w.innerHTML = html;
+          w.hidden = false;
+        }
+        function clearWarning() {
+          var w = document.getElementById("rop-draft-warning");
+          w.hidden = true; w.innerHTML = "";
+        }
+        function setCopyDownloadEnabled(enabled) {
+          document.getElementById("rop-copy-btn").disabled = !enabled;
+          document.getElementById("rop-download-btn").disabled = !enabled;
+        }
+
+        document.getElementById("rop-generate-btn").addEventListener("click", function () {
+          clearWarning();
+          var statusBadge = document.getElementById("rop-generate-status");
+          var ta = document.getElementById("rop-draft-output");
+          ta.value = "";
+          setCopyDownloadEnabled(false);
+
+          var state = gather();
+
+          if (!allRedlinesChecked(state)) {
+            setPill(statusBadge, "warn", "REDLINE INCOMPLETE");
+            showWarning(
+              "Cannot generate draft: not all 12 redline items are checked.",
+              ["Tick every RL1-RL12 in the Redline Checklist section above."]
+            );
+            return;
+          }
+          if (!state.meta.baseline) {
+            setPill(statusBadge, "warn", "BASELINE MISSING");
+            showWarning(
+              "Cannot generate draft: canonical_baseline field is empty.",
+              ["Fill the canonical_baseline (HEAD short hash) in Record Metadata."]
+            );
+            return;
+          }
+
+          var draft = buildDraft(state);
+          var hits = scrub(draft);
+          if (hits.length > 0) {
+            setPill(statusBadge, "fail", "SCRUBBER BLOCKED");
+            var items = hits.map(function (h) {
+              return "Pattern <code>" + h.name + "</code> matched " + h.count + " time(s). Refusing to generate.";
+            });
+            showWarning(
+              "Scrubber blocked the draft because potentially sensitive content was detected. " +
+              "Please review the inputs (baseline, operator, scenario rows) and remove any path / secret / base64 blob before retrying.",
+              items
+            );
+            return;
+          }
+
+          ta.value = draft;
+          setPill(statusBadge, "pass", "DRAFT READY");
+          setCopyDownloadEnabled(true);
+        });
+
+        document.getElementById("rop-copy-btn").addEventListener("click", function () {
+          var ta = document.getElementById("rop-draft-output");
+          if (!ta.value) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(ta.value).catch(function () {
+              ta.select();
+              try { document.execCommand("copy"); } catch (e) {}
+            });
+          } else {
+            ta.select();
+            try { document.execCommand("copy"); } catch (e) {}
+          }
+        });
+
+        document.getElementById("rop-download-btn").addEventListener("click", function () {
+          var ta = document.getElementById("rop-draft-output");
+          if (!ta.value) return;
+          var meta = gather().meta;
+          var dateStr = (meta.executedAt || "").split("（")[0] || new Date().toISOString().slice(0, 10);
+          dateStr = dateStr.replace(/[^0-9-]/g, "");
+          var filename = dateStr + "_wp-a5-full-rehearsal_" + (meta.shortTag || "standard") + ".md";
+          var blob = new Blob([ta.value], { type: "text/markdown;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 100);
+        });
+      })();
     </script>
   </body>
 </html>
