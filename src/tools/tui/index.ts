@@ -29,6 +29,10 @@ import { createInputController, type InputController } from "./input.js";
 import { createMockFetcher } from "./mock.js";
 import { createResizeController, type ResizeController } from "./resize.js";
 import { createWakeupSignal, runPollLoop, type UiState } from "./poller.js";
+import {
+  createAltScreenController,
+  type AltScreenController,
+} from "./screen.js";
 import { WsObserver, createDisabledWsState } from "./ws.js";
 import type { CliArgs, WsObserverStateSnapshot } from "./types.js";
 
@@ -242,7 +246,14 @@ export async function main(argv: readonly string[]): Promise<number> {
   const wakeup = createWakeupSignal();
   let inputCtrl: InputController = createInputController({ onEvent: () => {} });
   let resizeCtrl: ResizeController = createResizeController({ onResize: () => {} });
+  let altScreenCtrl: AltScreenController = createAltScreenController();
   if (shouldEnableInteractive(args)) {
+    // Enter alt-screen buffer FIRST, before any paint happens, so frame 0
+    // lands inside the scratch buffer and the user's shell history /
+    // prompt stays intact in the main buffer until cleanup.
+    altScreenCtrl = createAltScreenController();
+    altScreenCtrl.start();
+
     inputCtrl = createInputController({
       onEvent(ev) {
         switch (ev.kind) {
@@ -273,6 +284,23 @@ export async function main(argv: readonly string[]): Promise<number> {
   const cleanup = (): void => {
     if (cleanupInvoked) return;
     cleanupInvoked = true;
+    // Order matters:
+    //   1) Exit alt-screen buffer FIRST. The exit ANSI sequence
+    //      (`\x1b[?1049l`) is still controlled by us while raw mode is
+    //      on, so its bytes go to stdout cleanly. If we did this AFTER
+    //      `setRawMode(false)`, a fast shell could conceivably consume
+    //      the bytes before the terminal interprets them.
+    //   2) Then stop the input controller, which calls
+    //      `setRawMode(false)` and returns stdin to cooked mode.
+    //   3) Then detach the resize listener (independent; safe in any
+    //      order).
+    //   4) Finally stop the WS observer (Phase 3 ownership).
+    try {
+      altScreenCtrl.stop();
+    } catch {
+      // best-effort alt-buffer exit; if it fails, the user may need to
+      // run `stty sane` and / or `reset` to recover their shell.
+    }
     try {
       inputCtrl.stop();
     } catch {
