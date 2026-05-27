@@ -49,7 +49,16 @@ export interface InputEvent {
  * — under raw-mode `Ctrl+C` is delivered as the byte 0x03 (the kernel no
  * longer auto-translates it to SIGINT), so the controller MUST parse and
  * dispatch it explicitly. Single-byte ASCII only; multibyte UTF-8 / escape
- * sequences fall through to `ignored`. */
+ * sequences fall through to `ignored`.
+ *
+ * IMPORTANT: callers MUST NOT pass raw bytes from inside a terminal
+ * escape sequence (e.g. `ESC [ ? 25 h` terminator `h`). Terminal init /
+ * status sequences contain `h` / `p` / `r` / `H` / `P` / `R` as common
+ * terminators, which would otherwise spuriously trigger HELP / PAUSE /
+ * REFRESH / QUIT. The `createInputController` listener strips
+ * everything from the first `0x1B` (ESC) onward before invoking
+ * `parseKeyByte`; this function itself is intentionally state-free and
+ * has no way to detect that context on its own. */
 export function parseKeyByte(byte: number): InputEvent {
   switch (byte) {
     case 0x03: // Ctrl+C
@@ -159,8 +168,35 @@ export function createInputController(
       listener = (chunk: Buffer | string) => {
         const buf =
           typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
-        for (let i = 0; i < buf.length; i++) {
+        // Real-TTY safety (Phase 4A-ii hotfix): a chunk that contains
+        // the ESC byte (0x1B) is a terminal escape sequence — cursor
+        // key (`ESC [ A/B/C/D`), function key, mouse event
+        // (`ESC [ < ... M`), bracketed paste (`ESC [ 200~`), CPR
+        // response (`ESC [ <row> ; <col> R`), terminal-init queries
+        // (`ESC [ ? 25 h`, `ESC [ ? 1049 h`, ...), and similar.
+        //
+        // Many such sequences terminate in `h` / `H` / `p` / `P` /
+        // `r` / `R` (CSI final bytes 0x40–0x7E), which our hotkey
+        // table interprets as HELP / PAUSE / REFRESH. Without this
+        // guard, an SSH terminal that sends `ESC [ ? 25 h` (show
+        // cursor) at startup would immediately toggle HELP and wake
+        // the polling loop; many terminals additionally send status-
+        // query responses periodically, producing a tight wake() loop
+        // that prevents the renderer from painting a full frame.
+        //
+        // Strategy: process bytes BEFORE the first ESC normally, then
+        // emit a single `ignored` event for the rest of the chunk and
+        // discard the remaining bytes. This loses no real human
+        // keystrokes — kernel pty drivers deliver each single key
+        // press as a 1-byte chunk; multi-byte chunks containing ESC
+        // are categorically machine-generated control traffic.
+        const escIdx = buf.indexOf(0x1b);
+        const cleanLen = escIdx === -1 ? buf.length : escIdx;
+        for (let i = 0; i < cleanLen; i++) {
           onEvent(parseKeyByte(buf[i]));
+        }
+        if (escIdx !== -1) {
+          onEvent({ kind: "ignored", byte: 0x1b });
         }
       };
       stdin.on("data", listener);

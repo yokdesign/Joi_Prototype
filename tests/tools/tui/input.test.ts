@@ -165,19 +165,122 @@ describe("createInputController — active branch (TTY mock)", () => {
     ctrl.stop();
   });
 
-  it("delivers ignored events alongside actionable ones (caller may log / count)", async () => {
+  it("processes bytes before ESC and discards the rest of the chunk (Phase 4A-ii hotfix)", async () => {
     const stdin = makeMockTtyStdin();
     const onEvent = vi.fn();
     const ctrl = createInputController({ stdin, onEvent });
     ctrl.start();
-    stdin.write(Buffer.from([0x71, 0x1b, 0x72, 0x0d])); // q ESC r CR
+    // `q` then ESC then `r` then CR — in real TTY usage an ESC byte
+    // mid-chunk indicates a machine-generated control sequence (the
+    // user did not type q then ESC then r in one event). We emit
+    // events for the pre-ESC bytes verbatim and collapse the ESC + tail
+    // into a single `ignored` event so terminator bytes like `r`/`R`/
+    // `h`/`H`/`p`/`P` do not spuriously trigger hotkeys.
+    stdin.write(Buffer.from([0x71, 0x1b, 0x72, 0x0d]));
     await flushIO();
-    expect(onEvent).toHaveBeenCalledTimes(4);
+    expect(onEvent).toHaveBeenCalledTimes(2);
     expect(onEvent.mock.calls.map((c) => c[0].kind)).toEqual([
       "quit",
       "ignored",
-      "refresh",
+    ]);
+    ctrl.stop();
+  });
+
+  it("filters terminal init sequence `ESC [ ? 25 h` (NO spurious help)", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    // `ESC [ ? 25 h` = show-cursor; common SSH terminal init. Without
+    // the ESC-filter guard, the trailing `h` (0x68) byte would trigger
+    // HELP toggle.
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x3f, 0x32, 0x35, 0x68]));
+    await flushIO();
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent.mock.calls[0][0]).toEqual({ kind: "ignored", byte: 0x1b });
+    ctrl.stop();
+  });
+
+  it("filters CSI cursor-position-report `ESC [ <row> ; <col> R` (NO spurious refresh)", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    // `ESC [ 24 ; 80 R` — terminal reply to a Device Status Report
+    // query. Trailing `R` (0x52) would otherwise trigger REFRESH.
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x32, 0x34, 0x3b, 0x38, 0x30, 0x52]));
+    await flushIO();
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent.mock.calls[0][0].kind).toBe("ignored");
+    ctrl.stop();
+  });
+
+  it("filters CSI delete-character `ESC [ P` (NO spurious pause)", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    // `ESC [ P` — DCH; trailing `P` (0x50) would otherwise trigger PAUSE.
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x50]));
+    await flushIO();
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent.mock.calls[0][0].kind).toBe("ignored");
+    ctrl.stop();
+  });
+
+  it("filters bracketed-paste init `ESC [ 200 ~`", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x32, 0x30, 0x30, 0x7e]));
+    await flushIO();
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent.mock.calls[0][0].kind).toBe("ignored");
+    ctrl.stop();
+  });
+
+  it("bare ESC (single-byte chunk) is dispatched as one ignored event", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    stdin.write(Buffer.from([0x1b]));
+    await flushIO();
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent.mock.calls[0][0]).toEqual({ kind: "ignored", byte: 0x1b });
+    ctrl.stop();
+  });
+
+  it("multiple back-to-back escape sequences in separate chunks each emit one ignored", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x41])); // ESC [ A — up arrow
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x42])); // ESC [ B — down arrow
+    stdin.write(Buffer.from([0x1b, 0x4f, 0x48])); // ESC O H — SS3 home
+    await flushIO();
+    expect(onEvent).toHaveBeenCalledTimes(3);
+    expect(onEvent.mock.calls.map((c) => c[0].kind)).toEqual([
       "ignored",
+      "ignored",
+      "ignored",
+    ]);
+    ctrl.stop();
+  });
+
+  it("real key after a sequence-only chunk still dispatches in a later chunk", async () => {
+    const stdin = makeMockTtyStdin();
+    const onEvent = vi.fn();
+    const ctrl = createInputController({ stdin, onEvent });
+    ctrl.start();
+    stdin.write(Buffer.from([0x1b, 0x5b, 0x41])); // up arrow → ignored
+    stdin.write(Buffer.from([0x71])); // q → quit
+    await flushIO();
+    expect(onEvent.mock.calls.map((c) => c[0].kind)).toEqual([
+      "ignored",
+      "quit",
     ]);
     ctrl.stop();
   });
