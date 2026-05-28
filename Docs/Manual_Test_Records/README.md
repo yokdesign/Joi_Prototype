@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-05-28 · WP-A5 Full Rehearsal · standard
+
+- File: [`2026-05-28_wp-a5-full-rehearsal_standard.md`](./2026-05-28_wp-a5-full-rehearsal_standard.md)
+- WP: `WP-A5-FULL-REHEARSAL-IMPLEMENT`
+- Canonical baseline: `92a36ed` (`docs(governance): add Joi session bootstrap context`)
+- Executing worker: MacBook Pro · Codex + HIMO-KL-JOI · Opus 4.7
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Verify Evidence · Non-frozen`
+- Summary: 5 owner-authorized single sends to `/api/dev/roadshow/signal`（approach_screen / long_silence / fast_speech / fragile_memory / leaving_frame）通过 SSH tunnel `7777 ↔ 8891`；每条 OBSERVED_IN_HISTORY；`/history` count=5 / `apple_bridge` count=5 / `/latest` = `leaving_frame`；page-read latency 43–63 s（preflight.checked_at − history[i].timestampMs，含 emit→ingest→ring buffer→/history→fetch 全链路，非 SLA / 非纯网络 RTT）；Debug Console visual check 通过；himo-tui `--target --once` 7 panel 渲染、latency 绿带、READ-ONLY banner 在场；tunnel verified-up-then-closed；零 repo 改动、零 commit / push（rehearsal 期间）、零 runtime restart、零 OPC / Walla WEM / Google Drive direct edit；本 record 由 Rehearsal Operator Phase 1 client-side scrubber 自动扫描后由 Owner 复制粘贴入 chat、由本 WP-A5-FULL-REHEARSAL-RECORD-LANDING 在 HIMO-KL-JOI canonical 落盘。
+
 ### 2026-05-28 · WP-A4 Round 3 · Apple Bridge
 
 - File: [`2026-05-28_wp-a4-round3-apple-bridge.md`](./2026-05-28_wp-a4-round3-apple-bridge.md)
