@@ -132,10 +132,11 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 
 ## §5. Cross-references / 交叉引用
 
-- 章程 / Charter: [`Docs/51_Manual_Test_Record_System_zh.md`](../51_Manual_Test_Record_System_zh.md)
+- 章程 / Charter: [`Docs/51_Manual_Test_Record_System_zh.md`](../51_Manual_Test_Record_System_zh.md)（含 §13.1 endpoint 授权时序）
 - 治理依据 / Governance:
   - `Docs/00_SOURCE_OF_TRUTH.md`
   - `DECISION_LOG.md` DEC-075 / DEC-076 / DEC-077
+  - `DECISION_LOG.md` DEC-078（MTRS File Writer endpoint authorization；endpoint 默认禁用、不自动 commit / push、不自动 update 本 README / `CHANGELOG.md` / `WORKING_ON.md` 任一字节）
   - `.cursor/rules/macbook-pro-codex-policy.mdc`
 - 自动化测试治理（互补）/ Complementary:
   - `tests/README.md`

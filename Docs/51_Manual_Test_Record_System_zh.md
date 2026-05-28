@@ -248,9 +248,27 @@ YAML-like 表格，至少包含：
 - **未**预授权任何 capture / camera / mic / 真用户数据 / 训练数据 / 生产部署 / 法律合规审查
 - **未**修改 runtime contract / `RoadshowSignal` schema / WebSocket protocol / `ServerMessage` / `ClientMessage` / Unity-facing contract
 - **未**新增 npm dependency
-- **未**新增 HTTP / WebSocket endpoint
+- **未**新增 HTTP / WebSocket endpoint（章程 v1.0 发布时的状态；后续 endpoint 授权见 §13.1）
 - **未**触 HIMO-KL-JOI runtime port 8891 / OPC container / 任何 frozen-exception ledger / Walla WEM untracked report / Google Drive mirror
 - **未**预排除 "Multi-Turn Roadshow Session" 方向 —— 仅做术语收敛；该方向若启动必须独立 DEC
+
+### §13.1 端点授权时序 / Endpoint Authorization Timeline
+
+> 本小节是为了让未来 worker grep `endpoint` / `HTTP` 时找到 explicit reconciliation declaration，与 `DECISION_LOG.md` §Numbering Note 同性质。
+
+| 时点 | 状态 | 依据 |
+| --- | --- | --- |
+| 章程 v1.0 commit（per WP-QA-01-MTRS-IMPLEMENT） | 无 endpoint；MTRS draft 仅靠手工创建文件 / Operator Panel client-side 复制 | 本章程 §13 第 7 项 non-claim |
+| **DEC-078 commit**（per WP-A5-REHEARSAL-OPERATOR-PHASE-3-DEC-IMPLEMENT） | 授权两 endpoint：`POST /api/dev/mtrs/validate-record` + `POST /api/dev/mtrs/write-record`；feature flag `JOI_MTRS_FILE_WRITER_ENABLED` default-off；Origin local-only；服务端独立 R1-R10 scrubber；filename 白名单严格闭集 `Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md`；dirty-tree gate 仅放行 Walla WEM untracked；**不**自动 commit / push / 改 README / CHANGELOG / WORKING_ON | `DECISION_LOG.md` §DEC-078 |
+| Phase 3A 实施 commit（WP-A5-REHEARSAL-OPERATOR-PHASE-3A-VALIDATE-ONLY-IMPLEMENT，待 owner kickoff） | `validate-record` endpoint 实施落地；纯校验、不写盘 | 本章程 §8 R1-R10 + §6 + §7.0 + §5 |
+| Phase 3B 实施 commit（WP-A5-REHEARSAL-OPERATOR-PHASE-3B-FILE-WRITER-IMPLEMENT，待 owner kickoff） | `write-record` endpoint 实施落地；写盘至白名单路径、不做任何 git mutation | DEC-078 §B + 本章程 §6 |
+| Phase 3C / 3D（README Index updater / commit helper） | **未授权** —— 需独立新 DEC（备号 DEC-079，DEC-078 不强制预占） | DEC-078 §Phase 3C / 3D |
+
+**关键不变式**（本章程与 DEC-078 共同 enforce）：
+
+- DEC-078 endpoint **不**修改本 README（`Docs/Manual_Test_Records/README.md`）/ `CHANGELOG.md` / `WORKING_ON.md` / `Docs/DOC_MANIFEST.json` / `DECISION_LOG.md` 任一字节 — Doc 51 §10 的 owner-maintained 路径保持不变
+- DEC-078 endpoint **不**调 `git add` / `git commit` / `git push` —— record 的 commit 路径仍是 worker 在 HIMO-KL-JOI 上手工跑 `bash scripts/joi-after-action-gate.sh verify` + `bash scripts/joi-after-action-gate.sh commit '<msg>' <file>`
+- DEC-078 endpoint 的 feature flag `JOI_MTRS_FILE_WRITER_ENABLED` 与 Roadshow ingest flag `JOI_ROADSHOW_INGEST_ENABLED` 是**两条独立 flag**，never shared、never combined；Phase 2 send-enabled console（若未来启动）使用第三条独立 flag
 
 ---
 
@@ -266,6 +284,7 @@ YAML-like 表格，至少包含：
   - `DECISION_LOG.md` DEC-075（TUI Phase 1 boot attestation redaction 模式来源）
   - `DECISION_LOG.md` DEC-076（HIMO-KL-JOI 唯一工程真相源）
   - `DECISION_LOG.md` DEC-077（zero-dep TUI Phase 4 决策；与本章程无冲突）
+  - `DECISION_LOG.md` DEC-078（MTRS File Writer endpoint authorization；本章程 §6 / §7.0 / §8 / §5 在 endpoint 服务端实现中复用；本章程 §13.1 与 DEC-078 共同 enforce 不变式）
 - 数据治理 / 红线协同：
   - `Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md`
   - `Docs/43_Roadshow_Multimodal_Signal_Contract_and_Debug_Simulator_Design_Memo.md`
