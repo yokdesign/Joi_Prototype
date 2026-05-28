@@ -2243,6 +2243,28 @@
           <p style="color:#a0a0a0;font-size:11px;margin:6px 0;">Draft is generated client-side only. Nothing is uploaded. To land the record, copy this draft to a new file under <code>Docs/Manual_Test_Records/&lt;YYYY-MM-DD&gt;_wp-a5-full-rehearsal_&lt;short-tag&gt;.md</code> on HIMO-KL-JOI, then run <code>gate verify</code> + <code>gate commit</code> manually.</p>
         </div>
 
+        <!--
+          DEC-078 Phase 3A · Server-side Validate Draft (dev-only).
+          The button POSTs the current draft (raw markdown + canonical
+          filename) to /api/dev/mtrs/validate-record. The endpoint is
+          GATED by JOI_MTRS_FILE_WRITER_ENABLED on the server side and
+          is disabled by default. Phase 3A validates only. It does NOT
+          write files. Save to Canonical Repo is deferred to Phase 3B.
+        -->
+        <div class="rop-subsection" id="rop-validate">
+          <h3>Server-side Validate Draft <span style="color:#a0a0a0;font-size:11px;font-weight:400;">(DEC-078 Phase 3A · validate-only · disabled by default)</span></h3>
+          <div class="rop-actions">
+            <button id="rop-validate-btn" type="button" disabled>Validate Draft (server)</button>
+            <span id="rop-validate-status" class="rop-pill" data-state="pending">PENDING</span>
+            <span id="rop-validate-latency" style="color:#a0a0a0;font-size:11px;"></span>
+          </div>
+          <p style="color:#a0a0a0;font-size:11px;margin:6px 0;">
+            Phase 3A validates only. It does not write files. Save to Canonical Repo is deferred to Phase 3B.
+            The endpoint is disabled by default (server-side flag <code>JOI_MTRS_FILE_WRITER_ENABLED</code>) and only accepts local origins.
+          </p>
+          <div id="rop-validate-result" class="rop-validate-result" hidden></div>
+        </div>
+
         <!-- Tune-01 D · Reset Panel -->
         <div class="rop-reset-actions">
           <button id="rop-reset-btn" type="button" class="rop-reset-btn">Reset Panel</button>
@@ -4698,6 +4720,8 @@
         function setCopyDownloadEnabled(enabled) {
           document.getElementById("rop-copy-btn").disabled = !enabled;
           document.getElementById("rop-download-btn").disabled = !enabled;
+          var vb = document.getElementById("rop-validate-btn");
+          if (vb) vb.disabled = !enabled;
         }
 
         document.getElementById("rop-generate-btn").addEventListener("click", function () {
@@ -4784,6 +4808,167 @@
             URL.revokeObjectURL(url);
           }, 100);
         });
+
+        // ──────────────────────────────────────────────────────────────
+        // DEC-078 Phase 3A · Server-side Validate Draft (dev-only).
+        // POSTs { filename, content } to /api/dev/mtrs/validate-record.
+        // Phase 3A validates only. It does NOT write files. Save to
+        // Canonical Repo is deferred to Phase 3B. Endpoint is disabled
+        // by default (server flag JOI_MTRS_FILE_WRITER_ENABLED).
+        // ──────────────────────────────────────────────────────────────
+        function ropValidateMakeFilename(meta) {
+          var dateStr = (meta.executedAt || "").split("（")[0] || new Date().toISOString().slice(0, 10);
+          dateStr = (dateStr || "").replace(/[^0-9-]/g, "");
+          var tag = (meta.shortTag || "standard").toLowerCase().replace(/[^a-z0-9._-]/g, "");
+          return dateStr + "_wp-a5-full-rehearsal_" + tag + ".md";
+        }
+        function ropValidateClearResult() {
+          var r = document.getElementById("rop-validate-result");
+          while (r.firstChild) r.removeChild(r.firstChild);
+          r.hidden = true;
+        }
+        function ropValidateAppendLine(parent, text, color) {
+          var p = document.createElement("div");
+          p.textContent = text;
+          if (color) p.style.color = color;
+          parent.appendChild(p);
+        }
+        function ropValidateAppendList(parent, items, color) {
+          if (!items || !items.length) return;
+          var ul = document.createElement("ul");
+          ul.style.margin = "4px 0 8px 18px";
+          for (var i = 0; i < items.length; i++) {
+            var li = document.createElement("li");
+            li.textContent = String(items[i]);
+            if (color) li.style.color = color;
+            ul.appendChild(li);
+          }
+          parent.appendChild(ul);
+        }
+        function ropValidateRenderEnvelope(envelope, status) {
+          var r = document.getElementById("rop-validate-result");
+          ropValidateClearResult();
+          r.hidden = false;
+          var header = document.createElement("div");
+          header.style.fontWeight = "600";
+          header.style.marginBottom = "6px";
+          if (envelope && envelope.ok === true) {
+            header.textContent = "Validation OK · mode=validate-only · HTTP " + status;
+            header.style.color = "#2a8a2a";
+            r.appendChild(header);
+            if (envelope.targetRelPath) {
+              ropValidateAppendLine(r, "targetRelPath: " + envelope.targetRelPath);
+            }
+            if (envelope.filename) {
+              ropValidateAppendLine(r, "filename: " + envelope.filename);
+            }
+            if (envelope.warnings && envelope.warnings.length) {
+              ropValidateAppendLine(r, "Warnings:", "#a86a00");
+              ropValidateAppendList(r, envelope.warnings, "#a86a00");
+            }
+            if (envelope.gitStatusSummary) {
+              var g = envelope.gitStatusSummary;
+              ropValidateAppendLine(
+                r,
+                "Git: branch=" + (g.branch || "?") +
+                  " HEAD=" + (g.headShort || "?") +
+                  " clean=" + (g.clean ? "true" : "false") +
+                  " dirtyCount=" + (typeof g.dirtyCount === "number" ? g.dirtyCount : "?"),
+                "#6a6a6a"
+              );
+            }
+            if (envelope.dirtyPolicyForWrite) {
+              ropValidateAppendLine(r, "Deferred policy: " + envelope.dirtyPolicyForWrite, "#6a6a6a");
+            }
+            if (envelope.nextSteps && envelope.nextSteps.length) {
+              ropValidateAppendLine(r, "Next steps:");
+              ropValidateAppendList(r, envelope.nextSteps);
+            }
+            return;
+          }
+          var errs = (envelope && envelope.errors) || [];
+          var warns = (envelope && envelope.warnings) || [];
+          // Disabled-by-default surfacing (404 + E_ENDPOINT_NOT_ENABLED).
+          var disabled = false;
+          for (var j = 0; j < errs.length; j++) {
+            if (errs[j] === "E_ENDPOINT_NOT_ENABLED") { disabled = true; break; }
+          }
+          if (disabled || status === 404) {
+            header.textContent = "server validate disabled / DEC-078 Phase 3A flag not enabled";
+            header.style.color = "#a86a00";
+            r.appendChild(header);
+            ropValidateAppendLine(
+              r,
+              "Enable on the server with JOI_MTRS_FILE_WRITER_ENABLED=true to use this surface.",
+              "#6a6a6a"
+            );
+            return;
+          }
+          header.textContent = "Validation FAILED · HTTP " + status;
+          header.style.color = "#b00020";
+          r.appendChild(header);
+          if (errs.length) {
+            ropValidateAppendLine(r, "Errors:", "#b00020");
+            ropValidateAppendList(r, errs, "#b00020");
+          }
+          if (warns.length) {
+            ropValidateAppendLine(r, "Warnings:", "#a86a00");
+            ropValidateAppendList(r, warns, "#a86a00");
+          }
+        }
+        var ropValidateBtn = document.getElementById("rop-validate-btn");
+        if (ropValidateBtn) {
+          ropValidateBtn.addEventListener("click", function () {
+            var ta = document.getElementById("rop-draft-output");
+            var badge = document.getElementById("rop-validate-status");
+            var latency = document.getElementById("rop-validate-latency");
+            if (!ta || !ta.value) return;
+            var meta = gather().meta;
+            var filename = ropValidateMakeFilename(meta);
+            setPill(badge, "warn", "VALIDATING");
+            latency.textContent = "";
+            var t0 = (performance && performance.now) ? performance.now() : Date.now();
+            fetch("/api/dev/mtrs/validate-record", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ filename: filename, content: ta.value }),
+              credentials: "omit",
+              cache: "no-store"
+            })
+              .then(function (resp) {
+                var status = resp.status;
+                return resp.json().then(
+                  function (env) { return { status: status, env: env }; },
+                  function () { return { status: status, env: null }; }
+                );
+              })
+              .then(function (out) {
+                var dt = ((performance && performance.now) ? performance.now() : Date.now()) - t0;
+                latency.textContent = dt.toFixed(0) + " ms";
+                if (out.env && out.env.ok === true) {
+                  setPill(badge, "pass", "VALIDATED");
+                } else if (out.status === 404) {
+                  setPill(badge, "warn", "DISABLED");
+                } else {
+                  setPill(badge, "fail", "INVALID (" + out.status + ")");
+                }
+                ropValidateRenderEnvelope(out.env, out.status);
+              })
+              .catch(function (err) {
+                var dt = ((performance && performance.now) ? performance.now() : Date.now()) - t0;
+                latency.textContent = dt.toFixed(0) + " ms";
+                setPill(badge, "fail", "NETWORK ERROR");
+                var r = document.getElementById("rop-validate-result");
+                ropValidateClearResult();
+                r.hidden = false;
+                var line = document.createElement("div");
+                line.style.color = "#b00020";
+                line.textContent =
+                  "Network error: " + (err && err.message ? err.message : "fetch failed");
+                r.appendChild(line);
+              });
+          });
+        }
 
         // ──────────────────────────────────────────────────────────────
         // Tune-01 C · Markdown subset renderer (XSS-safe; DOM build only).
@@ -5175,6 +5360,11 @@
           setPill(document.getElementById("rop-generate-status"), "pending", "PENDING");
           clearWarning();
           setCopyDownloadEnabled(false);
+          var vBadge = document.getElementById("rop-validate-status");
+          if (vBadge) setPill(vBadge, "pending", "PENDING");
+          var vLat = document.getElementById("rop-validate-latency");
+          if (vLat) vLat.textContent = "";
+          if (typeof ropValidateClearResult === "function") ropValidateClearResult();
           window.__joiRehearsalPreflight = null;
           var pul = document.getElementById("rop-preflight-results");
           if (pul) {

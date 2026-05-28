@@ -26,6 +26,14 @@ import {
   handleRoadshowLatest,
   handleRoadshowPost,
 } from "../roadshow/index.js";
+// DEC-078 / Phase 3A specified-consumer exception:
+// `src/websocket/server.ts` is the single allowed non-`src/dev/mtrs/**`
+// consumer of the MTRS validate-record handler. Mirrors the DEC-063 /
+// Doc 43 v0.2 §10.A pattern: a single `if` branch is appended after the
+// existing HTTP routing branches; the per-call flag gate
+// (`JOI_MTRS_FILE_WRITER_ENABLED`) lives inside the handler itself.
+// Phase 3A is validate-only — no write-record route, no disk write.
+import { handleMtrsValidateRecord } from "../dev/mtrs/index.js";
 import {
   audioChunkSchema,
   debugSnapshotSchema,
@@ -153,6 +161,16 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
       }
       if (requestUrl.pathname === "/api/dev/roadshow/history") {
         handleRoadshowHistory(req, res);
+        return;
+      }
+
+      // DEC-078 Phase 3A MTRS validate-only endpoint. The handler is
+      // gated per-call by `JOI_MTRS_FILE_WRITER_ENABLED` (default
+      // disabled); this file performs only routing. No disk write, no
+      // auto-commit, no auto-push, no auto-update of README /
+      // CHANGELOG / WORKING_ON / DOC_MANIFEST.
+      if (requestUrl.pathname === "/api/dev/mtrs/validate-record") {
+        await handleMtrsValidateRecord(req, res);
         return;
       }
 

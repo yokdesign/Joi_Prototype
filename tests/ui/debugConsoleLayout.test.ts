@@ -789,6 +789,9 @@ describe("DEC-064 / C4-B locked invariants — no new HTTP endpoint, no new WebS
       "/api/run-report",
       "/api/dev/roadshow/latest",
       "/api/dev/roadshow/history",
+      // DEC-078 Phase 3A validate-only endpoint (Owner-authorized,
+      // disabled by default via JOI_MTRS_FILE_WRITER_ENABLED).
+      "/api/dev/mtrs/validate-record",
       "/audio/",
     ];
     for (const call of literalFetchCalls) {
@@ -1130,6 +1133,9 @@ describe("DEC-066 / C4-D — forbidden patterns (anti-smuggling)", () => {
       "/api/run-report",
       "/api/dev/roadshow/latest",
       "/api/dev/roadshow/history",
+      // DEC-078 Phase 3A validate-only endpoint (Owner-authorized,
+      // disabled by default via JOI_MTRS_FILE_WRITER_ENABLED).
+      "/api/dev/mtrs/validate-record",
       "/audio/",
     ];
     for (const call of literalFetchCalls) {
@@ -1548,6 +1554,9 @@ describe("DEC-070 / C4-E1 — anti-smuggling invariants (still in force)", () =>
       "/api/run-report",
       "/api/dev/roadshow/latest",
       "/api/dev/roadshow/history",
+      // DEC-078 Phase 3A validate-only endpoint (Owner-authorized,
+      // disabled by default via JOI_MTRS_FILE_WRITER_ENABLED).
+      "/api/dev/mtrs/validate-record",
       "/audio/",
     ];
     for (const call of literalFetchCalls) {
@@ -1984,6 +1993,9 @@ describe("DEC-071 / C4-E2 — non-behavioural slice invariants", () => {
       "/api/run-report",
       "/api/dev/roadshow/latest",
       "/api/dev/roadshow/history",
+      // DEC-078 Phase 3A validate-only endpoint (Owner-authorized,
+      // disabled by default via JOI_MTRS_FILE_WRITER_ENABLED).
+      "/api/dev/mtrs/validate-record",
       "/audio/",
     ];
     for (const call of literalFetchCalls) {
