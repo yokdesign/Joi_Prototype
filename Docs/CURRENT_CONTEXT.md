@@ -137,7 +137,7 @@ bash scripts/joi-session-brief.sh
 ### §5.6 Governance
 - DEC-075（himo-tui Phase 1 landing）/ DEC-076（HIMO-KL-JOI sole truth）/ DEC-077（TUI Phase 4 zero-dep lock）全部 active
 - CHORE-GOV-02 SSH writable channel 已 active；后续所有 commit 经 `github-joi-write` push
-- CHORE-GOV-01-PHASE-2-SECONDARY-CLEANUP **Queued** — SC-2/6/7/8/10 wording 收尾、`scripts/manus_*.sh` 与 `scripts/windows/joi-*.ps1` 注释、`.cursor/rules/joi-after-action-gate.mdc:35` 与 `Docs/38:503` "海外 VPS" 等
+- CHORE-GOV-01-PHASE-2-SECONDARY-CLEANUP **Done**（2026-05-28 on baseline `82a4325`）— wording cleanup 已 land：`Docs/AI_HANDOFF.md:23` / `Docs/AI_WORKFLOW_PROMPTS.md:177` / `.cursor/rules/joi-after-action-gate.mdc:35` / `scripts/manus_session_start.sh` / `scripts/manus_push_report.sh` 中的当前指向旧 VPS 称谓全部统一为 `HIMO-KL-JOI VPS`；`Docs/00_*` ~ `Docs/26_*` frozen / `Docs/25` D-7 frozen / `Docs/38_*` `Docs/39_*` `Docs/40_*` 数据合规上下文 "海外 VPS" / `Docs/45_*` historical audit / `Docs/48_*` `Docs/49_*` MTRS pre-MTRS sibling / `Docs/Manus_Reports/**` 外部 snapshot / `scripts/gate/frozen-exceptions/DEC-076_*.txt` ledger / `WORKING_ON.md` `CHANGELOG.md` `DECISION_LOG.md` 中的 historical Recently Completed / changelog entry / Numbering Note 等全部保留为字面 historical fact / 合规语境 byte-equivalent
 - 测试基线：**1716 passed | 2 skipped** / 62 test files / tsc 0 errors（截至本文件 last-update）
 
 ### §5.7 Queued WPs（per WORKING_ON.md）

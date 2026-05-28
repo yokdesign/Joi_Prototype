@@ -174,7 +174,7 @@ When proposing changes, output:
 
 You are reviewing the Joi project using the canonical repository as source of truth.
 
-Use the GitHub private repository and the JP VPS canonical repository as authoritative sources.
+Use the HIMO-KL-JOI VPS canonical repository as the authoritative source. The GitHub private repository serves as a mirror / sync channel only, not canonical (per DEC-076).
 
 Do not treat uploaded document packs, Google Drive mirrors, or prior chat context as more authoritative than the repository.
 

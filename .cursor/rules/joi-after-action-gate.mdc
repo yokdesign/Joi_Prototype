@@ -32,7 +32,7 @@ After every implementation task, the AI assistant MUST run the Joi After-Action 
 7. Before committing, `npm run build` and `npm run test:unit` must both pass.
 8. After committing, confirm `git status --short` is empty.
 9. After pushing, output the latest commit hash and message.
-10. Windows Google Drive mirror sync is a LOCAL Windows operation — never attempt to access `K:\` or `L:\` from the JP VPS.
+10. Windows Google Drive mirror sync is a LOCAL Windows operation — never attempt to access `K:\` or `L:\` from the HIMO-KL-JOI VPS.
 
 ## Commit Workflow
 

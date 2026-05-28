@@ -4,7 +4,7 @@
 #
 # 重要说明：
 #   /home/ubuntu/Joi_Prototype 是 Manus sandbox 工作副本，
-#   不是 JP VPS 权威仓库 /home/agent/Joi_Prototype。
+#   不是 HIMO-KL-JOI 权威仓库 /home/agent/Joi_Prototype（per DEC-076）。
 #   本脚本只执行只读操作（pull、verify、状态展示），
 #   不执行任何 git add / git commit / git push。
 #
@@ -19,7 +19,7 @@ REPO_DIR="/home/ubuntu/Joi_Prototype"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo " Joi_Prototype — Manus 会话启动同步"
 echo " 仓库角色: Manus sandbox working copy"
-echo " 权威来源: /home/agent/Joi_Prototype (JP VPS)"
+echo " 权威来源: /home/agent/Joi_Prototype (HIMO-KL-JOI VPS, per DEC-076)"
 echo " 时间: $(date '+%Y-%m-%d %H:%M:%S')"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 

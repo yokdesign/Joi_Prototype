@@ -4,7 +4,7 @@
 #
 # 重要说明：
 #   /home/ubuntu/Joi_Prototype 是 Manus sandbox 工作副本，
-#   不是 JP VPS 权威仓库 /home/agent/Joi_Prototype。
+#   不是 HIMO-KL-JOI 权威仓库 /home/agent/Joi_Prototype（per DEC-076）。
 #   所有 push 必须经过 joi-after-action-gate.sh，
 #   不允许绕过 Gate 直接执行 git add / git commit / git push。
 #
