@@ -79,6 +79,31 @@ Cursor, Codex, Manus, Claude, ChatGPT, or any other AI assistant must not assume
 
 If a document appears missing, outdated, or contradictory, stop and request the canonical version from `/home/agent/Joi_Prototype`.
 
+## Session Bootstrap Protocol
+
+Any newly-opened ChatGPT / Opus / Codex / Cursor / Manus / Claude conversation window MUST perform the following bootstrap before doing any work. Stale chat context from prior conversations is NOT a valid substitute — Joi moves at multiple commits per day and any "I remember from last time" assertion must be re-verified against the current canonical repo state.
+
+**Step 1 — Read `Docs/CURRENT_CONTEXT.md`** (required, first action). This file is the new-session bootstrap anchor; it enumerates canonical source, multi-endpoint roles, the 12 hard red lines, the standard startup procedure, current key project facts (release / TUI / MTRS / Rehearsal Operator / Roadshow / governance / queued WPs), the kickoff request protocol, and working-tree sanity rules. The file is non-frozen and is maintained per-chore (look at its trailing `git log` timestamp).
+
+**Step 2 — Run `bash scripts/joi-session-brief.sh`** (required, second action). This script is strictly read-only (no file writes, no commits, no pushes, no POSTs, no signals, no runtime restart) and emits a one-screen brief: execution host, git HEAD vs origin/main parity, `git status --short` classification, package version, latest 10 commits, WORKING_ON Active / Queued / Recently Completed top, CHANGELOG Unreleased / latest release header, DECISION_LOG latest 5 DECs, DOC_MANIFEST counts, optional runtime `/health` probe, and Walla WEM untracked-report presence. Treat its output — not stale chat context — as ground truth.
+
+**Step 3 — Scan the four governance anchors** in order: `WORKING_ON.md` (Active / Queued / Recently Completed top 3), `CHANGELOG.md` (Unreleased + latest release section header), `DECISION_LOG.md` (latest 5 DECs), `Docs/DOC_MANIFEST.json` (verify it parses; check `required_reading` / `core_docs` / `operational_docs` / `historical_docs` counts).
+
+**Step 4 — Request Owner kickoff** using the template in `Docs/CURRENT_CONTEXT.md` §6 before starting any WP. Do NOT auto-start work just because a prior chat window said "continue with X" — that authorization does not survive across windows.
+
+**Do NOT rely on stale ChatGPT / Opus / Codex context** for any of: which WP is active, which baseline commit is current, which files were modified last, which DEC has been issued, what Phase the himo-tui is in, whether the rehearsal operator panel is gated, whether Walla WEM is untracked. Always re-derive these from §1–§4 above.
+
+**Working-Tree Sanity Rules** (mirrored from `Docs/CURRENT_CONTEXT.md` §7):
+
+- `git status --short` empty (clean) → safe to continue with Owner kickoff.
+- Only `?? Docs/Manus_Reports/Walla*WEM*.md` (the Walla WEM untracked Manus report) → may continue, but DO NOT read / `git add` / modify / delete the file; only its name being visible to `git status` is acceptable.
+- Any `M public/debug.html` / other `M` / `A` / `D` / non-Walla `??` → **HARD STOP**. Report to Owner in chat and wait for explicit confirmation that the changes belong to the current WP. Do NOT `git reset` / `git checkout` / `git stash` / `git clean` / `git rm` under any circumstance.
+- Staged changes (capital letter in column 1) → **HARD STOP**, same as above.
+- Detached HEAD / branch ≠ `main` → **HARD STOP**, ask Owner.
+- "Your branch is behind 'origin/main'" / "ahead" / "diverged" → DO NOT auto-pull / auto-push; ask Owner.
+
+**Hard red lines reminder** (full list in `Docs/CURRENT_CONTEXT.md` §3): no Google Drive direct edit · no Walla WEM touch · no frozen-path touch without DEC + frozen-exception ledger · no roadshow signal without Owner authorization · no camera / mic / sensor without DEC + Owner authorization · no runtime restart · no OPC container touch · no real user data · no secrets / tokens / keys in any commit · no new npm dependency without DEC · no new HTTP / WebSocket endpoint without DEC · no `--force` / destructive git commands.
+
 ## Repository Organization Rule
 
 Use `Docs/External_References/` for non-authoritative briefings, implementation summaries, integration notes, and imported reference material. External references must not override canonical numbered docs or frozen architecture decisions unless promoted through `DECISION_LOG.md`.
