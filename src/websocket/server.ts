@@ -26,14 +26,22 @@ import {
   handleRoadshowLatest,
   handleRoadshowPost,
 } from "../roadshow/index.js";
-// DEC-078 / Phase 3A specified-consumer exception:
+// DEC-078 / Phase 3A + 3B specified-consumer exception:
 // `src/websocket/server.ts` is the single allowed non-`src/dev/mtrs/**`
-// consumer of the MTRS validate-record handler. Mirrors the DEC-063 /
-// Doc 43 v0.2 §10.A pattern: a single `if` branch is appended after the
-// existing HTTP routing branches; the per-call flag gate
-// (`JOI_MTRS_FILE_WRITER_ENABLED`) lives inside the handler itself.
-// Phase 3A is validate-only — no write-record route, no disk write.
-import { handleMtrsValidateRecord } from "../dev/mtrs/index.js";
+// consumer of the MTRS validate-record (Phase 3A) and write-record
+// (Phase 3B) handlers. Mirrors the DEC-063 / Doc 43 v0.2 §10.A pattern:
+// two parallel `if` branches are appended after the existing HTTP
+// routing branches; the per-call flag gate
+// (`JOI_MTRS_FILE_WRITER_ENABLED`) lives inside each handler itself.
+// Phase 3B writes a single MTRS record file under the
+// `Docs/Manual_Test_Records/<filename>.md` whitelist using fs.writeFile
+// with the no-overwrite `wx` flag, then refuses to invoke any git
+// mutation (no `git add` / `git commit` / `git push`) and refuses to
+// auto-update README / CHANGELOG / WORKING_ON / DOC_MANIFEST.
+import {
+  handleMtrsValidateRecord,
+  handleMtrsWriteRecord,
+} from "../dev/mtrs/index.js";
 import {
   audioChunkSchema,
   debugSnapshotSchema,
@@ -171,6 +179,21 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
       // CHANGELOG / WORKING_ON / DOC_MANIFEST.
       if (requestUrl.pathname === "/api/dev/mtrs/validate-record") {
         await handleMtrsValidateRecord(req, res);
+        return;
+      }
+
+      // DEC-078 Phase 3B MTRS write-record endpoint. Shares the same
+      // per-call `JOI_MTRS_FILE_WRITER_ENABLED` gate as the validate
+      // route (default disabled). The handler validates inputs, hard-
+      // rejects a dirty working tree (except the Walla WEM untracked
+      // report), and writes a single MTRS markdown file under the
+      // `Docs/Manual_Test_Records/<filename>.md` whitelist using
+      // fs.writeFile with the no-overwrite `wx` flag. This file
+      // performs only routing — no git mutation, no auto-commit, no
+      // auto-push, no auto-update of README / CHANGELOG / WORKING_ON
+      // / DOC_MANIFEST.
+      if (requestUrl.pathname === "/api/dev/mtrs/write-record") {
+        await handleMtrsWriteRecord(req, res);
         return;
       }
 

@@ -2265,6 +2265,48 @@
           <div id="rop-validate-result" class="rop-validate-result" hidden></div>
         </div>
 
+        <!--
+          DEC-078 Phase 3B · Save to Canonical Repo (dev-only).
+          Two-step explicit-authorization flow: Owner must (1) confirm
+          the filename, (2) tick an Owner-authorization checkbox before
+          the Save button enables. The button POSTs the draft to
+          /api/dev/mtrs/write-record. Endpoint is GATED by
+          JOI_MTRS_FILE_WRITER_ENABLED on the server (default off).
+          Phase 3B writes a single MTRS markdown file into
+          Docs/Manual_Test_Records/<filename>.md using fs.writeFile
+          with the no-overwrite `wx` flag and refuses to invoke any
+          git mutation. README / CHANGELOG / WORKING_ON / DOC_MANIFEST
+          are NEVER auto-updated. Google Drive mirror is NEVER
+          touched. Roadshow signal is NEVER sent. The canonical worker
+          still owns `gate verify` + `gate commit`.
+        -->
+        <div class="rop-subsection" id="rop-save">
+          <h3>Save to Canonical Repo <span style="color:#a0a0a0;font-size:11px;font-weight:400;">(DEC-078 Phase 3B · write-record · disabled by default)</span></h3>
+          <p style="color:#a0a0a0;font-size:11px;margin:6px 0;">
+            Phase 3B writes only a single MTRS record file under <code>Docs/Manual_Test_Records/</code>.
+            It does NOT commit, NOT push, NOT update README / CHANGELOG / WORKING_ON / DOC_MANIFEST.
+            It does NOT send roadshow signals. It does NOT touch the Google Drive mirror.
+            The endpoint is disabled by default (server-side flag <code>JOI_MTRS_FILE_WRITER_ENABLED</code>) and only accepts local origins.
+          </p>
+          <div class="rop-save-row" style="margin:8px 0;">
+            <label for="rop-save-filename" style="display:inline-block;min-width:140px;">Confirm filename:</label>
+            <input id="rop-save-filename" type="text" value="" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD_wp-id_short-tag.md" style="width:60%;font-family:monospace;font-size:12px;padding:4px 6px;" />
+          </div>
+          <div class="rop-save-row" style="margin:8px 0;">
+            <label style="cursor:pointer;">
+              <input id="rop-save-authorize" type="checkbox" />
+              I authorize writing this markdown record to HIMO-KL-JOI canonical repo
+            </label>
+          </div>
+          <div class="rop-actions">
+            <button id="rop-save-btn" type="button" disabled>Save to Canonical Repo</button>
+            <span id="rop-save-status" class="rop-pill" data-state="pending">PENDING</span>
+            <span id="rop-save-latency" style="color:#a0a0a0;font-size:11px;"></span>
+          </div>
+          <div id="rop-save-banner" class="rop-save-banner" hidden style="margin-top:8px;padding:8px 10px;border:1px solid #b8860b;background:#fff8e1;color:#5a3a00;font-size:12px;font-weight:600;border-radius:4px;"></div>
+          <div id="rop-save-result" class="rop-save-result" hidden style="margin-top:6px;"></div>
+        </div>
+
         <!-- Tune-01 D · Reset Panel -->
         <div class="rop-reset-actions">
           <button id="rop-reset-btn" type="button" class="rop-reset-btn">Reset Panel</button>
@@ -4722,6 +4764,14 @@
           document.getElementById("rop-download-btn").disabled = !enabled;
           var vb = document.getElementById("rop-validate-btn");
           if (vb) vb.disabled = !enabled;
+          if (!enabled) {
+            // Draft was cleared / regenerated — Phase 3B Save must
+            // re-validate before re-enabling. We intentionally do NOT
+            // clear the Owner-authorize checkbox state here; the
+            // operator may keep the intention while iterating.
+            try { ropLastValidateOk = false; } catch (e) {}
+            if (typeof ropSaveUpdateButton === "function") ropSaveUpdateButton();
+          }
         }
 
         document.getElementById("rop-generate-btn").addEventListener("click", function () {
@@ -4947,10 +4997,21 @@
                 latency.textContent = dt.toFixed(0) + " ms";
                 if (out.env && out.env.ok === true) {
                   setPill(badge, "pass", "VALIDATED");
+                  ropLastValidateOk = true;
+                  if (typeof ropSaveSyncFilenameInput === "function") {
+                    ropSaveSyncFilenameInput();
+                  }
+                  if (typeof ropSaveUpdateButton === "function") {
+                    ropSaveUpdateButton();
+                  }
                 } else if (out.status === 404) {
                   setPill(badge, "warn", "DISABLED");
+                  ropLastValidateOk = false;
+                  if (typeof ropSaveUpdateButton === "function") ropSaveUpdateButton();
                 } else {
                   setPill(badge, "fail", "INVALID (" + out.status + ")");
+                  ropLastValidateOk = false;
+                  if (typeof ropSaveUpdateButton === "function") ropSaveUpdateButton();
                 }
                 ropValidateRenderEnvelope(out.env, out.status);
               })
@@ -4960,6 +5021,204 @@
                 setPill(badge, "fail", "NETWORK ERROR");
                 var r = document.getElementById("rop-validate-result");
                 ropValidateClearResult();
+                r.hidden = false;
+                var line = document.createElement("div");
+                line.style.color = "#b00020";
+                line.textContent =
+                  "Network error: " + (err && err.message ? err.message : "fetch failed");
+                r.appendChild(line);
+              });
+          });
+        }
+
+        // ──────────────────────────────────────────────────────────────
+        // DEC-078 Phase 3B · Save to Canonical Repo (dev-only).
+        // POSTs { filename, content } to /api/dev/mtrs/write-record.
+        // The endpoint validates inputs, hard-rejects a dirty working
+        // tree (except the Walla WEM untracked report), then writes a
+        // single MTRS markdown file using fs.writeFile with the
+        // no-overwrite `wx` flag. NO git mutation, NO auto-update of
+        // README / CHANGELOG / WORKING_ON / DOC_MANIFEST. The canonical
+        // worker still owns gate verify + gate commit. Endpoint is
+        // disabled by default (server flag JOI_MTRS_FILE_WRITER_ENABLED).
+        // ──────────────────────────────────────────────────────────────
+        var ropLastValidateOk = false;
+        function ropSaveBanner(text, color) {
+          var b = document.getElementById("rop-save-banner");
+          if (!b) return;
+          b.textContent = text;
+          if (color) b.style.color = color;
+          b.hidden = false;
+        }
+        function ropSaveClearBanner() {
+          var b = document.getElementById("rop-save-banner");
+          if (!b) return;
+          b.textContent = "";
+          b.hidden = true;
+        }
+        function ropSaveClearResult() {
+          var r = document.getElementById("rop-save-result");
+          while (r && r.firstChild) r.removeChild(r.firstChild);
+          if (r) r.hidden = true;
+        }
+        function ropSaveAppendLine(parent, text, color) {
+          var p = document.createElement("div");
+          p.textContent = text;
+          if (color) p.style.color = color;
+          parent.appendChild(p);
+        }
+        function ropSaveAppendList(parent, items, color) {
+          if (!items || !items.length) return;
+          var ul = document.createElement("ul");
+          ul.style.margin = "4px 0 8px 18px";
+          for (var i = 0; i < items.length; i++) {
+            var li = document.createElement("li");
+            li.textContent = String(items[i]);
+            if (color) li.style.color = color;
+            ul.appendChild(li);
+          }
+          parent.appendChild(ul);
+        }
+        function ropSaveUpdateButton() {
+          var btn = document.getElementById("rop-save-btn");
+          if (!btn) return;
+          var ta = document.getElementById("rop-draft-output");
+          var fnInput = document.getElementById("rop-save-filename");
+          var authBox = document.getElementById("rop-save-authorize");
+          var draftReady = !!(ta && ta.value);
+          var validateOk = ropLastValidateOk;
+          var filenameOk = !!(fnInput && fnInput.value && /\S/.test(fnInput.value));
+          var authorized = !!(authBox && authBox.checked);
+          btn.disabled = !(draftReady && validateOk && filenameOk && authorized);
+        }
+        function ropSaveSyncFilenameInput() {
+          var ta = document.getElementById("rop-draft-output");
+          var fnInput = document.getElementById("rop-save-filename");
+          if (!ta || !fnInput) return;
+          if (!ta.value) return;
+          if (fnInput.value && /\S/.test(fnInput.value)) return;
+          try {
+            var meta = (typeof gather === "function") ? gather().meta : null;
+            if (meta && typeof ropValidateMakeFilename === "function") {
+              fnInput.value = ropValidateMakeFilename(meta);
+            }
+          } catch (e) { /* best-effort */ }
+        }
+        var ropSaveFilenameInput = document.getElementById("rop-save-filename");
+        var ropSaveAuthorizeBox = document.getElementById("rop-save-authorize");
+        if (ropSaveFilenameInput) {
+          ropSaveFilenameInput.addEventListener("input", ropSaveUpdateButton);
+        }
+        if (ropSaveAuthorizeBox) {
+          ropSaveAuthorizeBox.addEventListener("change", ropSaveUpdateButton);
+        }
+        var ropSaveBtn = document.getElementById("rop-save-btn");
+        if (ropSaveBtn) {
+          ropSaveBtn.addEventListener("click", function () {
+            ropSaveClearBanner();
+            ropSaveClearResult();
+            var ta = document.getElementById("rop-draft-output");
+            var fnInput = document.getElementById("rop-save-filename");
+            var badge = document.getElementById("rop-save-status");
+            var latency = document.getElementById("rop-save-latency");
+            if (!ta || !ta.value) return;
+            if (!fnInput || !fnInput.value) return;
+            setPill(badge, "warn", "SAVING");
+            latency.textContent = "";
+            var t0 = (performance && performance.now) ? performance.now() : Date.now();
+            fetch("/api/dev/mtrs/write-record", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ filename: fnInput.value, content: ta.value }),
+              credentials: "omit",
+              cache: "no-store"
+            })
+              .then(function (resp) {
+                var status = resp.status;
+                return resp.json().then(
+                  function (env) { return { status: status, env: env }; },
+                  function () { return { status: status, env: null }; }
+                );
+              })
+              .then(function (out) {
+                var dt = ((performance && performance.now) ? performance.now() : Date.now()) - t0;
+                latency.textContent = dt.toFixed(0) + " ms";
+                var env = out.env || {};
+                var status = out.status;
+                var r = document.getElementById("rop-save-result");
+                r.hidden = false;
+                if (env.ok === true && status === 200) {
+                  setPill(badge, "pass", "SAVED");
+                  ropSaveBanner(
+                    "Saved to canonical repo working tree only. You MUST still run gate verify + gate commit manually.",
+                    "#5a3a00"
+                  );
+                  var header = document.createElement("div");
+                  header.style.fontWeight = "600";
+                  header.style.color = "#2a8a2a";
+                  header.style.marginBottom = "6px";
+                  header.textContent = "Write OK · mode=write-record · HTTP " + status;
+                  r.appendChild(header);
+                  if (env.targetRelPath) ropSaveAppendLine(r, "targetRelPath: " + env.targetRelPath);
+                  if (env.filename) ropSaveAppendLine(r, "filename: " + env.filename);
+                  if (typeof env.bytesWritten === "number") {
+                    ropSaveAppendLine(r, "bytesWritten: " + env.bytesWritten);
+                  }
+                  if (env.warnings && env.warnings.length) {
+                    ropSaveAppendLine(r, "Warnings:", "#a86a00");
+                    ropSaveAppendList(r, env.warnings, "#a86a00");
+                  }
+                  if (env.nextSteps && env.nextSteps.length) {
+                    ropSaveAppendLine(r, "Next steps:");
+                    ropSaveAppendList(r, env.nextSteps);
+                  }
+                  return;
+                }
+                var errs = env.errors || [];
+                var warns = env.warnings || [];
+                var disabled = false;
+                for (var i = 0; i < errs.length; i++) {
+                  if (errs[i] === "E_ENDPOINT_NOT_ENABLED") { disabled = true; break; }
+                }
+                if (disabled || status === 404) {
+                  setPill(badge, "warn", "DISABLED");
+                  var hd = document.createElement("div");
+                  hd.style.fontWeight = "600";
+                  hd.style.color = "#a86a00";
+                  hd.textContent = "server write disabled / DEC-078 Phase 3B flag not enabled";
+                  r.appendChild(hd);
+                  ropSaveAppendLine(
+                    r,
+                    "Enable on the server with JOI_MTRS_FILE_WRITER_ENABLED=true to use this surface.",
+                    "#6a6a6a"
+                  );
+                  return;
+                }
+                setPill(badge, "fail", "REJECTED (" + status + ")");
+                var hd2 = document.createElement("div");
+                hd2.style.fontWeight = "600";
+                hd2.style.color = "#b00020";
+                hd2.textContent = "Write REJECTED · HTTP " + status;
+                r.appendChild(hd2);
+                if (errs.length) {
+                  ropSaveAppendLine(r, "Errors:", "#b00020");
+                  ropSaveAppendList(r, errs, "#b00020");
+                }
+                if (warns.length) {
+                  ropSaveAppendLine(r, "Warnings:", "#a86a00");
+                  ropSaveAppendList(r, warns, "#a86a00");
+                }
+                if (env.nextSteps && env.nextSteps.length) {
+                  ropSaveAppendLine(r, "Next steps:");
+                  ropSaveAppendList(r, env.nextSteps);
+                }
+              })
+              .catch(function (err) {
+                var dt = ((performance && performance.now) ? performance.now() : Date.now()) - t0;
+                latency.textContent = dt.toFixed(0) + " ms";
+                setPill(badge, "fail", "NETWORK ERROR");
+                var r = document.getElementById("rop-save-result");
+                ropSaveClearResult();
                 r.hidden = false;
                 var line = document.createElement("div");
                 line.style.color = "#b00020";
@@ -5365,6 +5624,23 @@
           var vLat = document.getElementById("rop-validate-latency");
           if (vLat) vLat.textContent = "";
           if (typeof ropValidateClearResult === "function") ropValidateClearResult();
+          // DEC-078 Phase 3B · clear Save-to-Canonical-Repo UI on Reset
+          // Panel. Filename input / Owner-authorize checkbox / banner /
+          // result panel / status pill / latency / cached validate-ok
+          // flag are all wiped. The endpoint flag on the server is
+          // untouched (that is owned by JOI_MTRS_FILE_WRITER_ENABLED).
+          try { ropLastValidateOk = false; } catch (e) {}
+          var sFn = document.getElementById("rop-save-filename");
+          if (sFn) sFn.value = "";
+          var sAuth = document.getElementById("rop-save-authorize");
+          if (sAuth) sAuth.checked = false;
+          var sBadge = document.getElementById("rop-save-status");
+          if (sBadge) setPill(sBadge, "pending", "PENDING");
+          var sLat = document.getElementById("rop-save-latency");
+          if (sLat) sLat.textContent = "";
+          if (typeof ropSaveClearBanner === "function") ropSaveClearBanner();
+          if (typeof ropSaveClearResult === "function") ropSaveClearResult();
+          if (typeof ropSaveUpdateButton === "function") ropSaveUpdateButton();
           window.__joiRehearsalPreflight = null;
           var pul = document.getElementById("rop-preflight-results");
           if (pul) {

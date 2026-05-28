@@ -95,3 +95,33 @@ export async function getMtrsGitStatusSummary(
     dirtyPolicyForWrite: DIRTY_POLICY_NOTE,
   };
 }
+
+/**
+ * Phase 3B raw porcelain accessor.
+ *
+ * Phase 3B 的 dirty-tree hard gate 需要 *逐行* 检查每个 dirty 条目是否
+ * 命中 Walla WEM untracked 白名单（见 `mtrsDirtyTreeGate.ts`），因此
+ * 必须拿到原始 `git status --porcelain` 字节，不是聚合摘要。本函数依然
+ * 是 read-only：仅调用 `git status --porcelain`，绝不调用任何 git
+ * mutation 子命令或 fs disk-write API。
+ *
+ * Phase 3B's hard dirty-tree gate inspects every porcelain entry to
+ * decide whether each is the Walla WEM untracked exception (see
+ * `mtrsDirtyTreeGate.ts`), so it needs the raw porcelain bytes, not
+ * the aggregate summary. This function stays read-only: it only
+ * invokes `git status --porcelain` and NEVER any git mutation
+ * subcommand nor any fs disk-write API.
+ *
+ * 返回 `null` 表示 git 不可用 / 不在仓库内 / git 调用失败；Phase 3B
+ * handler 在该情况下 hard reject（参见 `mtrsWriteHandler.ts`
+ * `E_GIT_STATUS_UNAVAILABLE`）。
+ *
+ * Returns `null` if git is unavailable / not in a repo / git call
+ * failed; the Phase 3B handler hard-rejects in that case (see
+ * `mtrsWriteHandler.ts` `E_GIT_STATUS_UNAVAILABLE`).
+ */
+export async function getMtrsGitPorcelain(
+  cwd: string = process.cwd(),
+): Promise<string | null> {
+  return await runGit(["status", "--porcelain"], cwd);
+}
