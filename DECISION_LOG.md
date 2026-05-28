@@ -5,6 +5,21 @@
 
 ---
 
+## Numbering Note / 编号说明
+
+> Last reviewed: 2026-05-28（`CHORE-GOV-DEC-NUMBERING-RECONCILIATION` on baseline `4dc7461`）。本 note **不**是一条 DEC；**不**占用任何 DEC 编号；**不**改变任何已生效 DEC 的语义；仅做编号 hygiene 说明，便于新 worker 与新会话窗口快速理解编号链路。
+
+- **现存 DEC 编号范围**：`DEC-001` … `DEC-066`（连续），跳过三号 `DEC-067` / `DEC-068` / `DEC-069`，恢复 `DEC-070` … `DEC-077`（连续）。最新 DEC 是 `DEC-077`（TUI Phase 4 Dependency Decision: Continue Zero-Dep, Defer Library Adoption to Phase 4B）。
+- **三个跳号是历史预留 / 跳号 / 未使用编号**（intentionally unused / reserved / skipped historical numbers）。它们对应的位置在 chat-mode plan-only 阶段曾被临时引用为占位编号（草拟 Roadshow C4 系列子 DEC 的早期编号草案），但最终落地时编号链跳到了 `DEC-070` 起继续 C4-E 系列；这三号从未在 `DECISION_LOG.md` 中写入任何 `## DEC-XXX` heading 形式的章节标题，也从未被任何 `WORKING_ON.md` / `CHANGELOG.md` / `Docs/**` / `src/**` 引用为生效决策。
+- **验证方法**：`grep -E '^##\s+DEC-067|^##\s+DEC-068|^##\s+DEC-069' DECISION_LOG.md` 返回 0 命中（即三号无 heading 章节）；本 numbering note 本身**字面引用**这三号作为 explicit reconciliation declaration，所以全文 `grep DEC-067 / DEC-068 / DEC-069` 仅命中本 note 段落 — 这正是本 note 的目的：让未来 worker 在 grep 时找到 explicit "intentionally skipped" 解释，而不是误以为文档丢失。
+- **它们不代表丢失的 active decision**：三号不存在任何已 commit 的决策内容、frozen-exception 条目、runtime 解锁授权、新增依赖授权、frozen-path 解锁、capture 红线变更、`src/**` / `tests/**` / `public/**` / `tools/**` / `scripts/**` / `Docs/**` 字节改动。
+- **后续新 DEC 编号策略**：从下一个明确编号继续推进（继 DEC-077 之后下一个 DEC 启动时由 Owner 与 worker 联合敲定具体编号，**不**强制为 `DEC-078`；DEC-077 §Lifecycle 与 §Frozen-path impact 已经声明 "placeholder DEC-078" 仅作为 Phase 4B 启动时的备号示例，**不**预占编号）。
+- **不回填旧号**：跳过的三号将**不会**被后续新 DEC 回填重用；它们永久保留为 historical-skipped 状态。
+- **不预占 DEC-078**：本 note 不预占 `DEC-078` 或任何未来 DEC 编号；本 note 提及 `DEC-078` 仅为转述 DEC-077 已有 placeholder 语义，与 DEC-077 §Lifecycle 一致。
+- **不改变现有 DEC 语义**：本 note 不修改 DEC-001 … DEC-066 / DEC-070 … DEC-077 任一字节；不重写其决策内容；不撤销其授权范围；不影响其 frozen-path impact 边界。
+
+---
+
 ## DEC-001 — 使用 Node.js 原生 EventEmitter 替代 eventemitter3
 
 - 日期：2026-03-25
