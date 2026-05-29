@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-_No further unreleased changes yet._
+- docs(voice): add OPC private speech lab readiness plan. Adds Doc 52 (`Docs/52_VOICE_OPC_Private_Speech_Lab_Readiness_zh.md`) plus `tools/voice-lab/` read-only readiness tooling and templates for `WP-VOICE-OPC-01-PRIVATE-SPEECH-LAB-READINESS`. Finalized with WP-VOICE-OPC-02 probe results: OPC SSH unblocked at `root@111.47.157.18 -p 61268` via HIMO-KL-JOI using Owner-provided key path; 4 x NVIDIA GeForce RTX 4090 visible and idle; Driver `595.71.05`; CUDA `13.2`; Python `3.8.10`; pip `20.0.2`; Docker absent (`command not found`); container smoke not run (`BLOCKED_BY_DOCKER_ABSENCE`); HuggingFace timed out after 10s; ModelScope returned HTTP 200. The old `172.16.10.28:31352` endpoint is now marked superseded / historical. Scope remains docs/tools only: no model training, no model download, no docker pull, no container start, no vendor API key, no real user audio, no binary media, no npm dependency, no runtime restart, no roadshow signal, no camera/mic/sensor, no `src/**` / `public/**` / `tests/**` / runtime contract / endpoint / schema / WebSocket protocol change. `Docs/DOC_MANIFEST.json` intentionally unchanged because Owner did not authorize Doc 52 registration.
+
 
 ## [2026-05-28] v0.19.0 — DEC-078 MTRS File Writer + Runtime Default-Off Load
 
