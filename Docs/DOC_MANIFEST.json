@@ -203,6 +203,12 @@
       "status": "Operational · Review Memo · Non-frozen",
       "role": "model_candidate_and_license_review",
       "note": "Zh-primary bilingual docs-only review memo for JOI model candidate admission and license review before any real model enters `K:\\JOI_MODEL_DEPOT` or OPC offline runtime. Defines admission fields, candidate categories, license verification rules, download authorization levels, redlines, stop conditions, non-claims, and repo-evidence-only known candidate status. Records `iic/CosyVoice-300M-SFT` as experimental with empty ModelScope license field and `spk_id=中文女` rejected as JOI baseline, `CosyVoice2-0.5B` as blocked for no-reference route due `prompt_wav`, and `sshleifer/tiny-gpt2` as pipeline smoke only. NOT DEC, not download authorization, not commercial approval, not runtime integration authorization, no model weights in Git, no OPC touch."
+    },
+    {
+      "file": "Docs/63_ModelScope_Candidate_License_Verification_zh.md",
+      "status": "Operational · License Verification Memo · Non-frozen",
+      "role": "modelscope_candidate_license_verification",
+      "note": "Zh-primary bilingual docs-only license/source verification memo for ModelScope / CosyVoice candidates. Reviews repo evidence plus public ModelScope/HuggingFace/GitHub metadata for `iic/CosyVoice-300M-SFT`, `CosyVoice-300M-SFT / spk_id=中文女`, `iic/CosyVoice2-0.5B`, and upstream `FunAudioLLM/CosyVoice`. Keeps ModelScope candidates at metadata/license review only or no-download status, records GitHub/HuggingFace Apache-2.0 signals without converting them into JOI commercial/runtime/public-use approval, preserves `中文女` rejection as JOI baseline, and separates license/source, speaker quality, prompt/reference-audio governance, and runtime authorization. NOT DEC, not model download authorization, not commercial approval, not runtime integration authorization, no OPC touch."
     }
   ],
   "historical_docs": [

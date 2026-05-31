@@ -223,6 +223,7 @@ bash scripts/joi-session-brief.sh
 - `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` (AI 文档格式规范 / AI Documentation Format Standard：Design Memo / Governance Charter / Runbook / Plan-only / Macro-WP 输出规则)
 - `Docs/61_Win11_Model_Depot_OPC_Offline_Runtime_Runbook_zh.md` (Win11 model depot / WSL2 / HIMO-KL-JOI bastion / OPC offline runtime runbook)
 - `Docs/62_Model_Candidate_and_License_Review_zh.md` (model candidate admission fields, license review rules, and download authorization levels; docs-only, NOT DEC, no download authorization)
+- `Docs/63_ModelScope_Candidate_License_Verification_zh.md` (ModelScope / CosyVoice candidate license-source verification; docs-only, NOT DEC, no model download or runtime authorization)
 - `WORKING_ON.md` (当前 Active / Queued / Recently Completed)
 - `CHANGELOG.md` (release sections + Unreleased 累积)
 - `DECISION_LOG.md` (DEC-075 / DEC-076 / DEC-077)
