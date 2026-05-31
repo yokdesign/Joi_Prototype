@@ -112,6 +112,10 @@ Macro-WP 文档规则 / Macro-WP documentation rule：
 - 使用任务粒度、自主推进范围、allowed files、forbidden files、Stop Conditions、完成标准 / Completion Criteria 与 validation commands 管理范围。
 - Macro-WP 只有在 Owner 明确授权时，才可以更新多份文档。
 - Macro-WP docs bundle 不预先授权 future runtime implementation。
+- 正式 design / governance / review / runbook / license review 输出必须通过 bilingual body paragraph self-check：正文中文段落后紧跟对应 English paragraph，不得把 `zh-primary / en-secondary` 理解为仅标题双语或术语双语。
+- Formal design, governance, review, runbook, and license review output must pass a bilingual body paragraph self-check: each Chinese body paragraph is followed by its corresponding English paragraph, and `zh-primary / en-secondary` must not be reduced to bilingual headings or terminology only.
+- Owner review 可以因正文双语不成对而要求 revision；这属于 format governance revision，不等同于内容失败。
+- Owner review may request a revision when body paragraphs are not bilingual pairs; this is a format governance revision and does not by itself mean the content failed.
 - Final report 必须给出精确文件路径的 staging suggestion，不得使用 `git add .`。
 
 ## 5. Git 操作规范（Manus 专项）

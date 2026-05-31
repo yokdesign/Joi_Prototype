@@ -52,6 +52,32 @@ Canonical source: HIMO-KL-JOI `/home/agent/Joi_Prototype`
 | 强治理格式 / Strong governance format | Doc 51 | 治理系统、证据系统、redline charter、record schema、policy rules | 完整 charter header、taxonomy、schema、redaction rules、manifest policy、cross-references、versioning |
 | 轻量计划 / runbook 格式 | Doc 58 与近期 voice-lab records | 有边界的 plan、asset plan、runbook、eval landing；不授权实现 | 紧凑 header，加 purpose、redlines、procedure / payload、storage、evaluation、DEC assessment、acceptance criteria |
 
+## 3.1 正文双语段落规则 / Bilingual Body Paragraph Rule
+
+正式设计、治理、审查、runbook、license review 与其他 governance-adjacent 文档的正文双语，必须采用“中文段落 + English paragraph”的成对结构。中文段落先写，紧跟表达同一含义的英文段落；英文段落不是可选摘要，也不是只保留英文术语。
+
+Formal design, governance, review, runbook, license review, and other governance-adjacent documents must use paired body paragraphs: a Chinese paragraph followed by the corresponding English paragraph. The English paragraph must convey the same meaning as the Chinese paragraph; it is not an optional summary and is not satisfied by keeping only English terms.
+
+正文叙述、结论、规则说明、Non-claims、Redlines、Stop Conditions、Next Steps、risk notes 与 Owner-facing judgments 都必须中英成对。正式文档不得只有中文正文、只有英文正文，或出现“部分中文、部分英文、部分中英混杂但没有对应翻译”的结构。
+
+Narrative body text, conclusions, rule explanations, Non-claims, Redlines, Stop Conditions, Next Steps, risk notes, and Owner-facing judgments must be bilingual in paired form. Formal documents must not be Chinese-only, English-only, or mixed-language text without corresponding translation.
+
+标题可以保持 `中文 / English`。表格字段可以保持 `字段 / Field`、`值 / Value`。表格中的长判断说明应使用 `中文：...<br>English: ...`，避免只有英文长句或只有中文长句。
+
+Headings may keep the `中文 / English` form. Table fields may keep `字段 / Field` and `值 / Value`. Long judgment text inside tables should use `中文：...<br>English: ...` so that long explanations are not Chinese-only or English-only.
+
+列表项可以使用同一 bullet 内的 `中文说明。 / English statement.`，也可以使用中文 bullet 后接缩进英文行。无论采用哪种方式，redlines、stop conditions、non-claims 与 next steps 不得只给单语判断。
+
+List items may use `中文说明。 / English statement.` in the same bullet, or a Chinese bullet followed by an indented English line. In either form, redlines, stop conditions, non-claims, and next steps must not contain single-language judgments only.
+
+路径、命令、文件名、model id、license id、状态枚举、代码标识符与原始 error code 可以保持原文，不需要为了双语规则强行翻译。
+
+Paths, commands, filenames, model IDs, license IDs, status enums, code identifiers, and original error codes may remain literal and do not need forced translation for the bilingual rule.
+
+MTRS record 继续遵循 Doc 51 与 `Docs/Manual_Test_Records/README.md` 的 schema。涉及结论、说明、redaction notes、non-claims 或 follow-up interpretation 时，仍应尽量使用中文段落 + English paragraph 或中英成对列表项。
+
+MTRS records continue to follow the schema in Doc 51 and `Docs/Manual_Test_Records/README.md`. When they contain conclusions, explanations, redaction notes, non-claims, or follow-up interpretation, they should still use paired Chinese and English paragraphs or paired bilingual list items where practical.
+
 ## 4. 文档类型分类 / Document Taxonomy
 
 ### 4.1 设计备忘录 / Design Memo

@@ -220,7 +220,7 @@ bash scripts/joi-session-brief.sh
 - `Docs/AI_HANDOFF.md` (项目阶段 + 优先级 + Required Reading)
 - `Docs/AI_WORKFLOW_PROMPTS.md` (新 worker prompt 范本)
 - `Docs/AI_SYNC_WORKFLOW.md` (跨端 sync 工作流)
-- `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` (AI 文档格式规范 / AI Documentation Format Standard：Design Memo / Governance Charter / Runbook / Plan-only / Macro-WP 输出规则)
+- `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` (AI 文档格式规范 / AI Documentation Format Standard：Design Memo / Governance Charter / Runbook / Plan-only / Macro-WP 输出规则；正式设计 / 治理 / 审查正文必须中文段落 + English paragraph 成对 / formal design, governance, and review body text must use paired Chinese and English paragraphs)
 - `Docs/61_Win11_Model_Depot_OPC_Offline_Runtime_Runbook_zh.md` (Win11 model depot / WSL2 / HIMO-KL-JOI bastion / OPC offline runtime runbook)
 - `Docs/62_Model_Candidate_and_License_Review_zh.md` (model candidate admission fields, license review rules, and download authorization levels; docs-only, NOT DEC, no download authorization)
 - `Docs/63_ModelScope_Candidate_License_Verification_zh.md` (ModelScope / CosyVoice candidate license-source verification; docs-only, NOT DEC, no model download or runtime authorization)

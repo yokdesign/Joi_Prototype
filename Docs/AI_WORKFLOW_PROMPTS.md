@@ -227,6 +227,14 @@ For implementation planning, align with Phase 2 P0:
 
 AI-authored design、governance、runbook、plan-only、handoff、eval 或 external-reference docs 必须遵循 `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md`。
 
+AI 文档正式输出还必须遵循正文双语段落规则：正式 design、governance、review、runbook、license review 与 governance-adjacent 文档的正文，必须先写中文段落，再紧跟表达同一含义的 English paragraph。
+
+Formal AI documentation output must also follow the bilingual body paragraph rule: formal design, governance, review, runbook, license review, and governance-adjacent documents must write the Chinese paragraph first, followed immediately by the English paragraph carrying the same meaning.
+
+不得把 `zh-primary / en-secondary` 理解成“只有标题双语”或“正文偶尔夹带英文术语”。Codex、Cursor、Claude、ChatGPT 或其他 AI worker 在提交正式 JOI 文档前，应参考 `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` 做 bilingual body paragraph self-check。
+
+Do not interpret `zh-primary / en-secondary` as “bilingual headings only” or “body text with occasional English terms.” Before submitting formal JOI documents, Codex, Cursor, Claude, ChatGPT, or any other AI worker should consult `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` and run a bilingual body paragraph self-check.
+
 最小规则集 / Minimum rule set：
 
 1. 选择能保持治理清晰的最小文档类型：Design Memo、Governance Charter、Runbook、Plan-only Memo、Implementation Handoff、MTRS Record 或 External Reference。
