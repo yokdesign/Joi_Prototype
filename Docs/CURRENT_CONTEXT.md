@@ -220,6 +220,7 @@ bash scripts/joi-session-brief.sh
 - `Docs/AI_HANDOFF.md` (项目阶段 + 优先级 + Required Reading)
 - `Docs/AI_WORKFLOW_PROMPTS.md` (新 worker prompt 范本)
 - `Docs/AI_SYNC_WORKFLOW.md` (跨端 sync 工作流)
+- `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` (AI 文档格式规范 / AI Documentation Format Standard：Design Memo / Governance Charter / Runbook / Plan-only / Macro-WP 输出规则)
 - `WORKING_ON.md` (当前 Active / Queued / Recently Completed)
 - `CHANGELOG.md` (release sections + Unreleased 累积)
 - `DECISION_LOG.md` (DEC-075 / DEC-076 / DEC-077)

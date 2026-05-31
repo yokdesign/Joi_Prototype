@@ -185,6 +185,12 @@
       "status": "Operational · Directory Entry · Non-frozen",
       "role": "manual_test_records_directory_entry",
       "note": "Directory entry point for Docs/Manual_Test_Records/, the MTRS record landing directory governed by Doc 51 charter. Applicable Base 23487b1. Per Owner WP-QA-01-MTRS-IMPLEMENT decision. Provides directory purpose, pointer to Doc 51, append-only convention, manifest-exclusion policy for individual records (single Docs/Manual_Test_Records/*.md files do NOT enter Docs/DOC_MANIFEST.json), redaction checklist (R1-R10 self-check), reverse-chronological Index of records (initially: 2026-05-28 WP-A4 Round 3 Apple Bridge canonical record + soft pointers to pre-MTRS sibling Doc 49 Round 2 and Doc 48 Round 1), and non-claims. Index is the normative navigation point in lieu of per-record manifest entries. Does not modify runtime contract, frozen docs, src/**, RoadshowSignal schema, Doc 48 / Doc 49 byte content, DECISION_LOG.md, or DOC_MANIFEST required_reading / core_docs / historical_docs. Does not authorize capture, real-user data, training dataset, multimodal ingestion, production deployment, or legal compliance review."
+    },
+    {
+      "file": "Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md",
+      "status": "Operational · AI 文档格式规范 / AI Documentation Format Standard · Non-frozen",
+      "role": "ai_document_format_standard",
+      "note": "AI-authored JOI 文档格式的 operational standard。该规范从现有正式文档中提炼格式，而不是重新发明体系：Doc 50 作为强 Design Memo 格式，Doc 51 作为强 Governance Charter 格式，Doc 58 作为 lightweight Plan / Asset Plan 参考但要求后续 governance-adjacent docs 补足更强 metadata，Doc 51 / Manual Test Records README 继续治理 MTRS evidence。定义文档类型分类、required header fields、strong/lightweight templates、mandatory redlines、Decision class rules、canonical source / mirror statement、baseline 与 execution-side requirements、validation / evidence requirements、handoff / checkpoint requirements、Macro-WP documentation rules、non-claims 与 examples mapping。不替代 DECISION_LOG.md 或 DOC_MANIFEST.json；不授权 frozen-path edits、runtime mutation、endpoint/schema/WebSocket/provider/dependency changes、OPC/model-download work、secrets、Google Drive mirror edits 或 Walla WEM untracked report touch。"
     }
   ],
   "historical_docs": [

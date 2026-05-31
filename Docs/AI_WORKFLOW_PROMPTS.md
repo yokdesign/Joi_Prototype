@@ -62,7 +62,7 @@ For Phase 2 P0 runtime/provider work, also read:
 
 ## Non-Negotiable Rules
 
-- Do not modify `Docs/01` through `Docs/24` without explicit approval.
+- Do not modify `Docs/00_*` through `Docs/26_*` without explicit Owner approval, DEC, and frozen-exception ledger when required.
 - Do not modify Frozen architecture documents casually.
 - Do not run `git add .`.
 - Do not stage or commit `artifacts/`, `node_modules/`, `dist/`, logs, temporary files, secrets, or `.env`.
@@ -222,6 +222,22 @@ For implementation planning, align with Phase 2 P0:
 - Provider failure fallback
 - Event schema stability
 - Unity-facing contract preservation
+
+## AI 文档格式规则 / AI Documentation Format Rule
+
+AI-authored design、governance、runbook、plan-only、handoff、eval 或 external-reference docs 必须遵循 `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md`。
+
+最小规则集 / Minimum rule set：
+
+1. 选择能保持治理清晰的最小文档类型：Design Memo、Governance Charter、Runbook、Plan-only Memo、Implementation Handoff、MTRS Record 或 External Reference。
+2. 当文档可能影响 architecture、governance、external compute、model provenance 或 future runtime work 时，必须记录 baseline、execution side、repo path、status、WP、Decision class、redlines、validation 与 non-claims。
+3. 使用 Doc 50 作为强 Design Memo precedent，使用 Doc 51 作为强 Governance Charter precedent。
+4. Doc 58 只能作为 lightweight plan precedent；未来 governance-adjacent lightweight docs 必须补足更强 metadata 与 explicit non-claims。
+5. MTRS evidence 仍由 Doc 51 和 `Docs/Manual_Test_Records/README.md` 治理；本 prompt file 不替代这些 schema。
+6. Macro-WP prompts 应使用任务粒度、自主推进范围、Stop Conditions、validation 与完成标准 / Completion Criteria 作为控制字段。不要用人工工时估算作为权限边界。
+7. 除非 DEC 或 Owner kickoff 明确授权 implementation scope，否则不得把 docs-only memo 视为 implementation authorization。
+
+Documentation final reports 应包含 changed files、purpose、validation、DEC impact、frozen-doc impact、`git status --short`、`git diff --stat`，以及精确文件路径的 `git add` 建议。不得建议 `git add .`。
 
 ## Commit Discipline
 

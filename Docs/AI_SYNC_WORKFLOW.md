@@ -94,6 +94,26 @@ git pull origin main
 
 ---
 
+## 4.1 AI 文档格式与 Macro-WP 提升路径 / AI Documentation Format and Macro-WP Promotion
+
+进入 canonical repo 的 AI-authored documentation 必须遵循 `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md`。该规范不替代本 workflow；它用于分类文档类型，并给出 Design Memo、Governance Charter、Runbook、Plan-only Memo、Implementation Handoff、MTRS Record、External Reference 的模板。
+
+提升路径 / Promotion path：
+
+1. External Reference / Manus Report 在 `Docs/Manus_Reports/` 或 `Docs/External_References/` 中保持 non-authoritative。
+2. Plan-only Memo 可以提出选项，但不授权 implementation。
+3. Design Memo 或 Governance Charter 在进入 canonical repo 并按需登记后，可以成为 operational guidance。
+4. 任何 runtime、dependency、endpoint、schema、frozen-path、provider 或 implementation-authorizing change，在跨过对应边界时仍需要 Owner kickoff，并按需进入 DEC。
+5. MTRS evidence 继续遵循 Doc 51 与 `Docs/Manual_Test_Records/README.md`；single records 不进入 `DOC_MANIFEST.json`。
+
+Macro-WP 文档规则 / Macro-WP documentation rule：
+
+- 不用人工工时估算治理 AI 工作。
+- 使用任务粒度、自主推进范围、allowed files、forbidden files、Stop Conditions、完成标准 / Completion Criteria 与 validation commands 管理范围。
+- Macro-WP 只有在 Owner 明确授权时，才可以更新多份文档。
+- Macro-WP docs bundle 不预先授权 future runtime implementation。
+- Final report 必须给出精确文件路径的 staging suggestion，不得使用 `git add .`。
+
 ## 5. Git 操作规范（Manus 专项）
 
 以下规则对 Manus 强制生效：
