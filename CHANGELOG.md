@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(voice): close CosyVoice built-in speaker baseline candidates. Adds `Docs/68_CosyVoice_Builtin_Speaker_Inventory_Baseline_Decision_zh.md` as a non-frozen zh-primary bilingual docs-only decision memo recording that the current CosyVoice-300M-SFT built-in inventory has no JOI baseline speaker candidate; cancels `WP-COSYVOICE-CHINESE-FEMALE-FALLBACK-PROBE-01` and all generation actions based on that inventory.
+
 - docs(voice): record CosyVoice built-in speaker inventory discovery. Adds `Docs/67_CosyVoice_Builtin_Speaker_Inventory_Readonly_zh.md` as a non-frozen zh-primary bilingual evidence memo for read-only OPC `spk2info.pt` discovery; records 7 visible speaker IDs, keeps `中文女` rejected, and does not authorize generation, download, runtime, public demo, or commercial use.
 
 - docs(voice): plan CosyVoice built-in speaker sweep. Adds `Docs/66_CosyVoice_Builtin_Speaker_Sweep_Plan_zh.md` as a non-frozen zh-primary bilingual plan-only memo for a future synthetic-only CosyVoice built-in / SFT speaker sweep. Designs candidate-scope rules, synthetic test texts, output and naming rules, Owner listening rubric, future WP sequence, MTRS archive requirements, redlines, and admission thresholds while preserving `中文女` as rejected baseline and keeping prompt_wav/reference-audio/clone/adaptation/fine-tune/real-user-voice routes blocked per Doc 65. Scope is docs/plan/governance-only: no model download, no OPC connection, no inference/training, no generated audio, no runtime integration, no `src/**` / `tests/**` / `public/**`, no frozen docs, no `DECISION_LOG.md`, no secrets/private keys, no Google Drive mirror edit, and no Walla WEM touch.

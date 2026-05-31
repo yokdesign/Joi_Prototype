@@ -228,6 +228,7 @@ bash scripts/joi-session-brief.sh
 - `Docs/65_CosyVoice_Reference_Route_Governance_zh.md` (CosyVoice / CosyVoice2 voice-route governance memo; docs-only, NOT DEC, no model download, no audio generation, no OPC, no runtime authorization)
 - `Docs/66_CosyVoice_Builtin_Speaker_Sweep_Plan_zh.md` (CosyVoice built-in / SFT speaker sweep plan-only memo; docs-only, NOT DEC, no model download, no audio generation, no OPC, no runtime authorization)
 - `Docs/67_CosyVoice_Builtin_Speaker_Inventory_Readonly_zh.md` (CosyVoice built-in / SFT speaker inventory read-only evidence; docs-only, NOT DEC, no model download, no audio generation, no OPC mutation, no runtime authorization)
+- `Docs/68_CosyVoice_Builtin_Speaker_Inventory_Baseline_Decision_zh.md` (CosyVoice built-in inventory baseline decision memo; docs-only, NOT DEC, no model download, no audio generation, no OPC, no runtime authorization; current inventory has no JOI baseline speaker candidate)
 - `WORKING_ON.md` (当前 Active / Queued / Recently Completed)
 - `CHANGELOG.md` (release sections + Unreleased 累积)
 - `DECISION_LOG.md` (DEC-075 / DEC-076 / DEC-077)
