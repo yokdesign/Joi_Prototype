@@ -166,14 +166,14 @@ Owner listening evaluation should use a 1–5 score. Integer scores are recommen
 | `speaker_id` | 中文：built-in / SFT speaker id；`中文女` 只能作为 rejected reference。<br>English: built-in / SFT speaker id; `中文女` may only serve as a rejected reference. |
 | `sample_id` | 中文：future WP manifest 中的 generated sample id。<br>English: generated sample id from the future WP manifest. |
 | `text_id` | 中文：candidate text set 中的 synthetic text id。<br>English: synthetic text id from the candidate text set. |
-| Chinese naturalness / 中文自然度 | 1–5；普通话自然度、断句、语气连贯性。 |
-| softness / 柔和感 | 1–5；是否柔和、不过硬、不过尖锐。 |
-| JOI presence / JOI 在场感 | 1–5；是否像 JOI 在陪伴，而不是播报或客服。 |
-| emotional fit / 情绪贴合 | 1–5；是否贴合轻陪伴、安慰、低能量语境。 |
-| intimacy boundary / 亲密边界 | 1–5；高分代表亲近但不过界，不暧昧、不压迫。 |
-| fatigue risk / 久听疲劳风险 | 1–5；高分代表疲劳风险低。 |
-| machine-like artifacts / 机械感 | 1–5；高分代表机械感低。 |
-| overacting risk / 表演过度 | 1–5；高分代表不过度表演。 |
+| Chinese naturalness / 中文自然度 | 中文：1–5；普通话自然度、断句、语气连贯性。<br>English: 1–5; Mandarin naturalness, phrasing, and tonal coherence. |
+| softness / 柔和感 | 中文：1–5；是否柔和、不过硬、不过尖锐。<br>English: 1–5; whether the voice is soft, not harsh, and not sharp. |
+| JOI presence / JOI 在场感 | 中文：1–5；是否像 JOI 在陪伴，而不是播报或客服。<br>English: 1–5; whether it feels like JOI is present in companionship, not announcing or acting as customer service. |
+| emotional fit / 情绪贴合 | 中文：1–5；是否贴合轻陪伴、安慰、低能量语境。<br>English: 1–5; whether it fits light companionship, comfort, and low-energy contexts. |
+| intimacy boundary / 亲密边界 | 中文：1–5；高分代表亲近但不过界，不暧昧、不压迫。<br>English: 1–5; a high score means close but not over-boundary, not flirtatious, and not pressuring. |
+| fatigue risk / 久听疲劳风险 | 中文：1–5；高分代表久听疲劳风险低。<br>English: 1–5; a high score means low long-listening fatigue risk. |
+| machine-like artifacts / 机械感 | 中文：1–5；高分代表机械感低。<br>English: 1–5; a high score means low machine-like artifact level. |
+| overacting risk / 表演过度 | 中文：1–5；高分代表不过度表演。<br>English: 1–5; a high score means the voice does not feel overacted. |
 | baseline_candidate | 中文：`yes` / `no` / `needs_more_samples`。<br>English: `yes` / `no` / `needs_more_samples`. |
 | reject_reason | 中文：如果不是 baseline candidate，记录 reject reason。<br>English: rejection reason if not a baseline candidate. |
 | notes | 中文：Owner free-form notes。<br>English: Owner free-form notes. |
