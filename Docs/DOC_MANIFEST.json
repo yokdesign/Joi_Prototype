@@ -209,6 +209,12 @@
       "status": "Operational · License Verification Memo · Non-frozen",
       "role": "modelscope_candidate_license_verification",
       "note": "Zh-primary bilingual docs-only license/source verification memo for ModelScope / CosyVoice candidates. Reviews repo evidence plus public ModelScope/HuggingFace/GitHub metadata for `iic/CosyVoice-300M-SFT`, `CosyVoice-300M-SFT / spk_id=中文女`, `iic/CosyVoice2-0.5B`, and upstream `FunAudioLLM/CosyVoice`. Keeps ModelScope candidates at metadata/license review only or no-download status, records GitHub/HuggingFace Apache-2.0 signals without converting them into JOI commercial/runtime/public-use approval, preserves `中文女` rejection as JOI baseline, and separates license/source, speaker quality, prompt/reference-audio governance, and runtime authorization. NOT DEC, not model download authorization, not commercial approval, not runtime integration authorization, no OPC touch."
+    },
+    {
+      "file": "Docs/64_HuggingFace_Candidate_License_Verification_zh.md",
+      "status": "Operational · License Verification Memo · Non-frozen",
+      "role": "huggingface_candidate_license_verification",
+      "note": "Zh-primary bilingual docs-only license/source/file-list verification memo for HuggingFace candidates. Reviews repo evidence plus public HuggingFace/GitHub metadata for `FunAudioLLM/CosyVoice-300M-SFT`, `FunAudioLLM/CosyVoice2-0.5B`, upstream `FunAudioLLM/CosyVoice`, and `sshleifer/tiny-gpt2`. Records HuggingFace/GitHub Apache-2.0 signals for CosyVoice candidates without converting them into JOI commercial/runtime/public-use approval, preserves `中文女` rejection as JOI baseline, keeps `sshleifer/tiny-gpt2` as pipeline smoke evidence only, and separates license/source, file-list metadata, speaker quality, prompt/reference-audio governance, and runtime authorization. NOT DEC, not model download authorization, not commercial approval, not runtime integration authorization, no OPC touch."
     }
   ],
   "historical_docs": [
