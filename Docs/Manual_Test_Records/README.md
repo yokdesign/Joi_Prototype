@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-05-31 · JOI Model Depot HIMO-mediated Tiny Transfer · smoke
+
+- File: [`2026-05-31_wp-joi-model-depot-himo-mediated-transfer-smoke.md`](./2026-05-31_wp-joi-model-depot-himo-mediated-transfer-smoke.md)
+- WP: `WP-JOI-MODEL-DEPOT-HIMO-MEDIATED-TINY-TRANSFER-SMOKE-01`
+- Canonical baseline: `6920b89` (`docs(ops): add Win11 model depot OPC runbook`)
+- Executing worker: Win11 · Codex → WSL2 → HIMO-KL-JOI → OPC
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Smoke Evidence · Non-frozen`
+- Summary: `sshleifer/tiny-gpt2` tiny smoke model transferred from `K:\JOI_MODEL_DEPOT` / WSL2 source to OPC smoke target via HIMO-mediated tar stream; OPC target size `4.7M`, file count `21`, SHA256 `pass`; HIMO did not land model/tar files; no OPC inference/training, no token/login, no private key read/copy, no Git binary/model artifact.
+
 ### 2026-05-28 · WP-A5 Full Rehearsal · standard
 
 - File: [`2026-05-28_wp-a5-full-rehearsal_standard.md`](./2026-05-28_wp-a5-full-rehearsal_standard.md)
