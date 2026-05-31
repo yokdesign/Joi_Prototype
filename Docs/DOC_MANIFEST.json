@@ -197,6 +197,12 @@
       "status": "Operational · Runbook · Non-frozen",
       "role": "win11_model_depot_opc_offline_runtime_runbook",
       "note": "Zh-primary bilingual operational runbook for the current Win11 / WSL2 / HIMO-KL-JOI / OPC model pipeline. Documents `K:\\JOI_MODEL_DEPOT` as the Win11 model depot, `/mnt/k/JOI_MODEL_DEPOT` as the WSL2 operating path, Ubuntu WSL2 version 2 as the local Linux tooling surface, `~/.venvs/joi-model-depot` as the Python tooling venv target, HIMO-KL-JOI as SSH Bastion / Control Plane / JOI Runtime / Debug Console only, and OPC as GPU Offline Runtime. Includes HuggingFace instability and ModelScope reachability notes, license/model-source policy, manifest/SHA256 workflow, rsync/ProxyJump principles, redlines, stop conditions, validation, non-claims, and handoff requirements. Does not authorize model download, OPC connection, runtime integration, frozen-doc edits, dependency changes, secrets handling, Google Drive mirror edits, or Walla WEM touch."
+    },
+    {
+      "file": "Docs/62_Model_Candidate_and_License_Review_zh.md",
+      "status": "Operational · Review Memo · Non-frozen",
+      "role": "model_candidate_and_license_review",
+      "note": "Zh-primary bilingual docs-only review memo for JOI model candidate admission and license review before any real model enters `K:\\JOI_MODEL_DEPOT` or OPC offline runtime. Defines admission fields, candidate categories, license verification rules, download authorization levels, redlines, stop conditions, non-claims, and repo-evidence-only known candidate status. Records `iic/CosyVoice-300M-SFT` as experimental with empty ModelScope license field and `spk_id=中文女` rejected as JOI baseline, `CosyVoice2-0.5B` as blocked for no-reference route due `prompt_wav`, and `sshleifer/tiny-gpt2` as pipeline smoke only. NOT DEC, not download authorization, not commercial approval, not runtime integration authorization, no model weights in Git, no OPC touch."
     }
   ],
   "historical_docs": [
