@@ -221,6 +221,7 @@ bash scripts/joi-session-brief.sh
 - `Docs/AI_WORKFLOW_PROMPTS.md` (新 worker prompt 范本)
 - `Docs/AI_SYNC_WORKFLOW.md` (跨端 sync 工作流)
 - `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md` (AI 文档格式规范 / AI Documentation Format Standard：Design Memo / Governance Charter / Runbook / Plan-only / Macro-WP 输出规则)
+- `Docs/61_Win11_Model_Depot_OPC_Offline_Runtime_Runbook_zh.md` (Win11 model depot / WSL2 / HIMO-KL-JOI bastion / OPC offline runtime runbook)
 - `WORKING_ON.md` (当前 Active / Queued / Recently Completed)
 - `CHANGELOG.md` (release sections + Unreleased 累积)
 - `DECISION_LOG.md` (DEC-075 / DEC-076 / DEC-077)

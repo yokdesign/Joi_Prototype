@@ -191,6 +191,12 @@
       "status": "Operational · AI 文档格式规范 / AI Documentation Format Standard · Non-frozen",
       "role": "ai_document_format_standard",
       "note": "AI-authored JOI 文档格式的 operational standard。该规范从现有正式文档中提炼格式，而不是重新发明体系：Doc 50 作为强 Design Memo 格式，Doc 51 作为强 Governance Charter 格式，Doc 58 作为 lightweight Plan / Asset Plan 参考但要求后续 governance-adjacent docs 补足更强 metadata，Doc 51 / Manual Test Records README 继续治理 MTRS evidence。定义文档类型分类、required header fields、strong/lightweight templates、mandatory redlines、Decision class rules、canonical source / mirror statement、baseline 与 execution-side requirements、validation / evidence requirements、handoff / checkpoint requirements、Macro-WP documentation rules、non-claims 与 examples mapping。不替代 DECISION_LOG.md 或 DOC_MANIFEST.json；不授权 frozen-path edits、runtime mutation、endpoint/schema/WebSocket/provider/dependency changes、OPC/model-download work、secrets、Google Drive mirror edits 或 Walla WEM untracked report touch。"
+    },
+    {
+      "file": "Docs/61_Win11_Model_Depot_OPC_Offline_Runtime_Runbook_zh.md",
+      "status": "Operational · Runbook · Non-frozen",
+      "role": "win11_model_depot_opc_offline_runtime_runbook",
+      "note": "Zh-primary bilingual operational runbook for the current Win11 / WSL2 / HIMO-KL-JOI / OPC model pipeline. Documents `K:\\JOI_MODEL_DEPOT` as the Win11 model depot, `/mnt/k/JOI_MODEL_DEPOT` as the WSL2 operating path, Ubuntu WSL2 version 2 as the local Linux tooling surface, `~/.venvs/joi-model-depot` as the Python tooling venv target, HIMO-KL-JOI as SSH Bastion / Control Plane / JOI Runtime / Debug Console only, and OPC as GPU Offline Runtime. Includes HuggingFace instability and ModelScope reachability notes, license/model-source policy, manifest/SHA256 workflow, rsync/ProxyJump principles, redlines, stop conditions, validation, non-claims, and handoff requirements. Does not authorize model download, OPC connection, runtime integration, frozen-doc edits, dependency changes, secrets handling, Google Drive mirror edits, or Walla WEM touch."
     }
   ],
   "historical_docs": [
