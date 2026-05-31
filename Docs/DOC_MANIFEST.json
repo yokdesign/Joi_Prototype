@@ -215,6 +215,12 @@
       "status": "Operational · License Verification Memo · Non-frozen",
       "role": "huggingface_candidate_license_verification",
       "note": "Zh-primary bilingual docs-only license/source/file-list verification memo for HuggingFace candidates. Reviews repo evidence plus public HuggingFace/GitHub metadata for `FunAudioLLM/CosyVoice-300M-SFT`, `FunAudioLLM/CosyVoice2-0.5B`, upstream `FunAudioLLM/CosyVoice`, and `sshleifer/tiny-gpt2`. Records HuggingFace/GitHub Apache-2.0 signals for CosyVoice candidates without converting them into JOI commercial/runtime/public-use approval, preserves `中文女` rejection as JOI baseline, keeps `sshleifer/tiny-gpt2` as pipeline smoke evidence only, and separates license/source, file-list metadata, speaker quality, prompt/reference-audio governance, and runtime authorization. NOT DEC, not model download authorization, not commercial approval, not runtime integration authorization, no OPC touch."
+    },
+    {
+      "file": "Docs/65_CosyVoice_Reference_Route_Governance_zh.md",
+      "status": "Operational · Voice Route Governance Memo · Non-frozen",
+      "role": "cosyvoice_reference_route_governance",
+      "note": "Zh-primary bilingual docs-only governance memo for CosyVoice / CosyVoice2 voice routes before further model download, OPC experiment, speaker sweep, or runtime integration. Classifies built-in/SFT speaker, synthetic-only speaker sweep, prompt_wav/reference-audio, voice clone/speaker adaptation, fine-tune, real user voice, and micro-response synthetic asset routes; preserves `中文女` rejection as JOI baseline; treats prompt/reference/clone/adaptation/fine-tune/real-user-voice routes as high-risk or blocked; and states that Apache-2.0 license signals do not equal voice-route approval. NOT DEC, not model download authorization, not audio generation authorization, not commercial approval, not public-demo approval, not runtime integration authorization, no OPC touch."
     }
   ],
   "historical_docs": [
