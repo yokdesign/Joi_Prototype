@@ -70,6 +70,16 @@ Owner listening feedback: CosyVoice2 `gentle_V1-009.wav` is very close to the JO
 
 Accordingly a canonical-reference retest was run: using the JOI-matching `gentle_V1-009.wav` as the designed-synthetic canonical reference seed, CosyVoice2 `inference_zero_shot` (prompt_text `没关系，今天可以不用那么紧绷。`) was applied across all 20 Doc 72 items → `OK 20/20`, 24kHz, load 8.19s, warm RTF ~0.40–0.75, natural durations (no CV3-style dragging), output at `.../cv2-gentle-ref-zeroshot/`. Staged to HIMO non-repo `/tmp/joi-voice-canonical-b-retest/` (including the reference seed, tarball sha256 `0378380d…`). Owner consistency confirmation PENDING: whether the JOI softness holds across all 20 items (especially short ones V1-001/002); if consistent → fix this as the Route B canonical voice (engine=CosyVoice2 zero-shot, reference=this seed).
 
+### §2.3 CosyVoice3 instruct 泄漏诊断 + 修法（追加 / added）
+
+针对 §2.1 的 CV3 gentle 泄漏（读出指令词）做了诊断（3 轮格式探针，以"短句时长"为泄漏代理）：根因是 **CV3 `inference_instruct2` 在此 repo build（commit `074ca6d`）上不稳定** —— 长 verbose 指令会被部分发音（如 V1-010「先停一下也可以。」8 字在长指令下达 6.40s = 把指令念出来），即使改用短指令（`温柔、轻柔、缓慢地说<|endofprompt|>`）时长仍剧烈跳动（V1-002 0.52s vs V1-016 10.68s，V1-004 4 字 3.20s），不可靠。机制：`instruct2` 把 instruct_text 当作 `frontend_zero_shot` 的 prompt_text，而 CV3 的 LLM（Qwen 系，chat 模板 + `<|endofprompt|>`）对该槽位的非标准内容会渲染成语音。
+
+Diagnosed the §2.1 CV3 gentle leakage (vocalizing the instruction words) over 3 format probes (using short-utterance duration as a leak proxy): the root cause is that CV3 `inference_instruct2` is unstable on this repo build (commit `074ca6d`) — long verbose instructions get partially vocalized (e.g., the 8-char V1-010 reached 6.40s under the long instruction = speaking the instruction), and even a short instruction (`温柔、轻柔、缓慢地说<|endofprompt|>`) still yields wildly swinging durations (V1-002 0.52s vs V1-016 10.68s; 4-char V1-004 at 3.20s), i.e., unreliable. Mechanism: `instruct2` feeds instruct_text as the `frontend_zero_shot` prompt_text, and CV3's Qwen-based LLM (chat template + `<|endofprompt|>`) renders non-standard content in that slot as speech.
+
+**修法 / Fix**：弃用 CV3 `instruct2`，改用 **CV3 `inference_zero_shot` 从 gentle V1-009 种子**（prompt_text 带 Codex 确认的 `You are a helpful assistant.<|endofprompt|>` 前缀）——结构上不传 instruct，**泄漏不可能发生**。验证：8 句时长全稳定（1.04–5.52s，随字数成比例，无拖沓、无截断），输出 `.../cv3-gentle-ref-zeroshot/`。CV2 vs CV3 种子渲染对比已 staged HIMO 非仓 `/tmp/joi-voice-cv2-vs-cv3-seed/`（tarball sha256 `f6daf5ab…`）。
+
+Fix: drop CV3 `instruct2` and use CV3 `inference_zero_shot` from the gentle V1-009 seed (prompt_text with Codex's confirmed `You are a helpful assistant.<|endofprompt|>` prefix) — no instruct is passed, so leakage is structurally impossible. Verified: all 8 items have stable durations (1.04–5.52s, proportional to length, no dragging, no truncation), output at `.../cv3-gentle-ref-zeroshot/`. A CV2-vs-CV3 seed-render comparison is staged at HIMO non-repo `/tmp/joi-voice-cv2-vs-cv3-seed/` (tarball sha256 `f6daf5ab…`）.
+
 ---
 
 ## §3. Owner Subjective Comparison — PENDING
