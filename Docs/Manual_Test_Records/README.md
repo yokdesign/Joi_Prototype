@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-01 · WP-VOICE-IDENTITY-GOVERNANCE-CANONICAL-01 · Route B (designed-synthetic, instruct) attempt 1
+
+- File: [`2026-06-01_wp-voice-identity-canonical-01_synth-b-instruct.md`](./2026-06-01_wp-voice-identity-canonical-01_synth-b-instruct.md)
+- WP: `WP-VOICE-IDENTITY-GOVERNANCE-CANONICAL-01`（Route B execution attempt 1）
+- Canonical baseline: `f8b9ea7` (`docs(voice): plan canonical reference voice source decision`)
+- Executing worker: Win11 · Cursor · Opus → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Smoke Evidence · Non-frozen`
+- Summary: Owner picked Doc 76 Route B (designed-synthetic). Attempt 1 uses CosyVoice2-0.5B `inference_instruct2` with a gentle/soft/slow/caring instruct to inject the softness/emotion missing from the smoke baseline, without recording a real human. OK 8/8 (24kHz, load 8.18s, warm RTF ~0.46–1.17). Audio staged to HIMO non-repo `/tmp/joi-voice-canonical-b/` (gentle vs plain-zero-shot baseline side-by-side) for Owner subjective comparison — PENDING. Not the final canonical voice; instruct may shift timbre; Route A (licensed voice talent) remains the quality-ceiling option. No real recording, no runtime, no Git binary, no fine-tune.
+
 ### 2026-06-01 · WP-VOICE-OPC-CLONE-SMOKE-01 · subjective A/B listening eval
 
 - File: [`2026-06-01_wp-voice-opc-clone-smoke-01_subjective-ab.md`](./2026-06-01_wp-voice-opc-clone-smoke-01_subjective-ab.md)
