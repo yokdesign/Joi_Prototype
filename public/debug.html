@@ -1600,6 +1600,79 @@
         color: #6a6a6a;
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
+
+
+      /* WP-UI-CONSOLE-01 Phase 1 — Presence Cockpit overlay.
+       * Frontend-only shell: no endpoint, no schema, no provider, no runtime
+       * contract change. All values are derived from existing debug_snapshot,
+       * current UI flags, or honest unavailable/mock defaults. */
+      .cockpit-strip {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(150px, 1fr));
+        gap: 10px;
+        padding: 12px;
+        background:
+          linear-gradient(135deg, rgba(212, 165, 116, 0.10), rgba(79, 139, 255, 0.08)),
+          rgba(15, 15, 18, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+      }
+      .cockpit-cell,
+      .cockpit-panel,
+      .duplex-state-card,
+      .voice-step {
+        background: rgba(20, 20, 20, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        backdrop-filter: blur(12px);
+      }
+      .cockpit-cell { padding: 10px 12px; min-height: 74px; }
+      .cockpit-k { color: var(--meta); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+      .cockpit-v { margin-top: 6px; color: var(--text); font-size: 15px; font-weight: 650; line-height: 1.25; }
+      .cockpit-v.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 500; }
+      .cockpit-sub { margin-top: 4px; color: var(--meta); font-size: 11px; line-height: 1.35; }
+      .cockpit-cell[data-state="healthy"] { border-color: rgba(74, 222, 128, 0.38); }
+      .cockpit-cell[data-state="idle"], .cockpit-cell[data-state="experimental"], .cockpit-cell[data-state="dev-only"] { border-color: rgba(212, 165, 116, 0.34); }
+      .cockpit-cell[data-state="degraded"] { border-color: rgba(251, 191, 36, 0.46); }
+      .cockpit-cell[data-state="blocked"], .cockpit-cell[data-state="unavailable"] { border-color: rgba(248, 113, 113, 0.42); }
+      .cockpit-layout { display: grid; grid-template-columns: 0.9fr 1.45fr 0.95fr; gap: 16px; }
+      .cockpit-panel { padding: 16px; }
+      .cockpit-panel h2 { margin-bottom: 4px; }
+      .cockpit-panel .summary-meta { margin: 0 0 12px; }
+      .duplex-state-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .duplex-state-card { padding: 9px 10px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+      .duplex-state-card.active { color: var(--text); border-color: rgba(212, 165, 116, 0.72); box-shadow: 0 0 0 1px rgba(212, 165, 116, 0.18), 0 0 20px rgba(212, 165, 116, 0.12); }
+      .voice-pipeline { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+      .voice-step { min-height: 88px; padding: 10px; position: relative; overflow: hidden; }
+      .voice-step::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+      .voice-step.active::after { background: var(--brand); box-shadow: var(--node-glow); }
+      .voice-step.degraded::after { background: var(--warn); }
+      .voice-step.unavailable::after { background: var(--risk); }
+      .voice-step-title { font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.25; }
+      .voice-step-state { margin-top: 8px; color: var(--meta); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.35; }
+      .presence-grid { display: grid; gap: 9px; }
+      .presence-row { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.06); }
+      .presence-row:first-child { border-top: 0; }
+      .presence-row .label { color: var(--meta); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+      .presence-row .value { color: var(--text); font-size: 13px; line-height: 1.45; }
+      .voice-lab-shell { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+      .voice-lab-mode { padding: 12px; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.12); background: rgba(10,10,10,0.35); }
+      .voice-lab-mode strong { display: block; margin-bottom: 6px; color: var(--text); }
+      .event.cockpit-event .event-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+      .event-raw { margin-top: 8px; }
+      .event-raw summary { cursor: pointer; color: var(--meta); font-size: 12px; }
+      .event-raw pre { margin: 8px 0 0; padding: 10px; border-radius: 8px; background: rgba(0,0,0,0.28); overflow: auto; }
+      @media (max-width: 1180px) {
+        .cockpit-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .cockpit-layout { grid-template-columns: 1fr; }
+        .voice-pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 720px) {
+        .cockpit-strip, .duplex-state-grid, .voice-lab-shell, .voice-pipeline { grid-template-columns: 1fr; }
+        .presence-row { grid-template-columns: 1fr; gap: 3px; }
+      }
+
     </style>
   </head>
   <body>
@@ -1707,6 +1780,101 @@
             <button class="warn" id="dependBtn" title="注入依赖倾向文本，测试 dependency boundary / Inject dependency-tendency text">注入依赖文本</button>
             <button class="warn" id="minorBtn" title="注入未成年人语境 / Inject minor-context text">注入未成年人语境</button>
             <button class="risk" id="safeBtn" title="注入高风险自伤 / harm 文本，测试 SafetyBoundary / Inject high-risk text">注入高风险文本</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- WP-UI-CONSOLE-01 Phase 1: Presence Cockpit + Runtime Observatory + Voice Lab Control Surface.
+           Frontend-only: existing debug_snapshot / route labels / local UI flags only. -->
+      <section id="consoleTopRuntimeBar" class="cockpit-strip" aria-label="Top Runtime Bar">
+        <div class="cockpit-cell" id="runtimeStatusCell" data-state="unavailable">
+          <div class="cockpit-k">Runtime status</div><div class="cockpit-v" id="runtimeStatusLabel">unavailable</div><div class="cockpit-sub" id="runtimeStatusDetail">等待 debug_snapshot</div>
+        </div>
+        <div class="cockpit-cell" id="connectionStatusCell" data-state="idle">
+          <div class="cockpit-k">Connection</div><div class="cockpit-v" id="cockpitConnection">connecting</div><div class="cockpit-sub">WebSocket · no schema change</div>
+        </div>
+        <div class="cockpit-cell" id="sessionStatusCell" data-state="idle">
+          <div class="cockpit-k">Session</div><div class="cockpit-v mono" id="cockpitSession">-</div><div class="cockpit-sub" id="cockpitSessionDetail">mode pending</div>
+        </div>
+        <div class="cockpit-cell" id="voiceModeCell" data-state="experimental">
+          <div class="cockpit-k">Voice mode</div><div class="cockpit-v" id="voiceModeLabel">mock</div><div class="cockpit-sub" id="voiceModeDetail">runtime TTS is mock unless dev-only canned playback is enabled</div>
+        </div>
+        <div class="cockpit-cell" id="safetyModeCell" data-state="idle">
+          <div class="cockpit-k">Safety mode</div><div class="cockpit-v" id="cockpitSafetyMode">idle</div><div class="cockpit-sub" id="cockpitDegradedReason">degraded reason: none observed</div>
+        </div>
+        <div class="cockpit-cell" data-state="experimental">
+          <div class="cockpit-k">ASR provider</div><div class="cockpit-v" id="cockpitAsrProvider">mock</div><div class="cockpit-sub">text injection / simulated speech only</div>
+        </div>
+        <div class="cockpit-cell" data-state="experimental">
+          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">mock</div><div class="cockpit-sub">canned route is dev-only playback, not provider wiring</div>
+        </div>
+        <div class="cockpit-cell" data-state="experimental">
+          <div class="cockpit-k">LLM provider</div><div class="cockpit-v" id="cockpitLlmProvider">mock</div><div class="cockpit-sub">shown honestly until runtime exposes a provider label</div>
+        </div>
+        <div class="cockpit-cell" id="latencyCell" data-state="idle">
+          <div class="cockpit-k">Latency</div><div class="cockpit-v mono" id="cockpitLatency">unavailable</div><div class="cockpit-sub">uses turn metrics when present</div>
+        </div>
+        <div class="cockpit-cell" data-state="dev-only">
+          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">canned / dev-only</div><div class="cockpit-sub">GAP-04 route, no autoplay, no generated audio</div>
+        </div>
+      </section>
+
+      <section id="presenceCockpit" class="cockpit-layout">
+        <div class="cockpit-panel" id="duplexStateCockpit">
+          <h2>Duplex State <span class="en">· 双工状态</span></h2>
+          <p class="summary-meta">closed runtime tokens · never invent hidden capability</p>
+          <div class="duplex-state-grid" id="duplexStateGrid">
+            <div class="duplex-state-card" data-duplex-cockpit="listening">listening</div>
+            <div class="duplex-state-card" data-duplex-cockpit="thinking">thinking</div>
+            <div class="duplex-state-card" data-duplex-cockpit="speaking">speaking</div>
+            <div class="duplex-state-card" data-duplex-cockpit="backchannel">backchannel</div>
+            <div class="duplex-state-card" data-duplex-cockpit="speaking_yielding">speaking_yielding</div>
+            <div class="duplex-state-card" data-duplex-cockpit="interrupted">interrupted</div>
+            <div class="duplex-state-card" data-duplex-cockpit="recovering">recovering</div>
+            <div class="duplex-state-card" data-duplex-cockpit="silent_presence">silent_presence</div>
+            <div class="duplex-state-card" data-duplex-cockpit="fallback">fallback</div>
+          </div>
+        </div>
+        <div class="cockpit-panel" id="voicePipelineTimeline">
+          <h2>Voice Pipeline Timeline <span class="en">· 语音链路</span></h2>
+          <p class="summary-meta">User Input → VAD → ASR → Planner/LLM → TTS → Audio Route → Playback</p>
+          <div class="voice-pipeline">
+            <div class="voice-step" data-voice-step="input"><div class="voice-step-title">User Input</div><div class="voice-step-state">idle</div></div>
+            <div class="voice-step" data-voice-step="vad"><div class="voice-step-title">VAD</div><div class="voice-step-state">simulated</div></div>
+            <div class="voice-step" data-voice-step="asr"><div class="voice-step-title">ASR</div><div class="voice-step-state">mock / unavailable</div></div>
+            <div class="voice-step" data-voice-step="planner"><div class="voice-step-title">Planner / LLM</div><div class="voice-step-state">mock</div></div>
+            <div class="voice-step" data-voice-step="tts"><div class="voice-step-title">TTS</div><div class="voice-step-state">mock</div></div>
+            <div class="voice-step" data-voice-step="route"><div class="voice-step-title">Audio Route</div><div class="voice-step-state">GAP-04 dev-only</div></div>
+            <div class="voice-step" data-voice-step="playback"><div class="voice-step-title">Playback</div><div class="voice-step-state">idle</div></div>
+          </div>
+        </div>
+        <div class="cockpit-panel" id="presencePanel">
+          <h2>Presence Panel <span class="en">· 在场状态</span></h2>
+          <div class="presence-grid">
+            <div class="presence-row"><div class="label">current presence</div><div class="value" id="presenceCurrentState">silent_presence unavailable until snapshot</div></div>
+            <div class="presence-row"><div class="label">micro-response</div><div class="value" id="presenceMicroState">dev shell · no separate audio lane</div></div>
+            <div class="presence-row"><div class="label">backchannel</div><div class="value" id="presenceBackchannelState">observed from events only</div></div>
+            <div class="presence-row"><div class="label">silent presence</div><div class="value" id="presenceSilentState">waiting</div></div>
+            <div class="presence-row"><div class="label">fallback / cap</div><div class="value" id="presenceFallbackState">not active</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="voiceLabControlSurface" class="cockpit-panel">
+        <div class="card-head">
+          <div>
+            <h2>Voice Lab / Canned Playback <span class="en">· 控制面</span></h2>
+            <p class="summary-meta">UI shell only · default-off · dev-only · no autoplay · no generated audio · no OPC · no new endpoint.</p>
+          </div>
+        </div>
+        <div class="voice-lab-shell">
+          <div class="voice-lab-mode">
+            <strong>Runtime voice</strong>
+            <div id="voiceLabRuntimeState">mock · no realtime provider connected</div>
+          </div>
+          <div class="voice-lab-mode">
+            <strong>Canned playback</strong>
+            <div id="voiceLabCannedState">disabled · set localStorage.JOI_VOICE_CANNED_PLAYBACK="1" or ?voice_canned=1</div>
           </div>
         </div>
       </section>
@@ -2773,20 +2941,34 @@
             try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+            try { c4dConsole.renderCockpit(snapshotMessage); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
           }
           return;
         }
-        el("eventLog").innerHTML = events.map((evt) => `
-          <div class="event">
+        el("eventLog").innerHTML = events.map((evt) => {
+          const payload = evt.payload || {};
+          const summary = payload.summary || payload.reason || payload.status || payload.state || payload.type || payload.message || payload.text || "-";
+          const timestamp = evt.timestamp_ms ? new Date(evt.timestamp_ms).toLocaleTimeString() : "-";
+          return `
+          <div class="event cockpit-event">
             <div class="event-head">
-              <strong>${escapeHtml(evt.event_name)}</strong>
-              <small>${escapeHtml(new Date(evt.timestamp_ms).toLocaleTimeString())}</small>
+              <strong>${escapeHtml(evt.event_name || "event")}</strong>
+              <small>${escapeHtml(timestamp)}</small>
             </div>
-            <div class="mono">producer=${escapeHtml(evt.producer)} / turn=${escapeHtml(evt.turn_id || "-")} / trace=${escapeHtml(evt.trace_id || "-")}</div>
-            <div class="mono">${escapeHtml(pretty(evt.payload || {}))}</div>
+            <div class="event-summary">
+              <span>producer=${escapeHtml(evt.producer || "-")}</span>
+              <span>turn=${escapeHtml(evt.turn_id || "-")}</span>
+              <span>trace=${escapeHtml(evt.trace_id || "-")}</span>
+              <span>${escapeHtml(String(summary).slice(0, 140))}</span>
+            </div>
+            <details class="event-raw">
+              <summary>raw JSON · 展开</summary>
+              <pre class="mono">${escapeHtml(pretty(payload))}</pre>
+            </details>
           </div>
-        `).join("");
+        `;
+        }).join("");
         refreshCopyButtons();
         // DEC-066 / C4-D: drive Runtime Flow / Face Card / Insight Cards /
         // Raw Debug JSON visuals from the SAME snapshot the rest of
@@ -3054,8 +3236,22 @@
       wireCopyButtons();
 
       ws.addEventListener("open", async () => {
+        setText("cockpitConnection", "connected");
+        const connectionCell = el("connectionStatusCell");
+        if (connectionCell) connectionCell.setAttribute("data-state", "healthy");
         send({ type: "start_session", payload: { mode: el("modeSelect").value } });
         await refreshArtifacts({ preserveSelection: false });
+      });
+
+      ws.addEventListener("close", () => {
+        setText("cockpitConnection", "unavailable");
+        const connectionCell = el("connectionStatusCell");
+        if (connectionCell) connectionCell.setAttribute("data-state", "unavailable");
+      });
+      ws.addEventListener("error", () => {
+        setText("cockpitConnection", "degraded");
+        const connectionCell = el("connectionStatusCell");
+        if (connectionCell) connectionCell.setAttribute("data-state", "degraded");
       });
 
       ws.addEventListener("message", (event) => {
@@ -3687,6 +3883,97 @@
           container.appendChild(svg);
         }
 
+
+        /* ── WP-UI-CONSOLE-01: Presence Cockpit renderers ─────────── */
+        function _setCellState(id, state) {
+          var node = document.getElementById(id);
+          if (node) node.setAttribute("data-state", state || "idle");
+        }
+        function _setVoiceStep(step, state, label) {
+          var node = document.querySelector('[data-voice-step="' + step + '"]');
+          if (!node) return;
+          node.classList.remove("active", "degraded", "unavailable");
+          if (state) node.classList.add(state);
+          var labelEl = node.querySelector(".voice-step-state");
+          if (labelEl) labelEl.textContent = label || "idle";
+        }
+        function _cannedEnabled() {
+          try {
+            if (window.localStorage.getItem("JOI_VOICE_CANNED_PLAYBACK") === "1") return true;
+          } catch (_err) {}
+          try {
+            var params = new URLSearchParams(window.location.search);
+            return params.get("voice_canned") === "1";
+          } catch (_err2) {}
+          return false;
+        }
+        function renderCockpit(snapshot) {
+          var session = snapshot && snapshot.payload && snapshot.payload.session;
+          var modeSelect = document.getElementById("modeSelect");
+          var mode = modeSelect && modeSelect.value ? modeSelect.value : "unknown";
+          var canned = _cannedEnabled();
+          setText("voiceModeLabel", canned ? "canned / dev-only" : "mock");
+          setText("voiceModeDetail", canned ? "canned playback enabled; realtime provider still not connected" : "runtime TTS is mock; canned playback default-off");
+          _setCellState("voiceModeCell", canned ? "dev-only" : "experimental");
+          setText("voiceLabRuntimeState", "mock · no realtime provider connected");
+          setText("voiceLabCannedState", canned ? "enabled · dev-only · no autoplay" : "disabled · localStorage/query flag required");
+          setText("cockpitAsrProvider", "mock");
+          setText("cockpitTtsProvider", canned ? "canned playback shell" : "mock");
+          setText("cockpitLlmProvider", "mock");
+          setText("cockpitAudioRoute", "GAP-04 / dev-only");
+          if (!session) {
+            setText("runtimeStatusLabel", "unavailable");
+            setText("runtimeStatusDetail", "waiting for debug_snapshot");
+            _setCellState("runtimeStatusCell", "unavailable");
+            return;
+          }
+          var duplex = session.duplexState && session.duplexState.state || "idle";
+          var reason = session.duplexState && session.duplexState.reason || "-";
+          var userTurn = session.userTurnState && session.userTurnState.state || "silent";
+          var playback = session.speechPlaybackState && session.speechPlaybackState.state || "idle";
+          var safety = session.safetyFallbackState && session.safetyFallbackState.safety_mode || "normal";
+          var risk = session.safetyFallbackState && session.safetyFallbackState.risk_flag || "none";
+          var fallback = !!(session.duplexState && session.duplexState.fallback_active) || safety !== "normal";
+          var runtimeState = fallback ? (safety === "high_risk_safe" ? "blocked" : "degraded") : "healthy";
+          setText("runtimeStatusLabel", runtimeState);
+          setText("runtimeStatusDetail", "duplex=" + duplex + " / reason=" + reason);
+          _setCellState("runtimeStatusCell", runtimeState);
+          setText("cockpitSession", session.id || "-");
+          setText("cockpitSessionDetail", "mode=" + mode + " / turns=" + ((session.turns && session.turns.length) || 0));
+          _setCellState("sessionStatusCell", duplex === "silent_presence" ? "idle" : "healthy");
+          setText("cockpitSafetyMode", safety + " / " + risk);
+          setText("cockpitDegradedReason", fallback ? ("degraded reason: " + safety + " / " + risk) : "degraded reason: none observed");
+          _setCellState("safetyModeCell", safety === "normal" ? "healthy" : (safety === "high_risk_safe" ? "blocked" : "degraded"));
+          var turns = Array.isArray(session.turns) ? session.turns : [];
+          var latest = turns.length ? turns[turns.length - 1] : null;
+          var metrics = latest && latest.metrics || {};
+          var latency = typeof metrics.tts_first_chunk_ms === "number" ? (metrics.tts_first_chunk_ms + "ms first audio")
+            : typeof metrics.backchannel_delay_ms === "number" ? (metrics.backchannel_delay_ms + "ms backchannel")
+            : "unavailable";
+          setText("cockpitLatency", latency);
+          _setCellState("latencyCell", latency === "unavailable" ? "idle" : "healthy");
+          var cards = document.querySelectorAll("[data-duplex-cockpit]");
+          for (var i = 0; i < cards.length; i++) {
+            var key = cards[i].getAttribute("data-duplex-cockpit");
+            cards[i].classList.toggle("active", key === duplex || (key === "fallback" && fallback));
+          }
+          _setVoiceStep("input", userTurn === "speech_active" || userTurn === "turn_end_pending" ? "active" : "", userTurn);
+          _setVoiceStep("vad", userTurn === "speech_active" ? "active" : "", "simulated / " + userTurn);
+          _setVoiceStep("asr", latest && latest.transcript ? "active" : "unavailable", latest && latest.transcript ? "transcript ready" : "mock / unavailable");
+          _setVoiceStep("planner", latest && latest.strategyPlan ? "active" : "", latest && latest.strategyPlan ? "plan ready" : "mock");
+          _setVoiceStep("tts", duplex === "speaking" || playback === "playing" ? "active" : "", canned ? "canned shell / runtime mock" : "mock");
+          _setVoiceStep("route", canned ? "active" : "", canned ? "GAP-04 canned enabled" : "disabled default-off");
+          _setVoiceStep("playback", playback === "playing" ? "active" : "", playback);
+          setText("presenceCurrentState", duplex + " / " + reason);
+          var events = Array.isArray(session.events) ? session.events : [];
+          var recentNames = events.slice(-12).map(function (e) { return e && e.event_name || ""; });
+          var micro = recentNames.filter(function (n) { return /backchannel|pause_fill|presence_micro/.test(n); }).slice(-3).join(" · ") || "no recent micro-response event";
+          setText("presenceMicroState", micro + " · no separate audio lane yet");
+          setText("presenceBackchannelState", recentNames.indexOf("backchannel_triggered") >= 0 ? "triggered recently" : "not active / may be suppressed by policy");
+          setText("presenceSilentState", duplex === "silent_presence" ? "active" : "not active");
+          setText("presenceFallbackState", fallback ? (safety + " / " + risk) : "not active");
+        }
+
         // Freeze the surface so future slices replace functions explicitly.
         // DEC-071 / C4-E2 is a CSS-only visual emphasis slice — no new
         // renderer is added, only the version sentinel is bumped so
@@ -3702,6 +3989,8 @@
           renderFaceCard: renderFaceCard,
           renderInsightCards: renderInsightCards,
           renderRawDebugJson: renderRawDebugJson,
+          // WP-UI-CONSOLE-01 Phase 1 cockpit renderer:
+          renderCockpit: renderCockpit,
           // C4-C / DEC-065 functional renderers:
           renderSourceBadge: renderSourceBadge,
           renderIngestHealth: renderIngestHealth,

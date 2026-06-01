@@ -238,7 +238,9 @@
     "Docs/74_JOI_Voice_API_Benchmark_Owner_Provider_Selection_zh.md",
     "Docs/75_JOI_Voice_OPC_Local_Clone_Smoke_Plan_zh.md",
     "Docs/76_JOI_Voice_Canonical_Reference_Source_Decision_Plan_zh.md",
-    "Docs/77_JOI_Voice_Runtime_Integration_Plan_zh.md"
+    "Docs/77_JOI_Voice_Runtime_Integration_Plan_zh.md",
+    "Docs/78_JOI_Console_UI_UX_Reference_Audit_zh.md",
+    "Docs/79_JOI_Console_UI_UX_Designer_Skill_zh.md"
   ],
   "historical_docs": [
     {
