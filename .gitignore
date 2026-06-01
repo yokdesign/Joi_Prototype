@@ -61,3 +61,7 @@ venv/
 # Cursor / Obsidian / other editors may drop *.base scratch files into Docs/;
 # they are local working notes and must not enter the canonical docs tree.
 Docs/*.base
+
+# Local AI/indexing tool caches
+.understand-anything/
+**/.understand-anything/
