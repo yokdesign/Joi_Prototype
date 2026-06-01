@@ -127,4 +127,34 @@ This record is not a DEC; does not integrate into runtime; does not fix the JOI 
 - [`Docs/70_JOI_Voice_Identity_Governance_zh.md`](../70_JOI_Voice_Identity_Governance_zh.md) — canonical 音色身份治理（D-1 延后项）。
 - [`Docs/2026-05-31 model depot transfer record`](./2026-05-31_wp-joi-model-depot-himo-mediated-transfer-smoke.md) — depot 传输 sibling 证据。
 
+---
+
+## §9. Addendum — CosyVoice3 route unblocked（同日 follow-up / same-day follow-up）
+
+§2/§3 记录的 CosyVoice3 `BLOCKED 0/8` 为 smoke 当时状态；同日由 Win11 · Codex → HIMO → OPC 修复并复跑 `OK 8/8`，本 §9 更新该路线结论（保留 §2 的历史 BLOCKED 记录）。
+
+The CosyVoice3 `BLOCKED 0/8` in §2/§3 was the state at smoke time; it was fixed the same day by Win11 · Codex → HIMO → OPC and rerun to `OK 8/8`. This §9 updates that route's conclusion (the §2 historical BLOCKED entry is retained).
+
+**根因 / Root cause**：CosyVoice repo commit `074ca6d` 本就支持 CosyVoice3，缺的不是权重而是 **prompt 格式** —— CosyVoice3 zero-shot 要求在参考 prompt 文本前加 `You are a helpful assistant.<|endofprompt|>`；缺 `<|endofprompt|>` 时 LLM 断言失败，HiFT 收到非法短 token 序列，遂抛 `padded input size / kernel size` 错。补上前缀后正常。
+
+Root cause: CosyVoice repo commit `074ca6d` already supports CosyVoice3; the missing piece was prompt formatting, not weights — CosyVoice3 zero-shot requires `You are a helpful assistant.<|endofprompt|>` before the reference prompt text; without `<|endofprompt|>` the LLM assertion fails and HiFT receives an invalid short token sequence, raising the padded-input/kernel error. Adding the prefix resolves it.
+
+**CosyVoice3 结果**：`OK 8/8`，env `voice-cosy-sft-py310-v2`，sample_rate 24000，load 10.43s，lat_avg 1.32s，rtf_avg 1.136（含冷启动；warm ~0.47–0.86）。逐句 rtf：V1-002 4.65(cold) · V1-003 0.77 · V1-004 0.61 · V1-005 0.86 · V1-010 0.54 · V1-006 0.63 · V1-009 0.47 · V1-016 0.56。
+
+**CosyVoice2 回归**：用未改脚本复跑 `OK 8/8`（load 8.51s，rtf_avg 0.804）→ 既有 setup 未被破坏。
+
+### 三路对照（更新后 / updated A/B/C）
+
+| Route | License | Result | sample_rate | load_s | rtf (warm) |
+| --- | --- | --- | --- | --- | --- |
+| CosyVoice2-0.5B | Apache-2.0 clean | OK 8/8 | 24000 | 9.20 / 8.51(regr) | 0.81(avg) |
+| Fun-CosyVoice3-0.5B | Apache-2.0 clean | **OK 8/8（fixed）** | 24000 | 10.43 | ~0.47–0.86 |
+| GPT-SoVITS v2 | code MIT + pretrained LICENSE_UNVERIFIED | OK 8/8 | 32000 | 2.88 | 0.52(warm) |
+
+三路均技术可行且预热后实时（RTF < 1）。CosyVoice3 与 CosyVoice2 同为 Apache-2.0 干净许可证。8 条 CosyVoice3 WAV 已 staged 到 HIMO 非仓 `/tmp/joi-voice-smoke-01/cosyvoice3/`，供 Owner 可选 A/B/C 盲听（仍受同一 demo 参考的"柔和/情感"上限约束，per §4/§5 解读）。
+
+All three routes are technically viable and real-time after warmup (RTF < 1). CosyVoice3 and CosyVoice2 are both clean Apache-2.0. The 8 CosyVoice3 WAVs are staged to HIMO non-repo `/tmp/joi-voice-smoke-01/cosyvoice3/` for optional Owner A/B/C blind listening (still bounded by the same demo reference's softness/emotion ceiling, per the §4/§5 interpretation).
+
+**Controls**：no model redownload / no fine-tune / no training / no Docker / no 8891 restart / no Git binary / existing CosyVoice2 setup intact。
+
 文档结束 / End of record.
