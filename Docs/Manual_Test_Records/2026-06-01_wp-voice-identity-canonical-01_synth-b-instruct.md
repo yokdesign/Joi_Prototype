@@ -54,12 +54,19 @@ instruct 风格合成技术跑通，8 条全部产出；实时性预热后大致
 
 The instruct-style synthesis ran successfully, producing all 8 items; real-time roughly viable after warmup. Whether softness/emotion actually improved requires Owner subjective comparison (see §3).
 
+### §2.1 CosyVoice3 同款 instruct（追加 / added）
+
+同款 gentle instruct 也在 Fun-CosyVoice3-0.5B 上跑通：`OK 8/8`，24kHz，load 10.54s，warm RTF ~0.40–0.90，输出 `/data/joi-voice-lab/outputs/canonical-synth-b/cosyvoice3-instruct-gentle/`。**显著差异：CosyVoice3 的合成时长明显更长**（如 V1-016 7.92s vs CosyVoice2 3.72s；V1-010 6.40s vs 1.56s），即 CosyVoice3 把"缓慢/轻柔"指令执行得更强（更慢更舒缓）。好坏（更柔暖 vs 过慢拖沓）由 Owner 听感判定。
+
+The same gentle instruct also ran on Fun-CosyVoice3-0.5B: `OK 8/8`, 24kHz, load 10.54s, warm RTF ~0.40–0.90, output at `.../cosyvoice3-instruct-gentle/`. Notable difference: CosyVoice3 produced markedly longer durations (e.g., V1-016 7.92s vs CosyVoice2 3.72s; V1-010 6.40s vs 1.56s), i.e., it executed the "slow/gentle" instruction more strongly (slower, more drawn-out). Whether this is better (warmer) or worse (too slow/dragging) is for the Owner to judge by listening.
+
 ---
 
 ## §3. Owner Subjective Comparison — PENDING
 
-对比对象（已 staged 到 HIMO 非仓 `/tmp/joi-voice-canonical-b/`，tarball sha256 `84ac77d6…`）：
-- `cosyvoice2-instruct-gentle/` = 本 attempt（temperature 风格软暖）
+对比对象（已 staged 到 HIMO 非仓 `/tmp/joi-voice-canonical-b/`，tarball sha256 `f8df9ed3…`）：
+- `cosyvoice2-instruct-gentle/` = CosyVoice2 gentle instruct
+- `cosyvoice3-instruct-gentle/` = CosyVoice3 gentle instruct（时长更长更慢）
 - `baseline-cosyvoice2-zeroshot/` = smoke plain zero-shot（Owner 评分 柔和 1 / 情感 2）
 
 Owner 待听感判断：instruct 温柔风格相对 plain baseline，柔和感/情感贴合是否提升、音色是否可接受、是否值得固化为 B 路线 canonical 合成参考。
