@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-02 · WP-VOICE-IDENTITY-GOVERNANCE-CANONICAL-01 · Route B canonical voice v1 LOCKED
+
+- File: [`2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md`](./2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md)
+- WP: `WP-VOICE-IDENTITY-GOVERNANCE-CANONICAL-01`（Route B canonical lock）
+- Canonical baseline: `7a61103`
+- Executing worker: Win11 · Cursor · Opus + Owner listening → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Operational · Route B Canonical Voice v1 · Non-frozen · Future-adjustable`
+- Summary: JOI canonical Mandarin female voice v1 locked (Route B, designed-synthetic, zero-cost). Recipe: CosyVoice3 zero-shot + designed-synthetic seed `joi_canonical_ref_v1.wav` (origin: CV2 gentle instruct over demo prompt, no real human) + `You are a helpful assistant.<|endofprompt|>` prefix. Owner confirmed 18/20 directly usable; short phrases V1-001 (reroll2) and V1-004 (slow) replaced by chosen variants. Audio + seed stay on OPC (`/data/joi-voice-lab/...`) and staged to HIMO non-repo; nothing in Git. Voice is future-adjustable (swap seed / Route A real voice / fine-tune); not a final identity; no runtime integration (needs DEC).
+
 ### 2026-06-01 · WP-VOICE-IDENTITY-GOVERNANCE-CANONICAL-01 · Route B (designed-synthetic, instruct) attempt 1
 
 - File: [`2026-06-01_wp-voice-identity-canonical-01_synth-b-instruct.md`](./2026-06-01_wp-voice-identity-canonical-01_synth-b-instruct.md)
