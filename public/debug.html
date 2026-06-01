@@ -2510,6 +2510,24 @@
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
+           Voice Canned Playback · Phase B (DEC-079)
+           Default-off / dev-only. Plays the locked Route B canonical voice
+           v1 canned utterances through the EXISTING GAP-04 audio route
+           (/audio/tts-audio/<sessionId>/<filename>). NOT realtime TTS, NOT
+           OPC-connected, NOT a new endpoint, NOT audio generation, NOT a
+           provider/contract change. Reveal by
+           localStorage.JOI_VOICE_CANNED_PLAYBACK = "1" + refresh, or ?voice_canned=1.
+           No autoplay; audio plays only on explicit button click.
+           ────────────────────────────────────────────────────────────── -->
+      <section id="voiceCannedSection" class="card" style="display:none">
+        <h2>Voice Canned Playback <span class="en">· Phase B</span></h2>
+        <p class="summary-meta">DEC-079 Phase B · default-off · dev-only · 复用既有 GAP-04 audio route · 不接 OPC · 不实时合成 · 不新增 endpoint · 音频为预生成 canned 资产（不入 Git）。</p>
+        <div id="voiceCannedButtons" class="summary" style="margin-top:8px"></div>
+        <p class="summary-meta">状态 / Status: <span id="voiceCannedStatus">idle</span></p>
+        <audio id="voiceCannedAudio" preload="none" controls style="display:none"></audio>
+      </section>
+
+      <!-- ──────────────────────────────────────────────────────────────
            H. RAW DEBUG JSON (DEC-064 / C4-B)
            Owner OQ-O10 锁定需要 Raw Debug JSON viewer；C4-B 仅打 shell，
            C4-D 接通最近一次 debug_snapshot 渲染（仅本地，不发请求）。
@@ -5667,6 +5685,68 @@
         // Initial restore + readiness on panel render
         restoreState();
         updateReadiness();
+      })();
+    </script>
+    <script>
+      // ──────────────────────────────────────────────────────────────
+      // Voice Canned Playback · Phase B (DEC-079) — default-off, dev-only.
+      // Plays the locked Route B canonical voice v1 canned utterances via the
+      // EXISTING GAP-04 audio route (/audio/tts-audio/<sessionId>/<filename>).
+      // No realtime TTS, no OPC connection, no new endpoint, no audio
+      // generation, no provider/contract change, no fetch POST, no autoplay.
+      // Reuses the already-allowlisted `/audio/` prefix. Self-contained IIFE.
+      // ──────────────────────────────────────────────────────────────
+      (function () {
+        "use strict";
+        var section = document.getElementById("voiceCannedSection");
+        if (!section) return;
+        // dev gate: localStorage flag OR ?voice_canned=1 ; default-off otherwise.
+        var enabled = false;
+        try { enabled = window.localStorage.getItem("JOI_VOICE_CANNED_PLAYBACK") === "1"; } catch (e) {}
+        try {
+          var params = new URLSearchParams(window.location.search);
+          if (params.get("voice_canned") === "1") enabled = true;
+        } catch (e) {}
+        if (!enabled) return; // stays display:none; zero effect on roadshow/runtime/production path.
+        var SESSION = "canned";
+        var PHRASES = [
+          { label: "我在。", file: "joi_V1-002.wav" },
+          { label: "慢慢说。", file: "joi_V1-003.wav" },
+          { label: "没关系。", file: "joi_V1-009.wav" },
+          { label: "我听着。", file: "joi_V1-004.wav" },
+          { label: "不用急。", file: "joi_V1-005.wav" }
+        ];
+        var statusEl = document.getElementById("voiceCannedStatus");
+        var audio = document.getElementById("voiceCannedAudio");
+        var btnWrap = document.getElementById("voiceCannedButtons");
+        section.style.display = "";
+        function setStatus(s) { if (statusEl) statusEl.textContent = s; }
+        var ABSENT_MSG = "error · audio artifact 不存在 / not found（需 WP-VOICE-RT-P-B2 准备 runtime-local canned audio；本 WP 不生成/不复制音频）";
+        function play(file, label) {
+          if (!audio) return;
+          setStatus("loading · " + label);
+          audio.src = "/audio/tts-audio/" + encodeURIComponent(SESSION) + "/" + encodeURIComponent(file);
+          var p = audio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(function () { setStatus(ABSENT_MSG); });
+          }
+        }
+        if (audio) {
+          audio.addEventListener("playing", function () { setStatus("playing"); });
+          audio.addEventListener("ended", function () { setStatus("idle"); });
+          audio.addEventListener("error", function () { setStatus(ABSENT_MSG); });
+        }
+        if (btnWrap) {
+          PHRASES.forEach(function (ph) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.textContent = ph.label;
+            b.title = "play canned " + ph.file + " via GAP-04 audio route (GET only)";
+            b.addEventListener("click", function () { play(ph.file, ph.label); });
+            btnWrap.appendChild(b);
+          });
+        }
+        setStatus("idle · enabled (DEC-079 Phase B · canned playback)");
       })();
     </script>
   </body>
