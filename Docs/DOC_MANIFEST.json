@@ -229,7 +229,8 @@
       "note": "Zh-primary bilingual docs-only plan memo for a future synthetic-only CosyVoice built-in / SFT speaker sweep. Designs candidate-scope rules, synthetic test texts, output and naming rules, Owner listening rubric, future WP sequence, MTRS archive requirements, redlines, and admission thresholds while preserving `中文女` as rejected baseline and keeping prompt_wav/reference-audio/clone/adaptation/fine-tune/real-user-voice routes blocked per Doc 65. NOT DEC, not model download authorization, not audio generation authorization, not commercial approval, not public-demo approval, not runtime integration authorization, no OPC touch."
     },
     "Docs/67_CosyVoice_Builtin_Speaker_Inventory_Readonly_zh.md",
-    "Docs/68_CosyVoice_Builtin_Speaker_Inventory_Baseline_Decision_zh.md"
+    "Docs/68_CosyVoice_Builtin_Speaker_Inventory_Baseline_Decision_zh.md",
+    "Docs/69_JOI_Voice_Alt_TTS_Route_Selection_Plan_zh.md"
   ],
   "historical_docs": [
     {
