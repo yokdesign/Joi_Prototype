@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-01 · WP-VOICE-OPC-CLONE-SMOKE-01 · dual-route local clone smoke
+
+- File: [`2026-06-01_wp-voice-opc-clone-smoke-01_dual-route.md`](./2026-06-01_wp-voice-opc-clone-smoke-01_dual-route.md)
+- WP: `WP-VOICE-OPC-CLONE-SMOKE-01`
+- Canonical baseline: `fc81b7b` (`docs(voice): plan OPC local clone smoke (CosyVoice2 + GPT-SoVITS)`)
+- Executing worker: Win11 · Cursor · Opus → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Smoke Evidence · Non-frozen`
+- Summary: OPC-local zero-shot smoke with a throwaway demo Mandarin female reference + Doc 72 safe text (8 items). CosyVoice2-0.5B `OK 8/8` (24kHz, load 9.2s, rtf_avg 0.81, Apache-2.0 clean); GPT-SoVITS v2 `OK 8/8` (32kHz, load 2.9s, rtf_warm 0.52, code MIT + pretrained `LICENSE_UNVERIFIED`, eval-only); Fun-CosyVoice3-0.5B `BLOCKED 0/8` (repo-version hift/vocoder dim incompatibility). Audio stays on OPC + staged to HIMO `/tmp` (not in Git); Owner subjective A/B blind listening pending. No runtime integration, no fine-tune, no canonical-voice decision, no real user voice.
+
 ### 2026-05-31 · JOI Model Depot HIMO-mediated Tiny Transfer · smoke
 
 - File: [`2026-05-31_wp-joi-model-depot-himo-mediated-transfer-smoke.md`](./2026-05-31_wp-joi-model-depot-himo-mediated-transfer-smoke.md)
