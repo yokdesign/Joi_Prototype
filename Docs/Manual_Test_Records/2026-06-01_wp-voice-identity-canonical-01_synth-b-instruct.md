@@ -60,6 +60,16 @@ The instruct-style synthesis ran successfully, producing all 8 items; real-time 
 
 The same gentle instruct also ran on Fun-CosyVoice3-0.5B: `OK 8/8`, 24kHz, load 10.54s, warm RTF ~0.40–0.90, output at `.../cosyvoice3-instruct-gentle/`. Notable difference: CosyVoice3 produced markedly longer durations (e.g., V1-016 7.92s vs CosyVoice2 3.72s; V1-010 6.40s vs 1.56s), i.e., it executed the "slow/gentle" instruction more strongly (slower, more drawn-out). Whether this is better (warmer) or worse (too slow/dragging) is for the Owner to judge by listening.
 
+### §2.2 Owner 反馈 + canonical 参考 retest（追加 / added）
+
+Owner 听感反馈：**CosyVoice2 `gentle_V1-009.wav`（"没关系，今天可以不用那么紧绷。"）非常接近 JOI 的感觉**（B 路线突破点）；**CosyVoice3 gentle 错乱**——把情绪/语气指令词也读了出来（instruct 泄漏进发音），仅 `cv3-gentle_V1-010` 后半段稍接近，**CV3 gentle 暂判废**（instruct2 在 CV3 上格式不兼容，待单独修）。
+
+Owner listening feedback: CosyVoice2 `gentle_V1-009.wav` is very close to the JOI feeling (the Route B breakthrough); CosyVoice3 gentle is garbled — it vocalized the emotion/instruction words (instruct leaked into speech), only `cv3-gentle_V1-010`'s latter half is somewhat close, so CV3 gentle is dropped for now (instruct2 format incompatibility on CV3, to be fixed separately).
+
+据此做 canonical 参考 retest：把命中 JOI 的 `gentle_V1-009.wav` 作为 designed-synthetic canonical 参考种子，CosyVoice2 `inference_zero_shot`（prompt_text `没关系，今天可以不用那么紧绷。`）复制到 Doc 72 全 20 句 → `OK 20/20`，24kHz，load 8.19s，warm RTF ~0.40–0.75，时长自然（无 CV3 拖沓），输出 `/data/joi-voice-lab/outputs/canonical-synth-b/cv2-gentle-ref-zeroshot/`。已 staged 到 HIMO 非仓 `/tmp/joi-voice-canonical-b-retest/`（含参考种子，tarball sha256 `0378380d…`）。**Owner 一致性确认 PENDING**：JOI 软暖感是否在全 20 句（尤其短句 V1-001/002）稳定保持；若一致 → 固化为 Route B canonical 音色（engine=CosyVoice2 zero-shot，reference=该种子）。
+
+Accordingly a canonical-reference retest was run: using the JOI-matching `gentle_V1-009.wav` as the designed-synthetic canonical reference seed, CosyVoice2 `inference_zero_shot` (prompt_text `没关系，今天可以不用那么紧绷。`) was applied across all 20 Doc 72 items → `OK 20/20`, 24kHz, load 8.19s, warm RTF ~0.40–0.75, natural durations (no CV3-style dragging), output at `.../cv2-gentle-ref-zeroshot/`. Staged to HIMO non-repo `/tmp/joi-voice-canonical-b-retest/` (including the reference seed, tarball sha256 `0378380d…`). Owner consistency confirmation PENDING: whether the JOI softness holds across all 20 items (especially short ones V1-001/002); if consistent → fix this as the Route B canonical voice (engine=CosyVoice2 zero-shot, reference=this seed).
+
 ---
 
 ## §3. Owner Subjective Comparison — PENDING
