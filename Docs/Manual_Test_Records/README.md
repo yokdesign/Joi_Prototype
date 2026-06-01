@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-01 · WP-VOICE-OPC-CLONE-SMOKE-01 · subjective A/B listening eval
+
+- File: [`2026-06-01_wp-voice-opc-clone-smoke-01_subjective-ab.md`](./2026-06-01_wp-voice-opc-clone-smoke-01_subjective-ab.md)
+- WP: `WP-VOICE-OPC-CLONE-SMOKE-01`（subjective A/B follow-up）
+- Canonical baseline: `3615a3f` (`docs(voice): archive OPC dual-route local clone smoke`)
+- Executing worker: Win11 · Owner local listening → HIMO-KL-JOI · Opus
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Subjective Eval · Non-frozen`
+- Summary: Owner 1-5 scores on demo-reference A/B. CosyVoice2-0.5B avg 3.2 (naturalness 5 / softness 1 / presence 3 / emotion 2 / consistency 5); GPT-SoVITS v2 avg 3.0 (5 / 1 / 2 / 2 / 5). Both: full naturalness+consistency but low softness/emotion — reference-driven (same neutral demo ref), not a model gap. Recommended primary engine: CosyVoice2-0.5B (pending Owner confirm); gating next step is a soft/warm canonical reference voice (separate governance WP). Not a canonical-voice decision; no Git binary.
+
 ### 2026-06-01 · WP-VOICE-OPC-CLONE-SMOKE-01 · dual-route local clone smoke
 
 - File: [`2026-06-01_wp-voice-opc-clone-smoke-01_dual-route.md`](./2026-06-01_wp-voice-opc-clone-smoke-01_dual-route.md)
