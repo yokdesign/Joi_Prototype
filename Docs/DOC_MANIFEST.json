@@ -232,7 +232,8 @@
     "Docs/68_CosyVoice_Builtin_Speaker_Inventory_Baseline_Decision_zh.md",
     "Docs/69_JOI_Voice_Alt_TTS_Route_Selection_Plan_zh.md",
     "Docs/70_JOI_Voice_Identity_Governance_zh.md",
-    "Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md"
+    "Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md",
+    "Docs/72_JOI_Voice_API_Benchmark_Safe_Text_Set_zh.md"
   ],
   "historical_docs": [
     {
