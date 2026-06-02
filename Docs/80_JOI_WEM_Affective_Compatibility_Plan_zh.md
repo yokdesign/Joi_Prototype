@@ -1,0 +1,192 @@
+# Doc 80 — JOI / WEM Affective Compatibility Plan
+# Doc 80 — JOI / WEM 情感架构兼容性计划
+
+---
+
+## 0. 文档状态 / Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| File | `Docs/80_JOI_WEM_Affective_Compatibility_Plan_zh.md` |
+| WP | `WP-AFFECT-WEM-COMPATIBILITY-PLAN-01` |
+| Status | Operational · Compatibility Plan · Docs-only · Non-frozen · NOT implementation approval |
+| Date | 2026-06-02 |
+| Baseline | HEAD `80468aa` |
+| Trigger | Owner authorized reading the Walla WEM report and asked for comparison with the current JOI architecture plus a recommendation. |
+| Scope | Record how the WEM-style affective architecture should be interpreted against the current JOI / HIMO Core Runtime architecture, and define the next safe work package boundary. |
+| Does NOT | modify `src/**`, `public/**`, `tests/**`, `tools/**`, `scripts/**`, frozen `Docs/00_*` through `Docs/26_*`, `DECISION_LOG.md`, runtime config, provider contracts, WebSocket schema, or Unity-facing contracts. |
+| Does NOT | authorize OPC work, model download, inference, audio generation, API calls, vendor keys, real user data collection, microphone/camera access, WEM model training, MoE, or runtime integration. |
+| Source handling | The Walla WEM report remains an Owner-domain external/local artifact. This document does not stage, delete, rename, move, or promote that report into source-of-truth. |
+
+本文件是对 Walla WEM 风格情感架构的兼容性计划，而不是新的情绪权威文档。JOI 当前的 canonical authority 仍然由 `Docs/04_Emotion_Authority.md`、`Docs/37_HIMO_Affective_Runtime_Architecture_vNext.md`、`Docs/39_HIMO_Data_Governance_and_Collection_Readiness.md`、`Docs/40_Layer_1_AffectiveSignalSnapshot_Design_Memo.md`、`Docs/11_Safety_Boundary.md`、`Docs/17_ModelRouter_ProviderRegistry_Spec.md` 与 DECISION_LOG 中已生效的 DEC 共同约束。
+
+This document is a compatibility plan for WEM-style affective architecture, not a new emotion-authority document. Current JOI authority remains governed by the existing canonical and operational documents plus active DEC records.
+
+---
+
+## 1. Executive Conclusion / 结论
+
+**Recommendation:** absorb WEM as a vocabulary and compatibility reference, not as a replacement architecture and not as a runtime controller.
+
+**建议：**吸收 WEM 的分层语言与工程约束，但不要把 WEM 作为替代架构，也不要把它实现成新的 runtime controller。
+
+WEM 的 useful signal is the same one already visible in JOI architecture: fast low-dimensional affective signals should be separated from slower semantic reasoning and from final product rendering. This is already present in JOI as:
+
+- `Emotion Authority` three-layer affective structure (`Docs/04`).
+- HIMO Core Runtime vNext five-layer model (`Docs/37`).
+- `AffectiveSignalSnapshot` low-dimensional, internal-only, non-classifier contract (`Docs/40`).
+- Local-before-remote / provider-neutral routing discipline (`Docs/15`, `Docs/17`).
+- Data-governed prohibition on real multimodal collection before readiness gates (`Docs/39`).
+
+因此，WEM 不是一个需要推翻现有架构的理由。它更像一份外部对照材料，帮助我们确认：JOI 已经走在“signal → policy state → safety/memory mediation → expression intent → renderer”的正确方向上。
+
+---
+
+## 2. Architecture Mapping / 架构对位
+
+| WEM concept | JOI / HIMO current counterpart | Compatibility judgement | Required boundary |
+| --- | --- | --- | --- |
+| Affective Processing Engine | Doc 37 Layer 1; Doc 40 `AffectiveSignalSnapshot`; Local Zero-Token signal layer | Compatible as a low-dimensional signal source | Must stay internal-only, low-confidence, non-classifier, D0/D1/D2 only in v1 |
+| Valence / Arousal vector | Possible future bounded signal bucket inside Layer 1 | Useful only as advisory signal vocabulary | Must not become a user diagnosis, memory profile, or direct renderer driver |
+| Cognitive-Feeling Fusion Layer | Doc 04 Emotion Authority; Doc 37 Layer 2 Feeling / Policy State; MemoryUseModeResolver path | Already structurally aligned | Must remain governed by safety/memory rules; no new psychological-state authority |
+| Multimodal Emotion Renderer | JOI product renderer, avatar, TTS prosody, debug console surface | Product-layer concern, not HIMO Core Runtime authority | Runtime may emit expression intent; renderer decides presentation downstream |
+| Fast Track / Slow Track | Local signal layer + orchestrator/provider routing + existing timing/presence discipline | Compatible | Fast track may only emit low-risk advisory signals before full semantic generation |
+| MoE multimodal fusion | No current JOI implementation | Defer | Requires real multimodal data, model training, governance gates, and owner DEC |
+| Disentangled personality subnetworks | No current JOI implementation | Reject for now | Conflicts with provider-neutral runtime and would couple persona to model internals |
+| Direct TTS/Unity emotion control | Not allowed as runtime authority | Defer / route through expression intent only | Any voice prosody control touches voice governance and DEC-079 style runtime gates |
+
+---
+
+## 3. What Should Be Adopted / 可吸收内容
+
+### 3.1 三层分离语言 / Three-layer separation language
+
+WEM 的“raw affective signal / interpreted feeling state / external emotion rendering”三层语言可以作为解释 JOI 现有架构的辅助词汇。它不替代 Doc 04 的 Emotion Authority，但可以帮助 future WPs 更清楚地避免“识别即表达”的错误。
+
+### 3.2 Fast-track advisory signal discipline
+
+WEM 的 fast-track idea 与 JOI 的 local-first、low-latency presence 目标兼容。可吸收的部分是：fast track 只能输出低风险、低维、可审计、可关闭的 signal bucket。它不能输出“用户正在抑郁 / 用户就是愤怒 / 用户需要某种治疗性回应”这类心理或医学主张。
+
+### 3.3 Bounded V/A vocabulary
+
+Valence / Arousal 可作为未来 Layer 1 的 bounded vocabulary，但只能以 advisory bucket 形式出现，例如 `valenceBucket = low|neutral|warm`、`arousalBucket = low|steady|elevated`。它不能直接决定 JOI 的表情、声音、记忆使用或安全边界。
+
+### 3.4 Expression intent before renderer
+
+WEM 的 renderer idea 应被降级为 JOI product-layer renderer concern。HIMO Core Runtime 若要受益，只能先产出结构化 `expressionIntent`，再由 JOI 产品层决定 voice style、pause、gaze、micro-expression、debug UI 表达。
+
+---
+
+## 4. What Must Not Be Adopted Now / 现在不应吸收内容
+
+- 不引入 WEM 作为新的 runtime authority。
+- 不让 V/A 向量直接驱动 avatar、TTS prosody、memory surfacing 或 safety boundary。
+- 不新增 microphone / camera / gaze / face / posture / proximity collection。
+- 不训练 VAD / CNN / RNN / MoE / personality subnetworks。
+- 不把 WEM-derived affect 写入 persistent memory、Google Drive mirror、GitHub committed fixtures 或 overseas VPS 持久化路径。
+- 不把 WEM 报告本体纳入 source-of-truth，除非 Owner 另行发起 governance commit。
+- 不修改 `EmotionAuthority`、`ModelRouter`、provider registry、WebSocket envelope、Unity-facing contracts 或 voice runtime contract。
+
+---
+
+## 5. Governance Assessment / 治理判断
+
+### 5.1 DEC requirement
+
+This Doc 80 landing itself does **not** require a DEC: it is docs-only, compatibility-only, and makes no runtime change.
+
+以下动作一旦被提出，必须新开 DEC 或进入已存在 DEC 的 phase-gated implementation path：
+
+- 接入真实用户文本以外的任何真实 multimodal signal。
+- 接入 mic/camera/prosody/visual/proximity/gaze/posture signal。
+- 将 affective signal 写入 persistent memory 或 telemetry store。
+- 使用 WEM signal 调整 TTS prosody、voice identity、avatar 表情或 roadshow output。
+- 使用 cloud provider 处理 affective / voice / multimodal signal。
+- 训练或部署任何 WEM-like affect model、MoE、VAD classifier、personality subnet。
+
+### 5.2 Voice governance relationship
+
+WEM 本身不是 voice identity governance。它只有在影响 TTS prosody、voice route、canonical voice behavior、voice benchmark text, 或 realtime voice provider 时，才进入 voice governance 范围。
+
+Current voice priority remains DEC-079: integrate the locked CosyVoice canonical voice through Phase B then Phase A. WEM must not displace the GAP-07 / voice baseline track.
+
+### 5.3 Data governance relationship
+
+Doc 39 remains controlling. Any real affective, relational, prosodic, visual, or biometric signal must pass Doc 39 readiness gates before implementation. This Doc 80 provides no exception.
+
+---
+
+## 6. Recommended Next Work / 推荐后续工作
+
+### Primary next WP / 主线
+
+`WP-VOICE-RT-P-A1-OPC-INFERENCE-SERVICE-IMPLEMENT`
+
+Reason: GAP-07 / Chinese emotional TTS remains the active product bottleneck. DEC-079 already defines Phase A as the realtime OPC inference route after Phase B canned playback. Voice integration should remain the next practical runtime path.
+
+### Secondary parallel WP / 并行支线
+
+`WP-AFFECT-WEM-TERMINOLOGY-MAP-01`
+
+Suggested scope:
+
+- docs-only;
+- no runtime;
+- no sensor;
+- no OPC;
+- no model download;
+- no inference;
+- no API call;
+- no real user data;
+- no Walla report file handling;
+- no frozen doc edits unless Owner explicitly authorizes.
+
+Expected output:
+
+- a mapping table from WEM terms to JOI/HIMO terms;
+- a glossary for `signal`, `policy state`, `expression intent`, `renderer`, `V/A bucket`, and `confidence`;
+- a list of phrases that must not appear in future docs, such as diagnostic emotion claims or personality-state claims;
+- explicit DEC triggers for any future implementation.
+
+### Optional later WP / 后续可选
+
+`WP-AFFECT-LAYER1-SYNTHETIC-VA-BUCKET-PLAN-01`
+
+This would be a test/design-only plan for synthetic fixtures representing bounded V/A buckets. It must use synthetic-only examples and must not read real text, audio, video, or personal history.
+
+---
+
+## 7. Go / No-Go Matrix
+
+| Candidate action | Status | Reason |
+| --- | --- | --- |
+| Use WEM as comparison vocabulary | GO | Compatible with Docs 04 / 37 / 40 |
+| Add docs-only terminology map | GO | Low risk, clarifies boundaries |
+| Add synthetic-only V/A bucket fixtures plan | CONDITIONAL GO | Requires narrow scope and no real data |
+| Feed real prosody into Layer 1 | NO-GO now | Requires Doc 39 gates + DEC |
+| Feed camera/visual signal into Layer 1 | NO-GO now | Highest governance burden |
+| Use MoE / personality subnetworks | NO-GO now | Data-heavy, provider-coupled, not needed |
+| Use WEM output to drive TTS/Unity directly | NO-GO now | Violates authority boundaries |
+| Replace Emotion Authority with WEM controller | NO-GO | Duplicates and confuses canonical authority |
+
+---
+
+## 8. Non-claims / 非主张
+
+This document does not claim:
+
+- WEM is implemented in JOI.
+- WEM is source-of-truth for JOI.
+- The Walla WEM report is authoritative.
+- JOI has a real VAD / emotion classifier.
+- JOI collects real multimodal signals.
+- JOI can infer user mental state.
+- JOI can diagnose user emotion or health.
+- JOI has approved voice prosody control from affect signals.
+- JOI has approved any new vendor, API, model, data collection, training, or runtime integration.
+
+---
+
+## 9. Final Recommendation / 最终建议
+
+Keep WEM as a compatibility reference and vocabulary source. Do not implement it as a separate controller. Continue the voice runtime path as the primary next work because it is the active GAP-07 mitigation. If Owner wants to keep the WEM thread alive, open `WP-AFFECT-WEM-TERMINOLOGY-MAP-01` as a docs-only companion WP before any code, tests, sensors, models, or runtime changes.
