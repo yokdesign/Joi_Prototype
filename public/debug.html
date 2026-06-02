@@ -1608,7 +1608,7 @@
        * current UI flags, or honest unavailable/mock defaults. */
       .cockpit-strip {
         display: grid;
-        grid-template-columns: repeat(5, minmax(150px, 1fr));
+        grid-template-columns: repeat(6, minmax(140px, 1fr));
         gap: 10px;
         padding: 12px;
         background:
@@ -1656,7 +1656,7 @@
       .presence-row:first-child { border-top: 0; }
       .presence-row .label { color: var(--meta); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
       .presence-row .value { color: var(--text); font-size: 13px; line-height: 1.45; }
-      .voice-lab-shell { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+      .voice-lab-shell { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
       .voice-lab-mode { padding: 12px; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.12); background: rgba(10,10,10,0.35); }
       .voice-lab-mode strong { display: block; margin-bottom: 6px; color: var(--text); }
       .event.cockpit-event .event-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; }
@@ -1666,6 +1666,7 @@
       @media (max-width: 1180px) {
         .cockpit-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .cockpit-layout { grid-template-columns: 1fr; }
+        .voice-lab-shell { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .voice-pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 720px) {
@@ -1790,6 +1791,9 @@
         <div class="cockpit-cell" id="runtimeStatusCell" data-state="unavailable">
           <div class="cockpit-k">Runtime status</div><div class="cockpit-v" id="runtimeStatusLabel">unavailable</div><div class="cockpit-sub" id="runtimeStatusDetail">等待 debug_snapshot</div>
         </div>
+        <div class="cockpit-cell" id="operatorNextCell" data-state="idle">
+          <div class="cockpit-k">Operator next</div><div class="cockpit-v" id="operatorNextLabel">wait</div><div class="cockpit-sub" id="operatorNextDetail">start session or refresh snapshot; this card is read-only</div>
+        </div>
         <div class="cockpit-cell" id="connectionStatusCell" data-state="idle">
           <div class="cockpit-k">Connection</div><div class="cockpit-v" id="cockpitConnection">connecting</div><div class="cockpit-sub">WebSocket · no schema change</div>
         </div>
@@ -1814,8 +1818,8 @@
         <div class="cockpit-cell" id="latencyCell" data-state="idle">
           <div class="cockpit-k">Latency</div><div class="cockpit-v mono" id="cockpitLatency">unavailable</div><div class="cockpit-sub">uses turn metrics when present</div>
         </div>
-        <div class="cockpit-cell" data-state="dev-only">
-          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">canned / dev-only</div><div class="cockpit-sub">GAP-04 route, no autoplay, no generated audio</div>
+        <div class="cockpit-cell" id="audioRouteCell" data-state="idle">
+          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">disabled</div><div class="cockpit-sub" id="audioRouteDetail">GAP-04 canned route only when dev flag is enabled; no autoplay or generated audio</div>
         </div>
       </section>
 
@@ -1864,17 +1868,25 @@
         <div class="card-head">
           <div>
             <h2>Voice Lab / Canned Playback <span class="en">· 控制面</span></h2>
-            <p class="summary-meta">UI shell only · default-off · dev-only · no autoplay · no generated audio · no OPC · no new endpoint.</p>
+            <p class="summary-meta">UI shell only · default-off · dev-only · no autoplay · no generated audio · no OPC · no new endpoint · API benchmark and OPC-local routes are shown only as disabled labels here.</p>
           </div>
         </div>
         <div class="voice-lab-shell">
           <div class="voice-lab-mode">
             <strong>Runtime voice</strong>
-            <div id="voiceLabRuntimeState">mock · no realtime provider connected</div>
+            <div id="voiceLabRuntimeState">mock · no realtime provider connected · no production voice claim</div>
           </div>
           <div class="voice-lab-mode">
             <strong>Canned playback</strong>
-            <div id="voiceLabCannedState">disabled · set localStorage.JOI_VOICE_CANNED_PLAYBACK="1" or ?voice_canned=1</div>
+            <div id="voiceLabCannedState">disabled · no silent fallback · set localStorage.JOI_VOICE_CANNED_PLAYBACK="1" or ?voice_canned=1</div>
+          </div>
+          <div class="voice-lab-mode">
+            <strong>API benchmark</strong>
+            <div id="voiceLabApiBenchmarkState">disabled · benchmark route is not runtime voice</div>
+          </div>
+          <div class="voice-lab-mode">
+            <strong>OPC local route</strong>
+            <div id="voiceLabOpcLocalState">disabled · no OPC inference connection from this console</div>
           </div>
         </div>
       </section>
@@ -2579,7 +2591,7 @@
         <div class="card-head">
           <div>
             <h2>实时事件流 <span class="en">· Live Event Stream</span></h2>
-            <p>按时间倒序显示最新 30 条事件。左侧竖条色表示事件类别：<span style="color:var(--info)">■ info</span> / <span style="color:var(--ok)">■ ok</span> / <span style="color:var(--warn)">■ warn</span> / <span style="color:var(--risk)">■ risk</span> / <span style="color:var(--user)">■ user</span>。</p>
+            <p>按时间倒序显示最新 30 条事件。默认只显示 event / timestamp / producer / turn / trace / summary；raw JSON 在每条事件内折叠展开。左侧竖条色表示事件类别：<span style="color:var(--info)">■ info</span> / <span style="color:var(--ok)">■ ok</span> / <span style="color:var(--warn)">■ warn</span> / <span style="color:var(--risk)">■ risk</span> / <span style="color:var(--user)">■ user</span>。</p>
           </div>
         </div>
         <div class="pane log" id="eventLog"></div>
@@ -2690,6 +2702,7 @@
       <section id="voiceCannedSection" class="card" style="display:none">
         <h2>Voice Canned Playback <span class="en">· Phase B</span></h2>
         <p class="summary-meta">DEC-079 Phase B · default-off · dev-only · 复用既有 GAP-04 audio route · 不接 OPC · 不实时合成 · 不新增 endpoint · 音频为预生成 canned 资产（不入 Git）。</p>
+        <p class="summary-meta">Playback path: <code>/audio/tts-audio/canned/&lt;file&gt;</code>. Stop / pause is visible in the audio controls after the panel is enabled; missing artifacts show an error, with no fallback to mock voice.</p>
         <div id="voiceCannedButtons" class="summary" style="margin-top:8px"></div>
         <p class="summary-meta">状态 / Status: <span id="voiceCannedStatus">idle</span></p>
         <audio id="voiceCannedAudio" preload="none" controls style="display:none"></audio>
@@ -3915,16 +3928,23 @@
           setText("voiceModeLabel", canned ? "canned / dev-only" : "mock");
           setText("voiceModeDetail", canned ? "canned playback enabled; realtime provider still not connected" : "runtime TTS is mock; canned playback default-off");
           _setCellState("voiceModeCell", canned ? "dev-only" : "experimental");
-          setText("voiceLabRuntimeState", "mock · no realtime provider connected");
-          setText("voiceLabCannedState", canned ? "enabled · dev-only · no autoplay" : "disabled · localStorage/query flag required");
+          setText("voiceLabRuntimeState", "mock · no realtime provider connected · no production voice claim");
+          setText("voiceLabCannedState", canned ? "enabled · dev-only · explicit click only · stop/pause via visible audio controls" : "disabled · no silent fallback · localStorage/query flag required");
+          setText("voiceLabApiBenchmarkState", "disabled · benchmark route is not runtime voice");
+          setText("voiceLabOpcLocalState", "disabled · no OPC inference connection from this console");
           setText("cockpitAsrProvider", "mock");
           setText("cockpitTtsProvider", canned ? "canned playback shell" : "mock");
           setText("cockpitLlmProvider", "mock");
-          setText("cockpitAudioRoute", "GAP-04 / dev-only");
+          setText("cockpitAudioRoute", canned ? "GAP-04 canned / dev-only" : "disabled");
+          setText("audioRouteDetail", canned ? "GET-only canned asset route; no autoplay, no realtime synthesis" : "disabled until dev-only canned flag; no silent fallback");
+          _setCellState("audioRouteCell", canned ? "dev-only" : "idle");
           if (!session) {
             setText("runtimeStatusLabel", "unavailable");
             setText("runtimeStatusDetail", "waiting for debug_snapshot");
+            setText("operatorNextLabel", "wait");
+            setText("operatorNextDetail", "start session or refresh snapshot; this card sends no runtime action");
             _setCellState("runtimeStatusCell", "unavailable");
+            _setCellState("operatorNextCell", "idle");
             return;
           }
           var duplex = session.duplexState && session.duplexState.state || "idle";
@@ -3938,6 +3958,11 @@
           setText("runtimeStatusLabel", runtimeState);
           setText("runtimeStatusDetail", "duplex=" + duplex + " / reason=" + reason);
           _setCellState("runtimeStatusCell", runtimeState);
+          var operatorLabel = fallback ? (safety === "high_risk_safe" ? "pause / safety review" : "review degraded reason") : (duplex === "silent_presence" ? "observe" : "continue observing");
+          var operatorDetail = fallback ? ("do not infer voice health; inspect safety=" + safety + " / risk=" + risk) : "snapshot has no degraded or blocked runtime evidence";
+          setText("operatorNextLabel", operatorLabel);
+          setText("operatorNextDetail", operatorDetail);
+          _setCellState("operatorNextCell", fallback ? (safety === "high_risk_safe" ? "blocked" : "degraded") : "idle");
           setText("cockpitSession", session.id || "-");
           setText("cockpitSessionDetail", "mode=" + mode + " / turns=" + ((session.turns && session.turns.length) || 0));
           _setCellState("sessionStatusCell", duplex === "silent_presence" ? "idle" : "healthy");
@@ -3961,8 +3986,8 @@
           _setVoiceStep("vad", userTurn === "speech_active" ? "active" : "", "simulated / " + userTurn);
           _setVoiceStep("asr", latest && latest.transcript ? "active" : "unavailable", latest && latest.transcript ? "transcript ready" : "mock / unavailable");
           _setVoiceStep("planner", latest && latest.strategyPlan ? "active" : "", latest && latest.strategyPlan ? "plan ready" : "mock");
-          _setVoiceStep("tts", duplex === "speaking" || playback === "playing" ? "active" : "", canned ? "canned shell / runtime mock" : "mock");
-          _setVoiceStep("route", canned ? "active" : "", canned ? "GAP-04 canned enabled" : "disabled default-off");
+          _setVoiceStep("tts", duplex === "speaking" || playback === "playing" ? "active" : "", canned ? "canned shell / runtime still mock" : "mock");
+          _setVoiceStep("route", canned ? "active" : "", canned ? "GAP-04 canned enabled" : "disabled default-off / no fallback");
           _setVoiceStep("playback", playback === "playing" ? "active" : "", playback);
           setText("presenceCurrentState", duplex + " / " + reason);
           var events = Array.isArray(session.events) ? session.events : [];
@@ -6009,11 +6034,13 @@
         var audio = document.getElementById("voiceCannedAudio");
         var btnWrap = document.getElementById("voiceCannedButtons");
         section.style.display = "";
+        if (audio) audio.style.display = "";
         function setStatus(s) { if (statusEl) statusEl.textContent = s; }
         var ABSENT_MSG = "error · audio artifact 不存在 / not found（需 WP-VOICE-RT-P-B2 准备 runtime-local canned audio；本 WP 不生成/不复制音频）";
         function play(file, label) {
           if (!audio) return;
-          setStatus("loading · " + label);
+          setStatus("loading · " + label + " · GET /audio/tts-audio/canned/" + file);
+          audio.style.display = "";
           audio.src = "/audio/tts-audio/" + encodeURIComponent(SESSION) + "/" + encodeURIComponent(file);
           var p = audio.play();
           if (p && typeof p.catch === "function") {
@@ -6021,7 +6048,8 @@
           }
         }
         if (audio) {
-          audio.addEventListener("playing", function () { setStatus("playing"); });
+          audio.addEventListener("playing", function () { setStatus("playing · stop/pause via audio controls"); });
+          audio.addEventListener("pause", function () { if (!audio.ended) setStatus("paused · stop/pause via audio controls"); });
           audio.addEventListener("ended", function () { setStatus("idle"); });
           audio.addEventListener("error", function () { setStatus(ABSENT_MSG); });
         }
