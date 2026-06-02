@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-02 · WP-VOICE-RT-P-A1-OPC-INFERENCE-SERVICE-IMPLEMENT · CosyVoice3 OPC localhost service smoke
+
+- File: [`2026-06-02_wp-voice-rt-p-a1-opc-inference-service_cosyvoice3-service.md`](./2026-06-02_wp-voice-rt-p-a1-opc-inference-service_cosyvoice3-service.md)
+- WP: `WP-VOICE-RT-P-A1-OPC-INFERENCE-SERVICE-IMPLEMENT`
+- Canonical baseline: `93bd819` (`docs(affect): add WEM compatibility plan`)
+- Executing worker: Win11 · Codex GPT-5.5 → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Smoke Evidence · Non-frozen`
+- Summary: DEC-079 Phase A1 OPC-local CosyVoice3 HTTP inference service implemented under `/data/joi-voice-lab/services/cosyvoice3-http/` (not in Git), bound to `127.0.0.1:8897` only, running in existing micromamba env `voice-cosy-sft-py310-v2` with repo commit `074ca6d` and canonical seed `joi_canonical_ref_v1.wav` (`da8b43c2…`). Health ready (`load_s=10.051`, 24kHz); HIMO temporary SSH tunnel health passed and closed; public `111.47.157.18:8897` not reachable; 2 synthetic POST smokes OK (`我在。`, `我听着。` speed 0.9) producing OPC-only 16-bit PCM WAVs + metrics JSON. Log-suppression fix applied so service log does not retain request/prompt text after restart. No HIMO 8891 runtime integration, no Docker/container touch, no model download, no real voice capture, no Git binary.
+
 ### 2026-06-02 · WP-VOICE-IDENTITY-GOVERNANCE-CANONICAL-01 · Route B canonical voice v1 LOCKED
 
 - File: [`2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md`](./2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md)
