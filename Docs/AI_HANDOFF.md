@@ -6,6 +6,8 @@ Joi is entering Phase 2 P0.
 
 Phase 1 Freeze Candidate has established the core architecture, safety boundary, memory architecture, routing model, state machine, workspace topology, demo script, and implementation checklist.
 
+**Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **1922 passed | 2 skipped**. Always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
+
 ## Current Priority
 
 The current engineering priority is:
@@ -59,19 +61,19 @@ This path is the canonical working repository on **HIMO-KL-JOI VPS** — the sol
 - `Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md`
 - `Docs/34_Project_Audit_2026-05-15_zh.md`
 
-## Current GAP State (v0.15.3)
+## Current GAP State (reconciled 2026-06-02 — authoritative detail in `Docs/28_Phase2_P0_Runtime_Gaps.md` v0.6)
 
-- **GAP-05** RESOLVED — fixture harness `scripts/seed-memory.ts` landed; **but Doc 27 Scenario 3.3 runtime unblock waits on GAP-08**.
-- **GAP-07** OPEN — Chinese TTS emotional ceiling; the real Phase 2 P0 caring_signal_score bottleneck. Vendor shootout PoC pending.
-- **GAP-08** OPEN — `MemoryManager` does not hydrate from adapter on construction. Design memo at `Docs/33_GAP_08_Memory_Hydrate_Design_Memo.md` v0.3. **Implementation deferred until owner explicitly chooses Path A or Revised Path B (see DEC-052).**
-- Other OPEN: GAP-02, GAP-03, GAP-04, GAP-06.
+- **GAP-02 / GAP-03 / GAP-04 / GAP-06** RESOLVED — single `streamSpeak` per turn (DEC-072 / DEC-073), Chinese anger + third-party-hostility lexicon (DEC-074 / WP-GAP-03-B in `localStateExtractor.ts`), GAP-04 audio route (`src/websocket/audioRoute.ts` serving `GET /audio/tts-audio/...`, played inline in `public/debug.html`), and stage-direction sanitizer (`src/providers/stageDirectionSanitizer.ts` integrated into the TTS providers).
+- **GAP-05** RESOLVED — fixture harness `scripts/seed-memory.ts`.
+- **GAP-08** RESOLVED (2026-05-16, DEC-052 Path A) — `MemoryManager.create` async factory + `hydrate()`; `DuplexOrchestrator.createAsync` is the runtime entry point (sync constructor demoted to TEST-ONLY). Doc 27 Scenario 3.3 is unblocked at the runtime layer; Round-2 re-measurement is a separate Doc 27 follow-up.
+- **GAP-10 / GAP-11** RESOLVED — memory surfacing time-scoring + misuse telemetry behind `JOI_SURFACING_GATE_ENABLED` (DEC-056). See Docs/28 §5.
+- **GAP-07** OPEN — the original OpenAI `gpt-4o-mini-tts` Chinese emotional-prosody ceiling stands. **Active mitigation = the local open-source voice track** (Docs 52–77, DEC-078 / DEC-079): a CosyVoice3 canonical JOI voice v1 is locked (Route B designed-synthetic; `Docs/Manual_Test_Records/2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md`), runtime integration is authorized + phased under DEC-079 / Doc 77, and Phase B canned playback is already audible in `public/debug.html`. GAP-07 closes when the CosyVoice path reaches the 8891 runtime (DEC-079 Phase A).
 
 ## Recommended Next Sequence
 
-1. **D1-mini** (in progress) — governance docs sync (`package.json`, `CHANGELOG.md`, `DECISION_LOG.md`, this file, `Docs/DOC_MANIFEST.json`, `Docs/FINAL_AUDIT_REPORT.md` deprecation note, `Docs/34_Project_Audit_2026-05-15_zh.md` change log).
-2. **GAP-08 implementation** — owner chooses Path A (`MemoryManager.create` async factory) or Revised Path B (`DuplexOrchestrator.initialize()` + `server.ts` connection-handler change). Choice must be stated in implementation commit message.
-3. **Doc 27 Scenario 3.3 runtime preflight** — only after GAP-08 lands; verifies `retrieveForLLM` sees seeded ex-partner record.
-4. **GAP-07 vendor shootout** — separate track; needs vendor API keys.
+1. **DEC-079 Phase A** — OPC CosyVoice3 inference service → `CosyVoiceTtsProvider` → audio transport → duplex wiring (each phase Owner-kickoff-gated). This is the path that finally closes GAP-07 inside the runtime and replaces mock/text TTS with the locked canonical voice.
+2. **Real ASR provider** — no real ASR exists yet (`providerFactory` still returns mock ASR even in `mode=real`); a prerequisite for a full end-to-end real voice loop.
+3. **Doc 27 Scenario 3.3 re-measurement** — runtime layer unblocked by GAP-08; needs a focused measurement session (separate from this handoff).
 
 ## AI Working Rule
 

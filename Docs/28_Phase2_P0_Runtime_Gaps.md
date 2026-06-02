@@ -97,7 +97,7 @@ This document is a ticket register. It enumerates concrete runtime gaps surfaced
 2. If confirmed, guard `streamSpeak` by `isFinalLLMChunk` condition or move the call out of the per-chunk loop entirely.
 3. Re-run Doc 27 Round 2 and verify `turnFinishedAt` ≈ `ttsFirstChunkAt + audioDurationMs`.
 
-**Status:** OPEN, blocked on frozen-path authorization.
+**Status:** RESOLVED via DEC-072 (GAP-02-B, single `streamSpeak` per turn) + DEC-073 (GAP-02-C, TTS throw cleanup). `responsePipeline.streamSpeak(...)` is now invoked once per turn after the LLM loop terminates (`src/orchestrator/duplexOrchestrator.ts`, DEC-072 / GAP-02-B single-streamSpeak path), and the TTS failure path no longer re-invokes (DEC-073 / GAP-02-C). Doc 27 Round-2 re-measurement remains a separate follow-up. (Ticket text reconciled in v0.6 — fix had landed earlier; this doc's status marker lagged.)
 
 ---
 
@@ -121,7 +121,7 @@ This document is a ticket register. It enumerates concrete runtime gaps surfaced
 3. Consider setting `risk_flag = other` when hostile-toward-third-party is detected, to surface surveillance during escalation review (without blocking the turn).
 4. Add a unit test fixture with three anger-toward-others utterances (Chinese, varying intensity).
 
-**Status:** OPEN
+**Status:** RESOLVED via DEC-074 / WP-GAP-03-B — anger + third-party-hostility + wish + boundary-risk Chinese lexicon added to `src/orchestrator/localStateExtractor.ts` (`ANGER_PATTERNS` / `THIRD_PARTY_HOSTILITY_PATTERNS`); test baseline `tests/orchestrator/localStateExtractorAngerHostility.test.ts`. (Ticket text reconciled in v0.6.)
 
 ---
 
@@ -148,7 +148,7 @@ Either:
 
 **Related:** V noted "现阶段的 debug panel 有些看不明白" — current layout mixes raw event stream with injection controls, and is optimized for orchestrator debugging rather than baseline measurement. The upcoming PR should clarify whether the path is UI redesign or measurement-tooling overlay.
 
-**Status:** OPEN, separate PR track.
+**Status:** RESOLVED (Option A) — `src/websocket/audioRoute.ts` serves on-disk TTS audio via `GET /audio/tts-audio/<sessionId>/<filename>` (path-guarded, GET/HEAD only), wired in `src/websocket/server.ts`; `public/debug.html` plays it inline. (Ticket text reconciled in v0.6.)
 
 ---
 
@@ -230,7 +230,7 @@ Exit codes: `0` all candidates accepted (or idempotently skipped); `2` bad CLI a
    - **Convert:** Replace `*...*` with TTS `instructions` hints (requires GAP-01 fixed first). E.g. `*安静地在这里*` → `pause 500ms; soft cadence`.
 3. Recommend Strip for Phase 2 P0; revisit Convert once GAP-01 lands.
 
-**Status:** OPEN
+**Status:** RESOLVED — `src/providers/stageDirectionSanitizer.ts` strips `*action*` stage directions before TTS input and is integrated into both `mockTtsProvider` and `openRouterTtsProbeProvider` streamSpeak paths; the earlier "integration remains" caveat (§3) is now closed. (Ticket text reconciled in v0.6.)
 
 ---
 
@@ -289,7 +289,7 @@ Objective deltas between variants are present (v1 vs v5 differs by 0.7s, voice c
 
 **Budget note:** MiniMax speech-02-turbo is ~¥300 per million characters. Phase 2 P0 measurement rounds of ~5 scenarios × 2-3 sentences each consume negligible budget (<¥1 per Round). No operational concerns.
 
-**Status:** OPEN. Next action: schedule shootout PoC PR before resuming Doc 27 Round 2. Until then, `caring_signal_score` measurements on Chinese scenarios should be annotated with "supplier-limited ceiling" in Doc 27.
+**Status:** OPEN (the original OpenAI `gpt-4o-mini-tts` Chinese-prosody ceiling stands). **Active mitigation = the local open-source voice track** (Docs 52–77, DEC-079): a CosyVoice3 canonical JOI voice v1 is locked (Route B designed-synthetic; see `Docs/Manual_Test_Records/2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md`), and runtime integration is authorized + phased under DEC-079 / Doc 77 (Phase B canned playback already audible in `public/debug.html`). GAP-07 closes when the CosyVoice path reaches the 8891 runtime (DEC-079 Phase A). Until then, `caring_signal_score` measurements on Chinese scenarios should still be annotated with "supplier-limited ceiling" in Doc 27. (Cross-reference added in v0.6.)
 
 ---
 
@@ -816,13 +816,13 @@ English: The metric is defined in Doc 26, scored in Doc 27, but never produced b
 
 | Order | Ticket | Rationale |
 | --- | --- | --- |
-| 1 | GAP-07 | P0. Real caring-ceiling blocker — supplier change required. GAP-01 landed but upstream `gpt-4o-mini-tts` cannot deliver Chinese emotional prosody regardless of prompting. |
-| 2 | GAP-06 | P2 but cheap and already partially landed with GAP-01 (`sanitizeStageDirections` exists as a pure function; integration into default `streamSpeak` path remains). |
-| 3 | GAP-04 (Option A minimal audio tag) | P3 but makes every subsequent round of Doc 27 faster. |
-| 4 | GAP-03 | P2 classifier fix. Add test fixtures, retrain or re-rule. |
+| 1 | GAP-07 | P0. Real caring-ceiling blocker — supplier change required. GAP-01 landed but upstream `gpt-4o-mini-tts` cannot deliver Chinese emotional prosody regardless of prompting. **Active mitigation = local open-source voice track (Docs 52–77, DEC-079); CosyVoice3 canonical voice v1 locked, runtime integration phased.** |
+| 2 | ~~GAP-06~~ | **RESOLVED** — `stageDirectionSanitizer` integrated into TTS providers (see ticket). |
+| 3 | ~~GAP-04~~ (Option A minimal audio tag) | **RESOLVED** — `audioRoute.ts` serves audio, debug panel plays inline (see ticket). |
+| 4 | ~~GAP-03~~ | **RESOLVED** via DEC-074 / WP-GAP-03-B anger+hostility lexicon (see ticket). |
 | 5 | ~~GAP-08~~ | **RESOLVED** 2026-05-16 (Path A applied; see ticket above and §5 change log). |
 | 6 | GAP-05 verification | Harness landed in `1e03f59`. Verification (writing fixture → pilot restart → 3.3 input → observe correct firewall gating) becomes meaningful only after GAP-08 lands. |
-| 7 | GAP-02 | P1 but requires frozen-path authorization. Gather data first, then escalate. |
+| 7 | ~~GAP-02~~ | **RESOLVED** via DEC-072 (GAP-02-B) + DEC-073 (GAP-02-C); single streamSpeak per turn (see ticket). |
 
 ---
 
@@ -852,4 +852,5 @@ A ticket closes when **all three** are true:
 | 2026-05-11 | v0.2 | GAP-01 landed provider-level (commit `ca5ce4d`) but marked runtime-ineffective after 5-way TTS diagnostic. Added GAP-07 documenting the `gpt-4o-mini-tts` Chinese-prosody ceiling as the real P0 blocker. Reordered §3 priorities: GAP-07 is now #1, GAP-01 partially closed. |
 | 2026-05-13 | v0.3 | GAP-05 harness landed (commit `1e03f59`): `scripts/seed-memory.ts` + `tests/fixtures/memory/doc27-s3-3-ex-partner.json` + 8 module tests. Added GAP-08 (P1) documenting that `MemoryManager` does not hydrate from adapter on construction — surfaced during GAP-05 closeout when a live pilot restart failed to read the seeded JSONL back into memory. Updated §3 priority order: GAP-08 inserted at position 5, GAP-05 verification moved to position 6 (depends on GAP-08), GAP-02 moved to position 7. |
 | 2026-05-16 | v0.4 | **GAP-08 RESOLVED** via Doc 33 v0.3 §3.3.a Path A (DEC-052). Added `MemoryManager.create` async factory + `MemoryManager.hydrate`, `DuplexOrchestrator.createAsync` (now the runtime entry point; sync constructor demoted to TEST-ONLY), `WorkingMemory.restore` / `EpisodicMemory.restore` / `ProfileMemory.restore`. `JsonlPersistenceAdapter.loadAll` now records malformed-line counts (Doc 33 Risk 3 silent-skip removed). Risk 1 fixture `userId` corrected to `default_user`. `MEMORY_DIR` env var added so preflights and tests don't touch `artifacts/memory/`. 14 new vitest cases land at 576/576 green. Mock preflight on `PORT=8892` confirmed `memory_hydrate_complete` fires before message handler accepts client traffic; real-provider preflight intentionally out of scope. Doc 27 Scenario 3.3 unblocked at runtime layer; Round-2 measurement is a separate Doc 27 follow-up. |
+| 2026-06-02 | v0.6 | **Status reconciliation (drift fix, CHORE-DOC-DRIFT-RECONCILE-01).** GAP-02 / GAP-03 / GAP-04 / GAP-06 ticket Status markers flipped OPEN → **RESOLVED** to match code that had already landed but whose Doc 28 markers lagged: GAP-02 via DEC-072 (GAP-02-B single `streamSpeak` per turn) + DEC-073 (GAP-02-C TTS throw cleanup) in `src/orchestrator/duplexOrchestrator.ts`; GAP-03 via DEC-074 / WP-GAP-03-B anger + third-party-hostility Chinese lexicon in `src/orchestrator/localStateExtractor.ts`; GAP-04 via `src/websocket/audioRoute.ts` (`GET /audio/tts-audio/...`, wired in `server.ts`, played inline by `public/debug.html`); GAP-06 via `src/providers/stageDirectionSanitizer.ts` integrated into `mockTtsProvider` + `openRouterTtsProbeProvider`. §3 priority table rows struck through accordingly. GAP-07 remains OPEN (OpenAI Chinese-prosody ceiling stands) but now cross-references the active mitigation: the local open-source voice track (Docs 52–77, DEC-079) — CosyVoice3 canonical voice v1 locked, runtime integration phased (Phase B canned playback already audible). Docs-only reconciliation: no `src/**` / `tests/**` change, no behavior change — only Doc 28 status text caught up to reality. |
 | 2026-05-18 | v0.5 | **GAP-11 RESOLVED** via DEC-056 + Doc 38 v0.1. Internal Layer-3 telemetry sub-layer landed: `src/memory/memoryTelemetry.ts` (collector + Rule A + Rule B / Rule C seam), `MemoryTelemetryEvent` / `MemorySurfacingTelemetryAggregate` / sibling-counter types in `src/memory/memoryTypes.ts`, `MemoryManager.retrieve` wiring with post-filter `(record, verdict, decision)` triples + returned-id Set hand-off, `MemoryManager.getMemoryTelemetry()` accessor. Three sibling counters (`memory_surfacing_suppressed_count` / `memory_surfacing_allowed_count` / `memory_misuse_count`) at per-turn + per-session granularity. Rule A only; Rule B / Rule C ship as evaluator-injection seam, no LLM-as-judge, no product-layer scanning. `redactedRecordRef` is FNV-1a 32-bit hash; no raw content in any emitted event. Telemetry never traverses `MemoryEventEmitter` — DEC-054 `memory_surfacing_verdict` filter remains intact, no `src/types.ts` / `ServerMessage` / WebSocket / Unity-facing change. New tests: `tests/memory/memoryTelemetry.test.ts` (16), `tests/memory/memoryTelemetryIntegration.test.ts` (9), `tests/orchestrator/memoryTelemetryBoundary.test.ts` (6). DEC-053 / DEC-054 / DEC-055 strictly not reused and not retired. Non-implication: Doc 27 §3.3 still NOT passed, Round-2A NOT completed, no real-user telemetry, no production enablement. |

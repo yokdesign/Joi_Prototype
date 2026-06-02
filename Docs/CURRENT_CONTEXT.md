@@ -91,7 +91,7 @@ bash scripts/joi-session-brief.sh
 
 1. `WORKING_ON.md` — 找到 `## 当前活跃 / Active` 与 `## 最近完成 / Recently Completed` 顶 3 条
 2. `CHANGELOG.md` — 读 `## Unreleased` 全部条目 + 最新 release section（如 `[2026-05-27] v0.17.0`）头
-3. `DECISION_LOG.md` — 最新 5 条 DEC（DEC-074 ~ DEC-077 截至 v0.17.0）
+3. `DECISION_LOG.md` — 最新 5 条 DEC（DEC-075 ~ DEC-079；最新 = DEC-079 Voice Runtime Integration）
 4. `Docs/DOC_MANIFEST.json` — `python3 -c "import json; json.load(open('Docs/DOC_MANIFEST.json')); print('ok')"` 解析通过
 5. `Docs/AI_HANDOFF.md` — 项目阶段 + 优先级 + Required Reading 列表
 
@@ -104,9 +104,9 @@ bash scripts/joi-session-brief.sh
 > 下列状态在每条 commit 改动时可能漂移；**新会话 MUST** 用 §4 brief 实时校准。
 
 ### §5.1 Release wave
-- 当前 release：**`[2026-05-27] v0.17.0`** — himo-tui Phase 3 + Phase 4A (i..vi) + governance hygiene wave（见 `CHANGELOG.md` v0.17.0 section）
-- Unreleased 累积条目截至 last-update：MTRS (`docs(qa)`) + Rehearsal Operator Phase 1 (`feat(debug)`) + Rehearsal Operator Tune-01 (`feat(debug)`) + 配套 worklog chore
-- Next release roll：候选 v0.18.0（包含 MTRS + Rehearsal Operator Panel 浪潮 + 后续 Full Rehearsal evidence）
+- 当前 release：**`v0.19.0`**（DEC-078 MTRS File Writer + runtime default-off load）；其后累积一大波 **unreleased voice/governance 条目**（Docs 52–77、DEC-079、CosyVoice canonical voice、Phase B canned playback、debug console 重设计）。HEAD 实时值用 §4 brief 校准。
+- Next release roll：候选 v0.20.0（voice 轨 + 治理收束浪潮）。
+- 旧记录（已过时,保留为历史）：v0.17.0 = himo-tui Phase 3 + Phase 4A (i..vi)；v0.18.0 = Rehearsal Operator + MTRS Full Rehearsal evidence。
 
 ### §5.2 himo-tui (zero-dep TUI)
 - **Phase 1 ~ Phase 4A-vi 已落地**（见 `src/tools/tui/**`）
@@ -135,10 +135,16 @@ bash scripts/joi-session-brief.sh
 - WP-A4 Round 3 Apple Bridge evidence 已归档为首条 MTRS canonical record
 
 ### §5.6 Governance
-- DEC-075（himo-tui Phase 1 landing）/ DEC-076（HIMO-KL-JOI sole truth）/ DEC-077（TUI Phase 4 zero-dep lock）全部 active
+- DEC-075（himo-tui Phase 1）/ DEC-076（HIMO-KL-JOI sole truth）/ DEC-077（TUI Phase 4 zero-dep lock）/ **DEC-078（MTRS File Writer endpoint 授权）/ DEC-079（JOI Voice Runtime Integration 授权,先 B 后 A）** 全部 active（最新 = DEC-079）
 - CHORE-GOV-02 SSH writable channel 已 active；后续所有 commit 经 `github-joi-write` push
 - CHORE-GOV-01-PHASE-2-SECONDARY-CLEANUP **Done**（2026-05-28 on baseline `82a4325`）— wording cleanup 已 land：`Docs/AI_HANDOFF.md:23` / `Docs/AI_WORKFLOW_PROMPTS.md:177` / `.cursor/rules/joi-after-action-gate.mdc:35` / `scripts/manus_session_start.sh` / `scripts/manus_push_report.sh` 中的当前指向旧 VPS 称谓全部统一为 `HIMO-KL-JOI VPS`；`Docs/00_*` ~ `Docs/26_*` frozen / `Docs/25` D-7 frozen / `Docs/38_*` `Docs/39_*` `Docs/40_*` 数据合规上下文 "海外 VPS" / `Docs/45_*` historical audit / `Docs/48_*` `Docs/49_*` MTRS pre-MTRS sibling / `Docs/Manus_Reports/**` 外部 snapshot / `scripts/gate/frozen-exceptions/DEC-076_*.txt` ledger / `WORKING_ON.md` `CHANGELOG.md` `DECISION_LOG.md` 中的 historical Recently Completed / changelog entry / Numbering Note 等全部保留为字面 historical fact / 合规语境 byte-equivalent
-- 测试基线：**1716 passed | 2 skipped** / 62 test files / tsc 0 errors（截至本文件 last-update）
+- 测试基线：**1922 passed | 2 skipped** / 69 test files / tsc 0 errors（reconciled 2026-06-02；实时值用 `gate verify` 校准）
+
+### §5.8 Voice track（reconciled 2026-06-02）
+- **GAP-07（中文情感 TTS 天花板）的现行解法 = 本地开源 voice 轨**（Docs 52–77）：CosyVoice/OPC 4×4090 私有语音实验室。
+- **JOI canonical 中文女声 v1 已锁定**（Route B 设计合成）：配方 = CosyVoice3 zero-shot + 设计合成种子 `joi_canonical_ref_v1.wav`（无真人,OPC `/data/joi-voice-lab/assets/`）+ helpful-assistant 前缀；记录 `Docs/Manual_Test_Records/2026-06-02_wp-voice-identity-canonical-01_routeb-canonical-locked.md`；音色**可调**（换种子 / 升 Route A 真人 / 微调）。
+- **DEC-079 授权 runtime 接入（先 B 后 A）**：Phase B 固定语料经 GAP-04 audio route 已可在 `public/debug.html` 出声（`localStorage.JOI_VOICE_CANNED_PLAYBACK="1"`）；Phase A（OPC 常驻推理 + `CosyVoiceTtsProvider` + duplex 接入）各阶段需 Owner kickoff。
+- 旧 OpenAI `gpt-4o-mini-tts` 路线天花板仍在,不再是主攻方向。
 
 ### §5.7 Queued WPs（per WORKING_ON.md）
 - WP-A2 vendor TTS shootout（需 Owner 提供 vendor API keys）
