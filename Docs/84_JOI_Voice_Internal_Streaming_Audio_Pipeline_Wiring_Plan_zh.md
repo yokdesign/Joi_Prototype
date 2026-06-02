@@ -1,0 +1,307 @@
+# 84_JOI_Voice_Internal_Streaming_Audio_Pipeline_Wiring_Plan_zh
+
+> 本文是 `WP-VOICE-RT-P-A5-INTERNAL-STREAMING-AUDIO-PIPELINE-WIRING-PLAN` 的 docs-only wiring plan。它规划 A4D internal Main Voice audio lifecycle primitive 未来如何接入 Runtime pipeline；本 WP 不实现 pipeline，不修改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity。
+>
+> This is the docs-only wiring plan for `WP-VOICE-RT-P-A5-INTERNAL-STREAMING-AUDIO-PIPELINE-WIRING-PLAN`. It plans how the A4D internal Main Voice audio lifecycle primitive may later be wired into the Runtime pipeline. This WP implements no pipeline, changes no `src/**`, `public/**`, or `tests/**`, adds no endpoint, changes no WebSocket schema, changes no `ServerMessage` / `ClientMessage`, changes no provider interface, and connects no Unity surface.
+
+## 1. Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc ID / File | `Docs/84_JOI_Voice_Internal_Streaming_Audio_Pipeline_Wiring_Plan_zh.md` |
+| WP | `WP-VOICE-RT-P-A5-INTERNAL-STREAMING-AUDIO-PIPELINE-WIRING-PLAN` |
+| Status | Operational · Pipeline Wiring Plan · Non-frozen · Docs-only |
+| Applicable Base | `24b2ae4` (`feat(voice): add internal streaming audio lifecycle`) |
+| Date | 2026-06-02 (UTC+8) |
+| Execution side | Win11 / Codex GPT-5.5 → HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Decision basis | A4B / `DEC-080` Option C; A4C Doc 83; A4D internal primitive |
+| Implementation scope | None in this WP |
+| Frozen impact | None |
+
+## 2. Pipeline Purpose
+
+A4D landed `src/voice/mainVoiceAudioLifecycle.ts`, but that primitive cannot be directly connected to runtime yet. It is a pure lifecycle utility: it can create redaction-safe request envelopes, validate state transitions, record internal chunks, complete/fail/cancel/timeout/fallback snapshots, and calculate latency metrics. It does not know when a JOI turn should create a Main Voice request, which provider owns synthesis, how artifact results should be normalized, where metrics should be emitted, or how cancellation should follow the duplex turn lifecycle.
+
+A4D 已落地 `src/voice/mainVoiceAudioLifecycle.ts`，但它还不能直接接入 runtime。它只是纯 internal lifecycle utility：可以创建 redaction-safe request envelope、校验状态转移、记录内部 chunk、生成 completed / failed / cancelled / timed_out / artifact fallback snapshot，并计算 latency metrics。它并不知道 JOI turn 何时创建 Main Voice request、哪个 provider 负责 synthesis、artifact result 如何 normalize、metrics 该往哪里 emit，也不知道 cancellation 如何跟 duplex turn lifecycle 对齐。
+
+A5 therefore stays as a wiring plan. It exists to decide where the internal primitive should sit before any implementation crosses runtime behavior, provider interface, WebSocket schema, endpoint, Debug Console, or Unity boundaries. The plan keeps DEC-080 Option C intact: build internal lifecycle discipline first, defer client schema.
+
+因此 A5 先做 wiring plan。它的目的，是在任何实现跨过 runtime behavior、provider interface、WebSocket schema、endpoint、Debug Console 或 Unity 边界之前，先规划 internal primitive 的位置。本文保持 DEC-080 Option C：先建立 internal lifecycle discipline，暂缓 client schema。
+
+The A3 artifact route remains the current only client-visible audio path. It is already implemented, route-guarded, measurable by `HEAD`, and compatible with A2 `CosyVoiceTtsProvider`. Future streaming work must preserve it as the offline-style fallback, benchmark baseline, and debug evidence route.
+
+A3 artifact route 继续是当前唯一 client-visible audio path。它已经实现，带 route guard，可用 `HEAD` 测量，并兼容 A2 `CosyVoiceTtsProvider`。未来 streaming work 必须保留它作为 offline-style fallback、benchmark baseline 与 debug evidence route。
+
+## 3. Existing Pipeline Map
+
+### 3.1 Text-only TTS path
+
+Current runtime has a single Main Voice TTS call path:
+
+1. `src/orchestrator/duplexOrchestrator.ts` collects the final LLM response payload.
+2. After the LLM stream ends, it calls `responsePipeline.streamSpeak(sessionId, turnId, text, onChunk)` exactly once per turn.
+3. `src/orchestrator/responsePipeline.ts` forwards the call to `StreamingTTSProvider.streamSpeak(...)`.
+4. `onChunk` emits `ServerMessage.tts_chunk`.
+5. `src/types.ts` defines `ServerMessage.tts_chunk.payload` as `{ turnId, text, isFinal, playbackState }`.
+
+This is text-only. `tts_chunk` is not an audio chunk. It does not carry audio bytes, audio URL, chunk index, final synthesis metadata, or streaming audio metrics. `turn_finished` remains the conversation-turn lifecycle event, not TTS synthesis completion.
+
+当前 runtime 只有一条 Main Voice TTS 调用路径：`duplexOrchestrator` 收集最终 LLM response payload，LLM stream 结束后每 turn 调用一次 `responsePipeline.streamSpeak(...)`，`responsePipeline` 转交给 `StreamingTTSProvider.streamSpeak(...)`，callback 发出 `ServerMessage.tts_chunk`。该路径是 text-only。`tts_chunk` 不是 audio chunk，不携带 audio bytes、audio URL、chunk index、final synthesis metadata 或 streaming audio metrics。
+
+### 3.2 CosyVoiceTtsProvider artifact path
+
+`src/providers/cosyVoiceTtsProvider.ts` preserves the current `StreamingTTSProvider` contract. When enabled by `TTS_PROVIDER=cosyvoice` and `JOI_COSYVOICE_TTS_ENABLED=true`, it:
+
+- sanitizes stage directions;
+- truncates text to the configured max chars;
+- calls the A1 OPC CosyVoice3 resident HTTP service through the HIMO-local URL;
+- receives a full WAV response;
+- writes that WAV to `artifacts/tts-audio/<sessionId>/<turnId>.wav`;
+- still emits text chunks through the existing callback so `tts_chunk` behavior remains compatible;
+- falls back to text chunks when OPC synthesis is unavailable or returns unusable bytes.
+
+This means A2 already produces audio out-of-band, but the runtime does not yet receive an internal `MainVoiceAudioCompleted` record. The provider writes the artifact and the client discovers it later through A3.
+
+### 3.3 Artifact route and Debug Console
+
+`src/websocket/audioRoute.ts` serves only `GET` and `HEAD` on `/audio/tts-audio/<sessionId>/<filename>`, validates both path segments, and re-checks the resolved path under `artifacts/tts-audio`. `src/websocket/server.ts` mounts this existing GAP-04 route.
+
+`public/debug.html` derives candidate URLs from the existing `sessionId + turnId` after `turn_finished`:
+
+- `/audio/tts-audio/<sessionId>/<turnId>.wav`
+- `/audio/tts-audio/<sessionId>/<turnId>.mp3`
+- `/audio/tts-audio/<sessionId>/<turnId>.opus`
+
+It probes candidates with `HEAD`, then exposes a visible `<audio>` control only when an artifact exists. It adds no endpoint, no autoplay, no WebSocket schema, no streaming playback buffer, no mixer, no micro-response channel, and no Unity behavior.
+
+### 3.4 What does not exist yet
+
+Current runtime does not yet have:
+
+- a Main Voice audio request factory in `responsePipeline` / `duplexOrchestrator`;
+- an adapter that wraps `CosyVoiceTtsProvider` results in A4D lifecycle records;
+- an internal metrics emitter for `time_to_first_audio_ms`, `inter_chunk_latency_ms`, `artifact_route_head_latency_ms`, or `first_playable_at_ms`;
+- streaming audio chunks from provider to runtime;
+- a client-visible streaming audio transport;
+- a WebSocket audio chunk message;
+- a Debug Console streaming observer;
+- a Unity playback contract;
+- micro-response channel, audio mixer / ducking, or AEC / no-self-trigger wiring.
+
+## 4. Future Internal Wiring Proposal
+
+The recommended future path is internal lifecycle first, with artifact fallback preserved.
+
+建议未来路径为 internal lifecycle first，并保留 artifact fallback。
+
+### 4.1 Proposed internal chain
+
+Future implementation should use a chain like this:
+
+1. `duplexOrchestrator` or `responsePipeline` creates a redaction-safe `MainVoiceAudioRequest` for the final Main Voice text. It must record only `text_length` and `text_hash`, not the full text in generic lifecycle evidence.
+2. `responsePipeline` starts provider synthesis and transitions the lifecycle from `requested` to `provider_starting`.
+3. If the provider remains artifact-only, the adapter normalizes the completed artifact as `artifact_fallback` or `artifact_only_completed`, then calls `completeMainVoiceAudio(...)`.
+4. If a future provider produces internal chunks, the adapter records `first_chunk_pending`, then `chunking`, then `completed`.
+5. Failure, cancellation, timeout, barge-in, turn supersession, or session close must map to `failMainVoiceAudio(...)`, `cancelMainVoiceAudio(...)`, or `timeoutMainVoiceAudio(...)`.
+6. A metrics emitter or internal evidence writer records measured latency and outcome fields.
+7. A3 artifact route remains the only client-visible path until a future DEC authorizes another transport.
+
+### 4.2 Proposed adapter placement
+
+Preferred initial implementation shape:
+
+- keep `StreamingTTSProvider` unchanged;
+- add an internal wrapper/adaptor around `responsePipeline.streamSpeak(...)` or around provider invocation;
+- use A4D lifecycle objects as internal evidence only;
+- do not change `ServerMessage.tts_chunk`;
+- do not change `ClientMessage`;
+- do not change `CosyVoiceTtsProvider` public contract;
+- preserve A3 artifact discovery.
+
+This allows JOI to record lifecycle evidence before changing any client or provider contract.
+
+### 4.3 Artifact fallback rule
+
+Artifact fallback is not a failure. It is a first-class outcome:
+
+- `artifact_only_completed`: provider only supports full artifact and completes successfully.
+- `artifact_fallback`: streaming was desired but unavailable, unauthorized, or failed safely into artifact route.
+- `failed`: neither streaming nor authorized artifact fallback produced usable Main Voice audio.
+
+For A2 `CosyVoiceTtsProvider`, the first future wiring should probably classify success as `artifact_only_completed`, not true streaming.
+
+### 4.4 Metrics and evidence placement
+
+Future implementation can emit metrics to an internal evidence surface, MTRS record, or metrics collector. It must not publish new WebSocket fields without a DEC.
+
+Potential internal evidence record:
+
+```ts
+type MainVoiceAudioEvidence = {
+  request_id: string;
+  session_id: string;
+  turn_id: string;
+  provider: string;
+  mode: "artifact_only" | "streaming_candidate" | "artifact_fallback";
+  text_length: number;
+  text_hash: string;
+  metrics: MainVoiceAudioMetrics;
+  fallback_reason?: string;
+  error_code?: string;
+  stop_reason: string;
+};
+```
+
+This shape is a planning example only. A5 does not add it to `src/**`.
+
+## 5. Wiring Options
+
+| Option | Description | Pros | Cons | Status |
+| --- | --- | --- | --- | --- |
+| A | Keep artifact-only, do not wire A4D lifecycle. | Zero runtime risk; current A2/A3 path remains stable. | No lifecycle evidence; no TTFA/inter-chunk vocabulary; A4D primitive remains unused. | Retain as fallback only; not recommended as next implementation. |
+| B | A4D lifecycle only wraps artifact result. | Low implementation risk; no contract change; validates request/completed/fallback metrics. | Still no real streaming; cannot measure true inter-chunk latency. | Recommended first implementation candidate if Owner wants a safe A5B. |
+| C | A4D lifecycle integrates inside provider/internal adapter without exposing client schema. | Prepares real streaming provider normalization; preserves DEC-080 Option C; keeps client contract stable. | Higher implementation complexity; needs careful cancellation/timeout semantics. | Recommended medium-term path after Option B evidence. |
+| D | Direct WebSocket streaming audio now. | Closest to realtime playback. | Requires `ServerMessage` / client schema / endpoint or binary-frame decision / playback buffer / tests / Unity boundary; violates current WP. | Rejected / deferred until future DEC. |
+
+## 6. Recommended Decision
+
+A5 recommends:
+
+1. Keep the A3 artifact route as the only current client-visible Main Voice audio transport.
+2. Use A4D lifecycle internally before any client schema exposure.
+3. First future implementation should be Option B or a narrow Option C:
+   - Option B if Owner wants low-risk evidence over the current CosyVoice artifact path.
+   - Option C only if the WP explicitly authorizes internal provider/response-pipeline wiring while preserving external contracts.
+4. Do not modify `ServerMessage`, `ClientMessage`, WebSocket schema, endpoint surface, provider interface, Unity behavior, micro-response, mixer, or AEC in the next implementation unless a future DEC explicitly authorizes that scope.
+5. Treat NVIDIA TTS NIM only as engineering reference: offline vs streaming dual mode, `speech.data`-like chunk semantics, `speech.completed`-like completion semantics, first-chunk latency, inter-chunk latency, and completion metadata. Do not introduce NVIDIA runtime, NIM, Docker, model download, vendor key, or external dependency.
+
+## 7. Required Future Implementation Gates
+
+The following require future DEC or explicit Owner authorization before implementation:
+
+| Future change | Required gate |
+| --- | --- |
+| Modify `src/providers/interfaces.ts` / provider interface | Future DEC or DEC-080 implementation extension. |
+| Modify `responsePipeline` runtime behavior | Owner implementation WP; DEC if contract/behavior changes beyond internal evidence. |
+| Modify `duplexOrchestrator` turn lifecycle behavior | Owner implementation WP; DEC if turn semantics or external message timing changes. |
+| Modify `ServerMessage` / `ClientMessage` | Future client contract DEC. |
+| Add WebSocket audio chunk contract | Future streaming client contract DEC. |
+| Add any new endpoint or binary route | Future endpoint / transport DEC. |
+| Debug Console streaming observer | Owner UI WP; DEC if runtime schema or endpoint changes. |
+| Unity playback contract | Separate Unity-facing contract DEC. |
+| Micro-response channel | Separate micro-response DEC; do not fold into Main Voice lifecycle. |
+| Audio mixer / ducking | Separate mixer/runtime DEC. |
+| AEC / no-self-trigger | Separate AEC/no-self-trigger DEC or implementation kickoff after DEC. |
+| NVIDIA NIM OPC spike | Separate Owner kickoff + DEC; no Docker/model download/runtime in A5. |
+
+## 8. Metrics Plan
+
+Future wiring should preserve these metrics. All values must be measured. Missing values must stay absent / unavailable, not fabricated as zero.
+
+| Metric | Definition | First likely source |
+| --- | --- | --- |
+| `request_created_at_ms` | internal Main Voice request creation time | `duplexOrchestrator` or `responsePipeline` |
+| `provider_start_at_ms` | provider synthesis call start | provider adapter wrapper |
+| `time_to_first_audio_ms` | provider start → first audio chunk available | future streaming provider; artifact-only may leave absent |
+| `inter_chunk_latency_ms` | deltas between consecutive audio chunks | future streaming provider |
+| `synthesis_time_ms` | provider start → synthesis complete/fail | A2/A1 wrapper can measure |
+| `audio_duration_ms` | playable audio duration | provider metadata, WAV inspection, or OPC metrics if authorized |
+| `rtf` | `synthesis_time_ms / audio_duration_ms` | derived only when both measured |
+| `first_playable_at_ms` | request/turn start → client/debug has playable source | future client/debug metric |
+| `artifact_route_head_latency_ms` | `HEAD` start → artifact route response | Debug Console / route probe evidence |
+| `fallback_reason` | why artifact fallback occurred | internal adapter decision |
+| `error_code` | closed failure code | A4D failure snapshot |
+| `stop_reason` | completed / cancelled / failed / timed_out / artifact fallback reason | A4D outcome snapshot |
+
+## 9. Privacy And Redaction
+
+Future wiring must preserve A4D privacy posture:
+
+- Do not store complete private synthesis text in generic lifecycle evidence.
+- Store only `text_length` and `text_hash` for correlation.
+- Do not record real voice or real speech.
+- Do not use reference audio, `prompt_wav`, audio prompt, or real-human voice sample.
+- Do not put audio binary, WAV/MP3/OPUS, model weights, or provider payloads into Git.
+- Keep artifacts and logs in gitignored runtime-local paths, for example `artifacts/tts-audio/**`.
+- Keep OPC outputs / metrics outside Git unless summarized through approved MTRS text.
+- Redact or avoid provider logs that would retain private text.
+- Treat `artifact_path` as runtime-local evidence, not a public URL.
+
+## 10. Relationship With Micro-response, Mixer, And AEC
+
+A5 is Main Voice only. Docs 53-58 remain design references for realtime co-presence, micro-response, provider split, AEC/no-self-trigger, and synthetic micro-response assets.
+
+Main Voice lifecycle must not become a hidden micro-response channel. It must not carry soft laugh, breath, "嗯", "嗯哼", co-laughter, pause-fill assets, or asset-first micro-response playback. Those require separate governance because they imply a parallel audio lane, mixer/ducking policy, AEC/no-self-trigger protection, and likely new client behavior.
+
+## 11. Future Implementation File Impact Map
+
+This section is a planning map only; A5 changes none of these files.
+
+| File / area | Future use | Contract risk |
+| --- | --- | --- |
+| `src/voice/mainVoiceAudioLifecycle.ts` | Extend or reuse A4D primitive for request/outcome evidence. | Internal-only if no exported contract changes. |
+| `src/orchestrator/responsePipeline.ts` | Possible wrapper point for lifecycle request/provider timing. | Medium; runtime behavior timing may change. |
+| `src/orchestrator/duplexOrchestrator.ts` | Possible source of Main Voice lifecycle request and cancellation mapping. | Medium/high; turn lifecycle and `tts_chunk` timing are sensitive. |
+| `src/providers/cosyVoiceTtsProvider.ts` | Possible artifact-only lifecycle normalization and measured synthesis timing. | Low/medium if interface unchanged; high if provider contract changes. |
+| `src/providers/interfaces.ts` | Future true streaming provider interface. | High; requires DEC. |
+| `src/types.ts` | Future `ServerMessage` / `ClientMessage` audio chunk schema. | High; requires DEC and likely frozen-path review. |
+| `src/websocket/audioRoute.ts` / `server.ts` | Future endpoint or transport choices. | High if new endpoint or method appears. |
+| `src/metrics/**` | Future internal evidence metrics. | Internal unless published over protocol. |
+| `public/debug.html` | Future metrics display or streaming observer. | UI-only if using existing data; high if new schema/endpoint needed. |
+| `tests/**` | Future regression coverage. | Must match implementation scope. |
+
+## 12. Acceptance Criteria
+
+A5 is complete only if:
+
+- This plan is docs-only.
+- `Docs/DOC_MANIFEST.json` includes Doc 84 and parses successfully.
+- No `src/**` change.
+- No `public/**` change.
+- No `tests/**` change.
+- No endpoint change.
+- No WebSocket schema change.
+- No `ServerMessage` / `ClientMessage` change.
+- No provider interface change.
+- No Unity integration.
+- No runtime pipeline wiring.
+- No real streaming audio transport.
+- No micro-response channel.
+- No audio mixer / ducking.
+- No AEC / no-self-trigger implementation.
+- No OPC execution.
+- No inference.
+- No audio generation.
+- No NVIDIA runtime / NIM / Docker / model download.
+- No real speech / reference audio / `prompt_wav`.
+- No voice clone / speaker adaptation / fine-tune.
+- No new npm dependency.
+- Walla WEM untouched.
+- Frozen docs `Docs/00_*` through `Docs/26_*` untouched.
+- `git diff --check` passes.
+- `npm run after:verify` passes.
+- Build and unit tests pass if run by the gate.
+
+## 13. Non-claims
+
+This document does not implement A5B, A6, runtime streaming, WebSocket audio chunks, Debug Console streaming observer, Unity playback, micro-response, mixer, AEC, or NVIDIA NIM. It does not authorize model download, inference, audio generation, real voice use, reference audio, `prompt_wav`, voice cloning, speaker adaptation, fine-tune, OPC execution, Docker, vendor API use, vendor keys, or Google Drive mirror edits.
+
+## 14. Recommended Next WP
+
+Recommended next WP:
+
+`WP-VOICE-RT-P-A5B-INTERNAL-LIFECYCLE-ARTIFACT-WRAPPER-IMPLEMENT`
+
+Recommended scope for A5B, if Owner authorizes:
+
+- internal-only implementation;
+- no provider interface change;
+- no WebSocket schema change;
+- no endpoint change;
+- no `public/**` change unless separately authorized;
+- wrap the existing artifact-only A2/A3 path with A4D lifecycle evidence;
+- record redaction-safe request/completion/fallback metrics;
+- leave client-visible audio transport as A3 artifact route.
+
+If Owner wants client-visible streaming instead, do not start A5B. Start a future `WP-VOICE-RT-P-A6-STREAMING-CLIENT-CONTRACT-DEC` first.

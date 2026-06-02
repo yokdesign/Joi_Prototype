@@ -244,7 +244,8 @@
     "Docs/80_JOI_WEM_Affective_Compatibility_Plan_zh.md",
     "Docs/81_JOI_Voice_A4_Duplex_TTS_Wiring_Plan_zh.md",
     "Docs/82_JOI_Voice_Streaming_Audio_Contract_DEC_zh.md",
-    "Docs/83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh.md"
+    "Docs/83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh.md",
+    "Docs/84_JOI_Voice_Internal_Streaming_Audio_Pipeline_Wiring_Plan_zh.md"
   ],
   "historical_docs": [
     {
