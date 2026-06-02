@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-02 · WP-VOICE-DUPLEX-08C-MICRO-RESPONSE-ASSET-EVAL-RECORD · Synthetic micro-response asset smoke
+
+- File: [`2026-06-02_wp-voice-duplex-08c-micro-response-asset-eval-record.md`](./2026-06-02_wp-voice-duplex-08c-micro-response-asset-eval-record.md)
+- WP: `WP-VOICE-DUPLEX-08C-MICRO-RESPONSE-ASSET-EVAL-RECORD`
+- Canonical baseline: `61070db` (`docs(voice): add synthetic micro-response asset generation plan`)
+- Executing worker: Win11 · Codex GPT-5.5 → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Operational · Synthetic Asset Eval Evidence · Non-frozen`
+- Summary: OPC-local A1 CosyVoice3 HTTP service generated the 08B approved short-text first batch as synthetic-only micro-response WAV assets: `11/11` synthesis OK, `4` objective-smoke candidate pass, `2` Owner-listening review candidates, `5` rejected for objective duration overflow. Audio, raw metrics and logs remain OPC-local under `/data/joi-voice-lab/{assets,evals,logs}/micro-response/08c-smoke/`; Git records only metadata, hashes, paths and redline checks. No request-level reference audio / `prompt_wav`, no real voice, no voice clone / adaptation / fine-tune, no runtime/schema/provider/interface change, no endpoint, no Unity, no mixer, no AEC, no Git binary.
+
 ### 2026-06-02 · WP-VOICE-RT-P-A3-AUDIO-TRANSPORT-IMPLEMENT · Main Voice artifact route
 
 - File: [`2026-06-02_wp-voice-rt-p-a3-audio-transport_main-voice-artifact-route.md`](./2026-06-02_wp-voice-rt-p-a3-audio-transport_main-voice-artifact-route.md)
