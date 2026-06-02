@@ -1,0 +1,375 @@
+# 83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh
+
+> 本文是 `WP-VOICE-RT-P-A4C-INTERNAL-STREAMING-AUDIO-LIFECYCLE-PLAN` 的 docs-only lifecycle plan。它只定义 Runtime 内部 Main Voice streaming audio 生命周期，不实现 transport，不修改 `src/**`、`public/**`、`tests/**`，不暴露 client contract，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不新增 endpoint。
+>
+> This is the docs-only lifecycle plan for `WP-VOICE-RT-P-A4C-INTERNAL-STREAMING-AUDIO-LIFECYCLE-PLAN`. It defines only the Runtime-internal Main Voice streaming audio lifecycle. It implements no transport, changes no `src/**`, `public/**`, or `tests/**`, exposes no client contract, changes no WebSocket schema, changes no `ServerMessage` / `ClientMessage`, changes no provider interface, and adds no endpoint.
+
+## 1. Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc ID / File | `Docs/83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh.md` |
+| WP | `WP-VOICE-RT-P-A4C-INTERNAL-STREAMING-AUDIO-LIFECYCLE-PLAN` |
+| Status | Operational · Lifecycle Plan · Non-frozen · Docs-only |
+| Applicable Base | `63e8d23` (`dec(voice): decide streaming audio contract direction`) |
+| Date | 2026-06-02 (UTC+8) |
+| Execution side | Win11 / Codex GPT-5.5 → HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Decision basis | `DEC-080` / A4B Option C |
+| Implementation scope | None in this WP |
+| Frozen impact | None |
+
+## 2. Lifecycle Purpose
+
+A4C 定义一个 Runtime 内部 Main Voice streaming audio lifecycle。目标不是立刻把音频 chunk 暴露给 browser、Unity 或 WebSocket client，而是在任何 client-visible contract 之前，先统一内部请求、chunk、完成、失败、取消、fallback 与指标词汇。
+
+A4C defines a Runtime-internal Main Voice streaming audio lifecycle. The goal is not to expose audio chunks to the browser, Unity, or WebSocket clients immediately; the goal is to standardize internal request, chunk, completion, failure, cancellation, fallback, and metrics vocabulary before any client-visible contract.
+
+为什么需要 internal lifecycle：
+
+- A2/A3 已经能通过完整 WAV artifact 证明 offline-style transport，但不能表达 first audio、inter-chunk timing、chunk ordering 或 synthesis completion。
+- A4B / DEC-080 已接受 Option C：先建立 internal chunk abstraction，暂缓 client schema。
+- 直接实现 WebSocket audio chunk message 会同时触碰 `ServerMessage`、`ClientMessage`、client playback buffer、provider output shape、endpoint / binary-frame choice 与 Unity-facing boundary。
+- Internal lifecycle 可先统一 evidence、metrics、adapter placement 与 fallback 规则，让后续 implementation WP 有清晰边界。
+
+Why this lifecycle is needed:
+
+- A2/A3 already prove offline-style transport through complete WAV artifacts, but they do not express first audio, inter-chunk timing, chunk ordering, or synthesis completion.
+- A4B / DEC-080 accepted Option C: create the internal chunk abstraction first and defer client schema.
+- Direct WebSocket audio chunk implementation would touch `ServerMessage`, `ClientMessage`, client playback buffering, provider output shape, endpoint / binary-frame choice, and Unity-facing boundaries at once.
+- An internal lifecycle lets JOI standardize evidence, metrics, adapter placement, and fallback rules before a later implementation WP changes contracts.
+
+A3 artifact route must remain. It is the offline-style fallback and debug evidence route: provider writes a complete runtime-local artifact, the existing `/audio/tts-audio/<sessionId>/<turnId>.wav` route serves it, and Debug Console probes it with `HEAD` before playback. This route remains useful for provider quality checks, Owner listening, regression evidence, and graceful fallback when streaming is unavailable or unauthorized.
+
+A3 artifact route 仍必须保留。它是 offline-style fallback 与 debug evidence 路线：provider 写完整 runtime-local artifact，既有 `/audio/tts-audio/<sessionId>/<turnId>.wav` route 提供文件，Debug Console 用 `HEAD` 探测后播放。该路线继续用于 provider 质量检查、Owner 听感、回归证据，以及 streaming 不可用或未授权时的降级路径。
+
+Client schema is deferred because current `tts_chunk` is text-first, `turn_finished` is a conversation-turn event rather than a synthesis-completion event, and the existing provider interface does not carry audio bytes or chunk metadata. A4C does not redefine those contracts.
+
+Client schema 暂缓，因为当前 `tts_chunk` 是 text-first，`turn_finished` 是 conversation-turn event 而不是 synthesis-completion event，现有 provider interface 也不承载 audio bytes 或 chunk metadata。A4C 不重新定义这些 contract。
+
+## 3. Relationship With Existing A1-A4B
+
+| 已有阶段 / Existing phase | A4C relationship |
+| --- | --- |
+| A1 OPC CosyVoice3 resident HTTP inference service | A1 provides the resident TTS service that can synthesize Main Voice audio. A4C does not call it, start it, probe it, or change it. |
+| A2 HIMO `CosyVoiceTtsProvider` | A2 provides the current HIMO provider that calls A1 and writes full WAV artifacts. A4C treats it as the offline artifact provider and does not change `StreamingTTSProvider`. |
+| A3 Main Voice audio artifact transport | A3 provides the current client-visible offline-style transport through the existing audio artifact route. A4C keeps it as fallback and debug evidence. |
+| A4 Duplex TTS wiring plan | A4 established the offline vs streaming dual-mode direction and identified that streaming implementation needs DEC. |
+| A4B / DEC-080 | A4B approved internal abstraction first, deferred client schema, and reserved chunk/completion metadata plus latency vocabulary. A4C expands that decision into a lifecycle plan. |
+
+A4C only defines lifecycle semantics. It does not implement runtime streaming, does not change code, and does not authorize A4D implementation.
+
+## 4. Lifecycle Objects
+
+The names below are conceptual internal object names. They are not current TypeScript types and must not be added to `src/**` in this WP.
+
+以下名称是概念性内部对象名，不是当前 TypeScript 类型；本 WP 不得把它们加入 `src/**`。
+
+### 4.1 MainVoiceAudioRequest
+
+Purpose: one internal request to synthesize Main Voice audio for a specific conversation turn or approved voice output.
+
+| Field | Requirement |
+| --- | --- |
+| `request_id` | Required unique internal synthesis request id. |
+| `session_id` | Required session id. |
+| `turn_id` | Required turn id when tied to a conversation turn. |
+| `provider` | Required provider label, for example `cosyvoice3-opc-artifact` or future provider names. |
+| `text_length` | Required character length or normalized length of synthesized text. |
+| `text_hash` | Required redaction-safe hash of text; raw private text must not be placed in generic lifecycle evidence. |
+| `requested_at_ms` | Internal monotonic timestamp for request creation. |
+| `output_intent` | `main_voice`; micro-response is out of scope. |
+| `preferred_mode` | `artifact_only`, `streaming_candidate`, or `artifact_fallback_allowed`. |
+| `audio_format` | Requested / expected format when known, for example `wav` or future chunk format. |
+| `sample_rate` | Requested / expected sample rate when known. |
+| `channels` | Requested / expected channel count when known. |
+
+### 4.2 MainVoiceAudioChunk
+
+Purpose: one internal ordered audio chunk belonging to a `MainVoiceAudioRequest`. In A4C this is lifecycle design only; no bytes are emitted over WebSocket.
+
+| Field | Requirement |
+| --- | --- |
+| `request_id` | Required. |
+| `session_id` | Required. |
+| `turn_id` | Required when tied to a conversation turn. |
+| `provider` | Required. |
+| `chunk_index` | Required; zero-based vs one-based convention must be locked before implementation. |
+| `is_last_chunk` | Required boolean. |
+| `audio_format` | Required when audio is materialized. |
+| `sample_rate` | Required when audio is materialized. |
+| `channels` | Required when audio is materialized. |
+| `byte_length` | Required when bytes or a chunk file are materialized. |
+| `audio_duration_ms` | Chunk duration or cumulative duration; exact convention must be locked before implementation. |
+| `emitted_at_ms` | Internal monotonic timestamp. |
+| `inter_chunk_latency_ms` | Required after the first chunk when measured; unavailable for the first chunk. |
+
+### 4.3 MainVoiceAudioCompleted
+
+Purpose: internal completion record for a synthesis lifecycle. It is not the same as `turn_finished`.
+
+| Field | Requirement |
+| --- | --- |
+| `request_id` | Required. |
+| `session_id` | Required. |
+| `turn_id` | Required when tied to a conversation turn. |
+| `provider` | Required. |
+| `total_audio_chunks` | Required when chunking occurred; may be `1` for artifact-only normalization. |
+| `text_length` | Required. |
+| `text_hash` | Required. |
+| `audio_format` | Required if audio was produced. |
+| `sample_rate` | Required if audio was produced. |
+| `channels` | Required if audio was produced. |
+| `byte_length` | Required total byte length if audio was produced. |
+| `synthesis_time_ms` | Required measured provider synthesis time when available. |
+| `audio_duration_ms` | Required when audio was produced. |
+| `rtf` | Required when both synthesis time and audio duration are available. |
+| `time_to_first_audio_ms` | Required for streaming; unavailable for pure artifact-only unless measured as first available audio. |
+| `first_playable_at_ms` | Required only when measured by route/client path. |
+| `artifact_url` / `artifact_path` | Required if artifact fallback or artifact-only route was used. |
+| `stop_reason` | Required closed reason, for example `completed`. |
+
+### 4.4 MainVoiceAudioFailed
+
+Purpose: internal failure record when synthesis or audio preparation cannot produce usable Main Voice audio.
+
+| Field | Requirement |
+| --- | --- |
+| `request_id` | Required. |
+| `session_id` | Required. |
+| `turn_id` | Required when tied to a conversation turn. |
+| `provider` | Required. |
+| `error_code` | Required closed code, for example `provider_timeout`, `provider_unreachable`, `synthesis_failed`, `artifact_write_failed`, `invalid_audio`, or `route_unavailable`. |
+| `stop_reason` | Required, for example `failed`. |
+| `synthesis_time_ms` | Required if measured before failure. |
+| `time_to_first_audio_ms` | Required if failure happened after first chunk; otherwise unavailable. |
+| `artifact_path` | Only if a partial or failed artifact exists and governance allows recording the path. |
+
+### 4.5 MainVoiceAudioCancelled
+
+Purpose: internal cancellation record when runtime policy or user interruption cancels a pending or active Main Voice synthesis lifecycle.
+
+| Field | Requirement |
+| --- | --- |
+| `request_id` | Required. |
+| `session_id` | Required. |
+| `turn_id` | Required when tied to a conversation turn. |
+| `provider` | Required. |
+| `stop_reason` | Required closed reason, for example `barge_in`, `turn_superseded`, `session_closed`, `owner_stop`, or `provider_cancelled`. |
+| `cancelled_at_ms` | Internal monotonic timestamp. |
+| `chunks_emitted` | Required count if any chunks existed internally. |
+| `artifact_path` | Only if a complete or partial fallback artifact exists and is allowed to be referenced. |
+
+### 4.6 MainVoiceAudioMetrics
+
+Purpose: one internal metrics bundle that can be attached to completed, failed, cancelled, or fallback outcomes.
+
+| Metric | Requirement |
+| --- | --- |
+| `synthesis_time_ms` | Provider request start → synthesis complete or failure. |
+| `audio_duration_ms` | Playable audio duration. |
+| `rtf` | `synthesis_time_ms / audio_duration_ms`; unavailable if either input is unavailable. |
+| `time_to_first_audio_ms` | Provider request start → first audio chunk available. |
+| `inter_chunk_latency_ms` | Array or summary for consecutive chunk deltas. |
+| `route_head_latency_ms` | Client/debug `HEAD` start → artifact route response. |
+| `first_playable_at_ms` | Request/turn start → client/debug surface has playable source. |
+
+Metrics must be measured. Missing values must be represented as unavailable / absent, not fabricated as zero.
+
+### 4.7 MainVoiceAudioArtifactFallback
+
+Purpose: normalize A3 artifact-only transport as a first-class fallback outcome without pretending it is realtime streaming.
+
+| Field | Requirement |
+| --- | --- |
+| `request_id` | Required. |
+| `session_id` | Required. |
+| `turn_id` | Required. |
+| `provider` | Required. |
+| `artifact_path` | Required internal filesystem path when available. |
+| `artifact_url` | Required client-visible URL only when using the existing A3 route. |
+| `audio_format` | Required. |
+| `sample_rate` | Required if known. |
+| `channels` | Required if known. |
+| `byte_length` | Required if known. |
+| `audio_duration_ms` | Required if measured. |
+| `synthesis_time_ms` | Required if measured. |
+| `route_head_latency_ms` | Required only if measured by client/debug path. |
+| `first_playable_at_ms` | Required only if measured. |
+| `stop_reason` | `artifact_fallback` or `artifact_only_completed`. |
+
+## 5. State Machine
+
+A4C recommends the following internal Main Voice audio lifecycle states. These states are not `DuplexStateName` values and must not be added to public runtime schema in this WP.
+
+| State | Meaning | Allowed next states |
+| --- | --- | --- |
+| `requested` | Runtime accepted an internal Main Voice audio request. | `provider_starting`, `cancelled` |
+| `provider_starting` | Provider adapter or artifact path preparation begins. | `first_chunk_pending`, `artifact_fallback`, `failed`, `cancelled`, `timed_out` |
+| `first_chunk_pending` | Streaming-capable path is waiting for first audio; artifact-only path may normalize this as waiting for first playable artifact. | `chunking`, `artifact_fallback`, `failed`, `cancelled`, `timed_out` |
+| `chunking` | One or more internal audio chunks are available or being emitted internally. | `chunking`, `completed`, `artifact_fallback`, `failed`, `cancelled`, `timed_out` |
+| `completed` | Synthesis lifecycle completed successfully with final metrics. | terminal |
+| `failed` | Synthesis lifecycle failed and no authorized fallback succeeded. | terminal |
+| `cancelled` | Request was cancelled by runtime policy, session closure, interruption, or owner/operator stop. | terminal |
+| `artifact_fallback` | Streaming path unavailable or unauthorized; complete artifact route is used as fallback / debug evidence. | `completed`, `failed`, `cancelled`, `timed_out` |
+| `timed_out` | Provider or route wait exceeded the authorized timeout. | `artifact_fallback`, `failed`, `cancelled` |
+
+Recommended transition discipline:
+
+- `turn_finished` remains the conversation-turn lifecycle event.
+- `completed` in this lifecycle means TTS synthesis lifecycle completed, not conversation turn completed.
+- `artifact_fallback` is explicit, not hidden inside `completed`.
+- `timed_out` distinguishes provider timeout from route/playback timeout in future metrics.
+- `cancelled` preserves `stop_reason` so interruption and owner-stop evidence are not collapsed.
+
+## 6. Required Metadata
+
+A4C reserves the following required metadata vocabulary for future internal implementation. Exact TypeScript names and optionality must be locked in a later implementation WP.
+
+| Metadata | A4C rule |
+| --- | --- |
+| `request_id` | Required on every lifecycle object. |
+| `session_id` | Required whenever a session exists. |
+| `turn_id` | Required for Main Voice tied to a conversation turn. |
+| `provider` | Required provider label. |
+| `chunk_index` | Required on chunks; convention must be consistent. |
+| `is_last_chunk` | Required on chunks. |
+| `text_length` | Required on request/completion; raw text should not be repeated in chunk metadata. |
+| `text_hash` | Required redaction-safe hash for correlation; hash algorithm / salt policy requires future implementation decision. |
+| `audio_format` | Required when audio is produced or requested. |
+| `sample_rate` | Required when known; do not fabricate if provider does not report it. |
+| `channels` | Required when known. |
+| `byte_length` | Required when bytes or artifact size are known. |
+| `artifact_url` | Allowed only for existing A3 artifact route or future authorized route. |
+| `artifact_path` | Allowed only for runtime-local / evidence-local path, not public logs by default. |
+| `synthesis_time_ms` | Required if measured. |
+| `audio_duration_ms` | Required if measured. |
+| `rtf` | Required if computable from measured values. |
+| `time_to_first_audio_ms` | Required for future streaming; unavailable for current artifact-only path unless measured as first available audio. |
+| `inter_chunk_latency_ms` | Required for future streaming; absent for single artifact-only output. |
+| `first_playable_at_ms` | Required only when measured by route/client/debug path. |
+| `error_code` | Required for failures; must be closed-set in implementation. |
+| `stop_reason` | Required for completed / failed / cancelled / fallback outcomes. |
+
+Metadata governance:
+
+- Metadata must be redaction-safe.
+- Raw private user text must not be copied into generic audio lifecycle evidence.
+- Audio bytes, WAV files, model weights, or binary chunks must not enter Git.
+- `artifact_path` stays runtime-local or evidence-local and must not imply public availability.
+- Missing metrics are unavailable, not zero.
+
+## 7. NVIDIA Design Absorption
+
+A4C absorbs NVIDIA TTS NIM ideas only as engineering reference.
+
+| NIM-style idea | A4C absorption |
+| --- | --- |
+| Offline vs streaming dual mode | A3 artifact route is modeled as offline-style artifact fallback; future internal chunks model streaming-style lifecycle. |
+| `speech.data`-like chunk event | Internal `MainVoiceAudioChunk` is the JOI-owned conceptual equivalent. No WebSocket event is added. |
+| `speech.completed`-like completion event | Internal `MainVoiceAudioCompleted` is the JOI-owned conceptual equivalent. It does not replace `turn_finished`. |
+| First-chunk latency | Reserved as `time_to_first_audio_ms`. |
+| Inter-chunk latency | Reserved as `inter_chunk_latency_ms`. |
+| Completion metadata | Reserved in `MainVoiceAudioCompleted` and `MainVoiceAudioMetrics`. |
+
+A4C explicitly does not absorb:
+
+- zero-shot voice cloning.
+- audio prompt.
+- reference audio.
+- real user voice.
+- NVIDIA runtime.
+- NVIDIA TTS NIM deployment.
+- Docker / NGC workflow.
+- model download.
+- vendor API call or vendor key.
+
+## 8. Relationship With Micro-response
+
+A4C only handles Main Voice. It does not define a micro-response channel.
+
+A4C 只处理 Main Voice，不定义 micro-response channel。
+
+Required separation:
+
+- Micro-response remains asset-first per Doc 58.
+- Micro-response must not be implemented inside the Main Voice lifecycle.
+- Main Voice chunking must not become a hidden path for `嗯`, soft laugh, breath, or pause-fill assets.
+- A4C does not implement mixer, ducking, AEC, no-self-trigger, co-laughter, or micro-response scheduling.
+- Docs 53-58 remain the design bundle for realtime co-presence / micro-response / AEC, but A4C does not promote their candidate event names into runtime schema.
+
+## 9. Future Implementation Gates
+
+The following require future DEC or explicit Owner authorization before implementation:
+
+| Future change | Gate |
+| --- | --- |
+| Modify provider interface | Future DEC or DEC-080 implementation extension. |
+| Modify `ServerMessage` / `ClientMessage` | Future client contract DEC. |
+| Add WebSocket audio chunk contract | Future streaming client contract DEC. |
+| Add client-facing endpoint | Future endpoint / transport DEC. |
+| Add Debug Console streaming observer | Owner UI WP; DEC if it changes runtime schema or endpoint. |
+| Add Unity playback contract | Separate Unity-facing contract DEC. |
+| Implement audio mixer | Separate mixer/runtime DEC. |
+| Implement AEC / no-self-trigger | Separate AEC/no-self-trigger DEC or implementation kickoff after DEC. |
+| Implement micro-response channel | Separate micro-response / mixer / AEC DEC. |
+| NVIDIA NIM OPC spike | Separate Owner kickoff + DEC; not authorized by A4C. |
+
+## 10. Acceptance Criteria
+
+A4C is complete only if:
+
+- A docs-only lifecycle plan is added.
+- `Docs/DOC_MANIFEST.json` parses successfully.
+- No `src/**`, `public/**`, or `tests/**` files are modified.
+- No endpoint, WebSocket schema, `ServerMessage`, `ClientMessage`, or provider interface is changed.
+- No runtime streaming is implemented.
+- No OPC execution, inference, audio generation, model download, NVIDIA runtime, NIM, Docker, real speech, reference audio, `prompt_wav`, voice clone, adaptation, or fine-tune occurs.
+- Walla WEM remains untouched.
+- Frozen docs `Docs/00_*` through `Docs/26_*` remain untouched.
+- `git diff --check` passes.
+- `git diff --cached --check` passes if staged.
+- `npm run after:verify` passes.
+- Build and unit tests pass if run by repo convention.
+
+## 11. Redlines and Non-claims
+
+This WP does not implement streaming audio. It does not add `MainVoiceAudioRequest` or any other object to code. It does not expose client contract. It does not reinterpret `tts_chunk` as audio. It does not reinterpret `turn_finished` as synthesis completion. It does not connect Unity. It does not implement micro-response, audio mixer, AEC, or no-self-trigger. It does not touch OPC. It does not run inference or generate audio. It does not deploy NVIDIA NIM. It does not use Docker. It does not download models. It does not use real speech, reference audio, prompt audio, or `prompt_wav`. It does not do voice clone, speaker adaptation, or fine-tune. It does not touch Walla WEM or the Google Drive mirror.
+
+本文不实现 streaming audio，不把 `MainVoiceAudioRequest` 或任何对象加入代码，不暴露 client contract，不把 `tts_chunk` 重新解释为 audio，不把 `turn_finished` 重新解释为 synthesis completion，不接 Unity，不实现 micro-response / audio mixer / AEC / no-self-trigger，不触 OPC，不运行 inference，不生成 audio，不部署 NVIDIA NIM，不 Docker，不下载模型，不使用 real speech / reference audio / prompt audio / `prompt_wav`，不做 voice clone / speaker adaptation / fine-tune，不触 Walla WEM，不编辑 Google Drive mirror。
+
+## 12. Recommended Next WPs
+
+1. `WP-VOICE-RT-P-A4D-INTERNAL-STREAMING-AUDIO-LIFECYCLE-IMPLEMENT`
+   - Only after explicit Owner implementation kickoff.
+   - May add internal-only lifecycle types/adapters if authorized.
+   - Must not expose client schema.
+
+2. `WP-VOICE-RT-P-A5-OFFLINE-DUPLEX-SMOKE-RUNBOOK`
+   - Exercise the current A2/A3 artifact route in a controlled dev smoke if runtime env/tunnel is authorized.
+   - No schema change.
+
+3. `WP-VOICE-RT-P-A6-STREAMING-CLIENT-CONTRACT-DEC`
+   - Decide outward transport: WebSocket JSON, WebSocket binary, SSE, HTTP chunked route, or artifact-only.
+   - Required before any client-visible streaming implementation.
+
+4. `WP-VOICE-DUPLEX-MICRO-RESPONSE-MIXER-AEC-DEC`
+   - Separate DEC for micro-response, mixer, ducking, AEC, and no-self-trigger.
+
+5. `WP-VOICE-NVIDIA-NIM-REFERENCE-SPIKE-DEC`（optional, only if Owner explicitly requests）
+   - Design/reference spike only unless a separate DEC authorizes runtime/deployment.
+   - A4C does not authorize NIM, Docker, NGC, or model download.
+
+## 13. Cross-references
+
+- `DECISION_LOG.md` DEC-080 — Streaming audio contract direction.
+- `Docs/82_JOI_Voice_Streaming_Audio_Contract_DEC_zh.md` — A4B DEC accepting Option C.
+- `Docs/81_JOI_Voice_A4_Duplex_TTS_Wiring_Plan_zh.md` — A4 wiring plan and DEC-needed determination.
+- `Docs/77_JOI_Voice_Runtime_Integration_Plan_zh.md` — A1/A2/A3/A4 voice runtime integration framework.
+- `Docs/Manual_Test_Records/2026-06-02_wp-voice-rt-p-a1-opc-inference-service_cosyvoice3-service.md` — A1 evidence.
+- `Docs/Manual_Test_Records/2026-06-02_wp-voice-rt-p-a2-cosyvoice-tts-provider_cosyvoice-provider.md` — A2 evidence.
+- `Docs/Manual_Test_Records/2026-06-02_wp-voice-rt-p-a3-audio-transport_main-voice-artifact-route.md` — A3 evidence.
+- `Docs/53_JOI_Voice_Realtime_CoPresence_Design.md` through `Docs/58_JOI_Voice_Synthetic_Micro_Response_Asset_Plan.md` — realtime co-presence / micro-response / AEC design bundle.
+- `src/types.ts` and `src/providers/interfaces.ts` — current contracts; not modified by A4C.
+
+文档结束 / End of document.
