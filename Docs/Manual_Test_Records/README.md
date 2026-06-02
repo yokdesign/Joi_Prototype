@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-02 · WP-VOICE-RT-P-A3-AUDIO-TRANSPORT-IMPLEMENT · Main Voice artifact route
+
+- File: [`2026-06-02_wp-voice-rt-p-a3-audio-transport_main-voice-artifact-route.md`](./2026-06-02_wp-voice-rt-p-a3-audio-transport_main-voice-artifact-route.md)
+- WP: `WP-VOICE-RT-P-A3-AUDIO-TRANSPORT-IMPLEMENT`
+- Canonical baseline: `f7f0e49` (`feat(voice): add CosyVoice TTS provider`)
+- Executing worker: Win11 · Codex GPT-5.5 → HIMO-KL-JOI
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Operational · Smoke Evidence · Non-frozen`
+- Summary: Implements Main Voice audio transport over the existing GAP-04 artifact route only. Debug Console now probes `/audio/tts-audio/<sessionId>/<turnId>.wav` first, then `.mp3`, then `.opus` after `turn_finished`, using route-safe session/turn segments and `HEAD` preflight before setting the visible `<audio>` control. No new endpoint, no WebSocket schema field, no Unity, no micro-response, no mixer, no AEC, no runtime restart, no audio generation. Validation: UI sentinel test `369 passed`, `npm run build` passed, full `npm run after:verify` passed with `1933 passed | 2 skipped`, HIMO 8891 health OK, existing A2 WAV artifact route returned `200 audio/wav` with `content-length: 65324`. Live `/debug.html` on current 8891 returned `404`, so no browser visual pass was claimed.
+
 ### 2026-06-02 · WP-VOICE-RT-P-A2-COSYVOICE-TTS-PROVIDER-IMPLEMENT · CosyVoice TTS provider smoke
 
 - File: [`2026-06-02_wp-voice-rt-p-a2-cosyvoice-tts-provider_cosyvoice-provider.md`](./2026-06-02_wp-voice-rt-p-a2-cosyvoice-tts-provider_cosyvoice-provider.md)

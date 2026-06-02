@@ -1810,7 +1810,7 @@
           <div class="cockpit-k">ASR provider</div><div class="cockpit-v" id="cockpitAsrProvider">mock</div><div class="cockpit-sub">text injection / simulated speech only</div>
         </div>
         <div class="cockpit-cell" data-state="experimental">
-          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">mock</div><div class="cockpit-sub">canned route is dev-only playback, not provider wiring</div>
+          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">mock</div><div class="cockpit-sub">Main Voice artifacts use the existing audio route when a provider persists audio</div>
         </div>
         <div class="cockpit-cell" data-state="experimental">
           <div class="cockpit-k">LLM provider</div><div class="cockpit-v" id="cockpitLlmProvider">mock</div><div class="cockpit-sub">shown honestly until runtime exposes a provider label</div>
@@ -1818,8 +1818,8 @@
         <div class="cockpit-cell" id="latencyCell" data-state="idle">
           <div class="cockpit-k">Latency</div><div class="cockpit-v mono" id="cockpitLatency">unavailable</div><div class="cockpit-sub">uses turn metrics when present</div>
         </div>
-        <div class="cockpit-cell" id="audioRouteCell" data-state="idle">
-          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">disabled</div><div class="cockpit-sub" id="audioRouteDetail">GAP-04 canned route only when dev flag is enabled; no autoplay or generated audio</div>
+        <div class="cockpit-cell" id="audioRouteCell" data-state="experimental">
+          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">main artifact</div><div class="cockpit-sub" id="audioRouteDetail">Existing GET/HEAD artifact route; probes Main Voice WAV/MP3/OPUS after turn_finished; no autoplay</div>
         </div>
       </section>
 
@@ -2539,13 +2539,14 @@
           <div class="pane mono" id="strategyPane" style="margin-top: 12px;"></div>
 
           <!--
-            TTS audio playback widget (GAP-04). Populated after turn_finished
-            via fetch of /audio/tts-audio/{sessionId}/{turnId}.mp3 — served by
-            audioRoute.ts with path-traversal protection.
+            Main Voice audio playback widget (GAP-04 / DEC-079 A3). Populated
+            after turn_finished by probing the existing read-only artifact route:
+            /audio/tts-audio/{sessionId}/{turnId}.{wav|mp3|opus}. No endpoint
+            or WebSocket schema field is added here.
           -->
-          <div id="audioCard" class="audio-widget" role="region" aria-label="TTS playback">
+          <div id="audioCard" class="audio-widget" role="region" aria-label="Main Voice TTS playback">
             <div class="audio-label">
-              <span>TTS Audio Playback · Joi 语音回放</span>
+              <span>Main Voice Audio · Joi 主声线回放</span>
               <span id="audioHint" class="meta">还没有 turn 完成 · No turn finished yet</span>
             </div>
             <audio
@@ -2553,7 +2554,7 @@
               controls
               preload="metadata"
               style="display: none;"
-              title="播放本轮 Joi 的 TTS 音频；仅当 pilot 模式且真实 TTS provider 落盘 MP3 时可用 / Play this turn's Joi TTS audio (pilot mode + real TTS only)"></audio>
+              title="播放本轮 Joi Main Voice 的 TTS 音频；通过既有 /audio/tts-audio artifact route 读取 WAV/MP3/OPUS，无自动播放 / Play this turn's Main Voice TTS audio through the existing artifact route"></audio>
           </div>
         </div>
 
@@ -2874,33 +2875,69 @@
         el(id).innerHTML = `<div class="empty">${escapeHtml(text)}</div>`;
       }
 
+      function safeAudioRouteSegment(value, fallback) {
+        const cleaned = String(value || "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
+        return cleaned || fallback;
+      }
+
+      function audioArtifactCandidates(sessionId, turnId) {
+        const safeSessionId = safeAudioRouteSegment(sessionId, "session");
+        const safeTurnId = safeAudioRouteSegment(turnId, "turn");
+        const base = `/audio/tts-audio/${encodeURIComponent(safeSessionId)}/${encodeURIComponent(safeTurnId)}`;
+        return [
+          { format: "wav", url: `${base}.wav` },
+          { format: "mp3", url: `${base}.mp3` },
+          { format: "opus", url: `${base}.opus` },
+        ];
+      }
+
       /**
-       * GAP-04: update the TTS audio playback widget after `turn_finished`.
-       * The audio route (server-side) exposes
-       *   /audio/tts-audio/{sessionId}/{turnId}.mp3
-       * only when the backend actually dumped an MP3 (real TTS path). For mock
-       * TTS runs the file is absent; we do a HEAD preflight to decide whether
-       * to show the player or the "no audio" hint, instead of setting
-       * <audio>.src blindly and letting the browser console fill with 404s.
+       * DEC-079 A3: update the Main Voice audio playback widget after
+       * `turn_finished`. The client derives the artifact URL from the existing
+       * sessionId + turnId fields and probes the existing read-only GAP-04
+       * route. This intentionally keeps the WebSocket schema unchanged and
+       * does not add any endpoint, autoplay path, mixer, micro-response, or
+       * Unity-facing behavior.
        */
       async function updateAudioWidget(sessionId, turnId) {
         const card = document.getElementById("audioCard");
         const hint = document.getElementById("audioHint");
         const audio = document.getElementById("turnAudio");
         if (!card || !audio || !hint) return;
-        const url = `/audio/tts-audio/${encodeURIComponent(sessionId)}/${encodeURIComponent(turnId)}.mp3`;
         try {
-          const probe = await fetch(url, { method: "HEAD" });
-          if (!probe.ok) throw new Error(`HEAD ${probe.status}`);
-          audio.src = url;
+          let selected = null;
+          let lastError = null;
+          for (const candidate of audioArtifactCandidates(sessionId, turnId)) {
+            try {
+              const probe = await fetch(candidate.url, { method: "HEAD" });
+              if (probe.ok) {
+                selected = {
+                  format: candidate.format,
+                  url: candidate.url,
+                  bytes: probe.headers.get("content-length") || "",
+                };
+                break;
+              }
+              lastError = new Error(`HEAD ${probe.status} ${candidate.format}`);
+            } catch (err) {
+              lastError = err;
+            }
+          }
+          if (!selected) throw lastError || new Error("audio artifact missing");
+          audio.src = selected.url;
+          audio.dataset.audioFormat = selected.format;
           audio.style.display = "";
-          hint.textContent = `当前 · Current: ${turnId}`;
+          const sizeLabel = selected.bytes ? ` · ${Number(selected.bytes).toLocaleString()} bytes` : "";
+          hint.textContent = `Main Voice artifact ready · ${selected.format.toUpperCase()} · ${turnId}${sizeLabel}`;
           hint.style.color = "var(--muted)";
+          card.setAttribute("data-state", "ready");
         } catch (err) {
           audio.removeAttribute("src");
+          audio.removeAttribute("data-audio-format");
           audio.style.display = "none";
-          hint.textContent = `本轮无音频产物（mock TTS 或未落盘）· No audio artifact for this turn (mock TTS or not persisted)`;
+          hint.textContent = `本轮无 Main Voice 音频产物（mock TTS 或未落盘）· No Main Voice audio artifact for this turn`;
           hint.style.color = "var(--meta)";
+          card.setAttribute("data-state", "missing");
         }
       }
 
@@ -3925,19 +3962,19 @@
           var modeSelect = document.getElementById("modeSelect");
           var mode = modeSelect && modeSelect.value ? modeSelect.value : "unknown";
           var canned = _cannedEnabled();
-          setText("voiceModeLabel", canned ? "canned / dev-only" : "mock");
-          setText("voiceModeDetail", canned ? "canned playback enabled; realtime provider still not connected" : "runtime TTS is mock; canned playback default-off");
+          setText("voiceModeLabel", canned ? "main artifact + canned" : "main artifact");
+          setText("voiceModeDetail", canned ? "Main Voice artifact checks run after turn_finished; canned playback remains click-only" : "Main Voice artifact route checks after turn_finished; provider may still be mock if no WAV is persisted");
           _setCellState("voiceModeCell", canned ? "dev-only" : "experimental");
-          setText("voiceLabRuntimeState", "mock · no realtime provider connected · no production voice claim");
+          setText("voiceLabRuntimeState", "Main Voice transport uses existing audio artifacts; no production voice claim");
           setText("voiceLabCannedState", canned ? "enabled · dev-only · explicit click only · stop/pause via visible audio controls" : "disabled · no silent fallback · localStorage/query flag required");
           setText("voiceLabApiBenchmarkState", "disabled · benchmark route is not runtime voice");
-          setText("voiceLabOpcLocalState", "disabled · no OPC inference connection from this console");
+          setText("voiceLabOpcLocalState", "A3 transport only; OPC provider remains externally gated by A2 env/tunnel");
           setText("cockpitAsrProvider", "mock");
-          setText("cockpitTtsProvider", canned ? "canned playback shell" : "mock");
+          setText("cockpitTtsProvider", canned ? "main artifact + canned playback" : "main artifact route");
           setText("cockpitLlmProvider", "mock");
-          setText("cockpitAudioRoute", canned ? "GAP-04 canned / dev-only" : "disabled");
-          setText("audioRouteDetail", canned ? "GET-only canned asset route; no autoplay, no realtime synthesis" : "disabled until dev-only canned flag; no silent fallback");
-          _setCellState("audioRouteCell", canned ? "dev-only" : "idle");
+          setText("cockpitAudioRoute", canned ? "main artifact + canned" : "main artifact");
+          setText("audioRouteDetail", canned ? "GET/HEAD existing /audio route; probes WAV/MP3/OPUS after turn_finished; canned click-only route also available" : "GET/HEAD existing /audio route; probes WAV/MP3/OPUS after turn_finished; no autoplay");
+          _setCellState("audioRouteCell", canned ? "dev-only" : "experimental");
           if (!session) {
             setText("runtimeStatusLabel", "unavailable");
             setText("runtimeStatusDetail", "waiting for debug_snapshot");

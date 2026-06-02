@@ -2072,3 +2072,46 @@ describe("DEC-071 / C4-E2 — non-behavioural slice invariants", () => {
     expect(externalStyles.length,  `unexpected external stylesheets: ${externalStyles.join(", ")}`).toBe(0);
   });
 });
+
+
+describe("DEC-079 / A3 — Main Voice audio transport over existing artifact route", () => {
+  it("derives Main Voice audio URLs from existing sessionId + turnId and probes WAV before legacy MP3/OPUS", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("function safeAudioRouteSegment(value, fallback)");
+    expect(body).toContain("function audioArtifactCandidates(sessionId, turnId)");
+    expect(body).toContain("/audio/tts-audio/${encodeURIComponent(safeSessionId)}/${encodeURIComponent(safeTurnId)}");
+    expect(body).toContain('{ format: "wav", url: `${base}.wav` }');
+    expect(body).toContain('{ format: "mp3", url: `${base}.mp3` }');
+    expect(body).toContain('{ format: "opus", url: `${base}.opus` }');
+    expect(body.indexOf('{ format: "wav", url: `${base}.wav` }')).toBeLessThan(
+      body.indexOf('{ format: "mp3", url: `${base}.mp3` }'),
+    );
+    expect(body).toContain('fetch(candidate.url, { method: "HEAD" })');
+    expect(body).toContain("updateAudioWidget(msg.sessionId, msg.payload.turnId);");
+    expect(body).toContain('msg.type === "turn_finished"');
+  });
+
+  it("keeps A3 inside the existing route and does not smuggle a new endpoint or WebSocket audio field", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("No endpoint");
+    expect(body).toContain("WebSocket schema field is added here");
+    expect(body).toContain("Main Voice artifact ready");
+    expect(body).not.toContain("/api/voice");
+    expect(body).not.toContain("/api/dev/voice");
+    expect(body).not.toContain("audioUrl");
+    expect(body).not.toContain("audio_url");
+  });
+
+  it("keeps Main Voice playback explicit: controls are visible only after an artifact probe and no autoplay attribute is added", () => {
+    const body = readDebugHtml();
+    expect(body).toContain("Main Voice Audio · Joi 主声线回放");
+    const audioIdx = body.indexOf('id="turnAudio"');
+    expect(audioIdx).toBeGreaterThan(-1);
+    const tagStart = body.lastIndexOf("<audio", audioIdx);
+    const tagEnd = body.indexOf("</audio>", audioIdx);
+    const audioBlock = body.slice(tagStart, tagEnd);
+    expect(audioBlock).toContain("controls");
+    expect(audioBlock).toContain('style="display: none;"');
+    expect(audioBlock).not.toContain("autoplay");
+  });
+});
