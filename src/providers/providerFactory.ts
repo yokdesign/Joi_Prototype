@@ -17,7 +17,7 @@
  *   ESCALATION_BASE_URL     (escalation API base, default: same as OPENAI_BASE_URL)
  *   ESCALATION_API_KEY      (escalation API key, default: same as OPENAI_API_KEY)
  *   UTILITY_MODEL           (utility model, default: gpt-4o-mini)
- *   TTS_PROVIDER            (mock | real, default: mock)
+ *   TTS_PROVIDER            (mock | real | cosyvoice, default: mock)
  *   TTS_API_KEY             (required when TTS_PROVIDER=real, falls back to OPENROUTER_API_KEY)
  *   TTS_BASE_URL            (default: https://openrouter.ai/api/v1)
  *   TTS_ENDPOINT_PATH       (default: /audio/speech)
@@ -28,9 +28,17 @@
  *   TTS_SPEED               (default: 1)
  *   TTS_MAX_CHARS           (default: 500)
  *   TTS_TIMEOUT_MS          (default: 10000)
+ *   JOI_COSYVOICE_TTS_ENABLED (required: true when TTS_PROVIDER=cosyvoice)
+ *   COSYVOICE_TTS_BASE_URL    (default: http://127.0.0.1:18897)
+ *   COSYVOICE_TTS_ENDPOINT_PATH (default: /synthesize)
+ *   COSYVOICE_TTS_SPEED       (default: 1)
+ *   COSYVOICE_TTS_MAX_CHARS   (default: 240)
+ *   COSYVOICE_TTS_TIMEOUT_MS  (default: 15000)
+ *   COSYVOICE_TTS_AUDIO_ROOT  (default: artifacts/tts-audio)
  */
 
 import type { ProviderSet, StreamingTTSProvider } from "./interfaces.js";
+import { CosyVoiceTtsProvider } from "./cosyVoiceTtsProvider.js";
 import { MockASRProvider } from "./mockAsrProvider.js";
 import { MockLLMProvider } from "./mockLlmProvider.js";
 import { MockTTSProvider } from "./mockTtsProvider.js";
@@ -68,6 +76,23 @@ function createRealLLM(envOverrides?: {
 }
 
 export function resolveTtsProvider(): StreamingTTSProvider {
+  if (process.env.TTS_PROVIDER === "cosyvoice") {
+    if (process.env.JOI_COSYVOICE_TTS_ENABLED !== "true") {
+      console.warn(
+        "[provider] TTS_PROVIDER=cosyvoice requires JOI_COSYVOICE_TTS_ENABLED=true; falling back to mock TTS"
+      );
+      return new MockTTSProvider();
+    }
+    return new CosyVoiceTtsProvider({
+      baseUrl: process.env.COSYVOICE_TTS_BASE_URL,
+      endpointPath: process.env.COSYVOICE_TTS_ENDPOINT_PATH,
+      speed: process.env.COSYVOICE_TTS_SPEED ? Number(process.env.COSYVOICE_TTS_SPEED) : undefined,
+      maxCharsPerCall: process.env.COSYVOICE_TTS_MAX_CHARS ? Number(process.env.COSYVOICE_TTS_MAX_CHARS) : undefined,
+      timeoutMs: process.env.COSYVOICE_TTS_TIMEOUT_MS ? Number(process.env.COSYVOICE_TTS_TIMEOUT_MS) : undefined,
+      audioRootDir: process.env.COSYVOICE_TTS_AUDIO_ROOT,
+    });
+  }
+
   if (process.env.TTS_PROVIDER === "real") {
     const apiKey = process.env.TTS_API_KEY || process.env.OPENROUTER_API_KEY;
     if (!apiKey) {

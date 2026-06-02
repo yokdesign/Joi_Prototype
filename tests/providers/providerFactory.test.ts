@@ -8,6 +8,7 @@ import { resolveProviderMode, resolveProviders, resolveTtsProvider } from "../..
 import { MockASRProvider } from "../../src/providers/mockAsrProvider.js";
 import { MockLLMProvider } from "../../src/providers/mockLlmProvider.js";
 import { MockTTSProvider } from "../../src/providers/mockTtsProvider.js";
+import { CosyVoiceTtsProvider } from "../../src/providers/cosyVoiceTtsProvider.js";
 import { OpenRouterTtsProbeProvider } from "../../src/providers/openRouterTtsProbeProvider.js";
 import { RealLLMProvider } from "../../src/providers/realLlmProvider.js";
 
@@ -59,11 +60,15 @@ describe("resolveProviders", () => {
     savedEnv.TTS_PROVIDER = process.env.TTS_PROVIDER;
     savedEnv.TTS_API_KEY = process.env.TTS_API_KEY;
     savedEnv.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+    savedEnv.JOI_COSYVOICE_TTS_ENABLED = process.env.JOI_COSYVOICE_TTS_ENABLED;
+    savedEnv.COSYVOICE_TTS_BASE_URL = process.env.COSYVOICE_TTS_BASE_URL;
     delete process.env.OPENAI_API_KEY;
     delete process.env.LLM_PROVIDER;
     delete process.env.TTS_PROVIDER;
     delete process.env.TTS_API_KEY;
     delete process.env.OPENROUTER_API_KEY;
+    delete process.env.JOI_COSYVOICE_TTS_ENABLED;
+    delete process.env.COSYVOICE_TTS_BASE_URL;
   });
 
   afterEach(() => {
@@ -124,9 +129,13 @@ describe("resolveTtsProvider", () => {
     savedEnv.TTS_PROVIDER = process.env.TTS_PROVIDER;
     savedEnv.TTS_API_KEY = process.env.TTS_API_KEY;
     savedEnv.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+    savedEnv.JOI_COSYVOICE_TTS_ENABLED = process.env.JOI_COSYVOICE_TTS_ENABLED;
+    savedEnv.COSYVOICE_TTS_BASE_URL = process.env.COSYVOICE_TTS_BASE_URL;
     delete process.env.TTS_PROVIDER;
     delete process.env.TTS_API_KEY;
     delete process.env.OPENROUTER_API_KEY;
+    delete process.env.JOI_COSYVOICE_TTS_ENABLED;
+    delete process.env.COSYVOICE_TTS_BASE_URL;
   });
 
   afterEach(() => {
@@ -171,6 +180,23 @@ describe("resolveTtsProvider", () => {
     const provider = resolveTtsProvider();
     expect(provider).toBeInstanceOf(OpenRouterTtsProbeProvider);
   });
+
+  it("falls back to MockTTSProvider when TTS_PROVIDER=cosyvoice but the dev gate is disabled", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.TTS_PROVIDER = "cosyvoice";
+    const provider = resolveTtsProvider();
+    expect(provider).toBeInstanceOf(MockTTSProvider);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("JOI_COSYVOICE_TTS_ENABLED=true"));
+    warnSpy.mockRestore();
+  });
+
+  it("returns CosyVoiceTtsProvider when TTS_PROVIDER=cosyvoice and the dev gate is enabled", () => {
+    process.env.TTS_PROVIDER = "cosyvoice";
+    process.env.JOI_COSYVOICE_TTS_ENABLED = "true";
+    process.env.COSYVOICE_TTS_BASE_URL = "http://127.0.0.1:18897";
+    const provider = resolveTtsProvider();
+    expect(provider).toBeInstanceOf(CosyVoiceTtsProvider);
+  });
 });
 
 describe("resolveProviders — LLM and TTS independent control", () => {
@@ -181,10 +207,14 @@ describe("resolveProviders — LLM and TTS independent control", () => {
     savedEnv.LLM_PROVIDER = process.env.LLM_PROVIDER;
     savedEnv.TTS_PROVIDER = process.env.TTS_PROVIDER;
     savedEnv.TTS_API_KEY = process.env.TTS_API_KEY;
+    savedEnv.JOI_COSYVOICE_TTS_ENABLED = process.env.JOI_COSYVOICE_TTS_ENABLED;
+    savedEnv.COSYVOICE_TTS_BASE_URL = process.env.COSYVOICE_TTS_BASE_URL;
     delete process.env.OPENAI_API_KEY;
     delete process.env.LLM_PROVIDER;
     delete process.env.TTS_PROVIDER;
     delete process.env.TTS_API_KEY;
+    delete process.env.JOI_COSYVOICE_TTS_ENABLED;
+    delete process.env.COSYVOICE_TTS_BASE_URL;
   });
 
   afterEach(() => {
@@ -208,6 +238,14 @@ describe("resolveProviders — LLM and TTS independent control", () => {
     const set = resolveProviders("mock");
     expect(set.llm).toBeInstanceOf(MockLLMProvider);
     expect(set.tts).toBeInstanceOf(OpenRouterTtsProbeProvider);
+  });
+
+  it("LLM_PROVIDER=mock + TTS_PROVIDER=cosyvoice with gate enabled → MockLLM + CosyVoiceTTS", () => {
+    process.env.TTS_PROVIDER = "cosyvoice";
+    process.env.JOI_COSYVOICE_TTS_ENABLED = "true";
+    const set = resolveProviders("mock");
+    expect(set.llm).toBeInstanceOf(MockLLMProvider);
+    expect(set.tts).toBeInstanceOf(CosyVoiceTtsProvider);
   });
 
   it("both mock → all mock", () => {

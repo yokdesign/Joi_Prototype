@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-02 · WP-VOICE-RT-P-A2-COSYVOICE-TTS-PROVIDER-IMPLEMENT · CosyVoice TTS provider smoke
+
+- File: [`2026-06-02_wp-voice-rt-p-a2-cosyvoice-tts-provider_cosyvoice-provider.md`](./2026-06-02_wp-voice-rt-p-a2-cosyvoice-tts-provider_cosyvoice-provider.md)
+- WP: `WP-VOICE-RT-P-A2-COSYVOICE-TTS-PROVIDER-IMPLEMENT`
+- Canonical baseline: `fa47e7a` (`docs(voice): archive OPC CosyVoice3 service smoke`)
+- Executing worker: Win11 · Codex GPT-5.5 → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Historical · Smoke Evidence · Non-frozen`
+- Summary: Adds HIMO-side `CosyVoiceTtsProvider` behind `TTS_PROVIDER=cosyvoice` + `JOI_COSYVOICE_TTS_ENABLED=true`, preserving the existing text-only `StreamingTTSProvider` contract while writing OPC-returned WAV bytes to gitignored `artifacts/tts-audio/<sessionId>/<turnId>.wav` for the existing GAP-04 audio route. Targeted tests 29/29 and `npm run build` passed. Real smoke used a temporary HIMO tunnel to the A1 OPC service and generated `a2-smoke/V1-002.wav` (65,324 bytes, mono 16-bit PCM 24kHz, sha256 `3243d10d…`); audio route HEAD returned 200; tunnel closed; HIMO 8891 remained healthy; OPC log text redaction check OK. No new endpoint, no interface/schema change, no runtime restart, no model download, no Docker/container touch, no vendor API, no Git binary.
+
 ### 2026-06-02 · WP-VOICE-RT-P-A1-OPC-INFERENCE-SERVICE-IMPLEMENT · CosyVoice3 OPC localhost service smoke
 
 - File: [`2026-06-02_wp-voice-rt-p-a1-opc-inference-service_cosyvoice3-service.md`](./2026-06-02_wp-voice-rt-p-a1-opc-inference-service_cosyvoice3-service.md)
