@@ -2,6 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StreamingTTSProvider } from "./interfaces.js";
 import { sanitizeStageDirections } from "./stageDirectionSanitizer.js";
+import {
+  wrapMainVoiceAudioArtifactResult,
+  type MainVoiceAudioArtifactObservation,
+} from "../voice/mainVoiceAudioArtifactWrapper.js";
 
 export interface CosyVoiceTtsProviderConfig {
   baseUrl?: string;
@@ -11,6 +15,7 @@ export interface CosyVoiceTtsProviderConfig {
   timeoutMs?: number;
   audioRootDir?: string;
   chunkSize?: number;
+  artifactLifecycleObserver?: (observation: MainVoiceAudioArtifactObservation) => void;
 }
 
 const DEFAULTS = {
@@ -21,6 +26,18 @@ const DEFAULTS = {
   timeoutMs: 15_000,
   chunkSize: 8,
 } as const;
+
+const DEFAULT_AUDIO_SAMPLE_RATE = 24_000;
+const DEFAULT_AUDIO_CHANNELS = 1;
+
+interface DumpedAudioArtifact {
+  readonly artifactPath: string;
+  readonly artifactUrl: string;
+  readonly byteLength: number;
+  readonly audioFormat: "audio/wav";
+  readonly sampleRate: number;
+  readonly channels: number;
+}
 
 /**
  * CosyVoiceTtsProvider calls the OPC-resident CosyVoice3 HTTP service added in
@@ -40,6 +57,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
   private readonly timeoutMs: number;
   private readonly audioRootDir: string;
   private readonly chunkSize: number;
+  private readonly artifactLifecycleObserver?: (observation: MainVoiceAudioArtifactObservation) => void;
 
   constructor(config: CosyVoiceTtsProviderConfig = {}) {
     this.baseUrl = trimTrailingSlash(config.baseUrl ?? DEFAULTS.baseUrl);
@@ -49,6 +67,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     this.timeoutMs = config.timeoutMs ?? DEFAULTS.timeoutMs;
     this.audioRootDir = config.audioRootDir ?? join(process.cwd(), "artifacts", "tts-audio");
     this.chunkSize = config.chunkSize ?? DEFAULTS.chunkSize;
+    this.artifactLifecycleObserver = config.artifactLifecycleObserver;
   }
 
   async streamSpeak(
@@ -83,7 +102,9 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     this.active.set(key, controller);
 
     try {
+      const synthesisStartedAtMs = Date.now();
       const wavBytes = await this.trySynthesize(inputText, controller, sessionId, turnId);
+      const synthesisCompletedAtMs = Date.now();
       if (controller.signal.aborted) return;
 
       if (!wavBytes || wavBytes.byteLength === 0) {
@@ -91,10 +112,22 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
         return;
       }
 
-      await this.dumpAudioFile(sessionId, turnId, wavBytes).catch((err: unknown) => {
+      const artifact = await this.dumpAudioFile(sessionId, turnId, wavBytes).catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         console.error(`[CosyVoiceTTS] audio dump failed: ${msg} session=${sessionId} turn=${turnId}`);
+        return undefined;
       });
+
+      if (artifact) {
+        this.observeArtifactLifecycle({
+          sessionId,
+          turnId,
+          inputText,
+          artifact,
+          synthesisStartedAtMs,
+          synthesisCompletedAtMs,
+        });
+      }
 
       console.log(
         `[CosyVoiceTTS] completed: ${wavBytes.byteLength} audio bytes session=${sessionId} turn=${turnId}`
@@ -166,13 +199,55 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     }
   }
 
-  private async dumpAudioFile(sessionId: string, turnId: string, audioBytes: Uint8Array): Promise<void> {
+  private async dumpAudioFile(sessionId: string, turnId: string, audioBytes: Uint8Array): Promise<DumpedAudioArtifact> {
     const safeSessionId = safePathSegment(sessionId, "session");
     const safeTurnId = safePathSegment(turnId, "turn");
     const dir = join(this.audioRootDir, safeSessionId);
     const file = join(dir, `${safeTurnId}.wav`);
     await mkdir(dir, { recursive: true });
     await writeFile(file, audioBytes);
+    return {
+      artifactPath: file,
+      artifactUrl: audioArtifactUrl(safeSessionId, safeTurnId),
+      byteLength: audioBytes.byteLength,
+      audioFormat: "audio/wav",
+      sampleRate: DEFAULT_AUDIO_SAMPLE_RATE,
+      channels: DEFAULT_AUDIO_CHANNELS,
+    };
+  }
+
+  private observeArtifactLifecycle(input: {
+    readonly sessionId: string;
+    readonly turnId: string;
+    readonly inputText: string;
+    readonly artifact: DumpedAudioArtifact;
+    readonly synthesisStartedAtMs: number;
+    readonly synthesisCompletedAtMs: number;
+  }): void {
+    try {
+      const observation = wrapMainVoiceAudioArtifactResult({
+        request_id: safeRequestId(input.sessionId, input.turnId),
+        session_id: input.sessionId,
+        turn_id: input.turnId,
+        provider: this.providerVersion,
+        text: input.inputText,
+        requested_at_ms: input.synthesisStartedAtMs,
+        provider_started_at_ms: input.synthesisStartedAtMs,
+        completed_at_ms: input.synthesisCompletedAtMs,
+        playable_at_ms: input.synthesisCompletedAtMs,
+        artifact_path: input.artifact.artifactPath,
+        artifact_url: input.artifact.artifactUrl,
+        audio_format: input.artifact.audioFormat,
+        sample_rate: input.artifact.sampleRate,
+        channels: input.artifact.channels,
+        byte_length: input.artifact.byteLength,
+        synthesis_time_ms: input.synthesisCompletedAtMs - input.synthesisStartedAtMs,
+      });
+      this.artifactLifecycleObserver?.(observation);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[CosyVoiceTTS] audio lifecycle observation failed: ${msg} session=${input.sessionId} turn=${input.turnId}`);
+    }
   }
 
   private async emitTextChunks(
@@ -209,6 +284,10 @@ function ensureLeadingSlash(value: string): string {
 
 function safeRequestId(sessionId: string, turnId: string): string {
   return `${safePathSegment(sessionId, "session")}-${safePathSegment(turnId, "turn")}`.slice(0, 120);
+}
+
+function audioArtifactUrl(sessionId: string, turnId: string): string {
+  return `/audio/tts-audio/${encodeURIComponent(sessionId)}/${encodeURIComponent(`${turnId}.wav`)}`;
 }
 
 function safePathSegment(value: string, fallback: string): string {
