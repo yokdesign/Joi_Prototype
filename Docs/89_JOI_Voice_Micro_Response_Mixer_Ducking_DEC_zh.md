@@ -1,0 +1,225 @@
+# 89_JOI_Voice_Micro_Response_Mixer_Ducking_DEC_zh
+
+> 本文是 `WP-VOICE-DUPLEX-08H-MICRO-RESPONSE-MIXER-DUCKING-DEC` 的 docs-only DEC。它只决定 micro-response 与 Main Voice 共存时的 mixer / ducking / suppression 边界；不实现 mixer，不播放音频，不接 runtime，不改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不接 Unity，不实现 AEC / no-self-trigger。
+
+## 1. Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc ID / File | `Docs/89_JOI_Voice_Micro_Response_Mixer_Ducking_DEC_zh.md` |
+| DEC | `DEC-083` |
+| WP | `WP-VOICE-DUPLEX-08H-MICRO-RESPONSE-MIXER-DUCKING-DEC` |
+| Status | Operational · DEC · Non-frozen · Docs-only |
+| Applicable Base | `b9a8ede` (`feat(voice): add micro-response provider primitive`) |
+| Date | 2026-06-03 (UTC+8) |
+| Execution side | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Implementation scope | None in this WP |
+| Frozen impact | None |
+
+## 2. Context
+
+Main Voice A1-A5B has established the CosyVoice3 service, HIMO `CosyVoiceTtsProvider`, A3 artifact route, internal lifecycle observation, and artifact wrapper. This is the Main Voice lane.
+
+Micro-response 08B-08G has established synthetic asset planning, OPC-local evaluation, Owner listening feedback, metadata registry, registry parser / validator / selector, and the internal metadata-only `MicroResponseProvider` primitive. This is not playback.
+
+Docs 53-57 repeatedly identify the same gap: JOI needs a governed micro-response lane, but overlap, mixer, ducking, and AEC/no-self-trigger are not implemented. Current runtime deliberately suppresses auxiliary output when playback is active. That conservative behavior remains correct until a policy and later implementation gates exist.
+
+## 3. Problem
+
+08G gives JOI an internal metadata provider, but it does not answer playback conflict questions:
+
+- Is micro-response allowed while Main Voice is playing?
+- May micro-response duck Main Voice?
+- Is overlap allowed?
+- When must micro-response be suppressed?
+- When should it be delayed?
+- When should it be cancelled?
+- Which behaviors are forbidden until AEC / no-self-trigger is ready?
+
+The decision must prevent an easy mistake: treating a `MicroResponseProvider` metadata decision as permission to play audio. It must also preserve the AEC boundary: JOI must not let her own output create fake user input, false interruption, or recursive micro-response.
+
+## 4. Options
+
+### Option A: prohibit all overlap; micro-response only when Main Voice is idle
+
+This option keeps runtime behavior simple: if Main Voice is active, every micro-response is suppressed or delayed.
+
+Pros: safest default; compatible with current runtime; no mixer or AEC assumptions.
+
+Cons: too rigid as the long-term design; cannot support gentle co-presence, co-laughter, or soft overlap after a future mixer is ready.
+
+Decision status: rejected as the final architecture, but accepted as the default safety posture before AEC/no-self-trigger is complete.
+
+### Option B: allow very short micro-response overlap with light Main Voice ducking
+
+This option would allow very short, low-risk assets to play over Main Voice after Main Voice gain is reduced.
+
+Pros: closer to Doc 53 realtime co-presence target.
+
+Cons: requires mixer timing, gain envelopes, client playback control, AEC/no-self-trigger evidence, and runtime scheduling. Those are not present.
+
+Decision status: deferred. It may be reconsidered only after future gates.
+
+### Option C: create an internal mixer / ducking policy primitive first
+
+This option defines a future internal policy primitive that evaluates context and outputs an internal decision: `allow`, `suppress`, `delay`, `duck_main`, or `cancel_micro_response`. It does not play audio, does not command a client, and does not modify WebSocket schema.
+
+Pros: creates a clear policy boundary before playback; lets later implementation test safety decisions without changing runtime behavior; preserves DEC-082 metadata-only provider semantics.
+
+Cons: still not audible and still requires later implementation.
+
+Decision status: accepted.
+
+### Option D: directly implement runtime mixer / ducking / client playback
+
+This option would wire runtime scheduling, audio playback, ducking, client transport, or Unity behavior now.
+
+Pros: fastest route to audible micro-response.
+
+Cons: violates this WP boundary and skips required AEC, contract, runtime, and client decisions.
+
+Decision status: rejected.
+
+## 5. Decision
+
+DEC-083 accepts **Option C: internal mixer / ducking policy primitive first, no playback**.
+
+The future implementation direction is:
+
+1. Add an internal policy primitive only after explicit Owner kickoff.
+2. The primitive may output `allow`, `suppress`, `delay`, `duck_main`, or `cancel_micro_response` as internal decisions.
+3. Those decisions are not client events, not Unity commands, not audio operations, and not runtime scheduling by themselves.
+4. Before AEC / no-self-trigger is complete, default policy must prohibit default overlap.
+5. Runtime playback, client-visible transport, Unity playback, mixer implementation, and AEC/no-self-trigger remain gated by later WPs.
+
+Immediate impact: none. Current runtime behavior remains unchanged.
+
+## 6. Future Policy Object Sketch
+
+The following shape is conceptual only and is not implemented in this WP:
+
+```ts
+type MicroResponseMixAction =
+  | "allow"
+  | "suppress"
+  | "delay"
+  | "duck_main"
+  | "cancel_micro_response";
+
+type MicroResponseMixContext = {
+  main_voice_state: "idle" | "starting" | "playing" | "ducking" | "stopping" | "ended" | "unknown";
+  micro_response_candidate: MicroResponseDecision | null;
+  duplex_state: string;
+  playback_active: boolean;
+  recent_micro_response_ids: readonly string[];
+  self_echo_risk: "low" | "medium_low" | "medium" | "high" | "unknown";
+  vad_risk: "low" | "medium_low" | "medium" | "high" | "unknown";
+  aec_available: boolean;
+  no_self_trigger_ready: boolean;
+  user_speaking: boolean;
+  interruption_candidate: boolean;
+};
+
+type MicroResponseMixDecision = {
+  action: MicroResponseMixAction;
+  reason: string;
+  target_gain: number | null;
+  fade_ms: number | null;
+  max_overlap_ms: number;
+  required_aec_state: "not_required" | "aec_available" | "no_self_trigger_ready";
+  telemetry_labels: readonly string[];
+};
+
+declare function evaluateMicroResponseMixPolicy(context: MicroResponseMixContext): MicroResponseMixDecision;
+```
+
+Design notes:
+
+- `duck_main` is a policy recommendation only until a later mixer implementation exists.
+- `allow` is not playback until a later runtime scheduling and client-visible playback WP exists.
+- `target_gain`, `fade_ms`, and `max_overlap_ms` are policy metadata, not Unity `AudioMixer` commands.
+
+## 7. Default Safety Decision
+
+Until AEC / no-self-trigger is implemented and validated, the default policy is conservative:
+
+- Main Voice active -> suppress or delay micro-response.
+- User speaking -> suppress micro-response.
+- `interruption_candidate=true` -> suppress or cancel micro-response.
+- `self_echo_risk=high` or `vad_risk=high` -> suppress.
+- `aec_available=false` while output is active -> suppress overlap.
+- `no_self_trigger_ready=false` while output is active -> suppress overlap.
+- caution asset -> suppress by default.
+- rejected asset -> always suppress.
+- deferred asset -> suppress until Owner and registry state change.
+- recent duplicate or cooldown-active candidate -> suppress or delay.
+
+Only a very short, Owner accepted, low-risk, metadata-valid candidate may enter future runtime consideration, and only when Main Voice is idle and the user is not speaking. Even then, this DEC does not authorize playback.
+
+## 8. Contract Impact
+
+Immediate contract impact: none.
+
+This DEC does not add endpoint, change WebSocket schema, change `ServerMessage`, change `ClientMessage`, reinterpret `tts_chunk`, add micro-response client messages, expose audio artifact URLs, or alter A3 Main Voice artifact transport.
+
+Any client-visible playback, WebSocket micro-response event, ducking command, stop command, Unity command, or audio route change requires a later DEC.
+
+## 9. Provider and Runtime Impact
+
+Immediate provider/runtime impact: none.
+
+`MicroResponseProvider` remains metadata-only. Its decision is input to a future policy primitive, not permission to play. `StreamingTTSProvider`, `CosyVoiceTtsProvider`, `src/providers/interfaces.ts`, Main Voice lifecycle, and current runtime scheduling remain unchanged.
+
+Future runtime work must keep three boundaries separate:
+
+- metadata selection: `MicroResponseProvider`;
+- mix/suppression policy: future internal policy primitive;
+- actual playback / client transport: later runtime and client WPs.
+
+## 10. Redlines
+
+DEC-083 locks these redlines:
+
+- MicroResponseProvider decision does not equal playback.
+- Registry entry does not equal runtime enabled.
+- Mixer policy decision does not equal client event.
+- Ducking policy does not equal Unity `AudioMixer` implementation.
+- `duck_main` does not imply Main Voice gain is changed.
+- `allow` does not imply audio starts.
+- AEC incomplete means no default realtime overlap.
+- No client-visible playback / WebSocket / Unity contract without later DEC.
+- No runtime scheduling, mixer, ducking, AEC/no-self-trigger, endpoint, WebSocket schema, `ServerMessage`, `ClientMessage`, provider interface, or Unity implementation in this WP.
+- No OPC execution, inference, audio generation, audio read, `/data/joi-voice-lab/**` access, model download, Docker/NVIDIA NIM, real speech, reference audio, `prompt_wav`, voice clone, adaptation, or fine-tune.
+
+## 11. Follow-up Gates
+
+Required future gates:
+
+1. `WP-VOICE-DUPLEX-08I-MICRO-RESPONSE-MIXER-POLICY-PRIMITIVE-IMPLEMENT` - implement internal policy primitive only, no playback.
+2. `WP-VOICE-DUPLEX-08J-AEC-NO-SELF-TRIGGER-DEC` - decide AEC/no-self-trigger runtime requirements.
+3. Runtime scheduling DEC - decide when policy decisions may affect runtime behavior.
+4. Client-visible playback DEC - decide WebSocket / artifact / playback contract.
+5. Unity playback DEC - decide Unity audio lane and presentation behavior.
+6. Audio asset sync / packaging WP - decide how OPC-local assets become runtime-accessible without Git binaries.
+
+None of these gates is authorized by this DEC.
+
+## 12. Acceptance Criteria
+
+This WP is complete when:
+
+- `Docs/89_JOI_Voice_Micro_Response_Mixer_Ducking_DEC_zh.md` exists;
+- `DECISION_LOG.md` appends `DEC-083`;
+- `Docs/DOC_MANIFEST.json` parses and lists Doc 89 once;
+- `CHANGELOG.md` and `WORKING_ON.md` record the docs-only landing;
+- there is no `src/**`, `public/**`, or `tests/**` diff;
+- there is no endpoint/schema/provider/runtime/client behavior change;
+- no audio is generated or committed;
+- Walla WEM remains untouched.
+
+## 13. Non-claims
+
+This DEC does not claim JOI has a mixer, ducking, overlap playback, AEC/no-self-trigger, Unity audio lane, client-visible micro-response contract, runtime scheduler, or packaged audio asset route.
+
+It only decides the conservative mixer / ducking policy boundary and selects the next internal policy-primitive path.
