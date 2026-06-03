@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-03 · WP-VOICE-DUPLEX-08C-R2-OWNER-LISTENING-FEEDBACK-RECORD · Owner feedback on ack/presence reroll
+
+- File: [`2026-06-03_wp-voice-duplex-08c-r2-owner-listening-feedback.md`](./2026-06-03_wp-voice-duplex-08c-r2-owner-listening-feedback.md)
+- WP: `WP-VOICE-DUPLEX-08C-R2-OWNER-LISTENING-FEEDBACK-RECORD`
+- Canonical baseline: `f62da65` (`docs(voice): archive micro-response ack presence reroll`)
+- Executing worker: Win11 · Codex GPT-5.5 → HIMO-KL-JOI
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Owner Listening Feedback · Non-frozen · Docs-only`
+- Summary: Archives Owner listening feedback for the 08C-R2 acknowledgement / presence reroll package. Owner reports `08c_r2_presence_zh_soft_002.wav` / `我在听。` and `08c_r2_ack_zh_soft_002.wav` / `嗯嗯。` have problems; all other R2 files are accepted as candidates for later registry discussion. No OPC execution, no audio generation, no runtime/schema/provider/interface change, no endpoint, no Unity, no mixer/ducking/AEC, no Git binary. Does not enter 08D registry DEC.
+
 ### 2026-06-03 · WP-VOICE-DUPLEX-08C-R2-MICRO-RESPONSE-ACK-PRESENCE-REROLL · Ack/presence reroll smoke
 
 - File: [`2026-06-02_wp-voice-duplex-08c-r2-micro-response-ack-presence-reroll.md`](./2026-06-02_wp-voice-duplex-08c-r2-micro-response-ack-presence-reroll.md)
