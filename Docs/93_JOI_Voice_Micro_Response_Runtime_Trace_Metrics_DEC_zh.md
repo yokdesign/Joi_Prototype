@@ -1,0 +1,320 @@
+# 93_JOI_Voice_Micro_Response_Runtime_Trace_Metrics_DEC_zh
+
+> 本文是 `WP-VOICE-DUPLEX-08P-MICRO-RESPONSE-RUNTIME-TRACE-METRICS-DEC` 的 docs-only DEC。它只决定 micro-response dry-run trace / metrics 的未来边界；不实现 collector，不接 runtime，不改 Debug Console，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity，不改 `src/**`、`public/**`、`tests/**`。
+
+## 1. Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc ID / File | `Docs/93_JOI_Voice_Micro_Response_Runtime_Trace_Metrics_DEC_zh.md` |
+| DEC | `DEC-086` |
+| WP | `WP-VOICE-DUPLEX-08P-MICRO-RESPONSE-RUNTIME-TRACE-METRICS-DEC` |
+| Status | Operational · DEC · Non-frozen · Docs-only |
+| Applicable Base | `3f1e6a2` (`feat(voice): add micro-response dry-run evidence trace`) |
+| Date | 2026-06-03 (UTC+8) |
+| Execution side | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Implementation scope | None in this WP |
+| Frozen impact | None |
+
+## 2. Context
+
+A1 established the OPC CosyVoice3 resident HTTP service path. A2 added the HIMO-side `CosyVoiceTtsProvider`. A3 carried Main Voice audio through the existing audio artifact route. A4 / DEC-080 separated offline-style artifact transport from future streaming-style chunk transport, using NVIDIA TTS NIM only as an engineering reference for offline vs streaming, speech-data-like chunk events, completion events, and latency vocabulary.
+
+The micro-response lane now has:
+
+- 08E-B registry parser / validator / selector.
+- 08G metadata-only `MicroResponseProvider`.
+- 08I internal mixer / ducking policy primitive.
+- 08K internal no-self-trigger policy primitive.
+- 08M internal dry-run scheduler primitive.
+- 08N-O redaction-safe dry-run evidence trace primitive.
+
+All of these are internal. They do not play audio, emit client events, change runtime behavior, read audio, or touch OPC.
+
+## 3. Problem
+
+08N-O can explain a single dry-run scheduler decision, but the project has not decided whether future runtime-adjacent work may aggregate those traces into metrics, what fields may be retained, and what may be shown in Debug Console.
+
+Without a DEC, a later worker could confuse trace with playback, metrics with runtime decision, or a debug summary with a client event. That would blur the boundary between observation and behavior before WebSocket, client, Unity, mixer runtime, and AEC/no-self-trigger contracts are ready.
+
+## 4. Options
+
+### Option A: Unit tests only; no runtime trace / metrics
+
+Keep the 08N-O evidence trace primitive only as unit-test evidence.
+
+Pros: lowest risk and no runtime surface.
+
+Cons: no aggregate signal about how often micro-response would have been allowed, suppressed, delayed, or blocked; future Debug Console / MTR work would lack a governed summary vocabulary.
+
+Decision status: safe current fallback, but rejected as the next planning direction.
+
+### Option B: Future internal trace metrics collector with redaction-safe summary
+
+Future implementation may add an internal collector that records dry-run trace summaries and aggregates metrics. Output must be redaction-safe and summary-only, not a raw trace dump.
+
+It must preserve `runtime_effect=false`, `playback_started=false`, and `client_event_emitted=false`, and it must not change scheduling decisions, playback, WebSocket messages, client behavior, provider interfaces, or endpoints.
+
+Pros: creates operational evidence without behavior impact; keeps debug / MTR vocabulary governed; supports future safety review.
+
+Cons: still needs a later implementation WP and strict validation.
+
+Decision status: accepted as the next implementation direction.
+
+### Option C: Future Debug Console read-only panel
+
+A future UI-only DEC / WP may show already-redacted summary metrics in Debug Console.
+
+Pros: helps humans inspect would-have-fired behavior.
+
+Cons: any UI can accidentally imply that audio played; must not expose raw transcript, raw audio, local paths, OPC paths, or client playback claims.
+
+Decision status: deferred to an independent future WP.
+
+### Option D: Direct runtime / WebSocket / client-visible / playback trace
+
+Expose trace through runtime events, WebSocket schema, client playback, Unity, or endpoint changes.
+
+Pros: fastest route to a visible feature.
+
+Cons: crosses the unresolved playback, schema, Unity, mixer, AEC/no-self-trigger, and client-contract gates.
+
+Decision status: rejected / deferred for this stage.
+
+## 5. Decision
+
+DEC-086 selects **Option B: future internal trace metrics collector with redaction-safe summary**.
+
+Option C remains a future independent Debug Console DEC / implementation path. Option D is rejected for 08P and must not be implemented without a later explicit DEC.
+
+Immediate impact: none. 08P lands only this DEC and governance references.
+
+## 6. Contract Impact
+
+Immediate contract impact is **none**.
+
+This DEC does not add endpoint, change WebSocket schema, change `ServerMessage`, change `ClientMessage`, change `StreamingTTSProvider`, change `CosyVoiceTtsProvider`, change Main Voice artifact transport, change A4 streaming contract, reinterpret `tts_chunk`, or alter `turn_finished`.
+
+If any future work must modify WebSocket schema, `ServerMessage`, `ClientMessage`, provider interface, endpoint, audio transport, or client-visible behavior, it must hard-stop and request a new DEC.
+
+## 7. Provider Impact
+
+Immediate provider impact is **none**.
+
+Future trace metrics may summarize decisions from `MicroResponseProvider`, `MicroResponseMixerPolicy`, `NoSelfTriggerPolicy`, and `MicroResponseDryRunScheduler`, but must not call TTS providers, request audio, perform inference, route-probe audio artifacts, or modify Main Voice provider behavior.
+
+## 8. Client / Debug Impact
+
+Immediate client and Debug Console impact is **none**.
+
+Future Debug Console work may only display already-redacted summaries. It must not show raw transcript, raw audio, local audio file contents, OPC raw logs, `/data/joi-voice-lab/**` paths, or wording that implies micro-response audio has already played.
+
+Debug summary is not a client event.
+
+## 9. Field Classification
+
+### A. Internal metrics fields allowed
+
+These fields may be retained internally for aggregate metrics:
+
+- `final_action`
+- `reason`
+- `step_count`
+- `provider_selected`
+- `provider_no_candidate`
+- `mixer_action`
+- `no_self_trigger_action`
+- `suppression_reason`
+- `delay_reason`
+- `telemetry_labels`
+- `runtime_effect=false`
+- `playback_started=false`
+- `client_event_emitted=false`
+
+### B. Debug-safe summary fields allowed
+
+These fields may be shown in a future read-only debug summary after redaction:
+
+- selected `asset_id`
+- category
+- short `text_label`
+- `final_action`
+- main blocking reason
+- candidate suppressed / delayed / blocked
+- `redaction_status`
+
+### C. Redacted / hashed only
+
+These fields may only be retained as redacted summaries or hashes:
+
+- long text
+- transcript-like fields
+- input summaries that may contain user text
+- candidate transcript hash only, with no raw transcript
+
+### D. Forbidden fields
+
+These fields are forbidden in the collector output, Debug Console summary, client-visible surface, Git artifact, or any raw trace dump:
+
+- raw audio
+- audio bytes
+- base64 audio
+- OPC raw logs
+- local audio file contents
+- `/data/joi-voice-lab/**` raw paths if client-visible
+- unredacted user text
+- private content
+- any field implying playback happened when it did not
+
+## 10. Runtime Behavior Rule
+
+08P and future 08Q-style collector work must be observation-only.
+
+The collector must not:
+
+- change scheduling decisions
+- request or enqueue playback
+- emit WebSocket events
+- emit client-visible events
+- change endpoint behavior
+- change provider selection
+- call OPC
+- generate or read audio
+
+Every trace / summary must preserve:
+
+```ts
+runtime_effect = false;
+playback_started = false;
+client_event_emitted = false;
+```
+
+Dry-run `would_allow` does not mean audio start.
+
+## 11. Future Interface Sketch
+
+These shapes are design sketches only. They are not implemented in 08P:
+
+```ts
+declare function recordMicroResponseDryRunTrace(
+  trace: MicroResponseDryRunEvidenceTrace,
+  options: {
+    readonly source: "internal_runtime_observation" | "unit_test" | "manual_replay";
+    readonly redaction_mode: "summary_only";
+    readonly runtime_effect_allowed: false;
+  },
+): void;
+
+declare function summarizeMicroResponseDryRunMetrics(
+  traces: readonly MicroResponseDryRunEvidenceTrace[],
+): MicroResponseDryRunMetricsSummary;
+
+declare function formatMicroResponseTraceForDebug(
+  trace: MicroResponseDryRunEvidenceTrace,
+): MicroResponseDryRunDebugSummary;
+
+declare function validateMicroResponseTraceForTelemetry(
+  trace: MicroResponseDryRunEvidenceTrace,
+): MicroResponseDryRunTelemetryValidationResult;
+```
+
+Collector output must be a redaction-safe summary. It must not be a raw trace dump.
+
+## 12. Metrics Candidates
+
+Future collector metrics may include:
+
+- `dry_run_total`
+- `would_allow_count`
+- `would_suppress_count`
+- `would_delay_count`
+- `blocked_by_gate_count`
+- `no_candidate_count`
+- `suppress_by_user_speaking_count`
+- `suppress_by_main_voice_active_count`
+- `suppress_by_self_echo_risk_count`
+- `suppress_by_vad_risk_count`
+- `caution_asset_suppressed_count`
+- `trace_validation_error_count`
+
+These are counts over dry-run observation. They are not playback counts.
+
+## 13. Latency / Streaming Vocabulary Relationship
+
+DEC-080 / A4 already reserves Main Voice streaming metrics such as `time_to_first_audio_ms`, `inter_chunk_latency_ms`, `synthesis_time_ms`, `audio_duration_ms`, `route_head_latency_ms`, and `first_playable_at_ms`.
+
+08P does not add audio latency measurement for micro-response because no micro-response audio is played, streamed, or transported here. A future collector may correlate dry-run trace time with already-governed Main Voice lifecycle observations, but it must not fabricate first-audio or playback metrics when no audio was played.
+
+## 14. Debug Console Boundary
+
+08P does not modify Debug Console.
+
+A future Debug Console observer must:
+
+- consume only redacted summaries
+- avoid raw transcript, long user text, raw audio, audio paths, OPC paths, and OPC raw logs
+- label dry-run actions as "would have" / "dry-run" evidence
+- avoid language such as "played", "sent", "emitted", or "heard" unless a later playback contract makes that true
+- require a future Owner kickoff and DEC / WP
+
+## 15. Redlines
+
+DEC-086 locks these redlines:
+
+- trace != playback
+- metrics != runtime decision
+- debug summary != client event
+- dry-run allow != audio start
+- no runtime implementation in 08P
+- no trace collector implementation in 08P
+- no Debug Console implementation in 08P
+- no endpoint change
+- no WebSocket schema change
+- no `ServerMessage` / `ClientMessage` change
+- no provider interface change
+- no Unity integration
+- no micro-response playback
+- no audio mixer / ducking runtime
+- no AEC / no-self-trigger runtime implementation
+- no OPC execution
+- no inference
+- no audio generation
+- no audio read
+- no model download
+- no NVIDIA NIM deployment, runtime, Docker, or model use
+- no real speech, reference audio, `prompt_wav`, voice clone, adaptation, or fine-tune
+- no audio binary, raw logs, or raw metrics in Git
+- no Walla WEM touch
+- no Google Drive mirror edit
+- no frozen docs `Docs/00_*` through `Docs/26_*` modification
+
+## 16. Acceptance Criteria
+
+This WP is complete when:
+
+- `Docs/93_JOI_Voice_Micro_Response_Runtime_Trace_Metrics_DEC_zh.md` exists.
+- `DECISION_LOG.md` contains `DEC-086`.
+- `Docs/DOC_MANIFEST.json` registers Doc 93 and parses as JSON.
+- `CHANGELOG.md` and `WORKING_ON.md` record the docs-only landing.
+- No `src/**`, `public/**`, or `tests/**` diff exists.
+- No endpoint, WebSocket schema, provider interface, client, Unity, OPC, audio, or runtime behavior changes exist.
+- No audio is generated, read, staged, or committed.
+- Walla WEM remains untouched.
+
+## 17. Follow-up WPs
+
+Recommended next WP:
+
+- `WP-VOICE-DUPLEX-08Q-MICRO-RESPONSE-TRACE-METRICS-COLLECTOR-IMPLEMENT`
+
+Optional future WPs:
+
+- `WP-VOICE-DUPLEX-08R-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-DEC`
+- `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT`
+
+08P must not automatically enter 08Q.
+
+## 18. Non-claims
+
+This DEC does not claim micro-response runtime is enabled, audio can play, a client contract exists, a Debug Console panel exists, AEC is solved, streaming micro-response transport exists, or JOI can safely overlap Main Voice with micro-response.

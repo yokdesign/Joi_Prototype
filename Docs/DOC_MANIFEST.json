@@ -255,7 +255,8 @@
     "Docs/89_JOI_Voice_Micro_Response_Mixer_Ducking_DEC_zh.md",
     "Docs/90_JOI_Voice_AEC_No_Self_Trigger_DEC_zh.md",
     "Docs/91_JOI_Voice_Micro_Response_Runtime_Scheduling_DEC_zh.md",
-    "Docs/92_JOI_Voice_Micro_Response_Dry_Run_Evidence_Trace_zh.md"
+    "Docs/92_JOI_Voice_Micro_Response_Dry_Run_Evidence_Trace_zh.md",
+    "Docs/93_JOI_Voice_Micro_Response_Runtime_Trace_Metrics_DEC_zh.md"
   ],
   "historical_docs": [
     {
