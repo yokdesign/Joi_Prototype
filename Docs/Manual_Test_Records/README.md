@@ -78,6 +78,16 @@ Docs/Manual_Test_Records/<YYYY-MM-DD>_<wp-id-lowercase>_<short-tag>.md
 >
 > "pre-MTRS sibling"：在 MTRS 章程之前以 ad-hoc Doc 编号归档的同类 evidence；保留 in-tree、字节等价，仅在此 soft-pointer 引用。
 
+### 2026-06-03 · WP-VOICE-DUPLEX-08C-R2-MICRO-RESPONSE-ACK-PRESENCE-REROLL · Ack/presence reroll smoke
+
+- File: [`2026-06-02_wp-voice-duplex-08c-r2-micro-response-ack-presence-reroll.md`](./2026-06-02_wp-voice-duplex-08c-r2-micro-response-ack-presence-reroll.md)
+- WP: `WP-VOICE-DUPLEX-08C-R2-MICRO-RESPONSE-ACK-PRESENCE-REROLL`
+- Canonical baseline: `c60f500` (`docs(voice): archive micro-response asset eval record`)
+- Executing worker: Win11 · Codex GPT-5.5 → HIMO-KL-JOI → OPC 4×4090
+- Canonical source: HIMO-KL-JOI VPS
+- Status: `Operational · Synthetic Ack/Presence Reroll Evidence · Non-frozen`
+- Summary: Records Owner's 08C listening updates (`08c_ack_zh_soft_001` rejected as generation failed; `08c_presence_zh_soft_001` rejected for tone mismatch) and performs a narrow OPC-local synthetic-only reroll limited to acknowledgement / presence. Generated `8/8` WAV assets under `/data/joi-voice-lab/assets/micro-response/08c-r2-smoke/`; `6` objective-pass-pending-Owner candidates, `1` Owner-review candidate, `1` duration rejection. Audio, raw metrics and logs remain OPC-local; Git records only metadata, hashes, paths and redline checks. No request-level reference audio / `prompt_wav`, no real voice, no clone/adaptation/fine-tune, no runtime/schema/provider/interface change, no endpoint, no Unity, no mixer, no AEC, no Git binary. Does not enter 08D registry DEC.
+
 ### 2026-06-02 · WP-VOICE-DUPLEX-08C-MICRO-RESPONSE-ASSET-EVAL-RECORD · Synthetic micro-response asset smoke
 
 - File: [`2026-06-02_wp-voice-duplex-08c-micro-response-asset-eval-record.md`](./2026-06-02_wp-voice-duplex-08c-micro-response-asset-eval-record.md)
