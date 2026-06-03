@@ -1,0 +1,253 @@
+# 91_JOI_Voice_Micro_Response_Runtime_Scheduling_DEC_zh
+
+> 本文是 `WP-VOICE-DUPLEX-08L-NO-SELF-TRIGGER-RUNTIME-SCHEDULING-DEC` 的 docs-only DEC。它只决定 micro-response provider、mixer policy、no-self-trigger policy 未来如何组合进 runtime scheduling；不实现 scheduler，不接 runtime，不播放音频，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不接 Unity，不改 `src/**`、`public/**`、`tests/**`。
+
+## 1. Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc ID / File | `Docs/91_JOI_Voice_Micro_Response_Runtime_Scheduling_DEC_zh.md` |
+| DEC | `DEC-085` |
+| WP | `WP-VOICE-DUPLEX-08L-NO-SELF-TRIGGER-RUNTIME-SCHEDULING-DEC` |
+| Status | Operational · DEC · Non-frozen · Docs-only |
+| Applicable Base | `75ae55f` (`feat(voice): add no-self-trigger policy primitive`) |
+| Date | 2026-06-03 (UTC+8) |
+| Execution side | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Implementation scope | None in this WP |
+| Frozen impact | None |
+
+## 2. Context
+
+The current micro-response track has four internal primitives:
+
+- 08E-B: `microResponseAssetRegistry` parses, validates, lists, filters, selects, and explains metadata registry candidates.
+- 08G: `MicroResponseProvider` wraps the registry selector and returns metadata-only selected / no-candidate / registry-invalid decisions.
+- 08I: `MicroResponseMixerPolicy` decides whether a candidate is internally allowed, suppressed, delayed, duck-main, or cancelled in the current Main Voice / duplex context.
+- 08K: `NoSelfTriggerPolicy` decides whether a candidate input event after JOI output should be treated as possible self echo, require confirmation, be delayed, or be allowed as user input.
+
+All four primitives are internal. They do not play audio, do not emit WebSocket messages, do not change runtime behavior, and do not make assets client-visible.
+
+The missing decision is where these primitives may sit in the future runtime scheduling flow.
+
+## 3. Problem
+
+The primitives answer different questions:
+
+- `MicroResponseProvider`: which micro-response candidate would be selected?
+- `MicroResponseMixerPolicy`: can JOI consider saying it now?
+- `NoSelfTriggerPolicy`: is the input after JOI output likely to be JOI hearing herself?
+
+If future work wires these directly into runtime playback, it could accidentally turn metadata decisions into client-visible speech, overlap Main Voice, recurse on self echo, or change WebSocket/runtime contracts without governance.
+
+08L decides the safe scheduling boundary: invocation order, timing, default safety gates, what may be logged as evidence, and which actions remain forbidden.
+
+## 4. Options
+
+### Option A: Keep primitives completely disconnected from runtime
+
+All current primitives remain library utilities only.
+
+Pros: lowest runtime risk; no contract impact.
+
+Cons: no runtime evidence; future workers still need to infer how the primitives should compose; no way to observe would-have-fired behavior.
+
+Decision status: rejected as the next step, though it remains the current behavior until later implementation is authorized.
+
+### Option B: Add internal dry-run scheduler first
+
+Future implementation may add an internal dry-run scheduler that evaluates whether a micro-response would have been requested, selected, allowed, suppressed, delayed, or blocked. It produces trace / metrics / decision evidence only.
+
+It must not play audio, enqueue playback, emit WebSocket messages, alter `ServerMessage` / `ClientMessage`, change endpoints, touch Unity, or change the user experience.
+
+Pros: creates evidence without runtime side effects; lets provider/mixer/no-self-trigger composition be tested; preserves all client/runtime contracts.
+
+Cons: still does not deliver audible micro-response; requires later DEC to make any client-visible behavior real.
+
+Decision status: accepted.
+
+### Option C: Connect runtime micro-response candidate scheduling, but still do not play
+
+Runtime would begin requesting candidates during real turns and could affect internal turn scheduling, but not playback.
+
+Pros: closer to real scheduling behavior.
+
+Cons: too easy to create behavioral side effects before trace evidence exists; risks changing turn timing, interruption handling, or state transitions.
+
+Decision status: deferred until dry-run evidence exists.
+
+### Option D: Direct playback / WebSocket / Unity integration
+
+Micro-response decisions directly become audio playback, WebSocket events, endpoint responses, or Unity presentation behavior.
+
+Pros: fastest path to audible micro-response.
+
+Cons: crosses every unresolved gate: playback, client contract, WebSocket schema, Unity, mixer runtime, AEC / no-self-trigger, audio packaging, and metrics.
+
+Decision status: rejected for this stage.
+
+## 5. Decision
+
+DEC-085 accepts **Option B: internal dry-run scheduler first**.
+
+Future authorized work may implement a scheduler primitive that answers:
+
+> If micro-response runtime were enabled, what would have happened at this point?
+
+The answer must be evidence only. It must not produce runtime effect.
+
+Immediate impact: none. Current runtime behavior remains unchanged.
+
+## 6. Future Scheduling Order
+
+The future dry-run scheduling order is:
+
+1. Runtime observes a possible micro-response opportunity.
+2. Scheduler builds a metadata-only context from duplex state, Main Voice state, recent output trace, user-speaking evidence, and candidate input event metadata.
+3. `MicroResponseProvider` selects or suppresses a metadata candidate.
+4. `MicroResponseMixerPolicy` decides whether the candidate would be allowed, suppressed, delayed, duck-main, or cancelled.
+5. `NoSelfTriggerPolicy` decides whether recent JOI output creates self-echo risk for the input event.
+6. Scheduler combines the three decisions into a dry-run final action.
+7. Scheduler records trace / metrics / decision evidence only.
+8. Future DEC / WP decides whether any result may enter a playback queue.
+
+Provider selection must happen before mixer policy because the mixer needs candidate metadata. No-self-trigger must participate before any future playback queue because self-echo can invalidate the premise of a micro-response trigger.
+
+## 7. Future Dry-run Scheduler Sketch
+
+This shape is a design sketch only. It is not implemented in 08L:
+
+```ts
+type MicroResponseRuntimeScheduleFinalAction =
+  | "would_allow"
+  | "would_suppress"
+  | "would_delay"
+  | "blocked_by_gate";
+
+type MicroResponseRuntimeScheduleContext = {
+  duplex_state: string;
+  user_speaking: boolean;
+  main_voice_state: "idle" | "starting" | "playing" | "ending" | "unknown";
+  recent_output_trace: RecentOutputTrace | null;
+  candidate_input_event: InputSignalTrace | null;
+  micro_response_provider_decision: MicroResponseDecision | null;
+  mixer_policy_decision: MicroResponseMixDecision | null;
+  no_self_trigger_decision: NoSelfTriggerDecision | null;
+};
+
+type MicroResponseRuntimeScheduleDecision = {
+  would_request_micro_response: boolean;
+  selected_asset_id: string | null;
+  provider_decision: MicroResponseDecision | null;
+  mixer_decision: MicroResponseMixDecision | null;
+  no_self_trigger_decision: NoSelfTriggerDecision | null;
+  final_action: MicroResponseRuntimeScheduleFinalAction;
+  reason: string;
+  telemetry_labels: readonly string[];
+  runtime_effect: false;
+  playback_started: false;
+};
+
+declare function evaluateMicroResponseRuntimeSchedule(
+  context: MicroResponseRuntimeScheduleContext,
+): MicroResponseRuntimeScheduleDecision;
+```
+
+All fields are metadata. `selected_asset_id` is correlation evidence, not playback permission. Any text or transcript field must remain redaction-safe; raw audio and audio bytes are forbidden.
+
+## 8. Safety Defaults
+
+DEC-085 locks these defaults:
+
+- 08L does not allow real playback.
+- 08L does not allow WebSocket, endpoint, `ServerMessage`, `ClientMessage`, provider-interface, Debug Console playback, or Unity changes.
+- Dry-run `would_allow` does not mean playback.
+- `runtime_effect` must remain `false`.
+- `playback_started` must remain `false`.
+- Before AEC / no-self-trigger is genuinely integrated with client audio evidence, micro-response must not default-trigger in real playback.
+- If the user is speaking, real micro-response must not trigger.
+- If Main Voice is active, real overlap must not default-trigger.
+- High self-echo risk or high VAD risk must not become real playback.
+- Caution, deferred, rejected, excluded, or registry-invalid assets remain non-playable.
+- `duck_main` remains metadata only until a later mixer / ducking runtime DEC.
+
+## 9. Relationship With Current Code
+
+08E-B / 08G / 08I / 08K are already internal primitives. 08L only decides how they may be composed in future runtime scheduling.
+
+It does not authorize changes to:
+
+- `src/voice/microResponseProvider.ts`
+- `src/voice/microResponseMixerPolicy.ts`
+- `src/voice/noSelfTriggerPolicy.ts`
+- `src/providers/interfaces.ts`
+- `src/types.ts`
+- `src/websocket/**`
+- `public/**`
+- `tests/**`
+
+The next implementation candidate is `WP-VOICE-DUPLEX-08M-MICRO-RESPONSE-DRY-RUN-SCHEDULER-PRIMITIVE-IMPLEMENT`. 08M, if authorized, must still be internal-only and dry-run-only: no playback, no WebSocket change, no endpoint, no Unity, no runtime behavior change.
+
+## 10. Contract Impact
+
+Immediate impact: none.
+
+This DEC does not add endpoint, change WebSocket schema, change `ServerMessage` / `ClientMessage`, change provider interfaces, reinterpret `tts_chunk`, alter `turn_finished`, alter `DuplexOrchestrator`, change Debug Console, or create client-visible micro-response.
+
+Any future outward behavior requires a separate DEC.
+
+## 11. Future Gates
+
+Required future gates:
+
+1. `WP-VOICE-DUPLEX-08M-MICRO-RESPONSE-DRY-RUN-SCHEDULER-PRIMITIVE-IMPLEMENT` - implement internal dry-run scheduler primitive only.
+2. Runtime trace / metrics integration DEC - decide what dry-run evidence can be recorded and where.
+3. Client-visible playback contract DEC - decide if / how micro-response can become visible or audible.
+4. WebSocket / `ServerMessage` / `ClientMessage` DEC - required before any schema change.
+5. Unity playback DEC - required before Unity presentation behavior.
+6. Real AEC / client audio reference DEC - required before trusting client AEC state, playback reference, or loopback evidence.
+7. Mixer / ducking runtime implementation DEC - required before gain or overlap behavior.
+8. OPC / audio asset packaging WP - required before any asset sync, packaging, or deployment path.
+
+None of these gates is authorized by this DEC.
+
+## 12. Redlines
+
+DEC-085 locks these redlines:
+
+- No runtime scheduling implementation in 08L.
+- No playback, playback queue, or micro-response runtime effect.
+- No microphone capture.
+- No ASR / VAD implementation.
+- No AEC / DSP implementation.
+- No mixer runtime or ducking runtime.
+- No endpoint, WebSocket schema, `ServerMessage`, or `ClientMessage` change.
+- No provider interface or `CosyVoiceTtsProvider` change.
+- No Unity integration.
+- No OPC execution, inference, audio generation, or audio read.
+- No `/data/joi-voice-lab/**` access.
+- No model download, NVIDIA NIM, Docker, or container work.
+- No real speech, reference audio, `prompt_wav`, voice clone, adaptation, or fine-tune.
+- No audio binary, raw logs, or raw metrics in Git.
+- No Walla WEM touch.
+- No roadshow signal.
+- No HIMO 8891 restart.
+
+## 13. Acceptance Criteria
+
+This WP is complete when:
+
+- `Docs/91_JOI_Voice_Micro_Response_Runtime_Scheduling_DEC_zh.md` exists.
+- `DECISION_LOG.md` appends `DEC-085`.
+- `Docs/DOC_MANIFEST.json` parses and lists Doc 91 once.
+- `CHANGELOG.md` and `WORKING_ON.md` record the docs-only landing.
+- There is no `src/**`, `public/**`, or `tests/**` diff.
+- There is no endpoint/schema/provider/runtime/client behavior change.
+- No audio is generated or read.
+- Walla WEM remains untouched.
+
+## 14. Non-claims
+
+This DEC does not claim JOI has micro-response runtime scheduling, runtime playback, client-visible micro-response, WebSocket micro-response events, Unity micro-response behavior, mixer / ducking runtime, AEC / no-self-trigger runtime integration, ASR/VAD integration, or audio asset packaging.
+
+It only selects the next safe boundary: internal dry-run scheduler first.
