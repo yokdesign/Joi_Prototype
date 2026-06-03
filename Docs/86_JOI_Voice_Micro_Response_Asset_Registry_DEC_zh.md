@@ -1,0 +1,319 @@
+# 86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh
+
+> 本文是 `WP-VOICE-DUPLEX-08D-MICRO-RESPONSE-ASSET-REGISTRY-DEC` 的 DEC 文档。它只决定 micro-response asset registry 的治理方向与 metadata-only baseline；不实现 runtime registry，不修改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity，不实现 mixer / ducking / AEC / no-self-trigger。
+
+## 1. Document Status
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc ID / File | `Docs/86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh.md` |
+| DEC | `DEC-081` |
+| WP | `WP-VOICE-DUPLEX-08D-MICRO-RESPONSE-ASSET-REGISTRY-DEC` |
+| Status | Operational · DEC · Non-frozen · Docs-only landing |
+| Applicable Base | `5373f49` (`docs(voice): archive micro-response owner feedback`) |
+| Date | 2026-06-03 (UTC+8) |
+| Execution side | Win11 / Codex GPT-5.5 → HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Implementation scope | None in this WP |
+| Frozen impact | None |
+
+## 2. Context
+
+Docs 53-58 establish the realtime co-presence / micro-response / provider-interface / synthetic-asset planning bundle. They separate Main Voice from micro-response, identify the need for a future micro-response lane, and defer mixer / ducking / AEC / no-self-trigger to later decisions.
+
+Doc 85 defines the synthetic micro-response asset generation plan. It chooses asset-first preparation because it can reduce perceived waiting without changing the Main Voice client contract, but it requires later registry, provider, mixer, and AEC decisions before runtime playback.
+
+08C generated an OPC-local synthetic-only first batch using the existing A1 CosyVoice3 localhost service. Audio, raw metrics, and logs stayed on OPC; Git only recorded markdown evidence. Owner then rejected the initial `08c_ack_zh_soft_001.wav` / `嗯。` as generation failed and rejected the initial `08c_presence_zh_soft_001.wav` / `我在。` as tone mismatch. 08C still retained `先别急。`, `等一下。`, and one `好。` asset as current candidates, while `明白。` remained Owner-review / deferred.
+
+08C-R2 rerolled only acknowledgement and presence assets. Owner later reported that `08c_r2_ack_zh_soft_002.wav` / `嗯嗯。` and `08c_r2_presence_zh_soft_002.wav` / `我在听。` have problems, while the other R2 files are acceptable as candidates for later registry discussion.
+
+A1-A5B have advanced Main Voice through OPC CosyVoice3 service, HIMO `CosyVoiceTtsProvider`, A3 artifact route, internal lifecycle, internal pipeline plan, and artifact lifecycle wrapper. DEC-080 keeps outward audio transport on artifact route while reserving internal streaming lifecycle vocabulary. None of those Main Voice decisions authorize micro-response runtime playback.
+
+## 3. Problem
+
+JOI now has concrete OPC-local synthetic micro-response candidates and Owner listening feedback, but it does not yet have a governed registry boundary.
+
+Without a registry decision, the project risks one of two mistakes:
+
+- treating MTRS evidence as runtime approval and accidentally wiring audio into product paths;
+- keeping all accepted candidates only in scattered records, making later implementation unable to tell which assets are accepted, rejected, deferred, duplicated, or risky.
+
+The registry question is not "can JOI play micro-responses now?" It is narrower: what metadata may be carried forward, what assets are excluded, what fields must exist, and which future WPs are required before any playback or transport change.
+
+## 4. Options
+
+### Option A: keep MTRS-only, no registry decision
+
+Keep all asset information only in 08C / 08C-R2 / Owner-feedback records.
+
+Pros: no new governance surface; minimal churn.
+
+Cons: later workers must reconstruct candidates from multiple records; rejected assets can be accidentally reconsidered; duplicate text labels such as `好。` have no explicit dedupe rule.
+
+Decision status: rejected. MTRS-only is too loose now that Owner has accepted a candidate subset.
+
+### Option B: implement runtime registry now
+
+Add a concrete runtime registry under `src/**`, point it at audio assets, and make future selection/playback code consume it.
+
+Pros: implementation-ready catalog.
+
+Cons: violates this WP boundary; requires `src/**`; risks implying runtime playback approval; still lacks mixer / ducking / AEC / no-self-trigger decisions.
+
+Decision status: rejected for 08D.
+
+### Option C: decide metadata-only registry baseline, defer implementation
+
+Create a DEC that accepts a metadata-only candidate baseline, excludes rejected assets, defines required registry fields, and names the follow-up WPs. Audio remains OPC-local. Git may carry only text metadata in a later explicitly authorized metadata implementation WP.
+
+Pros: preserves evidence without crossing runtime boundaries; gives future implementation a stable candidate set and field vocabulary; separates candidate status from runtime approval; keeps audio binary and raw metrics out of Git.
+
+Cons: does not make micro-responses playable; requires a later metadata implementation WP before repo-level registry files exist.
+
+Decision status: accepted.
+
+## 5. Decision
+
+DEC-081 accepts **Option C: metadata-only registry baseline, defer implementation**.
+
+This DEC authorizes only the decision record below. It does not create a runtime registry file, does not commit audio, and does not permit playback.
+
+Accepted direction:
+
+1. Treat 08C / 08C-R2 / Owner-feedback records as evidence, not runtime approval.
+2. Carry forward a small metadata-only candidate baseline for future registry implementation.
+3. Exclude Owner-rejected or objectively rejected assets from the baseline.
+4. Preserve deferred assets as `deferred_owner_review`, not accepted registry entries.
+5. Require a future explicit `08E`-class implementation WP before any metadata registry file is committed.
+6. Require later provider / mixer / AEC / client-contract decisions before any runtime playback.
+
+Status vocabulary:
+
+- `registry_candidate` means eligible for future metadata registry implementation.
+- `registry_candidate` does not mean runtime approved.
+- every asset in this DEC has `runtime_status=not_authorized`.
+- every source audio file has `audio_storage_policy=opc_local_only_no_git_binary`.
+
+## 6. Metadata-only Candidate Baseline
+
+The following assets may be carried forward into a future metadata registry implementation WP. The `registry_id` values are proposed stable JOI-owned IDs for metadata only; they do not imply file placement, runtime lookup, or playback.
+
+| proposed_registry_id | source_asset_id | category | text_label | duration_ms | sha256 | owner_status | registry_status | runtime_status | caution |
+| --- | --- | --- | --- | ---: | --- | --- | --- | --- | --- |
+| `micro_concern_zh_soft_001` | `08c_concern_zh_soft_001.wav` | `soft_concern` | `先别急。` | 1640 | `2886e0cae3a78f2e96fa37e4a7c29ae621aaf23c6b7b158348471e825edfe045` | `OWNER_RETAINED_CANDIDATE` | `registry_candidate` | `not_authorized` | Longer than ideal first-response asset; suppress in high-distress / crisis contexts. |
+| `micro_pause_zh_soft_001` | `08c_pause_zh_soft_001.wav` | `pause_fill` | `等一下。` | 1200 | `c551ceefddc71d11d27c2165b3e157696f824a4546f1cd95490eba2f02f095a7` | `OWNER_RETAINED_CANDIDATE` | `registry_candidate` | `not_authorized` | Pause-fill only; must not mask user speech or imply completed reasoning. |
+| `micro_neutral_zh_safe_001` | `08c_neutral_zh_safe_001.wav` | `boundary_safe_neutral` | `好。` | 1080 | `a67d89a3f3e170ae82ca9dad04aa79720ec246112654a290ecd77bc1c71a4126` | `OWNER_RETAINED_CANDIDATE` | `registry_candidate` | `not_authorized` | Duplicate text with R2 `好。`; future 08E must keep both distinguishable or choose one. |
+| `micro_ack_zh_soft_001` | `08c_r2_ack_zh_soft_001.wav` | `acknowledgement` | `嗯。` | 600 | `90255b4dd7b4227b6069caaf78fe627fd4b6aa3b691f7ec098b4499b59d71bb5` | `OWNER_ACCEPTED_CANDIDATE` | `registry_candidate` | `not_authorized` | Preferred replacement for rejected initial `嗯。`; still needs registry metadata QA. |
+| `micro_ack_zh_safe_001` | `08c_r2_ack_zh_soft_003.wav` | `acknowledgement` | `好。` | 1360 | `7d84a391424a14765489c30db27a448cab1906b6063482e2eae599fb514009e0` | `OWNER_ACCEPTED_CANDIDATE` | `registry_candidate` | `not_authorized` | Duplicate text with 08C neutral `好。`; future 08E must dedupe by category/use-case. |
+| `micro_ack_presence_zh_soft_001` | `08c_r2_ack_zh_soft_004.wav` | `acknowledgement_presence_bridge` | `在听。` | 1400 | `798e0b871b123932cb7c2af420ef31843badcefec0686964dc360ec090cfd8ec` | `OWNER_ACCEPTED_CANDIDATE` | `registry_candidate` | `not_authorized` | Use only as listening presence, not semantic agreement. |
+| `micro_presence_zh_soft_001` | `08c_r2_presence_zh_soft_001.wav` | `presence` | `我在。` | 2280 | `22a7ec0c7eb0c827d709dca805451914c6540cd98b0fc6b481f451c190c4018f` | `OWNER_ACCEPTED_CANDIDATE_LATEST_OVERRIDE` | `registry_candidate_with_caution` | `not_authorized` | Long and had earlier tone concern; latest feedback accepts it, but future 08E should mark it review-sensitive. |
+| `micro_presence_zh_soft_002` | `08c_r2_presence_zh_soft_003.wav` | `presence` | `我听着。` | 900 | `2781aafe3cc44c561b10a44ed01a73c62208eed18eb9956de9017ba19579357a` | `OWNER_ACCEPTED_CANDIDATE` | `registry_candidate` | `not_authorized` | Strongest current presence/listening fit by duration and clarity. |
+| `micro_presence_prompt_zh_soft_001` | `08c_r2_presence_zh_soft_004.wav` | `presence_prompt` | `你说。` | 1600 | `0568a11815eed0a507dc365465c92185575c1e7285f9ee6195646d2175bf8e53` | `OWNER_ACCEPTED_CANDIDATE` | `registry_candidate` | `not_authorized` | Slightly directive; suppress in fragile/high-pressure contexts. |
+
+Source path policy:
+
+- 08C source assets remain under OPC-local `/data/joi-voice-lab/assets/micro-response/08c-smoke/`.
+- 08C-R2 source assets remain under OPC-local `/data/joi-voice-lab/assets/micro-response/08c-r2-smoke/`.
+- No source WAV / MP3 / OPUS / FLAC / PCM / M4A / ZIP file may be committed to Git.
+- This DEC records hashes and metadata only.
+
+## 7. Deferred and Rejected Assets
+
+Deferred, not accepted into the baseline:
+
+| source_asset_id | text_label | reason | future path |
+| --- | --- | --- | --- |
+| `08c_neutral_zh_safe_002.wav` | `明白。` | Owner listening review remained unresolved in the 08C context. | Keep `deferred_owner_review`; may enter later only after explicit Owner acceptance. |
+| nonverbal laugh / breath assets | nonverbal | Not generated in 08C and not evaluated. | Requires separate synthetic-only generation/eval WP. |
+
+Rejected / do-not-carry-forward:
+
+| source_asset_id | text_label | rejection reason |
+| --- | --- | --- |
+| `08c_ack_zh_soft_001.wav` | `嗯。` | Owner updated to `REJECTED / generation failed`. |
+| `08c_presence_zh_soft_001.wav` | `我在。` | Owner updated to `REJECTED / tone mismatch`. |
+| `08c_ack_zh_soft_002.wav` | `嗯嗯。` | Objective duration rejection in 08C. |
+| `08c_listen_zh_soft_001.wav` | `我听着。` | Objective duration rejection in 08C; superseded by shorter R2 candidate. |
+| `08c_listen_zh_soft_002.wav` | `你慢慢说。` | Objective duration rejection in 08C. |
+| `08c_concern_zh_soft_002.wav` | `嗯……我知道。` | Objective duration rejection in 08C. |
+| `08c_pause_zh_soft_002.wav` | `我想一下。` | Objective duration rejection in 08C. |
+| `08c_r2_ack_zh_soft_002.wav` | `嗯嗯。` | Owner listening problem. |
+| `08c_r2_presence_zh_soft_002.wav` | `我在听。` | Owner reports utterance incomplete / hard to hear; also too long objectively. |
+
+## 8. Required Metadata Contract for Future 08E
+
+A future metadata registry implementation may commit text-only metadata after explicit Owner kickoff. It should use a stable schema with at least these fields:
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `registry_id` | yes | JOI-owned stable ID, independent of source filename. |
+| `source_asset_id` | yes | OPC-local source filename for traceability. |
+| `source_wp` | yes | Generation/eval WP. |
+| `source_mtr` | yes | Manual Test Record path that contains evidence. |
+| `text_label` | yes | Human-readable text/cue label. |
+| `language` | yes | `zh-CN` or `nonverbal`. |
+| `category` | yes | Closed enum, e.g. `acknowledgement`, `presence`, `pause_fill`, `soft_concern`, `boundary_safe_neutral`. |
+| `duration_ms` | yes | Measured audio duration from eval record. |
+| `sha256` | yes | Source asset SHA-256. |
+| `format` | yes | Example: `wav_pcm16`. |
+| `sample_rate` | yes | Example: `24000`. |
+| `channels` | yes | Example: `1`. |
+| `rtf` | yes | Evidence metric only; not a runtime promise. |
+| `owner_listening_status` | yes | Owner/eval status, not runtime approval. |
+| `registry_status` | yes | `registry_candidate`, `registry_candidate_with_caution`, `deferred_owner_review`, or `rejected`. |
+| `runtime_status` | yes | Must remain `not_authorized` until later playback WP. |
+| `semantic_commitment` | yes | `very_low`, `low`, or `medium_low`; first registry should avoid higher commitment. |
+| `intimacy_level` | yes | `low` / `medium_low`; no over-intimate phrasing. |
+| `self_echo_risk` | yes | `low`, `medium_low`, `medium`, or `high`. |
+| `safety_label` | yes | `synthetic_text_only_safe_short_label`, `neutral_safe`, or stricter labels. |
+| `allowed_contexts` | yes | Future use hints; not current triggers. |
+| `suppression_contexts` | yes | Required blocks, including `main_voice_playing_without_mixer` and `aec_self_echo_risk_unknown`. |
+| `recommended_gain_db` | yes | Conservative planning value only. |
+| `ducking_policy` | yes | Must be `forbid_overlap_until_mixer_dec` or stricter in the first implementation. |
+| `audio_storage_policy` | yes | `opc_local_only_no_git_binary`. |
+| `notes` | yes | Tone/duration/dedupe cautions. |
+
+Future 08E should prefer a metadata file under a docs or governance-controlled path, not `src/**`, unless Owner explicitly authorizes runtime implementation. If a runtime-consumable registry is desired, it requires an implementation WP with code scope explicitly opened.
+
+## 9. Contract Impact
+
+Immediate contract impact: none.
+
+This DEC does not add endpoint, change WebSocket schema, change `ServerMessage`, change `ClientMessage`, reinterpret `tts_chunk`, reinterpret `turn_finished`, alter A3 Main Voice artifact route, expose micro-response events, add audio bytes or audio URLs to WebSocket payloads, or add Unity-facing behavior.
+
+Future contract rule: any client-visible micro-response message, audio chunk, audio artifact pointer, registry lookup result, or playback command requires a separate contract DEC. Micro-response must remain separate from Main Voice conversation-turn lifecycle.
+
+## 10. Provider and Runtime Impact
+
+Immediate provider/runtime impact: none.
+
+This DEC does not change `StreamingTTSProvider`, `CosyVoiceTtsProvider`, A4D internal Main Voice lifecycle, A5B artifact wrapper, or any provider interface.
+
+Future provider direction:
+
+- Micro-response provider should be asset-first, not live TTS-first.
+- Provider work should read metadata only after an explicit implementation WP.
+- Provider work must remain default-off until mixer / AEC / trigger policy are decided.
+- No provider may use real speech, reference audio, `prompt_wav`, voice clone, adaptation, fine-tune, or request-level audio prompt for these assets.
+
+Future runtime direction:
+
+- Registry metadata may exist before playback.
+- Playback must wait for a separate micro-response provider/runtime WP.
+- Overlap with Main Voice must wait for mixer / ducking DEC.
+- Self-trigger prevention must wait for AEC / no-self-trigger DEC.
+
+## 11. Client / Debug Impact
+
+Immediate client/debug impact: none.
+
+Debug Console may not play micro-response assets under this DEC. It may not expose a micro-response registry panel, preload assets, create a playback queue, or add any schema-driven UI until a future WP explicitly authorizes it.
+
+Future debug direction:
+
+- A metadata-only registry viewer could be considered later as docs/debug tooling, but only if it reads text metadata and does not expose playable audio.
+- Any playable asset preview requires a separate UI/audio playback WP and must remain local/dev-only unless later product governance says otherwise.
+- Unity remains out of scope.
+
+## 12. Latency and Readiness Metrics
+
+This DEC carries over metrics vocabulary from 08C / 08C-R2 evidence and Doc 85 planning, but it does not produce new measurements.
+
+| Metric | Meaning | Current status |
+| --- | --- | --- |
+| `duration_ms` | measured source asset duration | available in 08C / 08C-R2 records |
+| `rtf` | synthesis real-time factor from eval | evidence only, not runtime promise |
+| `asset_lookup_latency_ms` | future registry lookup time | not measured; future 08E/08F only |
+| `playback_start_latency_ms` | future selected asset → audible playback | not measured; future playback WP only |
+| `first_micro_response_playable_ms` | future trigger decision → playable audio | not measured; future runtime WP only |
+| `self_echo_observation` | whether playback risks re-triggering ASR/VAD | not measured; future AEC/no-self-trigger WP only |
+
+Rules:
+
+- Missing metrics must remain absent / unavailable, not zero.
+- Registry metadata may quote measured 08C / 08C-R2 values only from existing records.
+- Runtime latency claims require a runtime WP and fresh evidence.
+
+## 13. Governance Rules
+
+1. Audio binaries stay outside Git.
+2. OPC-local paths are evidence anchors, not repo assets.
+3. SHA-256 and duration metadata may be committed as text.
+4. Owner-rejected assets must not silently re-enter registry via duplicate text.
+5. Duplicate text labels must be resolved by `registry_id`, category, source asset, and listening status.
+6. `registry_candidate_with_caution` must remain visibly marked until a future Owner listening pass clears it.
+7. No asset may be used in high-risk distress / crisis contexts without future safety policy.
+8. No asset may imply therapeutic promise, external action, exclusive attachment, or memory write.
+9. No asset may play over Main Voice until mixer / ducking is decided.
+10. No asset may be connected to ASR/live mic loops until AEC / no-self-trigger is decided.
+
+## 14. Redlines
+
+DEC-081 locks the following redlines:
+
+- Do not modify `src/**`, `public/**`, or `tests/**` in this WP.
+- Do not add endpoint.
+- Do not change WebSocket schema.
+- Do not change `ServerMessage` / `ClientMessage`.
+- Do not change provider interface.
+- Do not connect Unity.
+- Do not implement micro-response runtime.
+- Do not implement mixer / ducking.
+- Do not implement AEC / no-self-trigger.
+- Do not execute OPC work.
+- Do not run inference.
+- Do not generate audio.
+- Do not download models.
+- Do not deploy NVIDIA NIM.
+- Do not use Docker or containers.
+- Do not use real speech, reference audio, `prompt_wav`, or audio prompt.
+- Do not do voice clone / adaptation / fine-tune.
+- Do not commit WAV / MP3 / OPUS / FLAC / PCM / M4A / ZIP / raw metrics / OPC logs to Git.
+- Do not touch Walla WEM.
+- Do not edit Google Drive mirror.
+- Do not touch frozen docs `Docs/00_*` through `Docs/26_*`.
+
+## 15. Follow-up WPs
+
+Recommended sequence:
+
+1. `WP-VOICE-DUPLEX-08E-MICRO-RESPONSE-ASSET-REGISTRY-METADATA-IMPLEMENT`
+   - Implement text-only metadata registry, if Owner authorizes.
+   - No audio binary.
+   - Prefer docs/governance metadata unless runtime code scope is explicitly opened.
+   - Keep every entry `runtime_status=not_authorized`.
+
+2. `WP-VOICE-DUPLEX-08F-MICRO-RESPONSE-PROVIDER-INTERFACE-DEC`
+   - Decide whether micro-response needs a separate provider interface or adapter.
+   - Must not assume Main Voice `StreamingTTSProvider` can carry micro-response playback.
+
+3. `WP-VOICE-DUPLEX-08G-MICRO-RESPONSE-MIXER-DUCKING-DEC`
+   - Decide overlap, gain, ducking, queueing, cooldown, and interruption rules.
+
+4. `WP-VOICE-DUPLEX-08H-AEC-NO-SELF-TRIGGER-DEC`
+   - Decide no-self-trigger / AEC safeguards before any mic-adjacent loop.
+
+5. `WP-VOICE-DUPLEX-08I-MICRO-RESPONSE-RUNTIME-SMOKE-PLAN`
+   - Only after registry/provider/mixer/AEC decisions.
+   - Plan first local/dev-only smoke; no product or roadshow default-on behavior.
+
+6. Optional Owner listening refresh
+   - Re-listen to `micro_presence_zh_soft_001` (`我在。`) because it is accepted by latest override but marked caution.
+   - Dedupe the two `好。` candidates before runtime adoption.
+
+## 16. Non-claims
+
+This DEC does not implement a registry. It does not implement playback. It does not make any asset production-ready, roadshow-ready, Unity-ready, or runtime-approved. It does not alter Main Voice. It does not authorize micro-response provider work, mixer, ducking, AEC, no-self-trigger, endpoint changes, WebSocket schema changes, or any code changes.
+
+## 17. Cross-references
+
+- `Docs/53_JOI_Voice_Realtime_CoPresence_Design.md`
+- `Docs/54_JOI_Voice_Micro_Response_Runtime_Gap_Plan.md`
+- `Docs/56_JOI_Voice_Micro_Response_Provider_Interface_Design.md`
+- `Docs/58_JOI_Voice_Synthetic_Micro_Response_Asset_Plan.md`
+- `Docs/82_JOI_Voice_Streaming_Audio_Contract_DEC_zh.md` / DEC-080
+- `Docs/85_JOI_Voice_Synthetic_Micro_Response_Asset_Generation_Plan_zh.md`
+- `Docs/Manual_Test_Records/2026-06-02_wp-voice-duplex-08c-micro-response-asset-eval-record.md`
+- `Docs/Manual_Test_Records/2026-06-02_wp-voice-duplex-08c-r2-micro-response-ack-presence-reroll.md`
+- `Docs/Manual_Test_Records/2026-06-03_wp-voice-duplex-08c-r2-owner-listening-feedback.md`
+- `DECISION_LOG.md` DEC-081

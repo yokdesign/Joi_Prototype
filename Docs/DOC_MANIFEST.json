@@ -246,7 +246,8 @@
     "Docs/82_JOI_Voice_Streaming_Audio_Contract_DEC_zh.md",
     "Docs/83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh.md",
     "Docs/84_JOI_Voice_Internal_Streaming_Audio_Pipeline_Wiring_Plan_zh.md",
-    "Docs/85_JOI_Voice_Synthetic_Micro_Response_Asset_Generation_Plan_zh.md"
+    "Docs/85_JOI_Voice_Synthetic_Micro_Response_Asset_Generation_Plan_zh.md",
+    "Docs/86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh.md"
   ],
   "historical_docs": [
     {
