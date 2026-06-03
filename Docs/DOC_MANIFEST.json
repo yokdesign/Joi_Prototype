@@ -250,7 +250,8 @@
     "Docs/86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh.md",
     "Docs/Voice_Assets/README.md",
     "Docs/Voice_Assets/micro_response_asset_registry.v0.json",
-    "Docs/87_JOI_Voice_Micro_Response_Metadata_Registry_Landing_zh.md"
+    "Docs/87_JOI_Voice_Micro_Response_Metadata_Registry_Landing_zh.md",
+    "Docs/88_JOI_Voice_Micro_Response_Provider_Interface_DEC_zh.md"
   ],
   "historical_docs": [
     {

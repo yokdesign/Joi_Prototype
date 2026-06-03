@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-08E-B-MICRO-RESPONSE-REGISTRY-PRIMITIVES-IMPLEMENT` |
-| 名称 / Name | Micro-response Registry Internal Parser / Validator / Selector Primitives |
-| 负责 worker / Owner | Win11 / Codex Goal Mode → HIMO-KL-JOI |
-| 基线 commit / Baseline | `cecd769` |
+| ID | `WP-VOICE-DUPLEX-08F-MICRO-RESPONSE-PROVIDER-INTERFACE-DEC` |
+| 名称 / Name | Micro-response Provider Interface Boundary DEC |
+| 负责 worker / Owner | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `ea64488` |
 | 启动时间 / Started | 2026-06-03（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 internal-only TypeScript primitives 与 tests。`src/voice/microResponseAssetRegistry.ts` 实现 metadata registry parser / structured validator / list helpers / dry-run selector / suppression explanations；`tests/voice/microResponseAssetRegistry.test.ts` 读取真实 `Docs/Voice_Assets/micro_response_asset_registry.v0.json` 并覆盖 live registry invariants、rejected asset exclusion、`我在。` caution-only、duration/risk/category/recent/cooldown filtering、forbidden audio payload detection、no endpoint/schema/provider/runtime wiring sentinel。未改 WebSocket schema / `ServerMessage` / `ClientMessage` / endpoint / provider interface；未接 Unity；未实现 runtime playback / MicroResponseProvider wiring / mixer / AEC；未触 OPC / inference / audio generation / audio binary；未访问 `/data/joi-voice-lab/**`；未新增 npm dependency；未触 Walla WEM / roadshow signal / 8891。Next recommended: `WP-VOICE-DUPLEX-08F-MICRO-RESPONSE-PROVIDER-INTERFACE-DEC` only after explicit Owner kickoff。 |
+| 状态 / Status | **COMPLETED**：docs-only DEC `DEC-082` 落地。新增 `Docs/88_JOI_Voice_Micro_Response_Provider_Interface_DEC_zh.md`，决定未来 MicroResponseProvider 只能作为 internal-only metadata primitive 包装 08E-B registry parser / validator / selector，返回 metadata decision / candidate list / suppression explanation / validation result；不修改 `StreamingTTSProvider`、`src/providers/interfaces.ts`、`CosyVoiceTtsProvider`、endpoint、WebSocket schema、`ServerMessage` / `ClientMessage`、Debug Console、Unity 或 runtime playback。未改 `src/**` / `public/**` / `tests/**`；未读音频、未 OPC execution、未 inference / synthesis / audio generation、未 route probe、未 mixer / ducking / AEC / no-self-trigger、未触 Walla WEM / roadshow signal / 8891。Next recommended: `WP-VOICE-DUPLEX-08G-MICRO-RESPONSE-PROVIDER-PRIMITIVE-IMPLEMENT` only after explicit Owner kickoff。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-03 WP-VOICE-DUPLEX-08F-MICRO-RESPONSE-PROVIDER-INTERFACE-DEC（DEC-082 COMPLETE / docs-only）— Added `Docs/88_JOI_Voice_Micro_Response_Provider_Interface_DEC_zh.md` on baseline `ea64488`: accepts Option B, an internal-only metadata MicroResponseProvider primitive for future 08G, wrapping the 08E-B registry parser / validator / selector and returning only metadata decisions, candidate lists, suppression explanations, and validation results. It explicitly keeps micro-response separate from Main Voice `StreamingTTSProvider`, `CosyVoiceTtsProvider`, and `src/providers/interfaces.ts`; leaves `runtime_enabled=false` and `client_visible=false`; blocks default `我在。`; keeps `我在听。` / `嗯嗯。` out of active candidate selection; and gates all runtime/playback/client/mixer/AEC/Unity work to later WPs. No `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Debug Console playback, Unity, runtime micro-response, mixer/ducking/AEC/no-self-trigger, OPC execution, inference/synthesis/audio generation, audio read, route probe, audio bytes/base64/stream, model download, NVIDIA NIM/Docker/container, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, Walla WEM, roadshow signal, or 8891 restart.
 
 - 2026-06-03 WP-VOICE-DUPLEX-08E-B-MICRO-RESPONSE-REGISTRY-PRIMITIVES-IMPLEMENT（internal primitives COMPLETE）— Added `src/voice/microResponseAssetRegistry.ts` and `tests/voice/microResponseAssetRegistry.test.ts` on baseline `cecd769`: implements internal-only metadata registry types, parser, structured validator, active/excluded/deferred list helpers, dry-run candidate filtering, selection, and suppression explanation over the 08E metadata registry. Tests read the real `Docs/Voice_Assets/micro_response_asset_registry.v0.json`, validate registry defaults and entry counts, ensure `嗯嗯。` and `我在听。` remain excluded, keep `我在。` caution-only and not default-selectable, detect missing required fields and embedded audio payload fields, cover category/duration/risk/recent/cooldown filtering, and assert no audio/OPC/endpoint/schema/provider/runtime wiring. No `ServerMessage` / `ClientMessage`, WebSocket schema, endpoint, provider interface, Unity, runtime playback, MicroResponseProvider wiring, mixer/ducking/AEC/no-self-trigger, OPC execution, inference/audio generation, audio binary, model download, NVIDIA NIM/Docker/container, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, Walla WEM, roadshow signal, or 8891 restart.
 
