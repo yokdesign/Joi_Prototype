@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT` |
-| 名称 / Name | Micro-response Debug Console Trace Observer |
+| ID | `WP-VOICE-DUPLEX-08T-MICRO-RESPONSE-DEBUG-SUMMARY-SOURCE-DEC` |
+| 名称 / Name | Micro-response Debug Summary Source DEC |
 | 负责 worker / Owner | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `b860d3f` |
-| 启动时间 / Started | 2026-06-03（UTC+8） |
-| 状态 / Status | **COMPLETED**：基于已完成的 Debug Console extension slot 新增 dev/debug-only read-only micro-response dry-run trace observer。新增 `public/debug-console-micro-response-trace-observer.js`，通过 `window.__joiDebugConsoleExtensionSlot__` 注册并渲染 empty state / redaction-safe metrics summary；新增 `tests/ui/debugConsoleMicroResponseTraceObserver.test.ts` 覆盖 slot 注册、安全 metrics 渲染、raw transcript / audio / OPC path redaction、runtime/client/playback side-effect flags、禁用网络和 Audio element。`public/debug.html` 仅新增 observer script include。未接 runtime，未改 WebSocket schema / endpoint / provider interface，未播放或读取音频，未触 OPC / inference / audio generation / Walla WEM / Google Drive mirror。 |
+| 基线 commit / Baseline | `6d90ef5` |
+| 启动时间 / Started | 2026-06-04（UTC+8） |
+| 状态 / Status | **COMPLETED**：docs-only DEC landing。新增 `Docs/96_JOI_Voice_Micro_Response_Debug_Summary_Source_DEC_zh.md` 并追加 `DEC-088`，决定 08S observer 的官方 summary source staged path：08U 只能实现 dev-only / fixture-backed source adapter；existing debug snapshot adapter 仅可在零 contract change 时后续考虑；runtime trace metrics export deferred to 08V；new endpoint、WebSocket / `ServerMessage` push、playback-coupled event 均拒绝或延后。未改 `src/**` / `public/**` / `tests/**`，未接 runtime / endpoint / WebSocket / provider / Unity，未触 OPC / inference / audio / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-VOICE-DUPLEX-08T-MICRO-RESPONSE-DEBUG-SUMMARY-SOURCE-DEC（DEC-088 COMPLETE / docs-only）— Added `Docs/96_JOI_Voice_Micro_Response_Debug_Summary_Source_DEC_zh.md` on baseline `6d90ef5`: decides the official source boundary for the existing 08S read-only micro-response Debug Console trace observer. The DEC selects a staged path: immediate 08U may only implement a dev-only / fixture-backed source adapter; existing debug snapshot adaptation is allowed only if it requires no new contract field; runtime trace metrics collector export is deferred to 08V; new endpoint, WebSocket / `ServerMessage` push, and playback-coupled events are rejected or require separate DEC. Payload is limited to redaction-safe dry-run summary fields with `runtime_effect=false`, `playback_started=false`, and `client_event_emitted=false`; raw audio, raw transcript, unredacted user text, raw OPC paths, provider logs, credentials, and playback-implying UI wording are forbidden. No `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Unity, runtime trace emitter, metrics transport, observer payload wiring, playback, microphone, ASR/VAD, AEC/DSP, mixer runtime, OPC execution, inference/audio generation/read, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, audio binary/raw logs/raw metrics, new npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 
 - 2026-06-03 WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT（read-only observer COMPLETE）— Added `public/debug-console-micro-response-trace-observer.js`, `tests/ui/debugConsoleMicroResponseTraceObserver.test.ts`, and a one-line observer script include in `public/debug.html` on baseline `b860d3f`. The observer uses the previously landed `public/debug-console-extension-slot.js` surface, registers `micro_response_trace_observer`, renders a safe empty state when no summary exists, and can display redaction-safe 08Q dry-run metrics counters (`dry_run_total`, allow/suppress/delay/gate/no-candidate counts), suppression reasons, selected category breakdown, telemetry labels, redaction status, and validation status. It validates and redacts forbidden raw transcript/audio/base64/local-path/OPC-path fields, flags `runtime_effect=true`, `playback_started=true`, and `client_event_emitted=true`, and avoids network calls, WebSocket, Audio elements, endpoint/schema/provider/client/runtime changes, OPC access, audio read/playback/generation, new npm dependencies, Walla WEM touch, Google Drive mirror edit, roadshow signal, and HIMO 8891 restart.
 

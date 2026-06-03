@@ -1,0 +1,235 @@
+# JOI Voice Micro-response Debug Summary Source DEC（Doc 96）
+
+> WP: `WP-VOICE-DUPLEX-08T-MICRO-RESPONSE-DEBUG-SUMMARY-SOURCE-DEC`
+> DEC: `DEC-088`
+> Status: Accepted · Docs-only · Non-runtime
+> Applicable baseline: `6d90ef5`
+> Date: 2026-06-04（UTC+8）
+
+## 1. Context
+
+A1 已在 OPC 建立 CosyVoice3 resident HTTP inference service；A2 在 HIMO 建立 `CosyVoiceTtsProvider`；A3 已把 Main Voice 音频通过 existing audio artifact route 运输；A4 / A4B 已把 offline artifact transport 与未来 streaming chunk contract 分开治理。
+
+Micro-response 侧，08E-B 到 08S 已形成一条 metadata-only / dry-run-only 链路：registry、internal provider、mixer policy、no-self-trigger policy、dry-run scheduler、redaction-safe evidence trace、trace metrics collector、Debug Console extension slot，以及 08S 的 read-only trace observer。
+
+08S observer 目前只读取已经存在于 debug page 运行时上下文中的 redaction-safe summary，例如 `window.__joiDebugConsoleMicroResponseTraceSummary`。它不定义 summary 的官方来源，不接 runtime，不接 endpoint，不改 WebSocket，也不播放音频。
+
+## 2. Problem
+
+08S observer 已存在，但没有官方 payload source。若不先决定 source boundary，后续实现容易发生三类误用：
+
+- 把 dry-run summary 当成真实播放事件。
+- 为了让 Debug Console 有数据而擅自新增 endpoint / WebSocket message / `ServerMessage` / `ClientMessage`。
+- 把 raw transcript、raw audio、OPC path、runtime trace 或 private text 直接暴露给浏览器。
+
+08T 的问题不是“如何实现数据源”，而是“未来哪一种数据源路径可以在不破坏合约的情况下进入下一步实现”。
+
+## 3. Options
+
+### Option A: manual / fixture-only payload
+
+在 dev/debug-only 范围内提供 fixture-backed source adapter。fixture 只包含 redaction-safe summary，并由 observer 读取后渲染。它不从 runtime 拉取数据，不做 network request，不改 endpoint，不改 WebSocket schema。
+
+优点：最安全；可立即验证 observer formatter、empty state、redaction guard、wording guard。
+缺点：不是 live runtime evidence；只能证明 UI observer 接收合法 payload 的方式正确。
+
+### Option B: existing debug snapshot adapter
+
+未来若现有 debug snapshot 内部已经有稳定、合法、redacted summary surface，可以建立一个 adapter，把 existing snapshot 的安全子集映射给 08S observer。
+
+优点：可能复用现有 debug snapshot 节奏。
+风险：如果需要新增 snapshot 字段、WebSocket message、client schema 或 runtime emitter，则已经越过 08T 边界，必须先 HARD STOP 并进入新的 DEC。
+
+### Option C: internal trace metrics collector export
+
+未来让 08Q collector 通过一个 internal-only export 产出 Debug Console summary。该 export 必须是 redaction-safe summary，不是 raw trace dump。
+
+优点：最终能接近真实 dry-run metrics source。
+风险：它会接近 runtime trace boundary，需要先有 `WP-VOICE-DUPLEX-08V-MICRO-RESPONSE-RUNTIME-TRACE-SUMMARY-EXPORT-DEC` 决定 export surface、生命周期、采样与 redaction 规则。
+
+### Option D: new endpoint
+
+新增 dev endpoint 让 Debug Console fetch micro-response summary。
+
+结论：08T 不接受。任何新 endpoint 都是 contract surface 变化，必须独立 DEC。不得在 08U 中实现。
+
+### Option E: WebSocket / ServerMessage push
+
+新增 WebSocket audio/debug chunk message 或 `ServerMessage` 推送 micro-response summary。
+
+结论：08T 不接受。任何 WebSocket schema、`ServerMessage`、`ClientMessage` 改动都必须先 HARD STOP，并进入独立 streaming/debug contract DEC。
+
+### Option F: playback-coupled event
+
+把 micro-response summary 绑定到播放、音频 transport、mixer 或 client playback event。
+
+结论：拒绝。当前 micro-response 仍为 dry-run / observation-only，不能通过 playback-coupled event 暗示真实触发或用户听到了音频。
+
+## 4. Decision
+
+采用 staged path：
+
+1. Immediate decision：选择 **Option A** 作为下一步实现边界。08U 只能实现 dev-only / fixture-backed source adapter，不接 runtime，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不读音频，不播放音频。
+2. Conditional future：Option B 只可在“完全复用既有 snapshot 且不新增 contract field”的条件下作为后续适配方向。如果发现需要 schema / message / endpoint / runtime emitter 改动，必须 HARD STOP。
+3. Later decision：Option C 进入后续 `WP-VOICE-DUPLEX-08V-MICRO-RESPONSE-RUNTIME-TRACE-SUMMARY-EXPORT-DEC`。08V 决定 runtime trace summary export 是否存在、如何 redaction、谁消费、是否进入 debug snapshot。
+4. Rejected or deferred：Option D / E / F 不属于 08U 可实现范围。
+
+## 5. Contract Impact
+
+08T immediate impact 为 none。
+
+- 不新增 endpoint。
+- 不改 WebSocket schema。
+- 不改 `ServerMessage` / `ClientMessage`。
+- 不改 provider interface。
+- 不接 Unity。
+- 不接 runtime trace emitter。
+- 不改变 Debug Console 到 runtime 的通信 contract。
+
+如果未来 08U 发现现有 route 不足以承载 fixture-backed source adapter，必须停止并输出 gap，而不是修改 contract。
+
+## 6. Provider Impact
+
+08T 不修改 `CosyVoiceTtsProvider`、`StreamingTTSProvider`、`src/providers/interfaces.ts` 或任何 TTS provider。Micro-response debug summary source 不是 TTS synthesis provider，也不是 Main Voice audio transport。
+
+未来 source adapter 只能处理 already-redacted debug summary payload；不得调用 provider、不得触发 inference、不得读取 `/data/joi-voice-lab/**`、不得根据 observer 状态影响 scheduling。
+
+## 7. Client / Debug Impact
+
+08S observer 可继续作为 read-only consumer。08U 可以在独立 module 中提供 fixture source helper，使 Debug Console 在 dev/debug-only 条件下获得合法 payload。
+
+08U 不得把业务逻辑塞回 `public/debug.html`；若需要 UI wiring，只能使用已有 Debug Console extension slot / observer module 机制，并保持 inert by default。
+
+Debug Console 文案必须继续使用：
+
+- `Dry-run only`
+- `No audio playback`
+- `Runtime effect: false`
+- `Client event emitted: false`
+- `Internal scheduling preview`
+
+在真实 playback WP 之前，UI 不得使用会误导的 played / spoken / sent / heard / triggered audio 语义。中文同义文案也必须避免“已播放”“已发送给客户端”“用户已听到”“已触发语音”。
+
+## 8. Payload Boundary
+
+### Allowed fields
+
+允许进入 fixture/debug summary 的字段必须是 redaction-safe summary：
+
+- `debug_summary_type`
+- `trace_count`
+- dry-run counters，例如 `dry_run_total`、`would_allow_count`、`would_suppress_count`、`would_delay_count`、`blocked_by_gate_count`、`no_candidate_count`
+- suppression / delay / blocked reason breakdowns
+- category / asset breakdowns，仅限 asset id、category、short safe text label
+- validation status、error count、warning count
+- redaction status
+- `runtime_effect=false`
+- `playback_started=false`
+- `client_event_emitted=false`
+
+### Redacted or hashed only
+
+以下字段如未来需要，只能 redacted / hashed / counted：
+
+- user input summary
+- transcript-like content
+- candidate transcript
+- prompt / raw text longer than short label
+- request correlation id
+- local runtime diagnostic labels
+
+### Forbidden fields
+
+以下字段不得进入 fixture、observer payload、debug summary 或 browser-visible data：
+
+- raw audio、audio bytes、base64 audio、PCM chunk、wav/flac/opus/mp3/m4a payload
+- raw transcript、unredacted user text、private content
+- reference audio、prompt_wav、real speech content
+- OPC raw logs、raw inference logs、raw provider request / response
+- client-visible raw `/data/joi-voice-lab/**` path
+- API key、vendor credential、host secret
+- any field implying playback or client event occurred
+
+## 9. Runtime Behavior Rule
+
+Micro-response debug summary source is observation-only。
+
+- It must not schedule audio。
+- It must not request playback。
+- It must not emit client event。
+- It must not send WebSocket message。
+- It must not call an endpoint。
+- It must not call TTS provider。
+- It must not call OPC。
+- It must not read or generate audio。
+- It must not modify runtime state。
+
+All runtime side-effect counters remain zero unless a future playback contract DEC explicitly changes that rule.
+
+## 10. Future 08U Sketch
+
+08U may implement only dev-only fixture source helpers such as：
+
+```ts
+createMicroResponseDebugSummaryFixtureSource(payload?)
+loadMicroResponseDebugSummaryFixture()
+validateMicroResponseDebugSummarySourcePayload(payload)
+getMicroResponseDebugSummaryForObserver(source)
+```
+
+These are interface sketches, not 08T implementation. 08U must keep source adapter inert by default, no runtime, no endpoint, no WebSocket, no audio, no provider, no OPC.
+
+## 11. Latency / Metrics Relationship
+
+08T does not add live latency metrics. Fixture payload may include static examples only if they are redaction-safe and clearly marked dry-run.
+
+Future 08V may decide how to export summary metrics from 08Q collector. Until then, `time_to_first_audio_ms`、`inter_chunk_latency_ms`、`route_head_latency_ms`、`first_playable_at_ms` and related audio transport metrics remain Main Voice / streaming contract concepts, not micro-response Debug Console playback evidence.
+
+## 12. Redlines
+
+- No `src/**` implementation in 08T.
+- No `public/**` implementation in 08T.
+- No `tests/**` implementation in 08T.
+- No endpoint.
+- No WebSocket schema change.
+- No `ServerMessage` / `ClientMessage` change.
+- No provider interface change.
+- No Unity.
+- No runtime trace emitter.
+- No metrics transport.
+- No observer payload wiring.
+- No playback / microphone / ASR / VAD / AEC / DSP / mixer runtime.
+- No OPC execution.
+- No inference.
+- No audio generation or audio read.
+- No real speech, reference audio, `prompt_wav`, voice clone, adaptation, or fine-tune.
+- No audio binary, raw logs, or raw metrics committed to Git.
+- No Walla WEM touch.
+- No roadshow signal.
+- No HIMO 8891 restart.
+- No Google Drive mirror edit.
+
+## 13. Acceptance Criteria
+
+08T is complete when：
+
+- Doc96 records the source decision and staged path.
+- `DECISION_LOG.md` contains `DEC-088`.
+- `Docs/DOC_MANIFEST.json` lists Doc96 in `operational_docs`.
+- `CHANGELOG.md` and `WORKING_ON.md` reflect docs-only completion.
+- No `src/**` / `public/**` / `tests/**` diff exists.
+- `Docs/DOC_MANIFEST.json` validates as JSON.
+- repository checks pass with Walla WEM left untouched.
+
+## 14. Follow-up WPs
+
+Recommended next WP：
+
+- `WP-VOICE-DUPLEX-08U-MICRO-RESPONSE-DEBUG-SUMMARY-FIXTURE-SOURCE-IMPLEMENT`
+
+Future gated WPs：
+
+- `WP-VOICE-DUPLEX-08V-MICRO-RESPONSE-RUNTIME-TRACE-SUMMARY-EXPORT-DEC`
+- `WP-VOICE-DUPLEX-08W-MICRO-RESPONSE-RUNTIME-TRACE-SUMMARY-EXPORT-IMPLEMENT`
+
+08T 完成后不得自动进入 08U。
