@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DEBUG-CONSOLE-EXTENSION-SLOT-IMPLEMENT` |
-| 名称 / Name | Debug Console Extension Slot / Mount Hook |
+| ID | `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT` |
+| 名称 / Name | Micro-response Debug Console Trace Observer |
 | 负责 worker / Owner | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `dac7182` |
+| 基线 commit / Baseline | `b860d3f` |
 | 启动时间 / Started | 2026-06-03（UTC+8） |
-| 状态 / Status | **COMPLETED**：基于 `Docs/95_Debug_Console_Surface_Debt_Audit_and_Modularization_Plan_zh.md` 为 Debug Console 增加最小安全 extension slot / mount hook。`public/debug.html` 仅新增隐藏 mount container 与本地 script 引用；新增 `public/debug-console-extension-slot.js` 提供 read-only / inert-by-default 的 extension registration + render API，并防护 duplicate id、missing container、forbidden payload keys/wording、runtime/client/playback side-effect flags。新增 `tests/ui/debugConsoleExtensionSlot.test.ts` sentinel coverage。未实现 micro-response trace observer，未接 runtime，未改 WebSocket schema / endpoint / provider interface，未播放或读取音频，未触 OPC / inference / audio generation / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：基于已完成的 Debug Console extension slot 新增 dev/debug-only read-only micro-response dry-run trace observer。新增 `public/debug-console-micro-response-trace-observer.js`，通过 `window.__joiDebugConsoleExtensionSlot__` 注册并渲染 empty state / redaction-safe metrics summary；新增 `tests/ui/debugConsoleMicroResponseTraceObserver.test.ts` 覆盖 slot 注册、安全 metrics 渲染、raw transcript / audio / OPC path redaction、runtime/client/playback side-effect flags、禁用网络和 Audio element。`public/debug.html` 仅新增 observer script include。未接 runtime，未改 WebSocket schema / endpoint / provider interface，未播放或读取音频，未触 OPC / inference / audio generation / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-03 WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT（read-only observer COMPLETE）— Added `public/debug-console-micro-response-trace-observer.js`, `tests/ui/debugConsoleMicroResponseTraceObserver.test.ts`, and a one-line observer script include in `public/debug.html` on baseline `b860d3f`. The observer uses the previously landed `public/debug-console-extension-slot.js` surface, registers `micro_response_trace_observer`, renders a safe empty state when no summary exists, and can display redaction-safe 08Q dry-run metrics counters (`dry_run_total`, allow/suppress/delay/gate/no-candidate counts), suppression reasons, selected category breakdown, telemetry labels, redaction status, and validation status. It validates and redacts forbidden raw transcript/audio/base64/local-path/OPC-path fields, flags `runtime_effect=true`, `playback_started=true`, and `client_event_emitted=true`, and avoids network calls, WebSocket, Audio elements, endpoint/schema/provider/client/runtime changes, OPC access, audio read/playback/generation, new npm dependencies, Walla WEM touch, Google Drive mirror edit, roadshow signal, and HIMO 8891 restart.
 
 - 2026-06-03 WP-DEBUG-CONSOLE-EXTENSION-SLOT-IMPLEMENT（minimal extension slot COMPLETE）— Added `public/debug-console-extension-slot.js`, a hidden `debugConsoleExtensionSlot` mount container, a local script reference in `public/debug.html`, and `tests/ui/debugConsoleExtensionSlot.test.ts` on baseline `dac7182`. The slot is read-only / inert by default, renders no business panel unless an extension is explicitly registered, and exposes `createDebugConsoleExtensionSlot`, `registerDebugConsoleExtension`, `renderDebugConsoleExtensions`, and `validateDebugConsoleExtensionPayload` under `window.__joiDebugConsoleExtensionSlot__`. Safeguards cover stable id validation, duplicate id rejection, missing-container no-op, isolated extension mounts, forbidden audio/transcript/OPC-path payload keys, forbidden playback/client/runtime-effect flags, and forbidden wording such as played/spoken/sent/heard. No micro-response trace observer, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Unity, runtime behavior, audio playback/read/generation, OPC execution, inference, model download, new npm dependency, Walla WEM touch, Google Drive mirror edit, roadshow signal, or HIMO 8891 restart.
 
