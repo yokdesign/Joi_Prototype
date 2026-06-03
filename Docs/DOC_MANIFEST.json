@@ -247,7 +247,10 @@
     "Docs/83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh.md",
     "Docs/84_JOI_Voice_Internal_Streaming_Audio_Pipeline_Wiring_Plan_zh.md",
     "Docs/85_JOI_Voice_Synthetic_Micro_Response_Asset_Generation_Plan_zh.md",
-    "Docs/86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh.md"
+    "Docs/86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh.md",
+    "Docs/Voice_Assets/README.md",
+    "Docs/Voice_Assets/micro_response_asset_registry.v0.json",
+    "Docs/87_JOI_Voice_Micro_Response_Metadata_Registry_Landing_zh.md"
   ],
   "historical_docs": [
     {
