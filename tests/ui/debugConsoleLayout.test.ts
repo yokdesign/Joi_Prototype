@@ -245,8 +245,8 @@ const FORBIDDEN_LITERALS: readonly string[] = [
 ];
 
 const FORBIDDEN_PATTERNS: readonly RegExp[] = [
-  // No external CDN <script src=...>.
-  /<script\b[^>]*\bsrc\s*=/i,
+  // No external CDN <script src=...>; local debug-console modules are allowed.
+  /<script\b[^>]*\bsrc\s*=\s*["'](?:https?:|\/\/)/i,
   // No external stylesheet <link rel="stylesheet" href=...>.
   /<link\b[^>]*rel=["']stylesheet["']/i,
   // No outbound fetch to non-local hosts.

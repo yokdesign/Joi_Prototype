@@ -2729,6 +2729,8 @@
       </section>
     </div>
 
+    <section id="debugConsoleExtensionSlot" data-debug-console-extension-slot hidden aria-label="Debug Console extension slot"></section>
+
     <script>
       const sessionId = `debug-${Math.random().toString(36).slice(2, 8)}`;
       const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
@@ -6103,5 +6105,6 @@
         setStatus("idle · enabled (DEC-079 Phase B · canned playback)");
       })();
     </script>
+    <script src="/debug-console-extension-slot.js"></script>
   </body>
 </html>
