@@ -203,6 +203,9 @@
       updated_at: textValue(isRecord(payload) ? payload.updated_at : "", "not provided"),
       validation_ok: validationOk,
       validation_error_count: numberValue(rawValidation.error_count) + validation.issues.length,
+      source_label: textValue(isRecord(payload) ? payload.source_label : "", ""),
+      fixture_only: isRecord(payload) && payload.fixture_only === true,
+      not_live_runtime_data: isRecord(payload) && payload.not_live_runtime_data === true,
       validation_warning_count: numberValue(rawValidation.warning_count),
       issues: validation.issues,
       top_suppression_reasons: sortedBreakdownEntries(isRecord(payload) ? payload.suppression_reason_breakdown || payload.reason_breakdown : {}, 5),
@@ -280,9 +283,17 @@
 
     var pills = createElement(doc, "div", "toolbar");
     appendPill(pills, doc, "Dry-run only");
+    appendPill(pills, doc, "No audio playback");
+    appendPill(pills, doc, "Observer only");
     appendPill(pills, doc, "Runtime effect: " + view.side_effects.runtime_effect);
     appendPill(pills, doc, "playback_started=" + view.side_effects.playback_started);
     appendPill(pills, doc, "Client event emitted: " + view.side_effects.client_event_emitted);
+    if (view.fixture_only) {
+      appendPill(pills, doc, sanitizeLabel(view.source_label || "Fixture data"));
+    }
+    if (view.not_live_runtime_data) {
+      appendPill(pills, doc, "Not live runtime data");
+    }
     card.appendChild(pills);
 
     if (view.empty) {
