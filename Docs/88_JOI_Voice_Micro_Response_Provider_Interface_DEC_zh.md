@@ -1,8 +1,46 @@
-# 88_JOI_Voice_Micro_Response_Provider_Interface_DEC_zh
+# 主阅读说明 / 88_JOI_Voice_Micro_Response_Provider_Interface_DEC_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08F-MICRO-RESPONSE-PROVIDER-INTERFACE-DEC` 的 docs-only DEC。它只决定未来 MicroResponseProvider 的内部边界；不实现 provider，不改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 `StreamingTTSProvider` 或 `src/providers/interfaces.ts`，不接 Unity，不实现 playback / mixer / ducking / AEC / no-self-trigger。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 问题 / Problem
+
+metadata registry landing 后，需要一个内部 provider primitive 来选择 micro-response candidates，但不能污染 Main Voice `StreamingTTSProvider`、provider interface、WebSocket 或 runtime playback path。
+
+After metadata registry landing, an internal provider primitive is needed to select micro-response candidates, but it must not pollute the Main Voice `StreamingTTSProvider`, provider interface, WebSocket, or runtime playback path.
+
+### 选项 / Options
+
+选项 A 保持 selector only；选项 B 增加 internal-only `MicroResponseProvider` primitive；选项 C 修改 existing provider interfaces；选项 D 直接接 runtime/WebSocket/client playback。本文选择 Option B。
+
+Option A keeps selector-only behavior; Option B adds an internal-only `MicroResponseProvider` primitive; Option C modifies existing provider interfaces; Option D wires runtime/WebSocket/client playback directly. This document selects Option B.
+
+### 决策 / Decision
+
+决策是新增 internal-only metadata provider primitive，用于返回 selected/no-candidate/registry-invalid decisions、candidate lists、validation results 与 suppression explanations。它不返回 audio bytes、streams、paths for playback 或 client events。
+
+The decision is to add an internal-only metadata provider primitive that returns selected/no-candidate/registry-invalid decisions, candidate lists, validation results, and suppression explanations. It returns no audio bytes, streams, playback paths, or client events.
+
+### 红线 / Redlines
+
+本文不修改 `src/providers/interfaces.ts`、Main Voice provider contract、`ServerMessage`、`ClientMessage`、WebSocket schema、endpoint、Unity、runtime playback、mixer/ducking、AEC/no-self-trigger、OPC、inference、audio generation/read、reference audio、voice clone 或 Git audio binary。
+
+This document modifies no `src/providers/interfaces.ts`, Main Voice provider contract, `ServerMessage`, `ClientMessage`, WebSocket schema, endpoint, Unity, runtime playback, mixer/ducking, AEC/no-self-trigger, OPC, inference, audio generation/read, reference audio, voice clone, or Git audio binary.
+
+### 验收标准 / Acceptance Criteria
+
+验收标准是 future provider primitive 保持 metadata-only、internal-only、runtime-disabled、client-invisible，并能解释 selection、suppression、registry invalid 与 no-candidate outcomes。
+
+The acceptance criteria are that the future provider primitive remains metadata-only, internal-only, runtime-disabled, and client-invisible, and can explain selection, suppression, registry-invalid, and no-candidate outcomes.
+
+### 后续 WP / Follow-up WPs
+
+后续进入 provider primitive implementation，然后再由独立 DEC/primitive 处理 mixer、AEC、dry-run scheduling 与 debug evidence。
+
+Follow-up work proceeds to provider primitive implementation, then uses separate DECs/primitives for mixer, AEC, dry-run scheduling, and debug evidence.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -17,7 +55,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Context
+## 上下文 / 2. Context
 
 A1-A5B established the current Main Voice path: OPC CosyVoice3 resident localhost service, HIMO `CosyVoiceTtsProvider`, A3 audio artifact transport, internal Main Voice lifecycle vocabulary, and the artifact wrapper. Those WPs remain Main Voice work and do not authorize micro-response playback.
 
@@ -25,7 +63,7 @@ Docs 53-58 define realtime co-presence, micro-response, event-contract, provider
 
 The registry now has enough metadata to select or suppress a candidate in dry-run form, but there is no explicit provider boundary for future runtime work. Without a DEC, a future implementation could accidentally merge micro-response selection into Main Voice TTS or expose asset paths as client audio.
 
-## 3. Problem
+## 问题 / 3. Problem
 
 JOI needs a MicroResponseProvider boundary before moving from registry primitives to any runtime-adjacent work.
 
@@ -37,9 +75,9 @@ The boundary must answer three questions:
 
 The answer must preserve DEC-081 and 08E-B invariants: registry candidates are metadata only; `runtime_enabled=false`; `client_visible=false`; audio stays OPC-local; rejected texts such as `嗯嗯。` and `我在听。` must not re-enter selection; `我在。` remains caution-only and not default-selectable.
 
-## 4. Options
+## 选项 / 4. Options
 
-### Option A: keep selector only
+### 选项 A / Option A: keep selector only
 
 Keep `microResponseAssetRegistry` primitives as the only internal surface. Future callers use `selectMicroResponseCandidate(...)` directly.
 
@@ -49,7 +87,7 @@ Cons: later runtime code would need to know registry details, suppression policy
 
 Decision status: rejected as too loose for the next step.
 
-### Option B: add internal-only MicroResponseProvider primitive
+### 选项 B / Option B: add internal-only MicroResponseProvider primitive
 
 Create a future internal-only `MicroResponseProvider` primitive that wraps the registry parser / validator / selector and returns only metadata decisions, candidate lists, and suppression explanations.
 
@@ -79,7 +117,7 @@ Cons: violates this WP boundary and skips required decisions. It would require e
 
 Decision status: rejected and explicitly gated.
 
-## 5. Decision
+## 决策 / 5. Decision
 
 DEC-082 accepts **Option B: internal-only MicroResponseProvider primitive, metadata-only, no runtime playback**.
 
@@ -95,7 +133,7 @@ The future 08G implementation may introduce an internal primitive that:
 
 This DEC does **not** authorize 08G implementation by itself. 08G needs explicit Owner kickoff and its own allowed file scope.
 
-## 6. Future Interface Sketch
+## 未来接口草图 / 6. Future Interface Sketch
 
 The future interface shape is conceptual, not implementation in this WP:
 
@@ -131,7 +169,7 @@ interface MicroResponseProvider {
 
 The interface must not return audio bytes, base64 audio, stream chunks, playable URLs, WebSocket message payloads, Unity commands, or provider-side TTS output.
 
-## 7. Contract Impact
+## 契约影响 / 7. Contract Impact
 
 Immediate contract impact: none.
 
@@ -139,7 +177,7 @@ This DEC does not add an endpoint, change WebSocket schema, change `ServerMessag
 
 Any client-visible micro-response event, playable asset URL, WebSocket chunk, HTTP route, or Unity-facing command requires a separate DEC and implementation WP.
 
-## 8. Provider Impact
+## Provider 影响 / 8. Provider Impact
 
 Immediate provider impact: none.
 
@@ -161,7 +199,7 @@ No Debug Console panel, playback button, preload, audio probe, WebSocket observe
 
 A future metadata-only debug view may be considered only if it does not expose playable audio and keeps `local_audio_path` as non-clickable evidence text.
 
-## 10. Latency Metrics
+## 延迟指标 / 10. Latency Metrics
 
 No new latency metrics are measured in this WP.
 
@@ -184,7 +222,7 @@ Playback-related metrics remain gated:
 
 Missing runtime metrics must remain absent, not zero.
 
-## 11. Redlines
+## 红线 / 11. Redlines
 
 DEC-082 locks these redlines:
 
@@ -199,7 +237,7 @@ DEC-082 locks these redlines:
 - No endpoint, WebSocket schema, `ServerMessage`, `ClientMessage`, provider-interface, Unity, runtime playback, mixer, ducking, AEC, or no-self-trigger implementation.
 - No real speech, reference audio, `prompt_wav`, voice clone, adaptation, fine-tune, NVIDIA NIM, Docker, model download, or audio generation.
 
-## 12. Follow-up WPs
+## 后续 WP / 12. Follow-up WPs
 
 Recommended next WPs:
 
@@ -209,7 +247,7 @@ Recommended next WPs:
 4. `WP-VOICE-DUPLEX-08J-MICRO-RESPONSE-RUNTIME-SMOKE-PLAN` - plan runtime smoke only after provider, mixer, and AEC gates are closed.
 5. Optional metadata-debug viewer DEC - only if Owner wants registry observability before playback.
 
-## 13. Acceptance Criteria
+## 验收标准 / 13. Acceptance Criteria
 
 This DEC is complete when:
 
@@ -222,13 +260,15 @@ This DEC is complete when:
 - no audio is generated or committed;
 - Walla WEM remains untouched.
 
-## 14. Non-claims
+## 非主张 / 14. Non-claims
 
 This DEC does not claim JOI has runtime micro-response playback, a mixer, AEC/no-self-trigger, Unity integration, streaming audio chunks, client-visible asset URLs, or a production-ready registry.
 
 It only decides the internal boundary for the next possible metadata-only provider primitive.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
 

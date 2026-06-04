@@ -1,8 +1,46 @@
-# 93_JOI_Voice_Micro_Response_Runtime_Trace_Metrics_DEC_zh
+# 主阅读说明 / 93_JOI_Voice_Micro_Response_Runtime_Trace_Metrics_DEC_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08P-MICRO-RESPONSE-RUNTIME-TRACE-METRICS-DEC` 的 docs-only DEC。它只决定 micro-response dry-run trace / metrics 的未来边界；不实现 collector，不接 runtime，不改 Debug Console，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity，不改 `src/**`、`public/**`、`tests/**`。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 问题 / Problem
+
+dry-run scheduler 需要 runtime trace metrics 来解释 allow/suppress/delay/gate/no-candidate outcomes，但这些 metrics 不能泄漏 raw user text、audio、OPC paths 或 playback claims。
+
+The dry-run scheduler needs runtime trace metrics to explain allow/suppress/delay/gate/no-candidate outcomes, but those metrics must not leak raw user text, audio, OPC paths, or playback claims.
+
+### 选项 / Options
+
+选项 A 只依赖 unit tests；选项 B 增加 future internal trace metrics collector；选项 C 增加 future Debug Console read-only panel；选项 D 直接 runtime/WebSocket/client-visible/playback trace。本文选择 Option B，并为 Option C 保留安全摘要路径。
+
+Option A relies on unit tests only; Option B adds a future internal trace metrics collector; Option C adds a future Debug Console read-only panel; Option D directly exposes runtime/WebSocket/client-visible/playback traces. This document selects Option B and reserves a safe-summary path for Option C.
+
+### 决策 / Decision
+
+决策是建立 redaction-safe metrics vocabulary 与 future collector boundary。允许字段包括 dry-run counters、reason breakdowns、telemetry labels、selected-category/asset metadata 与 hashed/redacted identifiers；forbidden fields 不得进入 summary。
+
+The decision is to establish redaction-safe metrics vocabulary and a future collector boundary. Allowed fields include dry-run counters, reason breakdowns, telemetry labels, selected-category/asset metadata, and hashed/redacted identifiers; forbidden fields must not enter summaries.
+
+### 红线 / Redlines
+
+本文不授权 runtime playback、client-visible trace、WebSocket schema、endpoint、Unity、provider interface、raw transcript、raw audio、reference audio、OPC local path exposure、audio generation/read 或 Git audio binary。
+
+This document authorizes no runtime playback, client-visible trace, WebSocket schema, endpoint, Unity, provider interface, raw transcript, raw audio, reference audio, OPC local path exposure, audio generation/read, or Git audio binary.
+
+### 验收标准 / Acceptance Criteria
+
+验收标准是 future collector 能输出 redaction-safe dry-run summaries，保持 `runtime_effect=false`、`playback_started=false`、`client_event_emitted=false`，并拒绝 forbidden raw fields。
+
+The acceptance criteria are that the future collector can output redaction-safe dry-run summaries, preserve `runtime_effect=false`, `playback_started=false`, and `client_event_emitted=false`, and reject forbidden raw fields.
+
+### 后续 WP / Follow-up WPs
+
+后续进入 metrics collector implementation、summary exporter DEC/implementation 与 read-only Debug Console observer source。
+
+Follow-up work proceeds to metrics collector implementation, summary exporter DEC/implementation, and read-only Debug Console observer source.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -17,7 +55,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Context
+## 上下文 / 2. Context
 
 A1 established the OPC CosyVoice3 resident HTTP service path. A2 added the HIMO-side `CosyVoiceTtsProvider`. A3 carried Main Voice audio through the existing audio artifact route. A4 / DEC-080 separated offline-style artifact transport from future streaming-style chunk transport, using NVIDIA TTS NIM only as an engineering reference for offline vs streaming, speech-data-like chunk events, completion events, and latency vocabulary.
 
@@ -32,13 +70,13 @@ The micro-response lane now has:
 
 All of these are internal. They do not play audio, emit client events, change runtime behavior, read audio, or touch OPC.
 
-## 3. Problem
+## 问题 / 3. Problem
 
 08N-O can explain a single dry-run scheduler decision, but the project has not decided whether future runtime-adjacent work may aggregate those traces into metrics, what fields may be retained, and what may be shown in Debug Console.
 
 Without a DEC, a later worker could confuse trace with playback, metrics with runtime decision, or a debug summary with a client event. That would blur the boundary between observation and behavior before WebSocket, client, Unity, mixer runtime, and AEC/no-self-trigger contracts are ready.
 
-## 4. Options
+## 选项 / 4. Options
 
 ### Option A: Unit tests only; no runtime trace / metrics
 
@@ -50,7 +88,7 @@ Cons: no aggregate signal about how often micro-response would have been allowed
 
 Decision status: safe current fallback, but rejected as the next planning direction.
 
-### Option B: Future internal trace metrics collector with redaction-safe summary
+### 选项 B / Option B: Future internal trace metrics collector with redaction-safe summary
 
 Future implementation may add an internal collector that records dry-run trace summaries and aggregates metrics. Output must be redaction-safe and summary-only, not a raw trace dump.
 
@@ -62,7 +100,7 @@ Cons: still needs a later implementation WP and strict validation.
 
 Decision status: accepted as the next implementation direction.
 
-### Option C: Future Debug Console read-only panel
+### 选项 C / Option C: Future Debug Console read-only panel
 
 A future UI-only DEC / WP may show already-redacted summary metrics in Debug Console.
 
@@ -82,7 +120,7 @@ Cons: crosses the unresolved playback, schema, Unity, mixer, AEC/no-self-trigger
 
 Decision status: rejected / deferred for this stage.
 
-## 5. Decision
+## 决策 / 5. Decision
 
 DEC-086 selects **Option B: future internal trace metrics collector with redaction-safe summary**.
 
@@ -90,7 +128,7 @@ Option C remains a future independent Debug Console DEC / implementation path. O
 
 Immediate impact: none. 08P lands only this DEC and governance references.
 
-## 6. Contract Impact
+## 契约影响 / 6. Contract Impact
 
 Immediate contract impact is **none**.
 
@@ -98,7 +136,7 @@ This DEC does not add endpoint, change WebSocket schema, change `ServerMessage`,
 
 If any future work must modify WebSocket schema, `ServerMessage`, `ClientMessage`, provider interface, endpoint, audio transport, or client-visible behavior, it must hard-stop and request a new DEC.
 
-## 7. Provider Impact
+## Provider 影响 / 7. Provider Impact
 
 Immediate provider impact is **none**.
 
@@ -112,9 +150,9 @@ Future Debug Console work may only display already-redacted summaries. It must n
 
 Debug summary is not a client event.
 
-## 9. Field Classification
+## 字段分类 / 9. Field Classification
 
-### A. Internal metrics fields allowed
+### 字段分类 / A. Internal metrics fields allowed
 
 These fields may be retained internally for aggregate metrics:
 
@@ -132,7 +170,7 @@ These fields may be retained internally for aggregate metrics:
 - `playback_started=false`
 - `client_event_emitted=false`
 
-### B. Debug-safe summary fields allowed
+### 字段分类 / B. Debug-safe summary fields allowed
 
 These fields may be shown in a future read-only debug summary after redaction:
 
@@ -153,7 +191,7 @@ These fields may only be retained as redacted summaries or hashes:
 - input summaries that may contain user text
 - candidate transcript hash only, with no raw transcript
 
-### D. Forbidden fields
+### 字段分类 / D. Forbidden fields
 
 These fields are forbidden in the collector output, Debug Console summary, client-visible surface, Git artifact, or any raw trace dump:
 
@@ -167,7 +205,7 @@ These fields are forbidden in the collector output, Debug Console summary, clien
 - private content
 - any field implying playback happened when it did not
 
-## 10. Runtime Behavior Rule
+## runtime 行为规则 / 10. Runtime Behavior Rule
 
 08P and future 08Q-style collector work must be observation-only.
 
@@ -192,7 +230,7 @@ client_event_emitted = false;
 
 Dry-run `would_allow` does not mean audio start.
 
-## 11. Future Interface Sketch
+## 未来接口草图 / 11. Future Interface Sketch
 
 These shapes are design sketches only. They are not implemented in 08P:
 
@@ -221,7 +259,7 @@ declare function validateMicroResponseTraceForTelemetry(
 
 Collector output must be a redaction-safe summary. It must not be a raw trace dump.
 
-## 12. Metrics Candidates
+## 指标候选 / 12. Metrics Candidates
 
 Future collector metrics may include:
 
@@ -246,7 +284,7 @@ DEC-080 / A4 already reserves Main Voice streaming metrics such as `time_to_firs
 
 08P does not add audio latency measurement for micro-response because no micro-response audio is played, streamed, or transported here. A future collector may correlate dry-run trace time with already-governed Main Voice lifecycle observations, but it must not fabricate first-audio or playback metrics when no audio was played.
 
-## 14. Debug Console Boundary
+## Debug Console 边界 / 14. Debug Console Boundary
 
 08P does not modify Debug Console.
 
@@ -258,7 +296,7 @@ A future Debug Console observer must:
 - avoid language such as "played", "sent", "emitted", or "heard" unless a later playback contract makes that true
 - require a future Owner kickoff and DEC / WP
 
-## 15. Redlines
+## 红线 / 15. Redlines
 
 DEC-086 locks these redlines:
 
@@ -289,7 +327,7 @@ DEC-086 locks these redlines:
 - no Google Drive mirror edit
 - no frozen docs `Docs/00_*` through `Docs/26_*` modification
 
-## 16. Acceptance Criteria
+## 验收标准 / 16. Acceptance Criteria
 
 This WP is complete when:
 
@@ -302,7 +340,7 @@ This WP is complete when:
 - No audio is generated, read, staged, or committed.
 - Walla WEM remains untouched.
 
-## 17. Follow-up WPs
+## 后续 WP / 17. Follow-up WPs
 
 Recommended next WP:
 
@@ -315,11 +353,13 @@ Optional future WPs:
 
 08P must not automatically enter 08Q.
 
-## 18. Non-claims
+## 非主张 / 18. Non-claims
 
 This DEC does not claim micro-response runtime is enabled, audio can play, a client contract exists, a Debug Console panel exists, AEC is solved, streaming micro-response transport exists, or JOI can safely overlap Main Voice with micro-response.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
 

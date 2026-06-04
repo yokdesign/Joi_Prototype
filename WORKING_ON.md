@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC71-AND-CHECKER-01` |
-| 名称 / Name | Doc71 Bilingual Regression Fix and Checker False-Negative Repair |
+| ID | `WP-DOC-FORMAT-BILINGUAL-MAIN-PATH-REPAIR-DOC72-95-01` |
+| 名称 / Name | Doc72-95 Bilingual Main Reading Path Repair |
 | 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `4df7311` |
+| 基线 commit / Baseline | `b707639` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：Doc71 main-reading-path bilingual repair + checker regression fix。将 `Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md` in-place 改为中文优先、英文对应；修改 `scripts/check-bilingual-doc-format.mjs`，repair marker 只作 informational signal，不再作为 pass override；在 Doc100 记录 false negative correction。不改 runtime/client/audio，不触 OPC / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：docs-only main-path bilingual repair。修复 Doc72、Doc79、Doc82-89、Doc91-95 共 15 个 checker residual suspicious numbered docs，在文件前部建立中文优先、英文对应的主阅读路径，并双语化主要 headings；更新 Doc100、CHANGELOG、WORKING_ON。不改 `src/**` / `public/**` / `tests/**`，不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-MAIN-PATH-REPAIR-DOC72-95-01（Doc72-95 main-path repair COMPLETE）— Repaired 15 residual suspicious numbered docs (`Docs/72`, `Docs/79`, `Docs/82`-`Docs/89`, `Docs/91`-`Docs/95`) by adding Chinese-first / English-counterpart main reading paths near the front of each file and bilingualizing main explanatory headings. Updated Doc100 with the Doc72-95 repair record. No `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC71-AND-CHECKER-01（Doc71 bilingual regression fix COMPLETE）— Repaired `Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md` in place so the main reading path is Chinese-first with immediate English counterparts. Updated `scripts/check-bilingual-doc-format.mjs` so explicit repair markers are informational only and no longer act as pass overrides. Added a Doc100 regression correction note, preserved original governance conclusions, and changed no runtime/client/audio behavior.
 

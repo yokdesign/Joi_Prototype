@@ -1,8 +1,46 @@
-# 86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh
+# 主阅读说明 / 86_JOI_Voice_Micro_Response_Asset_Registry_DEC_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08D-MICRO-RESPONSE-ASSET-REGISTRY-DEC` 的 DEC 文档。它只决定 micro-response asset registry 的治理方向与 metadata-only baseline；不实现 runtime registry，不修改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity，不实现 mixer / ducking / AEC / no-self-trigger。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 问题 / Problem
+
+08C/R2 产生了多个 synthetic micro-response candidates，但没有 metadata-only registry decision 就不能安全地让 future provider primitive 选择候选。
+
+08C/R2 produced several synthetic micro-response candidates, but without a metadata-only registry decision, a future provider primitive cannot safely select candidates.
+
+### 选项 / Options
+
+选项 A 保持 MTRS-only 且无 registry；选项 B 立即实现 runtime registry；选项 C 决定 metadata-only registry baseline 并推迟 implementation。本文选择 Option C。
+
+Option A keeps MTRS-only records with no registry; Option B implements a runtime registry immediately; Option C decides a metadata-only registry baseline and defers implementation. This document selects Option C.
+
+### 决策 / Decision
+
+决策是建立 metadata-only candidate baseline，默认 `runtime_enabled_default=false`、`client_visible_default=false`，并把 rejected/problematic assets 排除在默认候选之外。
+
+The decision is to establish a metadata-only candidate baseline with `runtime_enabled_default=false` and `client_visible_default=false`, keeping rejected/problematic assets out of default candidates.
+
+### 红线 / Redlines
+
+本文不授权 runtime playback、provider primitive implementation、WebSocket/client transport、endpoint、Unity、mixer/ducking、AEC/no-self-trigger、OPC execution、inference、audio generation/read、real speech、reference audio 或 Git audio binary。
+
+This document authorizes no runtime playback, provider primitive implementation, WebSocket/client transport, endpoint, Unity, mixer/ducking, AEC/no-self-trigger, OPC execution, inference, audio generation/read, real speech, reference audio, or Git audio binary.
+
+### 验收标准 / Acceptance Criteria
+
+验收标准是 registry baseline 明确 active/deferred/rejected assets、required metadata contract、governance rules、latency/readiness metrics、contract impact、runtime impact 与 follow-up WPs；同时不改变 runtime。
+
+The acceptance criteria are that the registry baseline clearly identifies active/deferred/rejected assets, required metadata contract, governance rules, latency/readiness metrics, contract impact, runtime impact, and follow-up WPs, while changing no runtime behavior.
+
+### 后续 WP / Follow-up WPs
+
+后续进入 metadata registry landing、registry primitives、provider primitive、mixer/ducking policy、AEC/no-self-trigger policy 与 dry-run scheduler。
+
+Follow-up work proceeds to metadata registry landing, registry primitives, provider primitive, mixer/ducking policy, AEC/no-self-trigger policy, and dry-run scheduler.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -17,7 +55,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Context
+## 上下文 / 2. Context
 
 Docs 53-58 establish the realtime co-presence / micro-response / provider-interface / synthetic-asset planning bundle. They separate Main Voice from micro-response, identify the need for a future micro-response lane, and defer mixer / ducking / AEC / no-self-trigger to later decisions.
 
@@ -29,7 +67,7 @@ Doc 85 defines the synthetic micro-response asset generation plan. It chooses as
 
 A1-A5B have advanced Main Voice through OPC CosyVoice3 service, HIMO `CosyVoiceTtsProvider`, A3 artifact route, internal lifecycle, internal pipeline plan, and artifact lifecycle wrapper. DEC-080 keeps outward audio transport on artifact route while reserving internal streaming lifecycle vocabulary. None of those Main Voice decisions authorize micro-response runtime playback.
 
-## 3. Problem
+## 问题 / 3. Problem
 
 JOI now has concrete OPC-local synthetic micro-response candidates and Owner listening feedback, but it does not yet have a governed registry boundary.
 
@@ -40,9 +78,9 @@ Without a registry decision, the project risks one of two mistakes:
 
 The registry question is not "can JOI play micro-responses now?" It is narrower: what metadata may be carried forward, what assets are excluded, what fields must exist, and which future WPs are required before any playback or transport change.
 
-## 4. Options
+## 选项 / 4. Options
 
-### Option A: keep MTRS-only, no registry decision
+### 选项 A / Option A: keep MTRS-only, no registry decision
 
 Keep all asset information only in 08C / 08C-R2 / Owner-feedback records.
 
@@ -52,7 +90,7 @@ Cons: later workers must reconstruct candidates from multiple records; rejected 
 
 Decision status: rejected. MTRS-only is too loose now that Owner has accepted a candidate subset.
 
-### Option B: implement runtime registry now
+### 选项 B / Option B: implement runtime registry now
 
 Add a concrete runtime registry under `src/**`, point it at audio assets, and make future selection/playback code consume it.
 
@@ -62,7 +100,7 @@ Cons: violates this WP boundary; requires `src/**`; risks implying runtime playb
 
 Decision status: rejected for 08D.
 
-### Option C: decide metadata-only registry baseline, defer implementation
+### 选项 C / Option C: decide metadata-only registry baseline, defer implementation
 
 Create a DEC that accepts a metadata-only candidate baseline, excludes rejected assets, defines required registry fields, and names the follow-up WPs. Audio remains OPC-local. Git may carry only text metadata in a later explicitly authorized metadata implementation WP.
 
@@ -72,7 +110,7 @@ Cons: does not make micro-responses playable; requires a later metadata implemen
 
 Decision status: accepted.
 
-## 5. Decision
+## 决策 / 5. Decision
 
 DEC-081 accepts **Option C: metadata-only registry baseline, defer implementation**.
 
@@ -94,7 +132,7 @@ Status vocabulary:
 - every asset in this DEC has `runtime_status=not_authorized`.
 - every source audio file has `audio_storage_policy=opc_local_only_no_git_binary`.
 
-## 6. Metadata-only Candidate Baseline
+## metadata-only 候选 baseline / 6. Metadata-only Candidate Baseline
 
 The following assets may be carried forward into a future metadata registry implementation WP. The `registry_id` values are proposed stable JOI-owned IDs for metadata only; they do not imply file placement, runtime lookup, or playback.
 
@@ -117,7 +155,7 @@ Source path policy:
 - No source WAV / MP3 / OPUS / FLAC / PCM / M4A / ZIP file may be committed to Git.
 - This DEC records hashes and metadata only.
 
-## 7. Deferred and Rejected Assets
+## deferred/rejected assets / 7. Deferred and Rejected Assets
 
 Deferred, not accepted into the baseline:
 
@@ -140,7 +178,7 @@ Rejected / do-not-carry-forward:
 | `08c_r2_ack_zh_soft_002.wav` | `嗯嗯。` | Owner listening problem. |
 | `08c_r2_presence_zh_soft_002.wav` | `我在听。` | Owner reports utterance incomplete / hard to hear; also too long objectively. |
 
-## 8. Required Metadata Contract for Future 08E
+## 必需元数据 / 8. Required Metadata Contract for Future 08E
 
 A future metadata registry implementation may commit text-only metadata after explicit Owner kickoff. It should use a stable schema with at least these fields:
 
@@ -175,7 +213,7 @@ A future metadata registry implementation may commit text-only metadata after ex
 
 Future 08E should prefer a metadata file under a docs or governance-controlled path, not `src/**`, unless Owner explicitly authorizes runtime implementation. If a runtime-consumable registry is desired, it requires an implementation WP with code scope explicitly opened.
 
-## 9. Contract Impact
+## 契约影响 / 9. Contract Impact
 
 Immediate contract impact: none.
 
@@ -183,7 +221,7 @@ This DEC does not add endpoint, change WebSocket schema, change `ServerMessage`,
 
 Future contract rule: any client-visible micro-response message, audio chunk, audio artifact pointer, registry lookup result, or playback command requires a separate contract DEC. Micro-response must remain separate from Main Voice conversation-turn lifecycle.
 
-## 10. Provider and Runtime Impact
+## 主阅读说明 / 10. Provider and Runtime Impact
 
 Immediate provider/runtime impact: none.
 
@@ -215,7 +253,7 @@ Future debug direction:
 - Any playable asset preview requires a separate UI/audio playback WP and must remain local/dev-only unless later product governance says otherwise.
 - Unity remains out of scope.
 
-## 12. Latency and Readiness Metrics
+## 主阅读说明 / 12. Latency and Readiness Metrics
 
 This DEC carries over metrics vocabulary from 08C / 08C-R2 evidence and Doc 85 planning, but it does not produce new measurements.
 
@@ -234,7 +272,7 @@ Rules:
 - Registry metadata may quote measured 08C / 08C-R2 values only from existing records.
 - Runtime latency claims require a runtime WP and fresh evidence.
 
-## 13. Governance Rules
+## 治理规则 / 13. Governance Rules
 
 1. Audio binaries stay outside Git.
 2. OPC-local paths are evidence anchors, not repo assets.
@@ -247,7 +285,7 @@ Rules:
 9. No asset may play over Main Voice until mixer / ducking is decided.
 10. No asset may be connected to ASR/live mic loops until AEC / no-self-trigger is decided.
 
-## 14. Redlines
+## 红线 / 14. Redlines
 
 DEC-081 locks the following redlines:
 
@@ -273,7 +311,7 @@ DEC-081 locks the following redlines:
 - Do not edit Google Drive mirror.
 - Do not touch frozen docs `Docs/00_*` through `Docs/26_*`.
 
-## 15. Follow-up WPs
+## 后续 WP / 15. Follow-up WPs
 
 Recommended sequence:
 
@@ -301,11 +339,11 @@ Recommended sequence:
    - Re-listen to `micro_presence_zh_soft_001` (`我在。`) because it is accepted by latest override but marked caution.
    - Dedupe the two `好。` candidates before runtime adoption.
 
-## 16. Non-claims
+## 非主张 / 16. Non-claims
 
 This DEC does not implement a registry. It does not implement playback. It does not make any asset production-ready, roadshow-ready, Unity-ready, or runtime-approved. It does not alter Main Voice. It does not authorize micro-response provider work, mixer, ducking, AEC, no-self-trigger, endpoint changes, WebSocket schema changes, or any code changes.
 
-## 17. Cross-references
+## 交叉引用 / 17. Cross-references
 
 - `Docs/53_JOI_Voice_Realtime_CoPresence_Design.md`
 - `Docs/54_JOI_Voice_Micro_Response_Runtime_Gap_Plan.md`
@@ -318,7 +356,9 @@ This DEC does not implement a registry. It does not implement playback. It does 
 - `Docs/Manual_Test_Records/2026-06-03_wp-voice-duplex-08c-r2-owner-listening-feedback.md`
 - `DECISION_LOG.md` DEC-081
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
 

@@ -1,10 +1,48 @@
-# 83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh
+# 主阅读说明 / 83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh
 
 > 本文是 `WP-VOICE-RT-P-A4C-INTERNAL-STREAMING-AUDIO-LIFECYCLE-PLAN` 的 docs-only lifecycle plan。它只定义 Runtime 内部 Main Voice streaming audio 生命周期，不实现 transport，不修改 `src/**`、`public/**`、`tests/**`，不暴露 client contract，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不新增 endpoint。
 >
 > This is the docs-only lifecycle plan for `WP-VOICE-RT-P-A4C-INTERNAL-STREAMING-AUDIO-LIFECYCLE-PLAN`. It defines only the Runtime-internal Main Voice streaming audio lifecycle. It implements no transport, changes no `src/**`, `public/**`, or `tests/**`, exposes no client contract, changes no WebSocket schema, changes no `ServerMessage` / `ClientMessage`, changes no provider interface, and adds no endpoint.
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 目的 / Purpose
+
+本文规划 internal Main Voice audio lifecycle，用来表达 request、chunk、completion、failure、cancel、timeout、artifact fallback 与 latency metrics。它是 runtime-internal planning，不是 client-visible streaming transport。
+
+This document plans an internal Main Voice audio lifecycle for request, chunk, completion, failure, cancel, timeout, artifact fallback, and latency metrics. It is runtime-internal planning, not client-visible streaming transport.
+
+### 范围 / Scope
+
+生命周期对象包括 `MainVoiceAudioRequest`、`MainVoiceAudioChunk`、`MainVoiceAudioCompleted`、`MainVoiceAudioFailed`、`MainVoiceAudioCancelled`、`MainVoiceAudioMetrics` 与 `MainVoiceAudioArtifactFallback`。这些对象只描述内部语义和 redaction-safe metadata。
+
+Lifecycle objects include `MainVoiceAudioRequest`, `MainVoiceAudioChunk`, `MainVoiceAudioCompleted`, `MainVoiceAudioFailed`, `MainVoiceAudioCancelled`, `MainVoiceAudioMetrics`, and `MainVoiceAudioArtifactFallback`. These objects describe only internal semantics and redaction-safe metadata.
+
+### 建议 / Recommendation
+
+建议先实现 internal lifecycle skeleton，并保持 A3 artifact route 作为 offline-style fallback。NVIDIA TTS NIM 的 offline/streaming、chunk/completion 与 latency metrics 只作为工程参照，不引入 NVIDIA runtime。
+
+The recommendation is to implement the internal lifecycle skeleton first while keeping the A3 artifact route as the offline-style fallback. NVIDIA TTS NIM offline/streaming, chunk/completion, and latency metrics are used only as engineering references, without introducing NVIDIA runtime.
+
+### 红线 / Redlines
+
+本文不改 WebSocket schema、endpoint、provider interface、Unity、Debug Console transport、runtime playback、micro-response、mixer、AEC、OPC、inference、audio generation、reference audio、voice clone、NIM、Docker 或 model download。
+
+This document changes no WebSocket schema, endpoint, provider interface, Unity, Debug Console transport, runtime playback, micro-response, mixer, AEC, OPC, inference, audio generation, reference audio, voice clone, NIM, Docker, or model download.
+
+### 验收 / Validation
+
+验收标准是 lifecycle semantics、state machine、metadata、latency metrics、future gates 与 redlines 清晰，且任何 future implementation 仍需独立 WP 授权。
+
+The acceptance criteria are that lifecycle semantics, state machine, metadata, latency metrics, future gates, and redlines are clear, and any future implementation still requires separate WP authorization.
+
+### 后续 WP / Next WP
+
+后续推荐进入 internal lifecycle implementation 或 pipeline wrapper plan，但 client-visible transport 必须继续等待独立 DEC。
+
+The recommended next work is internal lifecycle implementation or pipeline wrapper planning, while client-visible transport must continue to wait for a separate DEC.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -19,7 +57,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Lifecycle Purpose
+## 生命周期目的 / 2. Lifecycle Purpose
 
 A4C 定义一个 Runtime 内部 Main Voice streaming audio lifecycle。目标不是立刻把音频 chunk 暴露给 browser、Unity 或 WebSocket client，而是在任何 client-visible contract 之前，先统一内部请求、chunk、完成、失败、取消、fallback 与指标词汇。
 
@@ -47,7 +85,7 @@ Client schema is deferred because current `tts_chunk` is text-first, `turn_finis
 
 Client schema 暂缓，因为当前 `tts_chunk` 是 text-first，`turn_finished` 是 conversation-turn event 而不是 synthesis-completion event，现有 provider interface 也不承载 audio bytes 或 chunk metadata。A4C 不重新定义这些 contract。
 
-## 3. Relationship With Existing A1-A4B
+## 关系 / 3. Relationship With Existing A1-A4B
 
 | 已有阶段 / Existing phase | A4C relationship |
 | --- | --- |
@@ -59,13 +97,13 @@ Client schema 暂缓，因为当前 `tts_chunk` 是 text-first，`turn_finished`
 
 A4C only defines lifecycle semantics. It does not implement runtime streaming, does not change code, and does not authorize A4D implementation.
 
-## 4. Lifecycle Objects
+## 生命周期对象 / 4. Lifecycle Objects
 
 The names below are conceptual internal object names. They are not current TypeScript types and must not be added to `src/**` in this WP.
 
 以下名称是概念性内部对象名，不是当前 TypeScript 类型；本 WP 不得把它们加入 `src/**`。
 
-### 4.1 MainVoiceAudioRequest
+### 主阅读说明 / 4.1 MainVoiceAudioRequest
 
 Purpose: one internal request to synthesize Main Voice audio for a specific conversation turn or approved voice output.
 
@@ -84,7 +122,7 @@ Purpose: one internal request to synthesize Main Voice audio for a specific conv
 | `sample_rate` | Requested / expected sample rate when known. |
 | `channels` | Requested / expected channel count when known. |
 
-### 4.2 MainVoiceAudioChunk
+### 主阅读说明 / 4.2 MainVoiceAudioChunk
 
 Purpose: one internal ordered audio chunk belonging to a `MainVoiceAudioRequest`. In A4C this is lifecycle design only; no bytes are emitted over WebSocket.
 
@@ -104,7 +142,7 @@ Purpose: one internal ordered audio chunk belonging to a `MainVoiceAudioRequest`
 | `emitted_at_ms` | Internal monotonic timestamp. |
 | `inter_chunk_latency_ms` | Required after the first chunk when measured; unavailable for the first chunk. |
 
-### 4.3 MainVoiceAudioCompleted
+### 主阅读说明 / 4.3 MainVoiceAudioCompleted
 
 Purpose: internal completion record for a synthesis lifecycle. It is not the same as `turn_finished`.
 
@@ -129,7 +167,7 @@ Purpose: internal completion record for a synthesis lifecycle. It is not the sam
 | `artifact_url` / `artifact_path` | Required if artifact fallback or artifact-only route was used. |
 | `stop_reason` | Required closed reason, for example `completed`. |
 
-### 4.4 MainVoiceAudioFailed
+### 主阅读说明 / 4.4 MainVoiceAudioFailed
 
 Purpose: internal failure record when synthesis or audio preparation cannot produce usable Main Voice audio.
 
@@ -145,7 +183,7 @@ Purpose: internal failure record when synthesis or audio preparation cannot prod
 | `time_to_first_audio_ms` | Required if failure happened after first chunk; otherwise unavailable. |
 | `artifact_path` | Only if a partial or failed artifact exists and governance allows recording the path. |
 
-### 4.5 MainVoiceAudioCancelled
+### 主阅读说明 / 4.5 MainVoiceAudioCancelled
 
 Purpose: internal cancellation record when runtime policy or user interruption cancels a pending or active Main Voice synthesis lifecycle.
 
@@ -160,7 +198,7 @@ Purpose: internal cancellation record when runtime policy or user interruption c
 | `chunks_emitted` | Required count if any chunks existed internally. |
 | `artifact_path` | Only if a complete or partial fallback artifact exists and is allowed to be referenced. |
 
-### 4.6 MainVoiceAudioMetrics
+### 主阅读说明 / 4.6 MainVoiceAudioMetrics
 
 Purpose: one internal metrics bundle that can be attached to completed, failed, cancelled, or fallback outcomes.
 
@@ -176,7 +214,7 @@ Purpose: one internal metrics bundle that can be attached to completed, failed, 
 
 Metrics must be measured. Missing values must be represented as unavailable / absent, not fabricated as zero.
 
-### 4.7 MainVoiceAudioArtifactFallback
+### 主阅读说明 / 4.7 MainVoiceAudioArtifactFallback
 
 Purpose: normalize A3 artifact-only transport as a first-class fallback outcome without pretending it is realtime streaming.
 
@@ -198,7 +236,7 @@ Purpose: normalize A3 artifact-only transport as a first-class fallback outcome 
 | `first_playable_at_ms` | Required only if measured. |
 | `stop_reason` | `artifact_fallback` or `artifact_only_completed`. |
 
-## 5. State Machine
+## 状态机 / 5. State Machine
 
 A4C recommends the following internal Main Voice audio lifecycle states. These states are not `DuplexStateName` values and must not be added to public runtime schema in this WP.
 
@@ -222,7 +260,7 @@ Recommended transition discipline:
 - `timed_out` distinguishes provider timeout from route/playback timeout in future metrics.
 - `cancelled` preserves `stop_reason` so interruption and owner-stop evidence are not collapsed.
 
-## 6. Required Metadata
+## 必需元数据 / 6. Required Metadata
 
 A4C reserves the following required metadata vocabulary for future internal implementation. Exact TypeScript names and optionality must be locked in a later implementation WP.
 
@@ -259,7 +297,7 @@ Metadata governance:
 - `artifact_path` stays runtime-local or evidence-local and must not imply public availability.
 - Missing metrics are unavailable, not zero.
 
-## 7. NVIDIA Design Absorption
+## NVIDIA 设计吸收 / 7. NVIDIA Design Absorption
 
 A4C absorbs NVIDIA TTS NIM ideas only as engineering reference.
 
@@ -284,7 +322,7 @@ A4C explicitly does not absorb:
 - model download.
 - vendor API call or vendor key.
 
-## 8. Relationship With Micro-response
+## 关系 / 8. Relationship With Micro-response
 
 A4C only handles Main Voice. It does not define a micro-response channel.
 
@@ -298,7 +336,7 @@ Required separation:
 - A4C does not implement mixer, ducking, AEC, no-self-trigger, co-laughter, or micro-response scheduling.
 - Docs 53-58 remain the design bundle for realtime co-presence / micro-response / AEC, but A4C does not promote their candidate event names into runtime schema.
 
-## 9. Future Implementation Gates
+## 未来实施 gates / 9. Future Implementation Gates
 
 The following require future DEC or explicit Owner authorization before implementation:
 
@@ -315,7 +353,7 @@ The following require future DEC or explicit Owner authorization before implemen
 | Implement micro-response channel | Separate micro-response / mixer / AEC DEC. |
 | NVIDIA NIM OPC spike | Separate Owner kickoff + DEC; not authorized by A4C. |
 
-## 10. Acceptance Criteria
+## 验收标准 / 10. Acceptance Criteria
 
 A4C is complete only if:
 
@@ -332,13 +370,13 @@ A4C is complete only if:
 - `npm run after:verify` passes.
 - Build and unit tests pass if run by repo convention.
 
-## 11. Redlines and Non-claims
+## 红线 / 11. Redlines and Non-claims
 
 This WP does not implement streaming audio. It does not add `MainVoiceAudioRequest` or any other object to code. It does not expose client contract. It does not reinterpret `tts_chunk` as audio. It does not reinterpret `turn_finished` as synthesis completion. It does not connect Unity. It does not implement micro-response, audio mixer, AEC, or no-self-trigger. It does not touch OPC. It does not run inference or generate audio. It does not deploy NVIDIA NIM. It does not use Docker. It does not download models. It does not use real speech, reference audio, prompt audio, or `prompt_wav`. It does not do voice clone, speaker adaptation, or fine-tune. It does not touch Walla WEM or the Google Drive mirror.
 
 本文不实现 streaming audio，不把 `MainVoiceAudioRequest` 或任何对象加入代码，不暴露 client contract，不把 `tts_chunk` 重新解释为 audio，不把 `turn_finished` 重新解释为 synthesis completion，不接 Unity，不实现 micro-response / audio mixer / AEC / no-self-trigger，不触 OPC，不运行 inference，不生成 audio，不部署 NVIDIA NIM，不 Docker，不下载模型，不使用 real speech / reference audio / prompt audio / `prompt_wav`，不做 voice clone / speaker adaptation / fine-tune，不触 Walla WEM，不编辑 Google Drive mirror。
 
-## 12. Recommended Next WPs
+## 推荐下一 WP / 12. Recommended Next WPs
 
 1. `WP-VOICE-RT-P-A4D-INTERNAL-STREAMING-AUDIO-LIFECYCLE-IMPLEMENT`
    - Only after explicit Owner implementation kickoff.
@@ -360,7 +398,7 @@ This WP does not implement streaming audio. It does not add `MainVoiceAudioReque
    - Design/reference spike only unless a separate DEC authorizes runtime/deployment.
    - A4C does not authorize NIM, Docker, NGC, or model download.
 
-## 13. Cross-references
+## 交叉引用 / 13. Cross-references
 
 - `DECISION_LOG.md` DEC-080 — Streaming audio contract direction.
 - `Docs/82_JOI_Voice_Streaming_Audio_Contract_DEC_zh.md` — A4B DEC accepting Option C.
@@ -374,7 +412,9 @@ This WP does not implement streaming audio. It does not add `MainVoiceAudioReque
 
 文档结束 / End of document.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
 

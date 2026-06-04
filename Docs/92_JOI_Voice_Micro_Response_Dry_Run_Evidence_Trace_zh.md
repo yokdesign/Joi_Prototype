@@ -1,8 +1,46 @@
-# 92_JOI_Voice_Micro_Response_Dry_Run_Evidence_Trace_zh
+# 主阅读说明 / 92_JOI_Voice_Micro_Response_Dry_Run_Evidence_Trace_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08N-O-MICRO-RESPONSE-DRY-RUN-EVIDENCE-TRACE-GOAL` 的简短说明文档。它解释 08M dry-run scheduler 的 evidence trace primitive；不是 DEC，不授权 runtime/client/playback。
 
-## 1. Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 目的 / Purpose
+
+本文定义 micro-response dry-run evidence trace 的含义：它是 redaction-safe evidence，用于证明 scheduler/policy 做了什么判断，而不是证明 audio 已播放。
+
+This document defines the meaning of the micro-response dry-run evidence trace: it is redaction-safe evidence showing what the scheduler/policy decided, not proof that audio played.
+
+### 范围 / Scope
+
+trace 可以记录 dry-run counters、selected category、selected asset metadata、suppression/delay/gate reasons、policy labels 与 validation status。它不得记录 raw transcript、raw user text、audio bytes、base64 audio、OPC local paths 或 provider logs。
+
+The trace may record dry-run counters, selected category, selected asset metadata, suppression/delay/gate reasons, policy labels, and validation status. It must not record raw transcript, raw user text, audio bytes, base64 audio, OPC local paths, or provider logs.
+
+### 建议 / Recommendation
+
+dry-run evidence 应保持 internal/debug-safe，用于后续 metrics collector 和 read-only observer。它必须清楚标注 no audio playback、no runtime effect 与 no client event。
+
+Dry-run evidence should remain internal/debug-safe for later metrics collectors and read-only observers. It must clearly label no audio playback, no runtime effect, and no client event.
+
+### 红线 / Redlines
+
+本文不授权 playback、runtime scheduling side effect、WebSocket/client event、Unity、endpoint、OPC、inference、audio generation/read、real speech、reference audio、voice clone 或 Git audio binary。
+
+This document authorizes no playback, runtime scheduling side effect, WebSocket/client event, Unity, endpoint, OPC, inference, audio generation/read, real speech, reference audio, voice clone, or Git audio binary.
+
+### 验收 / Validation
+
+验收标准是 trace fields redaction-safe、side-effect flags false、forbidden raw fields absent，并且 future debug display 只能显示 safe summary。
+
+The acceptance criteria are that trace fields are redaction-safe, side-effect flags are false, forbidden raw fields are absent, and future debug display can show only safe summaries.
+
+### 后续 WP / Next WP
+
+后续进入 runtime trace metrics DEC、metrics collector implementation 与 read-only Debug Console observer。
+
+Follow-up work proceeds to runtime trace metrics DEC, metrics collector implementation, and read-only Debug Console observer.
+
+## 状态 / 1. Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -12,31 +50,33 @@
 | Applicable Base | `fe283be` |
 | Scope | internal-only evidence trace |
 
-## 2. What It Is
+## 它是什么 / 2. What It Is
 
 Evidence trace 是 08M `MicroResponseDryRunScheduler` decision 的解释层。
 
 它把一次 dry-run decision 转成可读、可测试、可脱敏、可追溯的内部证据链：opportunity -> provider -> mixer -> no-self-trigger -> final scheduler action。
 
-## 3. What It Is Not
+## 它不是什么 / 3. What It Is Not
 
 Evidence trace 不是播放日志，不代表 micro-response runtime 已启用，不代表 audio queue 已接入，不代表 Debug Console / WebSocket / Unity 可以收到 micro-response 事件。
 
 `would_allow` 仍然只是 dry-run 证据，不是播放许可。
 
-## 4. Redaction
+## 脱敏 / 4. Redaction
 
 Trace 只保留 metadata：`asset_id`、`registry_id`、`category`、短 `selected_text_label`、final action、reason、telemetry labels、provider/mixer/no-self-trigger summary。
 
 Trace 不保留完整长文本、raw transcript、audio bytes、base64 audio、local audio path、OPC raw logs，且必须显式记录 redaction metadata。
 
-## 5. Future Use
+## 未来用途 / 5. Future Use
 
 未来 Debug Console / runtime trace / MTR 可以使用该 trace 解释「如果 micro-response 开启，这一步本来会发生什么」。
 
 任何 runtime 接入、client-visible event、audio playback、WebSocket schema、Unity、AEC/DSP、mixer runtime 仍需单独 DEC / Owner kickoff。
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
 

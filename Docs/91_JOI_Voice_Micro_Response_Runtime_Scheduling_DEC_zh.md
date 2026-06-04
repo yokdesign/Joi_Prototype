@@ -1,8 +1,46 @@
-# 91_JOI_Voice_Micro_Response_Runtime_Scheduling_DEC_zh
+# 主阅读说明 / 91_JOI_Voice_Micro_Response_Runtime_Scheduling_DEC_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08L-NO-SELF-TRIGGER-RUNTIME-SCHEDULING-DEC` 的 docs-only DEC。它只决定 micro-response provider、mixer policy、no-self-trigger policy 未来如何组合进 runtime scheduling；不实现 scheduler，不接 runtime，不播放音频，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不接 Unity，不改 `src/**`、`public/**`、`tests/**`。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 问题 / Problem
+
+registry、provider、mixer policy 与 no-self-trigger policy 已具备内部 primitives，但 micro-response 仍不能进入 real runtime playback。需要决定是否先建立 dry-run scheduling。
+
+Registry, provider, mixer policy, and no-self-trigger policy primitives exist internally, but micro-response still cannot enter real runtime playback. A decision is needed on whether to create dry-run scheduling first.
+
+### 选项 / Options
+
+选项 A 继续完全断开 runtime；选项 B 增加 internal dry-run scheduler；选项 C 接入 runtime candidate scheduling 但仍不播放；选项 D 直接 playback/WebSocket/Unity integration。本文选择 Option B。
+
+Option A keeps primitives completely disconnected from runtime; Option B adds an internal dry-run scheduler; Option C connects runtime candidate scheduling but still does not play; Option D directly integrates playback/WebSocket/Unity. This document selects Option B.
+
+### 决策 / Decision
+
+决策是先做 dry-run scheduler，只记录 candidate evaluation、suppression/delay/gate reasons、policy outcome 与 metrics。它不得发 client event、不得播放 audio、不得改变 runtime behavior。
+
+The decision is to build a dry-run scheduler first, recording only candidate evaluation, suppression/delay/gate reasons, policy outcomes, and metrics. It must not emit client events, play audio, or change runtime behavior.
+
+### 红线 / Redlines
+
+本文不授权 direct playback、WebSocket/client event、Unity integration、runtime audio scheduling side effect、mixer audio processing、AEC/DSP、OPC、inference、audio generation/read、real speech、reference audio 或 Git audio binary。
+
+This document authorizes no direct playback, WebSocket/client event, Unity integration, runtime audio scheduling side effect, mixer audio processing, AEC/DSP, OPC, inference, audio generation/read, real speech, reference audio, or Git audio binary.
+
+### 验收标准 / Acceptance Criteria
+
+验收标准是 dry-run scheduler 能在 side-effect counters 为零时生成 traceable scheduling evidence，并保持 `runtime_effect=false`、`playback_started=false`、`client_event_emitted=false`。
+
+The acceptance criteria are that the dry-run scheduler can produce traceable scheduling evidence while side-effect counters stay zero, preserving `runtime_effect=false`, `playback_started=false`, and `client_event_emitted=false`.
+
+### 后续 WP / Follow-up WPs
+
+后续进入 dry-run scheduler implementation、evidence trace、metrics collector 与 read-only debug observer；真实 playback 仍需单独 DEC。
+
+Follow-up work proceeds to dry-run scheduler implementation, evidence trace, metrics collector, and read-only debug observer; real playback still requires a separate DEC.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -17,7 +55,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Context
+## 上下文 / 2. Context
 
 The current micro-response track has four internal primitives:
 
@@ -30,7 +68,7 @@ All four primitives are internal. They do not play audio, do not emit WebSocket 
 
 The missing decision is where these primitives may sit in the future runtime scheduling flow.
 
-## 3. Problem
+## 问题 / 3. Problem
 
 The primitives answer different questions:
 
@@ -42,9 +80,9 @@ If future work wires these directly into runtime playback, it could accidentally
 
 08L decides the safe scheduling boundary: invocation order, timing, default safety gates, what may be logged as evidence, and which actions remain forbidden.
 
-## 4. Options
+## 选项 / 4. Options
 
-### Option A: Keep primitives completely disconnected from runtime
+### 选项 A / Option A: Keep primitives completely disconnected from runtime
 
 All current primitives remain library utilities only.
 
@@ -54,7 +92,7 @@ Cons: no runtime evidence; future workers still need to infer how the primitives
 
 Decision status: rejected as the next step, though it remains the current behavior until later implementation is authorized.
 
-### Option B: Add internal dry-run scheduler first
+### 选项 B / Option B: Add internal dry-run scheduler first
 
 Future implementation may add an internal dry-run scheduler that evaluates whether a micro-response would have been requested, selected, allowed, suppressed, delayed, or blocked. It produces trace / metrics / decision evidence only.
 
@@ -66,7 +104,7 @@ Cons: still does not deliver audible micro-response; requires later DEC to make 
 
 Decision status: accepted.
 
-### Option C: Connect runtime micro-response candidate scheduling, but still do not play
+### 选项 C / Option C: Connect runtime micro-response candidate scheduling, but still do not play
 
 Runtime would begin requesting candidates during real turns and could affect internal turn scheduling, but not playback.
 
@@ -86,7 +124,7 @@ Cons: crosses every unresolved gate: playback, client contract, WebSocket schema
 
 Decision status: rejected for this stage.
 
-## 5. Decision
+## 决策 / 5. Decision
 
 DEC-085 accepts **Option B: internal dry-run scheduler first**.
 
@@ -98,7 +136,7 @@ The answer must be evidence only. It must not produce runtime effect.
 
 Immediate impact: none. Current runtime behavior remains unchanged.
 
-## 6. Future Scheduling Order
+## 未来 scheduling 顺序 / 6. Future Scheduling Order
 
 The future dry-run scheduling order is:
 
@@ -113,7 +151,7 @@ The future dry-run scheduling order is:
 
 Provider selection must happen before mixer policy because the mixer needs candidate metadata. No-self-trigger must participate before any future playback queue because self-echo can invalidate the premise of a micro-response trigger.
 
-## 7. Future Dry-run Scheduler Sketch
+## 未来 dry-run scheduler 草图 / 7. Future Dry-run Scheduler Sketch
 
 This shape is a design sketch only. It is not implemented in 08L:
 
@@ -155,7 +193,7 @@ declare function evaluateMicroResponseRuntimeSchedule(
 
 All fields are metadata. `selected_asset_id` is correlation evidence, not playback permission. Any text or transcript field must remain redaction-safe; raw audio and audio bytes are forbidden.
 
-## 8. Safety Defaults
+## 安全默认值 / 8. Safety Defaults
 
 DEC-085 locks these defaults:
 
@@ -171,7 +209,7 @@ DEC-085 locks these defaults:
 - Caution, deferred, rejected, excluded, or registry-invalid assets remain non-playable.
 - `duck_main` remains metadata only until a later mixer / ducking runtime DEC.
 
-## 9. Relationship With Current Code
+## 关系 / 9. Relationship With Current Code
 
 08E-B / 08G / 08I / 08K are already internal primitives. 08L only decides how they may be composed in future runtime scheduling.
 
@@ -188,7 +226,7 @@ It does not authorize changes to:
 
 The next implementation candidate is `WP-VOICE-DUPLEX-08M-MICRO-RESPONSE-DRY-RUN-SCHEDULER-PRIMITIVE-IMPLEMENT`. 08M, if authorized, must still be internal-only and dry-run-only: no playback, no WebSocket change, no endpoint, no Unity, no runtime behavior change.
 
-## 10. Contract Impact
+## 契约影响 / 10. Contract Impact
 
 Immediate impact: none.
 
@@ -196,7 +234,7 @@ This DEC does not add endpoint, change WebSocket schema, change `ServerMessage` 
 
 Any future outward behavior requires a separate DEC.
 
-## 11. Future Gates
+## 主阅读说明 / 11. Future Gates
 
 Required future gates:
 
@@ -211,7 +249,7 @@ Required future gates:
 
 None of these gates is authorized by this DEC.
 
-## 12. Redlines
+## 红线 / 12. Redlines
 
 DEC-085 locks these redlines:
 
@@ -233,7 +271,7 @@ DEC-085 locks these redlines:
 - No roadshow signal.
 - No HIMO 8891 restart.
 
-## 13. Acceptance Criteria
+## 验收标准 / 13. Acceptance Criteria
 
 This WP is complete when:
 
@@ -246,13 +284,15 @@ This WP is complete when:
 - No audio is generated or read.
 - Walla WEM remains untouched.
 
-## 14. Non-claims
+## 非主张 / 14. Non-claims
 
 This DEC does not claim JOI has micro-response runtime scheduling, runtime playback, client-visible micro-response, WebSocket micro-response events, Unity micro-response behavior, mixer / ducking runtime, AEC / no-self-trigger runtime integration, ASR/VAD integration, or audio asset packaging.
 
 It only selects the next safe boundary: internal dry-run scheduler first.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(format): repair Doc72-95 bilingual main reading paths after checker regression exposure.
+
 - docs(format): fix Doc71 bilingual main-reading-path regression and remove checker repair-marker pass override.
 
 - docs(format): enforce bilingual workflow preload and add a warning-first bilingual documentation guard for `WP-DOC-FORMAT-BILINGUAL-GOVERNANCE-LINE-01`.

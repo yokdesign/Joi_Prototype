@@ -105,3 +105,29 @@ The checker is updated into a warning-first main-reading-path heuristic: repair 
 剩余风险是 Doc72-99 中仍可能存在类似 append-only repair pattern。它们不在本回归修复的重写范围内；本 WP 只修 Doc71 与 checker false negative，并把剩余风险交给后续校准/逐文档 normalization WP。
 
 The remaining risk is that Doc72-99 may still contain similar append-only repair patterns. They are outside the rewrite scope of this regression fix; this WP fixes only Doc71 and the checker false negative, and leaves the remaining risk to a later calibration or per-document normalization WP.
+
+## 12. Doc72-95 主阅读路径修复 / Doc72-95 Main-Path Repair
+
+本 WP 的目的，是修复 Doc71 regression fix 后 checker 暴露出的 Doc72-95 residual suspicious files。修复重点不是追加尾部 addendum，而是在每个目标文件前部建立中文优先、英文对应的主阅读路径，并把主要说明性 heading 双语化。
+
+The purpose of this WP is to repair the Doc72-95 residual suspicious files exposed by the checker after the Doc71 regression fix. The repair focus is not adding tail addenda, but creating a Chinese-first main reading path near the front of each target file and bilingualizing the main explanatory headings.
+
+修复范围包含 15 个文件：Doc72、Doc79、Doc82、Doc83、Doc84、Doc85、Doc86、Doc87、Doc88、Doc89、Doc91、Doc92、Doc93、Doc94 与 Doc95。Doc90、Doc96、Doc97、Doc98、Doc99 与 Doc71 在本轮 checker 范围内已保持 clean，因此未重写。
+
+The repair scope contains 15 files: Doc72, Doc79, Doc82, Doc83, Doc84, Doc85, Doc86, Doc87, Doc88, Doc89, Doc91, Doc92, Doc93, Doc94, and Doc95. Doc90, Doc96, Doc97, Doc98, Doc99, and Doc71 were already clean in this checker scope and were not rewritten in this round.
+
+checker before 摘要：Doc71-99 抽查为 29 files checked、14 clean、15 suspicious。目标 suspicious 文件与本 WP 列表一致，主要原因是 main headings 缺少双语、主阅读路径仍有大段英文主体、或 DEC 缺少 main-path Acceptance Criteria。
+
+Checker-before summary: the Doc71-99 audit reported 29 files checked, 14 clean, and 15 suspicious. The target suspicious files matched this WP list; the main reasons were missing bilingual main headings, large English-primary main-reading blocks, or missing main-path Acceptance Criteria in DEC documents.
+
+checker after 摘要：目标 15 个文件 checked=15、clean=15、suspicious=0；Doc71-99 抽查 checked=29、clean=29、suspicious=0；全量 checker checked=39、clean=32、suspicious=7，剩余 7 项均为本 WP 外的 MTR main-path normalization 风险。repair marker 仍只作为 informational signal，不作为 pass override。
+
+Checker-after summary: target files checked=15, clean=15, suspicious=0; Doc71-99 audit checked=29, clean=29, suspicious=0; full checker checked=39, clean=32, suspicious=7, with all remaining seven items belonging to out-of-scope MTR main-path normalization risk. Repair markers remain informational only, not pass overrides.
+
+本轮不改变任何 DEC 选项、technical conclusion、redline、validation result、baseline、source list 或 next WP。历史 detail body 与表格保留；新增主阅读路径负责提供当前合规的中英成对解释层。
+
+This round changes no DEC option, technical conclusion, redline, validation result, baseline, source list, or next WP. Historical detail bodies and tables are preserved; the new main reading path provides the current compliant paired Chinese/English explanation layer.
+
+下一步建议是启动 `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`，专门处理 full checker 中剩余的 MTR explanatory-section risks，而不是在本 WP 中扩大范围。
+
+The next recommendation is `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`, dedicated to the remaining MTR explanatory-section risks in the full checker instead of expanding this WP's scope.

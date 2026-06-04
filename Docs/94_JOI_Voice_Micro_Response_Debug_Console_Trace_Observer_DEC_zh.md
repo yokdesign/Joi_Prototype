@@ -1,8 +1,46 @@
-# 94_JOI_Voice_Micro_Response_Debug_Console_Trace_Observer_DEC_zh
+# 主阅读说明 / 94_JOI_Voice_Micro_Response_Debug_Console_Trace_Observer_DEC_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08R-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-DEC` 的 docs-only DEC。它只决定未来 Debug Console 是否、如何只读观察 micro-response dry-run trace / metrics summary；不实现 observer，不改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity，不接 runtime，不播放音频。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 问题 / Problem
+
+micro-response dry-run metrics 需要可观察性，但 Debug Console 不能成为 playback surface、runtime controller、WebSocket schema extension 或 raw trace exposure path。
+
+Micro-response dry-run metrics need observability, but Debug Console must not become a playback surface, runtime controller, WebSocket schema extension, or raw trace exposure path.
+
+### 选项 / Options
+
+选项 A 不进入 Debug Console；选项 B 使用 redaction-safe summary 做 future read-only observer；选项 C 使用 future dev-only endpoint/internal snapshot；选项 D 绑定 playback 做 WebSocket/client event trace；选项 E 先做 console modularization。本文选择 staged path：先完成 extension slot，再用 Option B 的 read-only observer。
+
+Option A keeps micro-response trace out of Debug Console; Option B uses redaction-safe summaries for a future read-only observer; Option C uses a future dev-only endpoint/internal snapshot; Option D binds trace to playback through WebSocket/client events; Option E does console modularization first. This document selects a staged path: extension slot first, then an Option B read-only observer.
+
+### 决策 / Decision
+
+决策是只允许 read-only observer 显示 safe summary fields，例如 dry-run counters、suppression reasons、selected category/asset metadata、redaction status 与 validation status。UI wording 必须清楚表示 dry-run only、no audio playback、observer only。
+
+The decision is to allow only a read-only observer displaying safe summary fields such as dry-run counters, suppression reasons, selected category/asset metadata, redaction status, and validation status. UI wording must clearly state dry-run only, no audio playback, and observer only.
+
+### 红线 / Redlines
+
+本文不授权 endpoint、WebSocket push、`ServerMessage`/`ClientMessage` change、provider interface change、Unity、playback、microphone、ASR/VAD、AEC/DSP、mixer runtime、OPC、inference、audio generation/read 或 raw trace exposure。
+
+This document authorizes no endpoint, WebSocket push, `ServerMessage`/`ClientMessage` change, provider interface change, Unity, playback, microphone, ASR/VAD, AEC/DSP, mixer runtime, OPC, inference, audio generation/read, or raw trace exposure.
+
+### 验收标准 / Acceptance Criteria
+
+验收标准是 future observer 使用 extension slot、默认 inert/read-only、只接受 redaction-safe summary、拒绝 playback/client/runtime side effects，并通过 UI sentinel tests。
+
+The acceptance criteria are that the future observer uses the extension slot, remains inert/read-only by default, accepts only redaction-safe summaries, rejects playback/client/runtime side effects, and passes UI sentinel tests.
+
+### 后续 WP / Follow-up WPs
+
+后续先完成 Debug Console extension slot，然后实现 read-only trace observer、fixture source、runtime summary exporter 与 manual adapter。
+
+Follow-up work should complete the Debug Console extension slot first, then implement the read-only trace observer, fixture source, runtime summary exporter, and manual adapter.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -17,7 +55,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Context
+## 上下文 / 2. Context
 
 A1 established the OPC CosyVoice3 resident HTTP service path. A2 added the HIMO-side `CosyVoiceTtsProvider`. A3 carries Main Voice audio through the existing artifact route. A4 / DEC-080 separates the current offline-style artifact route from future streaming-style audio chunk transport.
 
@@ -33,7 +71,7 @@ Docs 53-58 define the realtime co-presence, micro-response, mixer, AEC / no-self
 
 08Q gives the project internal evidence about what a future micro-response runtime might have done. It does not play audio, emit client events, modify runtime behavior, call OPC, read audio, or touch client transport.
 
-## 3. Problem
+## 问题 / 3. Problem
 
 Internal micro-response evidence trace and metrics collector exist, but Debug Console currently cannot observe dry-run results.
 
@@ -49,7 +87,7 @@ The project must decide:
 
 The central risk is semantic drift: `would_allow` might be misread as "audio played", a debug summary might be treated as a client event, and selected asset metadata might be mistaken for something the user heard.
 
-## 4. Debug Console Surface Debt Note
+## Debug Console surface debt 说明 / 4. Debug Console Surface Debt Note
 
 Debug Console is a potential monolith / surface debt risk. 08R explicitly records that risk as a future governance item.
 
@@ -65,9 +103,9 @@ If the repo does not have a safe extension surface, or if the implementation wou
 
 This is not optional cleanup. It is a stage gate for any future Debug Console observer implementation.
 
-## 5. Options
+## 选项 / 5. Options
 
-### Option A: Keep micro-response trace out of Debug Console
+### 选项 A / Option A: Keep micro-response trace out of Debug Console
 
 Keep observation unit-test / internal-only. Debug Console does not display micro-response dry-run results.
 
@@ -77,7 +115,7 @@ Cons: humans cannot inspect would-have-fired behavior during dev sessions; the 0
 
 Decision status: safe fallback, but not selected as the desired future direction.
 
-### Option B: Future read-only Debug Console observer using redaction-safe summary
+### 选项 B / Option B: Future read-only Debug Console observer using redaction-safe summary
 
 Allow a future Debug Console observer to show only redaction-safe dry-run summary fields from the 08Q collector. It must not emit client events, trigger playback, bind to playback state, read audio, show raw transcript, expose raw paths, or imply that audio was played.
 
@@ -89,7 +127,7 @@ Cons: requires strict wording, redaction validation, and surface debt guardrails
 
 Decision status: selected as the directional decision.
 
-### Option C: Future dev-only endpoint or internal debug snapshot transport
+### 选项 C / Option C: Future dev-only endpoint or internal debug snapshot transport
 
 Expose a redaction-safe micro-response debug snapshot through a dev-only endpoint or internal debug transport.
 
@@ -119,7 +157,7 @@ Cons: delays trace visibility.
 
 Decision status: recommended as a stage-end governance WP, but it does not block landing 08R as docs-only.
 
-## 6. Decision
+## 决策 / 6. Decision
 
 DEC-087 selects **Option B directionally**: future Debug Console may show a read-only micro-response dry-run observer, but only through redaction-safe 08Q summaries and only if a safe extension surface exists.
 
@@ -129,7 +167,7 @@ Option C is deferred to a separate DEC. Option D is rejected / deferred. Option 
 
 Immediate impact: none. 08R lands only this DEC and governance references.
 
-## 7. Contract Impact
+## 契约影响 / 7. Contract Impact
 
 Immediate contract impact is **none**.
 
@@ -150,7 +188,7 @@ Immediate contract impact is **none**.
 
 Future observer implementation may only read an already-redacted summary object. If it requires any endpoint, WebSocket schema, `ServerMessage`, `ClientMessage`, provider interface, client-visible event, playback, or Unity-facing change, the worker must hard-stop and request a new DEC.
 
-## 8. Provider Impact
+## Provider 影响 / 8. Provider Impact
 
 Immediate provider impact is **none**.
 
@@ -164,9 +202,9 @@ Future Debug Console observer may be dev-only and read-only. It must not create 
 
 The observer's job is to answer: "What would the internal dry-run scheduler have done, and why?" It must not answer: "What did Joi say to the user?"
 
-## 10. Debug-safe Display Fields
+## debug-safe display fields / 10. Debug-safe Display Fields
 
-### A. Allowed display fields
+### 字段分类 / A. Allowed display fields
 
 A future read-only observer may display:
 
@@ -200,7 +238,7 @@ These fields may only appear as redacted summaries or hashes:
 
 `candidate_transcript_hash` may be shown only as a hash; the raw transcript must not be shown.
 
-### C. Forbidden fields
+### 字段分类 / C. Forbidden fields
 
 These fields are forbidden in the observer payload, Debug Console UI, client-visible output, Git artifact, or raw trace dump:
 
@@ -214,7 +252,7 @@ These fields are forbidden in the observer payload, Debug Console UI, client-vis
 - client-visible raw `/data/joi-voice-lab/**` paths;
 - any phrase or field implying audio actually played.
 
-## 11. Required UI Wording
+## 必需 UI 文案 / 11. Required UI Wording
 
 Future observer UI must use wording such as:
 
@@ -250,7 +288,7 @@ Future observer boundary:
 - cannot bind to Unity;
 - cannot bypass mixer / AEC / no-self-trigger gates.
 
-## 13. Latency Metrics Relationship
+## 延迟指标 / 13. Latency Metrics Relationship
 
 DEC-080 reserves Main Voice streaming vocabulary such as `time_to_first_audio_ms`, `inter_chunk_latency_ms`, `synthesis_time_ms`, `audio_duration_ms`, `route_head_latency_ms`, and `first_playable_at_ms`.
 
@@ -258,7 +296,7 @@ DEC-080 reserves Main Voice streaming vocabulary such as `time_to_first_audio_ms
 
 Future observer may display dry-run trace / summary timing only if it is clearly labeled as observation timing, not first-audio, playable, playback, or client latency. Missing audio latency must remain unavailable; it must not be fabricated as 0.
 
-## 14. Future Implementation Sketch
+## 未来 implementation sketch / 14. Future Implementation Sketch
 
 These shapes are design sketches only. They are not implemented in 08R:
 
@@ -283,7 +321,7 @@ declare function mountMicroResponseTraceObserver(
 
 Future 08S must not large-modify `public/debug.html`. If modification is needed, the diff should be a small mount hook only, with main logic in a separate module. If the repo does not support that pattern, run the Debug Console surface debt governance WP first.
 
-## 15. Redlines
+## 红线 / 15. Redlines
 
 - observer != playback
 - debug summary != client event
@@ -300,7 +338,7 @@ Future 08S must not large-modify `public/debug.html`. If modification is needed,
 - no raw transcript / raw user text / raw audio / raw OPC path in UI
 - Debug Console monolith risk must not be ignored
 
-## 16. Acceptance Criteria
+## 验收标准 / 16. Acceptance Criteria
 
 08R is complete only if:
 
@@ -316,18 +354,20 @@ Future 08S must not large-modify `public/debug.html`. If modification is needed,
 - no audio generation / read / playback;
 - Walla WEM remains untouched.
 
-## 17. Follow-up WPs
+## 后续 WP / 17. Follow-up WPs
 
 - `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT`
 - `WP-DEBUG-CONSOLE-SURFACE-DEBT-AUDIT-AND-MODULARIZATION-PLAN`
 
 08S remains dev-only / read-only / no playback / no WebSocket schema / no endpoint / no Unity / no runtime behavior. 08S may proceed only if it can keep Debug Console changes minimal and modular. Otherwise, the surface debt governance WP must run first.
 
-## 18. Non-claims
+## 非主张 / 18. Non-claims
 
 This DEC does not authorize runtime micro-response playback, micro-response registry DEC, mixer runtime, ducking, AEC / no-self-trigger implementation, WebSocket schema changes, endpoint changes, Unity integration, OPC execution, inference, audio generation, audio reading, NVIDIA NIM, Docker, model download, real speech, reference audio, `prompt_wav`, voice cloning, adaptation, fine-tuning, or any public client-visible behavior change.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
 

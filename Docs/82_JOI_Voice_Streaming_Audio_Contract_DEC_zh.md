@@ -1,10 +1,48 @@
-# 82_JOI_Voice_Streaming_Audio_Contract_DEC_zh
+# 主阅读说明 / 82_JOI_Voice_Streaming_Audio_Contract_DEC_zh
 
 > 本文是 `WP-VOICE-RT-P-A4B-STREAMING-AUDIO-CONTRACT-DEC` 的 DEC 文档。它只决定 streaming audio contract 的未来方向，不实现 runtime streaming，不修改 `src/**`、`public/**`、`tests/**`，不新增 endpoint，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不接 Unity。
 >
 > This is the DEC document for `WP-VOICE-RT-P-A4B-STREAMING-AUDIO-CONTRACT-DEC`. It decides the future direction of the streaming audio contract only. It implements no runtime streaming, changes no `src/**`, `public/**`, or `tests/**`, adds no endpoint, changes no WebSocket schema, changes no `ServerMessage` / `ClientMessage`, changes no provider interface, and connects no Unity surface.
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 问题 / Problem
+
+A3 artifact route 已能承载 offline-style Main Voice audio artifact，但 future realtime voice 需要预留 streaming-style chunk semantics。问题是是否现在修改 client-visible WebSocket contract，还是先建立内部 chunk abstraction。
+
+The A3 artifact route can carry offline-style Main Voice audio artifacts, but future realtime voice needs reserved streaming-style chunk semantics. The problem is whether to change the client-visible WebSocket contract now or first create an internal chunk abstraction.
+
+### 选项 / Options
+
+选项 A 保持 artifact-only；选项 B 增加 WebSocket audio chunk messages；选项 C 先增加 internal chunk abstraction 并推迟 client schema。本文选择 Option C。
+
+Option A keeps artifact-only transport; Option B adds WebSocket audio chunk messages; Option C adds an internal chunk abstraction first and defers client schema. This document selects Option C.
+
+### 决策 / Decision
+
+决策是保留 A3 artifact route 作为当前 client-visible transport，同时在内部准备 request/chunk/completion/failure/metrics 语义。任何 client-visible `speech.data` / `speech.completed` 等 WebSocket message 都必须等后续 DEC。
+
+The decision is to keep the A3 artifact route as the current client-visible transport while preparing internal request/chunk/completion/failure/metrics semantics. Any client-visible WebSocket message such as `speech.data` or `speech.completed` must wait for a future DEC.
+
+### 红线 / Redlines
+
+本文不改 endpoint、WebSocket schema、`ServerMessage`、`ClientMessage`、provider interface、Unity、runtime streaming、NVIDIA NIM、Docker、model download、voice clone、reference audio 或 audio generation。
+
+This document changes no endpoint, WebSocket schema, `ServerMessage`, `ClientMessage`, provider interface, Unity, runtime streaming, NVIDIA NIM, Docker, model download, voice clone, reference audio, or audio generation.
+
+### 验收标准 / Acceptance Criteria
+
+验收标准是：当前 artifact route 语义保持不变；streaming vocabulary 被记录为内部 future contract planning；latency metrics 与 completion metadata 被预留；所有 client-visible schema changes 保持 gated。
+
+The acceptance criteria are that the current artifact-route semantics remain unchanged, streaming vocabulary is recorded as internal future contract planning, latency metrics and completion metadata are reserved, and all client-visible schema changes remain gated.
+
+### 后续 WP / Follow-up WPs
+
+后续应先完成 internal lifecycle 与 provider wrapper，再由独立 DEC 判断是否进入 client-visible streaming audio transport。
+
+Follow-up work should complete the internal lifecycle and provider wrapper first, then use a separate DEC to decide whether to enter client-visible streaming audio transport.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -19,7 +57,7 @@
 | Implementation scope | None in this WP |
 | Frozen impact | None |
 
-## 2. Context
+## 上下文 / 2. Context
 
 A1 已在 OPC 建立 CosyVoice3 resident HTTP service。A2 已在 HIMO 侧实现 dev-gated `CosyVoiceTtsProvider`，调用 A1 并把完整 WAV 写入 gitignored `artifacts/tts-audio/<sessionId>/<turnId>.wav`。A3 已把 Main Voice audio transport 接到既有 artifact route：Debug Console 在 `turn_finished` 后用 `sessionId + turnId` 推导 `/audio/tts-audio/<sessionId>/<turnId>.wav` 并经 `HEAD` 探测后播放。A4 已形成 wiring plan：短期保持 offline-style artifact route，未来 realtime voice 需要 streaming-style chunk transport，但实现必须先 DEC。
 
@@ -29,7 +67,7 @@ Docs 53-58 define the broader realtime co-presence / micro-response / AEC design
 
 Owner also required absorbing NVIDIA TTS NIM engineering references: offline vs streaming mode, `speech.data`-style chunk semantics, `speech.completed`-style completion semantics, first-chunk latency, inter-chunk latency, and completion metadata. This DEC absorbs those as design references only: no NVIDIA runtime, no NIM deployment, no Docker, no model download, no vendor API, no external dependency.
 
-## 3. Problem
+## 问题 / 3. Problem
 
 The current JOI TTS contract is text-first. `StreamingTTSProvider.streamSpeak(...)` emits text chunks through a callback, and `ServerMessage.tts_chunk` carries text, `isFinal`, and playback state. That is sufficient for A2/A3 offline artifact playback, but insufficient for realtime audio chunk streaming because it cannot carry audio bytes, playable chunk references, request metadata, chunk indexes, final synthesis metadata, or latency metrics.
 
@@ -39,9 +77,9 @@ If JOI directly adds WebSocket audio chunk messages now, the project crosses sev
 
 如果现在直接新增 WebSocket audio chunk message，项目会一次跨过多个硬边界：`ServerMessage` schema、client playback buffer contract、provider output contract、metrics schema、可能的 endpoint/binary-frame 选择，以及潜在 Unity-facing 行为。在内部抽象尚未建立之前这么做，会让 transport shape 过早耦合到第一个 client 实现。
 
-## 4. Options
+## 选项 / 4. Options
 
-### Option A: keep artifact-only
+### 选项 A / Option A: keep artifact-only
 
 Continue using A3's `/audio/tts-audio/<sessionId>/<turnId>.wav` route only. The provider synthesizes complete audio, writes an artifact, and the client plays after `turn_finished`.
 
@@ -64,7 +102,7 @@ Cons:
 
 Decision status: rejected as the final streaming-contract direction, retained as the short-term fallback and benchmark baseline.
 
-### Option B: add WebSocket audio chunk messages
+### 选项 B / Option B: add WebSocket audio chunk messages
 
 Add new `ServerMessage` discriminants now, similar in spirit to `speech.data` and `speech.completed`, and stream audio chunks to clients directly.
 
@@ -86,7 +124,7 @@ Cons:
 
 Decision status: rejected for now. May be revisited only after Option C produces an internal abstraction and a future implementation DEC explicitly authorizes client schema.
 
-### Option C: add internal chunk abstraction first, defer client schema
+### 选项 C / Option C: add internal chunk abstraction first, defer client schema
 
 Define a future internal Main Voice streaming lifecycle abstraction before exposing anything to WebSocket clients. The abstraction models chunk and completion semantics inspired by `speech.data` / `speech.completed`, but initially stays internal to runtime/provider orchestration and evidence. Client transport remains A3 artifact route until a later DEC authorizes outward schema.
 
@@ -108,7 +146,7 @@ Cons:
 
 Decision status: accepted.
 
-## 5. Decision
+## 决策 / 5. Decision
 
 DEC-080 accepts **Option C: internal chunk abstraction first, defer client schema**.
 
@@ -128,7 +166,7 @@ Accepted names for the future internal abstraction are conceptual, not current c
 
 未来内部抽象名称当前只是概念，不是代码名。本 DEC 建议使用 JOI-owned 名称，例如 `main_voice.audio_chunk` 与 `main_voice.completed`，而不是照搬 vendor 名称。实际 TypeScript 命名必须在后续 implementation WP 中决定。
 
-## 6. Contract Impact
+## 契约影响 / 6. Contract Impact
 
 Immediate impact: none. This DEC changes no runtime contract.
 
@@ -152,7 +190,7 @@ Future contract rule:
 - future audio chunk metadata must be redaction-safe and must not include raw private text beyond governed synthetic/test content rules.
 - future client-visible schema requires a fresh DEC extension or standalone DEC.
 
-## 7. Provider Impact
+## Provider 影响 / 7. Provider Impact
 
 Immediate provider impact: none. `StreamingTTSProvider` remains unchanged in this WP.
 
@@ -178,7 +216,7 @@ Future debug client direction:
 - Streaming playback UI must not be added until a future DEC authorizes outward transport.
 - Unity remains out of scope until a separate Unity-facing contract decision.
 
-## 9. Latency Metrics
+## 延迟指标 / 9. Latency Metrics
 
 DEC-080 reserves the following metrics for future Main Voice evidence and streaming design:
 
@@ -198,7 +236,7 @@ Metric governance:
 - Metrics must distinguish provider synthesis latency, artifact route latency, and client playback readiness.
 - Publishing any metric over WebSocket schema requires a future DEC if it changes `ServerMessage`.
 
-## 10. Redlines
+## 红线 / 10. Redlines
 
 DEC-080 locks the following redlines:
 
@@ -224,7 +262,7 @@ DEC-080 locks the following redlines:
 - Do not edit Google Drive mirror.
 - Do not touch frozen docs `Docs/00_*` to `Docs/26_*`.
 
-## 11. Follow-up WPs
+## 后续 WP / 11. Follow-up WPs
 
 Recommended sequence:
 
@@ -249,13 +287,13 @@ Recommended sequence:
 5. `WP-VOICE-DUPLEX-MICRO-RESPONSE-MIXER-AEC-DEC`
    - separate DEC for micro-response, mixer, AEC, and no-self-trigger once Main Voice streaming evidence is stable.
 
-## 12. Non-claims
+## 非主张 / 12. Non-claims
 
 This DEC does not implement streaming audio. It does not implement `speech.data` or `speech.completed`. It does not change A1, A2, A3, or A4 artifacts. It does not authorize NVIDIA runtime, NIM deployment, Docker, model download, inference, audio generation, real speech reading, voice cloning, reference audio, adaptation, fine-tune, Unity, micro-response, audio mixer, AEC, or production integration.
 
 本文不实现 streaming audio，不实现 `speech.data` 或 `speech.completed`，不改变 A1/A2/A3/A4 已落成果，不授权 NVIDIA runtime、NIM deployment、Docker、model download、inference、audio generation、real speech reading、voice cloning、reference audio、adaptation、fine-tune、Unity、micro-response、audio mixer、AEC 或 production integration。
 
-## 13. Cross-references
+## 交叉引用 / 13. Cross-references
 
 - `DECISION_LOG.md` DEC-079 — Voice runtime integration authorization.
 - `Docs/77_JOI_Voice_Runtime_Integration_Plan_zh.md` — A1/A2/A3/A4 phase framework.
@@ -268,7 +306,9 @@ This DEC does not implement streaming audio. It does not implement `speech.data`
 
 文档结束 / End of document.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
 

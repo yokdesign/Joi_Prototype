@@ -1,4 +1,4 @@
-# 72_JOI_Voice_API_Benchmark_Safe_Text_Set_zh
+# 主阅读说明 / 72_JOI_Voice_API_Benchmark_Safe_Text_Set_zh
 
 Status: Benchmark Text Set / Non-frozen
 WP: WP-VOICE-API-BENCHMARK-01-SAFE-TEXT-SET
@@ -8,7 +8,39 @@ Date: 2026-06-01
 Text Set ID: `joi_voice_api_benchmark_safe_text_v1`
 Language: `zh-CN`
 
-## 1. Purpose
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 目的 / Purpose
+
+本文定义 `joi_voice_api_benchmark_safe_text_v1`，作为未来 JOI Voice API Benchmark 的 public-safe synthetic Chinese text set。它只服务于内部 TTS 听感 benchmark，不代表最终 JOI 台词、runtime 内容、roadshow 文案或 voice identity。
+
+This document defines `joi_voice_api_benchmark_safe_text_v1` as a public-safe synthetic Chinese text set for a future JOI Voice API Benchmark. It is only for internal TTS listening benchmarks and is not final JOI dialogue, runtime content, roadshow copy, or voice identity.
+
+### 范围 / Scope
+
+本文保留 primary text set、short smoke subset、main listening subset、micro-response candidate subset、scoring rubric、prohibited mutation、record linkage、safe text classification、acceptance criteria 与 next WP。表格中的 text IDs、categories、sample text 与 metric labels 是 benchmark 数据，不强制逐项翻译。
+
+This document keeps the primary text set, short smoke subset, main listening subset, micro-response candidate subset, scoring rubric, prohibited mutation, record linkage, safe text classification, acceptance criteria, and next WP. Text IDs, categories, sample text, and metric labels inside tables are benchmark data and do not require item-by-item translation.
+
+### 红线 / Redlines
+
+本文不授权 API call、vendor key 使用、text upload、audio generation、OPC execution、runtime integration、roadshow usage、commercial use、voice clone、custom voice、reference audio 或 `prompt_wav`。任何后续执行都必须由独立 execution WP 明确授权。
+
+This document authorizes no API call, vendor-key use, text upload, audio generation, OPC execution, runtime integration, roadshow use, commercial use, voice clone, custom voice, reference audio, or `prompt_wav`. Any later execution must be explicitly authorized by a separate execution WP.
+
+### 验收 / Validation
+
+验收标准是：文本集保持 synthetic、public-safe、可复现、短句优先、无真实用户/关系/公司/服务器/secret/sensitive 内容；每条文本具有稳定 ID 与用途分类；benchmark record 能追踪 text set ID 与 per-line ID。
+
+The acceptance criteria are that the text set remains synthetic, public-safe, reproducible, short-utterance oriented, and free of real user, relationship, company, server, secret, or sensitive content; each line has a stable ID and use classification; and benchmark records can trace the text set ID and per-line IDs.
+
+### 后续 WP / Next WP
+
+后续推荐进入 provider benchmark execution planning，但只有在 Owner 批准 provider list、safe text set、key/account boundary、storage location 与 benchmark record template 后，才允许执行 API benchmark。
+
+The recommended follow-up is provider benchmark execution planning, but API benchmarking is allowed only after the Owner approves the provider list, safe text set, key/account boundary, storage location, and benchmark record template.
+
+## 目的 / 1. Purpose
 
 本文件定义 JOI Voice API Benchmark 的第一版安全文本集。
 
@@ -16,7 +48,7 @@ Language: `zh-CN`
 
 本文件不授权任何 API 调用、vendor key 使用、文本上传、音频生成、OPC 执行、runtime 接入、roadshow 使用或商业使用。
 
-## 2. Governance Boundary
+## 主阅读说明 / 2. Governance Boundary
 
 本文件继承：
 
@@ -36,7 +68,7 @@ Language: `zh-CN`
 - no `prompt_wav`
 - no generated audio in Git
 
-## 3. Text Set Version
+## 主阅读说明 / 3. Text Set Version
 
 Text Set ID:
 
@@ -61,7 +93,7 @@ Not allowed:
 - final JOI voice identity claim
 - provider upload before a later execution WP explicitly authorizes it
 
-## 4. Evaluation Dimensions
+## 主阅读说明 / 4. Evaluation Dimensions
 
 The text set is designed to test:
 
@@ -76,7 +108,7 @@ The text set is designed to test:
 - non-broadcast feeling
 - non-romantic-dependency feeling
 
-## 5. Primary Text Set
+## 主阅读说明 / 5. Primary Text Set
 
 All items are synthetic, non-sensitive, reproducible, and public-safe. They do not contain real names, real user experiences, real relationship details, company details, server details, secrets, medical/legal/financial privacy, or roadshow signals.
 
@@ -103,7 +135,7 @@ All items are synthetic, non-sensitive, reproducible, and public-safe. They do n
 | V1-019 | Warm Boundary / 边界但不出戏 | 如果现在太重了，我们可以先停在这里。 | safety boundary |
 | V1-020 | Light Warmth / 轻松微笑感 | 好，那我们慢一点来。 | light warmth |
 
-## 6. Short Smoke Subset
+## 主阅读说明 / 6. Short Smoke Subset
 
 First benchmark subset:
 
@@ -122,7 +154,7 @@ Purpose:
 - speed / softness / naturalness check
 - no private or sensitive input
 
-## 7. Main Listening Benchmark Subset
+## 主阅读说明 / 7. Main Listening Benchmark Subset
 
 Recommended first full provider benchmark subset:
 
@@ -146,7 +178,7 @@ Purpose:
 - Mandarin naturalness
 - short-vs-long sentence handling
 
-## 8. Micro-Response Asset Candidate Subset
+## 主阅读说明 / 8. Micro-Response Asset Candidate Subset
 
 Potential micro-response asset candidates:
 
@@ -161,7 +193,7 @@ Potential micro-response asset candidates:
 
 These candidates are not final assets. Generated audio from a later benchmark must remain outside Git and must be labeled `temporary benchmark voice / not final JOI voice`.
 
-## 9. Scoring Rubric
+## 主阅读说明 / 9. Scoring Rubric
 
 Each generated sample should be rated:
 
@@ -189,7 +221,7 @@ Optional Owner notes:
 - acceptable for micro-response only
 - acceptable for longer response candidate
 
-## 10. Prohibited Mutation
+## 主阅读说明 / 10. Prohibited Mutation
 
 Benchmark operators must not rewrite these texts to include:
 
@@ -207,7 +239,7 @@ Benchmark operators must not rewrite these texts to include:
 
 If a provider/operator needs mutation for SSML or provider-specific controls, the changed exact text must be reviewed in a later execution WP before upload.
 
-## 11. Benchmark Record Linkage
+## 主阅读说明 / 11. Benchmark Record Linkage
 
 Every future benchmark run must record:
 
@@ -229,7 +261,7 @@ Every future benchmark run must record:
 - prohibited scope
 - next decision
 
-## 12. Safe Text Classification
+## 主阅读说明 / 12. Safe Text Classification
 
 All V1 items are classified as:
 
@@ -241,7 +273,7 @@ All V1 items are classified as:
 - Medical/legal/financial privacy: no
 - Voice identity status: benchmark text only, not JOI final dialogue
 
-## 13. Acceptance Criteria
+## 验收标准 / 13. Acceptance Criteria
 
 This text set is acceptable for a later benchmark only if:
 
@@ -253,7 +285,7 @@ This text set is acceptable for a later benchmark only if:
 - No generated audio is committed to Git.
 - Runtime, roadshow, and commercial use remain blocked unless separately approved.
 
-## 14. Next Recommended WP
+## 主阅读说明 / 14. Next Recommended WP
 
 Recommended next WP:
 
@@ -270,7 +302,7 @@ Scope:
 - no text/audio upload
 - no runtime integration
 
-## 15. Non-Claims
+## 非主张 / 15. Non-Claims
 
 This document does not claim that any provider can produce an acceptable JOI baseline voice.
 
@@ -278,7 +310,9 @@ This document does not define JOI final voice identity, final runtime text, fina
 
 This document does not authorize API execution, vendor upload, audio generation, OPC execution, model download, inference, runtime integration, or public demo.
 
-## Round 2 Strict Bilingual Restatement / 第二轮严格双语重述 (2026-06-04)
+##
+
+Round 2 Strict Bilingual Restatement / 第二轮严格双语重述 (2026-06-04)
 
 ### Problem / 问题
 

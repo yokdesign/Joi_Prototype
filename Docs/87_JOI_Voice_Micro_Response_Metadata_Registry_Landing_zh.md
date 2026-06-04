@@ -1,8 +1,46 @@
-# 87_JOI_Voice_Micro_Response_Metadata_Registry_Landing_zh
+# 主阅读说明 / 87_JOI_Voice_Micro_Response_Metadata_Registry_Landing_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08E-MICRO-RESPONSE-ASSET-REGISTRY-METADATA-IMPLEMENT` 的 metadata registry landing 说明。它只把 08D / DEC-081 授权的 micro-response asset metadata 落到 Git；不读取音频、不提交音频、不接 runtime、不实现 provider、不改 schema、不接 Unity。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 目的 / Purpose
+
+本文记录 micro-response metadata registry landing。它把 OPC-local audio assets 的 metadata、hash、duration、risk labels、source MTR links 与 future gates 写入 Git，但不提交 audio 本体。
+
+This document records the micro-response metadata registry landing. It commits metadata, hashes, durations, risk labels, source MTR links, and future gates for OPC-local audio assets to Git, but not the audio itself.
+
+### 范围 / Scope
+
+范围包括 landing scope、registry-is-not-runtime boundary、candidate interpretation、audio storage policy、future gates、validation requirements 与 non-claims。
+
+The scope includes landing scope, registry-is-not-runtime boundary, candidate interpretation, audio storage policy, future gates, validation requirements, and non-claims.
+
+### 建议 / Recommendation
+
+registry 应保持 metadata-only、runtime-disabled、client-invisible。future provider primitives 只能读取 metadata decisions，不能读取、播放、生成或传输 audio。
+
+The registry should remain metadata-only, runtime-disabled, and client-invisible. Future provider primitives may read only metadata decisions and must not read, play, generate, or transport audio.
+
+### 红线 / Redlines
+
+本文不授权 `src/**`、`public/**`、`tests/**`、endpoint、WebSocket schema、provider interface、Unity、runtime loader、playback、mixer、ducking、AEC/no-self-trigger、OPC execution、inference、model download、real speech、reference audio 或 Git audio binary。
+
+This document authorizes no `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, provider interface, Unity, runtime loader, playback, mixer, ducking, AEC/no-self-trigger, OPC execution, inference, model download, real speech, reference audio, or Git audio binary.
+
+### 验收 / Validation
+
+验收标准是 metadata registry 可追踪 candidate status、duration、hash、source evidence、risk labels、suppression context 与 future gates，并且 repo 中没有 audio binary/raw metrics/raw logs。
+
+The acceptance criteria are that the metadata registry can trace candidate status, duration, hash, source evidence, risk labels, suppression context, and future gates, and the repo contains no audio binary, raw metrics, or raw logs.
+
+### 后续 WP / Next WP
+
+后续可以进入 registry primitives 与 provider primitive，但仍必须保持 metadata-only，runtime playback 继续 gated。
+
+Follow-up work may enter registry primitives and provider primitive, but must remain metadata-only; runtime playback remains gated.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -16,7 +54,7 @@
 | Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
 | Frozen impact | None |
 
-## 2. Landing Scope
+## 落地范围 / 2. Landing Scope
 
 08E lands a metadata-only registry at:
 
@@ -27,7 +65,7 @@ The registry records text labels, hashes, OPC-local evidence paths, audio SHA-25
 
 It does not contain audio content, base64, binary payloads, raw OPC metrics JSON, or raw logs.
 
-## 3. Registry Is Not Runtime
+## registry 不是 runtime / 3. Registry Is Not Runtime
 
 The registry is not readable by runtime today.
 
@@ -51,7 +89,7 @@ Locked defaults:
 - mixer / ducking
 - AEC / no-self-trigger
 
-## 4. Candidate Interpretation
+## 候选解释 / 4. Candidate Interpretation
 
 The active metadata `entries` list contains eight candidate entries:
 
@@ -72,7 +110,7 @@ These are metadata candidates only. Tier labels are governance tiers, not runtim
 
 `我在听。` and `嗯嗯。` are excluded per Owner feedback and do not enter the accepted candidate pool.
 
-## 5. Audio Storage Policy
+## audio 存储政策 / 5. Audio Storage Policy
 
 All audio stays on OPC-local paths recorded in the MTRs:
 
@@ -81,7 +119,7 @@ All audio stays on OPC-local paths recorded in the MTRs:
 
 Git stores metadata only. Git must not store WAV / MP3 / OPUS / FLAC / PCM / M4A / ZIP files for this registry.
 
-## 6. Future Gates
+## 主阅读说明 / 6. Future Gates
 
 Future work requires separate Owner kickoff:
 
@@ -93,7 +131,7 @@ Future work requires separate Owner kickoff:
 
 Until those gates close, the registry remains governance metadata only.
 
-## 7. Validation Requirements
+## 验证要求 / 7. Validation Requirements
 
 08E validation must include:
 
@@ -106,11 +144,13 @@ Until those gates close, the registry remains governance metadata only.
 - Walla WEM untouched
 - no `src/**`, `public/**`, or `tests/**` diff
 
-## 8. Non-claims
+## 非主张 / 8. Non-claims
 
 08E does not claim runtime availability, playback readiness, product readiness, Unity readiness, roadshow readiness, or safety readiness. It only makes the current candidate metadata easier to inspect and govern.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
 

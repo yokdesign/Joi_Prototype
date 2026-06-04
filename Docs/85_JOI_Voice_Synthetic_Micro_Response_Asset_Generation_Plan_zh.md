@@ -1,10 +1,48 @@
-# 85_JOI_Voice_Synthetic_Micro_Response_Asset_Generation_Plan_zh
+# 主阅读说明 / 85_JOI_Voice_Synthetic_Micro_Response_Asset_Generation_Plan_zh
 
 > 本文是 `WP-VOICE-DUPLEX-08B-SYNTHETIC-MICRO-RESPONSE-ASSET-GENERATION-PLAN` 的 docs-only generation plan。它只规划 JOI 第一声 / 微反应资产的合成策略、metadata、评估与后续 DEC gate；不生成音频，不执行 OPC，不接 runtime，不改 schema，不接 Unity。
 >
 > This is a docs-only generation plan for `WP-VOICE-DUPLEX-08B-SYNTHETIC-MICRO-RESPONSE-ASSET-GENERATION-PLAN`. It plans synthetic micro-response asset generation strategy, metadata, evaluation, and follow-up gates only. It generates no audio, runs no OPC work, wires no runtime, changes no schema, and connects no Unity surface.
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 目的 / Purpose
+
+本文规划 synthetic-only micro-response asset generation，用于在 Main Voice runtime path 之前评估短句 first-sound / acknowledgement / presence assets。它是 asset/eval planning，不是 runtime playback plan。
+
+This document plans synthetic-only micro-response asset generation to evaluate short first-sound / acknowledgement / presence assets before the Main Voice runtime path. It is asset/eval planning, not a runtime playback plan.
+
+### 范围 / Scope
+
+范围包括 asset categories、candidate first batch、metadata schema、generation strategy、latency targets、safety rules、runtime relationship、evaluation plan、follow-up WPs 与 acceptance criteria。
+
+The scope includes asset categories, candidate first batch, metadata schema, generation strategy, latency targets, safety rules, runtime relationship, evaluation plan, follow-up WPs, and acceptance criteria.
+
+### 建议 / Recommendation
+
+建议先在 OPC/local synthetic-only 环境生成和评估资产，Git 只记录 metadata、hash、duration、risk labels 与 MTR evidence，不提交 audio binary、raw metrics 或 OPC logs。
+
+The recommendation is to generate and evaluate assets first in an OPC/local synthetic-only environment, while Git records only metadata, hashes, durations, risk labels, and MTR evidence, not audio binaries, raw metrics, or OPC logs.
+
+### 红线 / Redlines
+
+本文不授权 runtime micro-response、client-visible playback、mixer、ducking、AEC、no-self-trigger、endpoint、WebSocket schema、Unity、real speech、reference audio、`prompt_wav`、voice clone、fine-tune、NIM、Docker 或 model download。
+
+This document authorizes no runtime micro-response, client-visible playback, mixer, ducking, AEC, no-self-trigger, endpoint, WebSocket schema, Unity, real speech, reference audio, `prompt_wav`, voice clone, fine-tune, NIM, Docker, or model download.
+
+### 验收 / Validation
+
+验收标准是 generated assets 有 metadata、duration、hash、RTF、subjective fit note、self-echo risk、safety label 与 future registry suitability；audio 本体保持 repo 外。
+
+The acceptance criteria are that generated assets have metadata, duration, hash, RTF, subjective fit note, self-echo risk, safety label, and future registry suitability; the audio itself stays outside the repository.
+
+### 后续 WP / Next WP
+
+后续进入 asset eval record、registry DEC、metadata registry landing、provider primitive、mixer/ducking DEC 与 AEC/no-self-trigger DEC。
+
+Follow-up work proceeds through asset eval records, registry DEC, metadata registry landing, provider primitive, mixer/ducking DEC, and AEC/no-self-trigger DEC.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -18,7 +56,7 @@
 | Scope | Plan only; no generation, no runtime, no schema |
 | Frozen impact | None |
 
-## 2. Purpose
+## 目的 / 2. Purpose
 
 本 WP 的目标，是把 JOI 的“第一声在场感”拆成一个可治理、可评估、可延迟优化的 synthetic micro-response asset 计划。它服务的是用户刚刚停顿、犹豫、轻声确认、或者系统还在准备正式主声道回答时，JOI 能快速给出一个低语义承诺、低侵入度、低风险的短促反馈。
 
@@ -37,7 +75,7 @@ This plan addresses first-presence feedback, not the formal Main Voice answer. I
 
 本 WP 只做 generation plan，不生成资产，因为音频生成会触发单独的模型、license、voice identity、输出存储、听感评估、自回声风险和 Git binary 管理问题。任何实际音频生成都必须进入后续独立 WP，并继续遵守 synthetic-only、no real voice、no reference audio、no `prompt_wav`、no clone、no fine-tune 的红线。
 
-## 3. Current Runtime Relationship
+## 主阅读说明 / 3. Current Runtime Relationship
 
 当前 Main Voice 主声道链路已经完成：
 
@@ -55,7 +93,7 @@ This plan addresses first-presence feedback, not the formal Main Voice answer. I
 
 Micro-response future provider、registry、mixer / ducking、AEC / no-self-trigger、Unity playback 都需要后续 DEC 或明确 Owner implementation kickoff。本 WP 只为这些后续工作准备资产生成边界和评估入口。
 
-## 4. Asset Categories
+## 资产类别 / 4. Asset Categories
 
 第一批 synthetic-only micro-response assets 应该小而闭合，覆盖“第一声在场感”需要的常见低风险场景。所有文本短句都必须以普通话自然、柔和、低强度为目标；所有非语言资产都必须避免被误识别成用户语音或触发 VAD。
 
@@ -71,7 +109,7 @@ Micro-response future provider、registry、mixer / ducking、AEC / no-self-trig
 
 第一批不建议超过 20 条候选。每条资产都应有明确的 trigger / suppression context，避免同一类资产在所有情境中泛化播放。
 
-## 5. Candidate First Batch
+## 首批候选 / 5. Candidate First Batch
 
 | Asset ID | Category | Text / cue | Duration target | Notes |
 | --- | --- | --- | --- | --- |
@@ -92,7 +130,7 @@ Micro-response future provider、registry、mixer / ducking、AEC / no-self-trig
 
 这些只是计划候选。本文不生成音频，也不确认任何候选可用。
 
-## 6. Asset Metadata Schema
+## 资产元数据 schema / 6. Asset Metadata Schema
 
 未来每个音频资产必须配套 metadata。Metadata 可在 redaction / manifest review 后进入 Git；音频本体不得进入 Git。建议 schema 如下：
 
@@ -148,7 +186,7 @@ Micro-response future provider、registry、mixer / ducking、AEC / no-self-trig
 | `generation_wp` | yes after generation | Future WP id that generated the asset. |
 | `eval_status` | yes | `not_generated`, `generated_pending_eval`, `rejected`, `candidate`, `approved_for_local_eval`, or `approved_for_runtime_dec`. |
 
-## 7. Generation Strategy
+## 生成策略 / 7. Generation Strategy
 
 Generation strategy is synthetic-only.
 
@@ -191,7 +229,7 @@ Recommended future generation WP shape:
 
 CosyVoice3 / canonical synthetic voice may be a future source candidate, but this plan does not authorize running it for micro-response generation. CosyVoice2 no-reference route remains blocked where public inference requires `prompt_wav`. Any reference-audio, prompt-voice, clone, adaptation, or fine-tune route is out of scope and requires separate governance.
 
-## 8. Latency Targets
+## 延迟目标 / 8. Latency Targets
 
 Micro-response 的目标是降低主观等待感。它不是正式回答，所以 latency target 应以“用户感到 JOI 已经在场”为准，而不是完整主声道 TTS 完成。
 
@@ -206,7 +244,7 @@ Micro-response 的目标是降低主观等待感。它不是正式回答，所�
 
 Targets are planning targets. They are not evidence. Later eval WP must measure actual runtime latency before any runtime integration claim.
 
-## 9. Safety Rules
+## 安全规则 / 9. Safety Rules
 
 禁止生成或批准以下资产：
 
@@ -224,7 +262,7 @@ Targets are planning targets. They are not evidence. Later eval WP must measure 
 
 每个资产必须默认可被 suppress。没有 mixer / ducking DEC 和 AEC / no-self-trigger DEC 前，任何“overlap playback”都只能作为未来待定能力，不得在本计划中默认批准。
 
-## 10. Runtime Relationship
+## runtime 关系 / 10. Runtime Relationship
 
 本 WP 不接 runtime。
 
@@ -255,11 +293,11 @@ Future gates:
 | Unity playback | Future Unity-facing playback DEC |
 | Roadshow usage | Future roadshow-specific Owner approval |
 
-## 11. Evaluation Plan
+## 评估计划 / 11. Evaluation Plan
 
 后续 eval WP 应分阶段执行，且只归档指标和结论，不把音频二进制放进 Git。
 
-### 11.1 Synthetic Asset Generation Smoke
+### 主阅读说明 / 11.1 Synthetic Asset Generation Smoke
 
 Goal:
 
@@ -273,7 +311,7 @@ Output:
 - off-repo manifest first;
 - repo summary only if Owner authorizes.
 
-### 11.2 Local Listening Eval
+### 主阅读说明 / 11.2 Local Listening Eval
 
 Evaluation dimensions:
 
@@ -289,7 +327,7 @@ Evaluation dimensions:
 
 Scale: 1-5, where 5 means strong candidate and 1 means reject.
 
-### 11.3 Latency Eval
+### 主阅读说明 / 11.3 Latency Eval
 
 Measure:
 
@@ -301,7 +339,7 @@ Measure:
 
 No runtime integration claim may be made until actual measured path exists.
 
-### 11.4 Self-echo Risk Eval
+### 主阅读说明 / 11.4 Self-echo Risk Eval
 
 Measure or review:
 
@@ -313,7 +351,7 @@ Measure or review:
 
 No raw real user audio should be stored.
 
-### 11.5 Safety Label Review
+### 主阅读说明 / 11.5 Safety Label Review
 
 Review:
 
@@ -325,7 +363,7 @@ Review:
 - distress-context suitability;
 - whether asset must be rejected before runtime.
 
-### 11.6 Eval Record Policy
+### 主阅读说明 / 11.6 Eval Record Policy
 
 Eval record may include:
 
@@ -343,7 +381,7 @@ Eval record may include:
 
 Eval record must not include audio binary. A repo markdown summary is allowed only with Owner authorization and after redaction review.
 
-## 12. Follow-up WPs
+## 后续 WP / 12. Follow-up WPs
 
 Recommended follow-up WPs:
 
@@ -367,7 +405,7 @@ Recommended follow-up WPs:
 
 Do not auto-enter 08C / 08D / 08E from this WP.
 
-## 13. Acceptance Criteria
+## 验收标准 / 13. Acceptance Criteria
 
 This WP is accepted only if:
 
@@ -401,11 +439,13 @@ This WP is accepted only if:
 - `npm run after:verify` passes;
 - build/test pass if run by the gate.
 
-## 14. Non-claims
+## 非主张 / 14. Non-claims
 
 本文不是 DEC，不授权 runtime integration，不授权 micro-response provider，不授权 registry，不授权 mixer / ducking，不授权 AEC / no-self-trigger，不授权 Unity playback，不授权 client-visible streaming，不授权生成任何音频，不授权 OPC / inference / model download，不授权真实语音、reference audio、`prompt_wav`、voice clone、speaker adaptation、fine-tune，也不授权把任何音频二进制加入 Git。
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
 

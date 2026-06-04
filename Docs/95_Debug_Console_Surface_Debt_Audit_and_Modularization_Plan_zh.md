@@ -1,8 +1,46 @@
-# 95_Debug_Console_Surface_Debt_Audit_and_Modularization_Plan_zh
+# 主阅读说明 / 95_Debug_Console_Surface_Debt_Audit_and_Modularization_Plan_zh
 
 > 本文是 `WP-DEBUG-CONSOLE-SURFACE-DEBT-AUDIT-AND-MODULARIZATION-PLAN` 的 docs-only audit / plan。它只审计当前 Debug Console surface debt，并为未来 `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT` 设定安全前置条件；不实施重构，不改 `public/**`、`src/**`、`tests/**`，不改 runtime / WebSocket / endpoint / provider interface，不接 micro-response trace observer。
 
-## 1. Document Status
+## 主阅读路径双语修复 / Main Reading Path Bilingual Repair (2026-06-04)
+
+### 目的 / Purpose
+
+本文审计 Debug Console surface debt，并规划最小安全 extension slot / mount hook，避免继续向 `public/debug.html` 追加大段业务逻辑。
+
+This document audits Debug Console surface debt and plans a minimal safe extension slot / mount hook to avoid continuing to append large business-logic blocks into `public/debug.html`.
+
+### 发现 / Findings
+
+主要 debt 包括 monolithic file risk、inline script/style risk、global namespace risk、DOM coupling risk、panel addition risk、test coverage gap 与 future observer risk。这些风险会影响 future micro-response trace observer 的安全落地。
+
+The main debt includes monolithic file risk, inline script/style risk, global namespace risk, DOM coupling risk, panel addition risk, test coverage gap, and future observer risk. These risks affect safe landing of a future micro-response trace observer.
+
+### 建议 / Recommendation
+
+建议先实现 minimal mount hook + separate extension slot module，再让 future observer 通过 isolated extension container 挂载。该路径比直接继续编辑 `debug.html` 更可控，也比一次性拆完整 console 风险更低。
+
+The recommendation is to implement a minimal mount hook plus a separate extension slot module first, then let future observers mount through isolated extension containers. This path is more controlled than continuing to edit `debug.html` directly and lower-risk than splitting the entire console at once.
+
+### 验证 / Validation
+
+future implementation 应验证 script reference、mount container、duplicate extension id handling、missing container no-op、isolated render、no playback/client event implication、no endpoint/schema change 与 no roadshow signal。
+
+Future implementation should verify script reference, mount container, duplicate extension ID handling, missing-container no-op, isolated rendering, no playback/client-event implication, no endpoint/schema change, and no roadshow signal.
+
+### 红线 / Redlines
+
+本文不授权 runtime integration、WebSocket schema change、endpoint、Unity、audio playback、micro-response runtime、mixer、AEC、OPC、inference、audio generation/read、new dependency、Walla WEM 或 Google Drive mirror changes。
+
+This document authorizes no runtime integration, WebSocket schema change, endpoint, Unity, audio playback, micro-response runtime, mixer, AEC, OPC, inference, audio generation/read, new dependency, Walla WEM, or Google Drive mirror changes.
+
+### 后续 WP / Next WP
+
+后续推荐 `WP-DEBUG-CONSOLE-EXTENSION-SLOT-IMPLEMENT`，只实现 read-only inert extension slot，不实现 micro-response trace observer 或 runtime wiring。
+
+The recommended follow-up is `WP-DEBUG-CONSOLE-EXTENSION-SLOT-IMPLEMENT`, implementing only the read-only inert extension slot, not the micro-response trace observer or runtime wiring.
+
+## 文档状态 / 1. Document Status
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
@@ -16,7 +54,7 @@
 | Implementation scope | None in this WP |
 | DECISION_LOG impact | None; this WP records an audit / plan, not a new contract decision |
 
-## 2. Purpose
+## 目的 / 2. Purpose
 
 This WP evaluates the current Joi Debug Console surface debt and defines a safe modularization path before any future micro-response trace observer work.
 
@@ -24,9 +62,9 @@ The direct trigger is DEC-087 / Doc 94: future micro-response trace observation 
 
 The goal of this document is to answer whether 08S can safely proceed and what must exist first.
 
-## 3. Current Debug Console Inventory
+## 当前 Debug Console inventory / 3. Current Debug Console Inventory
 
-### 3.1 Related files
+### 主阅读说明 / 3.1 Related files
 
 | File | Role | Lines |
 | --- | --- | ---: |
@@ -44,7 +82,7 @@ The goal of this document is to answer whether 08S can safely proceed and what m
 
 No separate public CSS file was found. No separate Debug Console module file was found. The main UI is concentrated in `public/debug.html`.
 
-### 3.2 `public/debug.html` scale
+### 主阅读说明 / 3.2 `public/debug.html` scale
 
 Read-only audit at baseline `c166f54`:
 
@@ -67,7 +105,7 @@ Read-only audit at baseline `c166f54`:
 - id attribute count: 235
 - class attribute count: 526
 
-### 3.3 Main visible sections
+### 主阅读说明 / 3.3 Main visible sections
 
 The current h2 / h3 inventory includes:
 
@@ -115,7 +153,7 @@ Read-only pattern counts:
 
 These counts are approximate static text counts, not an AST-level semantic analysis. They are reliable enough to show surface scale and coupling risk, but not reliable enough to prove exact runtime call graph size.
 
-### 3.5 Current global surface
+### 主阅读说明 / 3.5 Current global surface
 
 `window.__joiDebugConsole__` exists and is frozen:
 
@@ -141,9 +179,9 @@ window.__joiDebugConsole__ = Object.freeze({
 
 This is useful as a renderer surface for existing C4-era panels. It is **not** a general panel registry, extension slot, or safe mount API for a new observer. Because it is frozen and function-oriented, adding a new observer through this object would still require editing `debug.html` unless a separate extension surface is created first.
 
-## 4. Surface Debt Findings
+## surface debt findings / 4. Surface Debt Findings
 
-### Finding 1: monolithic file risk
+### 发现 1 / Finding 1: monolithic file risk
 
 `public/debug.html` is the central monolith. It combines HTML structure, CSS design tokens, runtime WebSocket client code, roadshow UI, Roadshow simulator wiring, MTRS Rehearsal Operator logic, artifact explorer, audio playback, and voice canned playback into one file.
 
@@ -155,25 +193,25 @@ The file has one large inline style block and five inline script blocks. The lar
 
 Risk: future additions tend to be copy-pasted into the nearest inline block. That preserves short-term velocity but increases hidden coupling and makes test intent harder to read.
 
-### Finding 3: global namespace risk
+### 发现 3 / Finding 3: global namespace risk
 
 `window.__joiDebugConsole__` exists, but it is a frozen renderer map. It is not a registry with lifecycle methods such as `registerPanel`, `mountPanel`, `validatePanelPayload`, or `disposePanel`.
 
 Risk: future workers may mistake the frozen renderer map for a safe extension surface and add more global methods, which repeats the monolith pattern.
 
-### Finding 4: DOM coupling risk
+### 发现 4 / Finding 4: DOM coupling risk
 
 The file uses at least 125 direct `document.getElementById(...)` calls and 19 querySelector calls. Most panel logic writes directly to fixed IDs.
 
 Risk: adding a new observer can easily introduce brittle ID coupling, duplicate IDs, or implicit dependencies between panels.
 
-### Finding 5: panel addition risk
+### 发现 5 / Finding 5: panel addition risk
 
 The existing panel additions are protected by string sentinels, but there is no general panel composition rule. Each new panel adds its own HTML, CSS, JS, allowlist exceptions, and tests.
 
 Risk: 08S could become another additive chunk instead of a small mount hook plus separate module.
 
-### Finding 6: test coverage gap
+### 发现 6 / Finding 6: test coverage gap
 
 `tests/ui/debugConsoleLayout.test.ts` is strong at preserving anchors, layout strings, endpoint allowlists, anti-smuggling constraints, no external CDN resources, and historical DEC invariants.
 
@@ -186,13 +224,13 @@ But current tests do not provide:
 - lifecycle tests for mounting / unmounting a panel;
 - payload validation tests for redaction-safe micro-response summaries.
 
-### Finding 7: future observer risk
+### 发现 7 / Finding 7: future observer risk
 
 DEC-087 allows only a read-only micro-response dry-run observer. It does not authorize playback, client events, runtime effects, endpoints, WebSocket schema changes, or raw trace exposure.
 
 Risk: if 08S edits `debug.html` directly, the UI could accidentally use wording that implies actual playback or accidentally bind dry-run state to runtime / client concepts.
 
-## 5. Existing Test Protection
+## 现有测试保护 / 5. Existing Test Protection
 
 Current useful protections:
 
@@ -250,7 +288,7 @@ Minimum future sentinel set for 08S:
 
 This WP implements the audit gate named by 08R. It does not implement 08S.
 
-## 7. Safe Extension Requirements
+## 安全 extension 要求 / 7. Safe Extension Requirements
 
 Any future Debug Console panel / observer must satisfy:
 
@@ -271,7 +309,7 @@ Any future Debug Console panel / observer must satisfy:
 - observer must preserve Walla WEM no-touch policy;
 - observer must not read audio binary or access `/data/joi-voice-lab/**`.
 
-## 8. Micro-response Trace Observer Implication
+## micro-response trace observer 影响 / 8. Micro-response Trace Observer Implication
 
 Future `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT`, if started, must:
 
@@ -296,9 +334,9 @@ Recommended wording guard for 08S:
 
 Chinese UI equivalents are allowed if they preserve the same meaning: `仅 dry-run`, `未播放音频`, `未发送客户端事件`, `内部调度预览`, `只读观察`.
 
-## 9. Modularization Options
+## modularization 选项 / 9. Modularization Options
 
-### Option A: continue directly editing `debug.html`
+### 选项 A / Option A: continue directly editing `debug.html`
 
 Description: append observer HTML / CSS / JS directly into `public/debug.html`.
 
@@ -306,7 +344,7 @@ Assessment: rejected.
 
 Why: it repeats the exact surface debt pattern that Doc 94 flagged. It risks wording drift, endpoint allowlist churn, duplicate IDs, and coupling with Roadshow / MTRS / audio panels.
 
-### Option B: minimal mount hook + separate observer module
+### 选项 B / Option B: minimal mount hook + separate observer module
 
 Description: add a very small placeholder / mount hook in `debug.html`; implement observer formatting and rendering in a separate module; keep payload validation independent and unit-tested.
 
@@ -322,7 +360,7 @@ Assessment: recommended next implementation path.
 
 Why: it creates the missing surface that Option B needs without forcing a full Debug Console rewrite.
 
-### Option D: first split the whole Debug Console into modules
+### 选项 D / Option D: first split the whole Debug Console into modules
 
 Description: broader modularization of existing Debug Console sections into separate modules.
 
@@ -330,7 +368,7 @@ Assessment: valid but heavier than needed before 08S.
 
 Why: useful long-term, but a full split may be too much blast radius for the immediate micro-response observer gate.
 
-## 10. Recommended Path
+## 推荐路径 / 10. Recommended Path
 
 Recommended path: **Option C first, then Option B for 08S**.
 
@@ -343,7 +381,7 @@ Reason:
 
 The next WP should therefore be `WP-DEBUG-CONSOLE-EXTENSION-SLOT-IMPLEMENT` or equivalent. Only after that passes should `WP-VOICE-DUPLEX-08S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-IMPLEMENT` proceed.
 
-## 11. Proposed Follow-up WPs
+## 拟议后续 WP / 11. Proposed Follow-up WPs
 
 Recommended follow-up sequence:
 
@@ -368,7 +406,7 @@ Future DEC need:
 - no DEC is needed for this docs-only audit / plan;
 - a future DEC is required if any follow-up wants new endpoint, WebSocket schema change, `ServerMessage` / `ClientMessage` change, provider-interface change, Unity binding, runtime behavior change, playback behavior, or audio transport change.
 
-## 12. Acceptance Criteria for Future 08S
+## 验收标准 / 12. Acceptance Criteria for Future 08S
 
 Future 08S must satisfy:
 
@@ -390,7 +428,7 @@ Future 08S must satisfy:
 - UI wording must not imply real playback;
 - `tests/ui/debugConsoleLayout.test.ts` or a new observer sentinel test must assert the required dry-run wording and forbidden wording guard.
 
-## 13. Validation Performed
+## 已执行验证 / 13. Validation Performed
 
 Read-only audit validation:
 
@@ -403,7 +441,7 @@ Read-only audit validation:
 - no `public/**`, `src/**`, or `tests/**` edits in this audit phase
 - no OPC, inference, audio generation, audio read, runtime restart, endpoint change, WebSocket change, or Google Drive mirror edit
 
-## 14. Redlines
+## 红线 / 14. Redlines
 
 - no Debug Console implementation in this WP
 - no observer implementation in this WP
@@ -429,11 +467,13 @@ Read-only audit validation:
 - no Walla WEM touch
 - no Google Drive mirror edit
 
-## 15. Non-claims
+## 非主张 / 15. Non-claims
 
 This document does not authorize 08S implementation, extension slot implementation, Debug Console refactor, endpoint work, WebSocket work, runtime behavior change, audio playback, Unity integration, OPC execution, model download, inference, audio generation, audio read, or any public client-visible behavior change.
 
-## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+##
+
+Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
 
 本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
 
