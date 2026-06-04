@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-08Z-MICRO-RESPONSE-RUNTIME-SNAPSHOT-INTEGRATION-DEC` |
-| 名称 / Name | Micro-response Runtime Snapshot Integration DEC |
+| ID | `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC` |
+| 名称 / Name | Runtime Debug Snapshot Extension Surface DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d70d08e` |
+| 基线 commit / Baseline | `ffa8c65` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：DEC-only / docs-only。只读 probe 发现当前 `debug_snapshot` 是封闭 `{ session: SessionRecord }` payload，`SessionRecord` 无 extension bag，Debug Console raw JSON 直接展示整份 snapshot；因此选择 Option A manual adapter only，不授权 runtime snapshot adapter implementation。新增 Doc102 / DEC-091，推荐下一步先做 `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC`。未改 `src/**`、`public/**`、`tests/**`、endpoint、WebSocket schema、runtime/client/audio 行为、OPC、Walla WEM 或 Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：DEC-only / docs-only。只读 probe 复核当前 `debug_snapshot` 为 closed `{ session: SessionRecord }` response，request payload 为 optional empty object，Debug Console 依赖 `snapshot.payload.session` 并 raw render snapshot。DEC-092 选择 Option C：future separate debug snapshot envelope，使 `session` 与 redaction-safe `diagnostics` / `debug_extensions` 并列，避免污染 `SessionRecord`。本 WP 未改 `src/**`、`public/**`、`tests/**`、endpoint、WebSocket schema、runtime/client/audio 行为、OPC、Walla WEM 或 Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC（DEC-092 COMPLETE / docs-only）— Added `Docs/103_Runtime_Debug_Snapshot_Surface_DEC_zh.md` on baseline `ffa8c65`: selects Option C, a future separate debug snapshot envelope, so `debug_snapshot.payload` may later keep `session` beside redaction-safe `diagnostics` / `debug_extensions` instead of polluting `SessionRecord`. Readonly probe recorded `ClientMessage.debug_snapshot` optional empty payload, `debugSnapshotSchema` optional empty payload, `ServerMessage.debug_snapshot.payload = { session: SessionRecord }`, `DuplexOrchestrator.getSnapshot(...)` producer shape, Debug Console `snapshot.payload.session` dependence and raw JSON rendering, TUI opt-in pull behavior, and current test sentinels. Endpoint and WebSocket push are deferred or rejected; 08Y manual global injection remains short-term fallback. No `src/**`, `public/**`, `tests/**`, `ServerMessage`, `ClientMessage`, `SessionRecord`, WebSocket schema, endpoint, runtime behavior, Debug Console live source, micro-response adapter, playback, audio generation/read, OPC, inference, `/data/joi-voice-lab/**` access, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, audio binary/raw logs/raw metrics, new npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 
 - 2026-06-04 WP-VOICE-DUPLEX-08Z-MICRO-RESPONSE-RUNTIME-SNAPSHOT-INTEGRATION-DEC（DEC-091 COMPLETE / docs-only）— Added `Docs/102_JOI_Voice_Micro_Response_Runtime_Snapshot_Integration_DEC_zh.md` on baseline `d70d08e`: selects Option A manual adapter only after readonly probe showed current `debug_snapshot` is a closed `{ session: SessionRecord }` payload, `SessionRecord` has no extension bag, and Debug Console raw JSON renders the full snapshot. The DEC keeps 08Y dev-only explicit manual `runtime_export` source as the only authorized path; rejects direct runtime snapshot adapter implementation for now; defers typed snapshot fields, endpoint, WebSocket / `ServerMessage` push, and playback-coupled runtime events; and recommends `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC` before any 09A adapter implementation. No `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Unity, runtime behavior, snapshot adapter, playback, audio generation/read, OPC, inference, `/data/joi-voice-lab/**` access, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, audio binary/raw logs/raw metrics, new npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 
