@@ -205,6 +205,7 @@
       validation_error_count: numberValue(rawValidation.error_count) + validation.issues.length,
       source_label: textValue(isRecord(payload) ? payload.source_label : "", ""),
       fixture_only: isRecord(payload) && payload.fixture_only === true,
+      runtime_export: isRecord(payload) && payload.source === "runtime_export",
       not_live_runtime_data: isRecord(payload) && payload.not_live_runtime_data === true,
       validation_warning_count: numberValue(rawValidation.warning_count),
       issues: validation.issues,
@@ -290,6 +291,10 @@
     appendPill(pills, doc, "Client event emitted: " + view.side_effects.client_event_emitted);
     if (view.fixture_only) {
       appendPill(pills, doc, sanitizeLabel(view.source_label || "Fixture data"));
+    }
+    if (view.runtime_export) {
+      appendPill(pills, doc, sanitizeLabel(view.source_label || "Runtime export"));
+      appendPill(pills, doc, "Not a playback event");
     }
     if (view.not_live_runtime_data) {
       appendPill(pills, doc, "Not live runtime data");
