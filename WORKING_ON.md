@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09B-MICRO-RESPONSE-RUNTIME-SNAPSHOT-SUMMARY-WIRING-DEC` |
-| 名称 / Name | Micro-response Runtime Snapshot Summary Wiring DEC |
+| ID | `WP-VOICE-DUPLEX-09C-MICRO-RESPONSE-SNAPSHOT-SUMMARY-PRECOMPUTED-WIRING-IMPLEMENT` |
+| 名称 / Name | Micro-response Snapshot Summary Precomputed Wiring |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `2410f8d` |
+| 基线 commit / Baseline | `7a27c3f` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：DEC-only / docs-only。新增 `Docs/104_JOI_Voice_Micro_Response_Runtime_Snapshot_Summary_Wiring_DEC_zh.md` 并追加 `DEC-093`，选择 Option B：未来只允许 request-time attach authorized / precomputed / redaction-safe `source="runtime_export"` summary into `debug_snapshot.payload.diagnostics.micro_response`，默认 absent/no-op；当前没有 live metrics collector 或 runtime dry-run metrics lifecycle，因此不授权 snapshot request 触发 scheduler/provider/mixer/no-self-trigger/dry-run computation；不改 `src/**` / `public/**` / `tests/**`，不改 endpoint / WebSocket schema / ServerMessage / ClientMessage / provider interface，不接 Unity，不播放音频，不触 OPC。 |
+| 状态 / Status | **COMPLETED**：internal-only code implementation。新增 `src/voice/microResponseSnapshotSummaryPrecomputedWiring.ts` 与 `tests/voice/microResponseSnapshotSummaryPrecomputedWiring.test.ts`，仅允许调用方显式传入 already authorized / precomputed / redaction-safe `source="runtime_export"` summary 后挂载到 `debug_snapshot.payload.diagnostics.micro_response`；missing summary 为 absent/no-op；不自动接 WebSocket `debug_snapshot` handler，不在 snapshot request 期间计算 summary，不调用 scheduler/provider/mixer/no-self-trigger/dry-run decision logic；不改 endpoint / WebSocket schema / ServerMessage / ClientMessage request / provider interface / Debug Console live source，不接 Unity，不播放音频，不触 OPC。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-VOICE-DUPLEX-09C-MICRO-RESPONSE-SNAPSHOT-SUMMARY-PRECOMPUTED-WIRING-IMPLEMENT（internal precomputed wiring COMPLETE）— Added `src/voice/microResponseSnapshotSummaryPrecomputedWiring.ts` and `tests/voice/microResponseSnapshotSummaryPrecomputedWiring.test.ts` on baseline `7a27c3f`. The helper exposes an internal-only precomputed wiring version, an inert opt-in gate constant `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY`, diagnostics creation, payload attachment, server-message attachment, and explicit provider snapshot attachment helpers. It only attaches an already supplied / precomputed / redaction-safe `source="runtime_export"` summary into `debug_snapshot.payload.diagnostics.micro_response`; missing summary is absent/no-op. Tests cover explicit attachment, existing diagnostics preservation, invalid source rejection, side-effect flag/counter rejection, raw transcript/audio/reference/local-path/playback implication rejection, no WebSocket handler auto-wiring, no endpoint/message/provider/Debug Console contract change, and no scheduler/provider/mixer/no-self-trigger/audio/network/file/OPC calls from the helper. No endpoint, WebSocket schema/message type, `ServerMessage` / `ClientMessage` request change, provider interface, `CosyVoiceTtsProvider`, Debug Console live source, Unity, playback, audio read/generation, OPC, inference, `/data/joi-voice-lab/**` access, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-04 WP-VOICE-DUPLEX-09B-MICRO-RESPONSE-RUNTIME-SNAPSHOT-SUMMARY-WIRING-DEC（DEC-093 COMPLETE / docs-only）— Added `Docs/104_JOI_Voice_Micro_Response_Runtime_Snapshot_Summary_Wiring_DEC_zh.md` on baseline `2410f8d`: selects Option B, future request-time attachment of an already authorized / precomputed / redaction-safe `source="runtime_export"` summary into `debug_snapshot.payload.diagnostics.micro_response`, with diagnostics absent by default and no-op when no summary exists. Readonly probe recorded `DuplexOrchestrator.getSnapshot(sessionId, diagnostics?)`, WebSocket `debug_snapshot` handler, internal `sendDebugSnapshot(...)`, generic diagnostics sanitizer, lack of runtime diagnostics provider/decorator, lack of live micro-response metrics collector instance, lack of live dry-run metrics, and no dedicated debug summary gate. Recommends future gate `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY=true`, but does not implement it. Snapshot requests must not call scheduler/provider/`MicroResponseProvider`/`MixerPolicy`/`NoSelfTriggerPolicy`/`DryRunScheduler`, compute dry-run decisions, mutate runtime/session/metrics state, trigger playback, emit client events, create endpoints, or change WebSocket schema. No `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Unity, runtime behavior, Debug Console live source, playback, audio read/generation, OPC, inference, `/data/joi-voice-lab/**` access, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
