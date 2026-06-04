@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09C-MICRO-RESPONSE-SNAPSHOT-SUMMARY-PRECOMPUTED-WIRING-IMPLEMENT` |
-| 名称 / Name | Micro-response Snapshot Summary Precomputed Wiring |
+| ID | `WP-VOICE-DUPLEX-09D-MICRO-RESPONSE-RUNTIME-METRICS-LIFECYCLE-DEC` |
+| 名称 / Name | Micro-response Runtime Metrics Lifecycle DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `7a27c3f` |
+| 基线 commit / Baseline | `5e45631` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：internal-only code implementation。新增 `src/voice/microResponseSnapshotSummaryPrecomputedWiring.ts` 与 `tests/voice/microResponseSnapshotSummaryPrecomputedWiring.test.ts`，仅允许调用方显式传入 already authorized / precomputed / redaction-safe `source="runtime_export"` summary 后挂载到 `debug_snapshot.payload.diagnostics.micro_response`；missing summary 为 absent/no-op；不自动接 WebSocket `debug_snapshot` handler，不在 snapshot request 期间计算 summary，不调用 scheduler/provider/mixer/no-self-trigger/dry-run decision logic；不改 endpoint / WebSocket schema / ServerMessage / ClientMessage request / provider interface / Debug Console live source，不接 Unity，不播放音频，不触 OPC。 |
+| 状态 / Status | **COMPLETED**：docs-only DEC。新增 DEC-094 / Doc105，决定 micro-response runtime metrics collector 的 future main direction 为 per-session lifecycle；保留 09C precomputed summary path 作为当前 safe baseline；拒绝 global collector / playback-coupled lifecycle；future 09E 只可实现 default-off / inert lifecycle holder，scheduler/provider/mixer/no-self-trigger writes 与 live snapshot wiring 必须后续 DEC / WP；不改 `src/**` / `public/**` / `tests/**`，不接 runtime，不改 endpoint / WebSocket schema / provider interface，不触 OPC / audio / Walla WEM。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-VOICE-DUPLEX-09D-MICRO-RESPONSE-RUNTIME-METRICS-LIFECYCLE-DEC（DEC-094 COMPLETE / docs-only）— Added `Docs/105_JOI_Voice_Micro_Response_Runtime_Metrics_Lifecycle_DEC_zh.md` on baseline `5e45631`: selects per-session lifecycle as the future direction for micro-response dry-run runtime metrics, keeps 09C precomputed summary wiring as the current safe baseline, allows absent / empty / no-op fallback when no holder exists, rejects global process collectors and playback-coupled lifecycle, and defers automatic runtime dry-run scheduler metric writes to `WP-VOICE-DUPLEX-09F-MICRO-RESPONSE-RUNTIME-DRY-RUN-METRICS-INSTRUMENTATION-DEC`. Recommends `JOI_MICRO_RESPONSE_RUNTIME_METRICS_ENABLED=true` as the future lifecycle-holder gate while preserving `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY=true` for snapshot summary attachment; both gates remain default-disabled and literal-`"true"` only. Future 09E may only implement a default-off / inert per-session holder plus record-only API surface; live snapshot wiring remains a later 09G. No `src/**`, `public/**`, `tests/**`, lifecycle implementation, scheduler wiring, live summary, endpoint, WebSocket schema, provider interface, Unity, playback, audio read/generation, OPC, inference, `/data/joi-voice-lab/**` access, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-04 WP-VOICE-DUPLEX-09C-MICRO-RESPONSE-SNAPSHOT-SUMMARY-PRECOMPUTED-WIRING-IMPLEMENT（internal precomputed wiring COMPLETE）— Added `src/voice/microResponseSnapshotSummaryPrecomputedWiring.ts` and `tests/voice/microResponseSnapshotSummaryPrecomputedWiring.test.ts` on baseline `7a27c3f`. The helper exposes an internal-only precomputed wiring version, an inert opt-in gate constant `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY`, diagnostics creation, payload attachment, server-message attachment, and explicit provider snapshot attachment helpers. It only attaches an already supplied / precomputed / redaction-safe `source="runtime_export"` summary into `debug_snapshot.payload.diagnostics.micro_response`; missing summary is absent/no-op. Tests cover explicit attachment, existing diagnostics preservation, invalid source rejection, side-effect flag/counter rejection, raw transcript/audio/reference/local-path/playback implication rejection, no WebSocket handler auto-wiring, no endpoint/message/provider/Debug Console contract change, and no scheduler/provider/mixer/no-self-trigger/audio/network/file/OPC calls from the helper. No endpoint, WebSocket schema/message type, `ServerMessage` / `ClientMessage` request change, provider interface, `CosyVoiceTtsProvider`, Debug Console live source, Unity, playback, audio read/generation, OPC, inference, `/data/joi-voice-lab/**` access, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
