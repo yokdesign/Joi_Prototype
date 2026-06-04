@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-MAIN-PATH-REPAIR-DOC72-95-01` |
-| 名称 / Name | Doc72-95 Bilingual Main Reading Path Repair |
+| ID | `WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC73-AND-CHECKER-02` |
+| 名称 / Name | Doc73 Bilingual Regression Fix and Checker Repair |
 | 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `b707639` |
+| 基线 commit / Baseline | `5ffc385` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs-only main-path bilingual repair。修复 Doc72、Doc79、Doc82-89、Doc91-95 共 15 个 checker residual suspicious numbered docs，在文件前部建立中文优先、英文对应的主阅读路径，并双语化主要 headings；更新 Doc100、CHANGELOG、WORKING_ON。不改 `src/**` / `public/**` / `tests/**`，不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：docs-only + checker script repair。修复 Doc73 主阅读路径双语回归，增强 checker 对中英混合但不成对、英文说明标签、英文表格说明和 heading-only false negative 的识别；更新 Doc100、CHANGELOG、WORKING_ON。不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC73-AND-CHECKER-02（Doc73 regression fix COMPLETE）— Repaired `Docs/73_JOI_Voice_API_Benchmark_Provider_Shortlist_zh.md` in place so the main reading path is Chinese-first with immediate English counterparts across provider reviews, benchmark stance, governance notes, tables, acceptance criteria, redlines, and next WP. Updated `scripts/check-bilingual-doc-format.mjs` to catch mixed-language-but-unpaired false negatives, English explanatory labels without Chinese counterparts, long English paragraph runs, and English-only provider/governance table notes. Updated Doc100, CHANGELOG, and WORKING_ON. No `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-MAIN-PATH-REPAIR-DOC72-95-01（Doc72-95 main-path repair COMPLETE）— Repaired 15 residual suspicious numbered docs (`Docs/72`, `Docs/79`, `Docs/82`-`Docs/89`, `Docs/91`-`Docs/95`) by adding Chinese-first / English-counterpart main reading paths near the front of each file and bilingualizing main explanatory headings. Updated Doc100 with the Doc72-95 repair record. No `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 

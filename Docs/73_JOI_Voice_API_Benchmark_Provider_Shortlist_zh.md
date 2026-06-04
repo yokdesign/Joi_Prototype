@@ -1,64 +1,96 @@
-# 73_JOI_Voice_API_Benchmark_Provider_Shortlist_zh
+# Doc 73 — JOI Voice API Benchmark Provider Shortlist / JOI 语音 API Benchmark Provider 候选清单
 
-Status: Provider Shortlist / Non-frozen
-WP: WP-VOICE-API-BENCHMARK-02-PROVIDER-SHORTLIST
-Execution side: Win11 / Codex -> HIMO-KL-JOI
-Repo baseline: 75093e4
-Date: 2026-06-01
-Decision class: docs-only / research-only / NOT API authorization / NOT runtime authorization
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| 状态 / Status | Provider Shortlist / Non-frozen |
+| WP | `WP-VOICE-API-BENCHMARK-02-PROVIDER-SHORTLIST` |
+| 执行端 / Execution side | Win11 / Codex -> HIMO-KL-JOI |
+| Repo baseline | `75093e4` |
+| 日期 / Date | 2026-06-01 |
+| Decision class | docs-only / research-only / NOT API authorization / NOT runtime authorization |
 
-## 1. Purpose
+## 1. 目的 / Purpose
 
-本文件用于筛选 JOI Voice API Benchmark 的第一批 provider 候选。
+本文件用于筛选 JOI Voice API Benchmark 的第一批 cloud/API TTS provider 候选，并把它们按 Doc71 的 provider classes、no-reference safety、中文自然度、情绪表达潜力、micro-response 适配度、future streaming 可能性与治理风险进行归类。
+
+This document shortlists the first cloud/API TTS provider candidates for the JOI Voice API Benchmark and classifies them by the Doc71 provider classes, no-reference safety, Mandarin naturalness, emotional-expression potential, micro-response fit, future streaming potential, and governance risk.
 
 本文件只做公开官方资料研究和治理分类，不授权任何 API 调用、vendor key 使用、文本上传、音频生成、runtime 接入、roadshow 使用或商业使用。
 
-## 2. Upstream Documents
+This document performs public official-document research and governance classification only. It authorizes no API call, vendor-key use, text upload, audio generation, runtime integration, roadshow use, or commercial use.
 
-本文件继承：
+## 2. 上游文档 / Upstream Documents
+
+本文件继承以下上游文件，并把它们的 safe text、voice identity、API benchmark governance 与 no-reference route 边界作为本 shortlist 的硬前提。
+
+This document inherits the upstream files below and treats their safe-text, voice-identity, API-benchmark governance, and no-reference route boundaries as hard prerequisites for this shortlist.
 
 - `Docs/69_JOI_Voice_Alt_TTS_Route_Selection_Plan_zh.md`
 - `Docs/70_JOI_Voice_Identity_Governance_zh.md`
 - `Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md`
 - `Docs/72_JOI_Voice_API_Benchmark_Safe_Text_Set_zh.md`
 
-当前前提：CosyVoice built-in speaker inventory 已关闭，`中文女` rejected，`粤语女` not fallback probe，当前 CosyVoice-300M-SFT built-in inventory 无有效 JOI baseline speaker candidate。短期路线转向 cloud/API listening benchmark，但只允许 safe text、default/preset voice、no-reference route。
+当前前提是：CosyVoice built-in speaker inventory 已关闭，`中文女` rejected，`粤语女` not fallback probe，当前 CosyVoice-300M-SFT built-in inventory 无有效 JOI baseline speaker candidate。短期路线转向 cloud/API listening benchmark，但只允许 safe text、default/preset voice、no-reference route。
 
-## 3. Provider Classes
+The current premise is that the CosyVoice built-in speaker inventory is closed: `中文女` is rejected, `粤语女` is not a fallback probe, and the current CosyVoice-300M-SFT built-in inventory has no valid JOI baseline speaker candidate. The short-term route turns to a cloud/API listening benchmark, but only with safe text, default/preset voices, and no-reference routes.
 
-沿用 Doc 71 provider classes：
+## 3. Provider 分类 / Provider Classes
 
-| Class | Meaning | Current policy |
-|---|---|---|
-| A | Text-only default voice | Allowed candidate if terms and storage are recordable. |
-| B | Text-only emotional/style voice | Allowed candidate if no custom/clone/reference route is used. |
-| C | Streaming/realtime voice | Candidate for future latency/runtime research; runtime still blocked. |
-| D | Custom voice / clone | Deferred; requires Voice Identity Governance and likely DEC. |
-| E | Reference audio provider | Deferred/blocked for first benchmark. |
-| F | Unclear terms / unsuitable governance | Blocked until clarified. |
+本文件沿用 Doc71 的 provider classes。分类只描述候选路线在未来 benchmark 中的治理位置，不把任何 provider 自动提升为可调用、可商用、可 roadshow 或可 runtime 接入的选择。
 
-## 4. Candidate Provider Reviews
+This document reuses the provider classes from Doc71. The classification only describes each route's governance position for a future benchmark; it does not automatically promote any provider into a callable, commercial, roadshow, or runtime-integrated choice.
+
+| Class | 含义 / Meaning | 当前策略 / Current policy |
+| --- | --- | --- |
+| A | 中文：文本输入、默认声音。<br>English: Text-only default voice. | 中文：若 terms 与 storage 可记录，可作为候选。<br>English: Allowed candidate if terms and storage are recordable. |
+| B | 中文：文本输入、情绪或风格声音。<br>English: Text-only emotional/style voice. | 中文：仅在不使用 custom / clone / reference route 时可作为候选。<br>English: Allowed candidate only if no custom, clone, or reference route is used. |
+| C | 中文：streaming / realtime voice。<br>English: Streaming or realtime voice. | 中文：可作为未来 latency/runtime research 候选；runtime 仍 blocked。<br>English: Candidate for future latency/runtime research; runtime remains blocked. |
+| D | 中文：custom voice / clone。<br>English: Custom voice or clone. | 中文：deferred；需要 Voice Identity Governance，且很可能需要 DEC。<br>English: Deferred; requires Voice Identity Governance and likely a DEC. |
+| E | 中文：reference audio provider。<br>English: Reference-audio provider. | 中文：first benchmark 中 deferred / blocked。<br>English: Deferred or blocked for the first benchmark. |
+| F | 中文：terms 不清或 governance 不适配。<br>English: Unclear terms or unsuitable governance. | 中文：blocked until clarified。<br>English: Blocked until clarified. |
+
+## 4. 候选 Provider 评审 / Candidate Provider Reviews
+
+本节只记录公开官方资料中可被后续 WP 复核的 provider facts。所有 benchmark stance 与 governance notes 都是 future execution gate，不是执行授权。
+
+This section records only provider facts that can be rechecked from public official sources by a future WP. Every benchmark stance and governance note is a future execution gate, not execution authorization.
 
 ### 4.1 OpenAI TTS / Realtime
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://platform.openai.com/docs/guides/text-to-speech
 - https://platform.openai.com/docs/guides/realtime
 - https://platform.openai.com/docs/guides/your-data
 - https://openai.com/api/pricing/
 
-Classification: Class A / B / C for built-in text-only TTS and Realtime voices; Class D/E for custom voice is deferred.
+#### 分类 / Classification
 
-Public-doc summary: OpenAI Speech API provides built-in voices, multilingual speech output, realtime audio streaming, speech-control instructions for emotion/range/intonation/speed/tone/whispering, and Realtime voice routes. OpenAI docs also document custom voices from short sample audio; that path is not allowed for this benchmark.
+OpenAI built-in text-only TTS 与 Realtime voices 归为 Class A / B / C；custom voice route 归为 Class D/E，并在本 benchmark 中 deferred。
 
-Benchmark stance: allowed for first internal benchmark using built-in voices only. Good for architecture and micro-response latency. Chinese naturalness must be proven by Owner listening because current docs state voices are optimized for English.
+OpenAI built-in text-only TTS and Realtime voices are classified as Class A / B / C; the custom voice route is Class D/E and deferred in this benchmark.
 
-Governance notes: safe text upload is required for actual generation; API key required; no custom voice; no reference audio; no final JOI voice claim. Data controls page says API data is not used for training unless opted in, but endpoint-specific retention/data residency must be recorded before execution.
+#### 公开文档摘要 / Public-doc Summary
+
+公开文档显示，OpenAI Speech API 提供 built-in voices、多语言 speech output、realtime audio streaming，以及针对 emotion、range、intonation、speed、tone、whispering 等 speech-control instructions 的能力。公开文档也提到可由短 sample audio 创建 custom voices；该路径不允许进入本 benchmark。
+
+Public docs describe the OpenAI Speech API as providing built-in voices, multilingual speech output, realtime audio streaming, and speech-control instructions for emotion, range, intonation, speed, tone, and whispering. The docs also describe custom voices created from short sample audio; that path is not allowed in this benchmark.
+
+#### Benchmark 立场 / Benchmark Stance
+
+OpenAI 可进入 first internal benchmark，但只能使用 built-in voices。它适合作为 architecture 与 micro-response latency 的低复杂度候选；中文自然度必须由 Owner listening 验证，因为现有文档说明 voices optimized for English。
+
+OpenAI may enter the first internal benchmark, but only with built-in voices. It is a low-complexity candidate for architecture and micro-response latency; Mandarin naturalness must be proven by Owner listening because current docs state that voices are optimized for English.
+
+#### 治理说明 / Governance Notes
+
+实际 generation 需要 safe text upload 与 API key。custom voice、reference audio 与 final JOI voice claim 均不允许。Data controls 页面说明 API data 默认不用于 training unless opted in，但 endpoint-specific retention 与 data residency 必须在执行前记录。
+
+Actual generation requires safe text upload and an API key. Custom voice, reference audio, and final JOI voice claims are not allowed. The data controls page states that API data is not used for training unless opted in, but endpoint-specific retention and data residency must be recorded before execution.
 
 ### 4.2 ElevenLabs
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://elevenlabs.io/docs/overview/capabilities/text-to-speech
 - https://elevenlabs.io/docs/api-reference/text-to-speech/convert
@@ -67,114 +99,228 @@ Official sources:
 - https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning
 - https://elevenlabs.io/pricing
 
-Classification: Class B / C for stock/library text-to-speech; Class D/E for voice cloning, professional voice cloning, instant voice cloning, and voice design is deferred.
+#### 分类 / Classification
 
-Public-doc summary: ElevenLabs documents multilingual TTS, nuanced intonation, pacing, emotional awareness, voice settings, streaming, low-latency Flash models, voice library, voice design, and cloning routes. API docs expose text-to-speech by `voice_id`, request-level voice settings, output formats, and enterprise-only zero-retention mode through `enable_logging=false`.
+ElevenLabs stock / library text-to-speech 归为 Class B / C；voice cloning、professional voice cloning、instant voice cloning 与 voice design 归为 Class D/E，并在本 benchmark 中 deferred。
 
-Benchmark stance: allowed only with stock/provider/library voices that do not require us to upload reference audio. Strong micro-response candidate because emotional/prosody behavior is a core product feature.
+ElevenLabs stock or library text-to-speech is classified as Class B / C; voice cloning, professional voice cloning, instant voice cloning, and voice design are Class D/E and deferred in this benchmark.
 
-Governance notes: clone/design routes are blocked for first benchmark. Voice library provenance and commercial/public use require later review. API key required; safe text upload required; plan-specific retention and commercial-use terms must be recorded.
+#### 公开文档摘要 / Public-doc Summary
+
+公开文档描述 multilingual TTS、nuanced intonation、pacing、emotional awareness、voice settings、streaming、low-latency Flash models、voice library、voice design 与 cloning routes。API docs 暴露按 `voice_id` 的 text-to-speech、request-level voice settings、output formats，以及 enterprise-only zero-retention mode through `enable_logging=false`。
+
+Public docs describe multilingual TTS, nuanced intonation, pacing, emotional awareness, voice settings, streaming, low-latency Flash models, the voice library, voice design, and cloning routes. API docs expose text-to-speech by `voice_id`, request-level voice settings, output formats, and enterprise-only zero-retention mode through `enable_logging=false`.
+
+#### Benchmark 立场 / Benchmark Stance
+
+ElevenLabs 仅在使用 stock / provider / library voices 且不上传 reference audio 时可进入 first benchmark。它是强 micro-response candidate，因为 emotional / prosody behavior 是其核心产品能力。
+
+ElevenLabs may enter the first benchmark only with stock, provider, or library voices that do not require uploaded reference audio. It is a strong micro-response candidate because emotional and prosody behavior is a core product feature.
+
+#### 治理说明 / Governance Notes
+
+clone / design routes 在 first benchmark 中 blocked。voice library provenance、commercial/public use 权利、API key、safe text upload、plan-specific retention 与 commercial-use terms 必须在执行前记录。
+
+Clone and design routes are blocked in the first benchmark. Voice library provenance, commercial/public-use rights, API key use, safe text upload, plan-specific retention, and commercial-use terms must be recorded before execution.
 
 ### 4.3 Azure Neural TTS
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-synthesis-markup-voice
 - https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts
 - https://azure.microsoft.com/en-gb/pricing/details/speech/
 
-Classification: Class A / B / C for prebuilt neural voices and SSML/style routes; Class D/E for custom neural voice and personal voice is deferred.
+#### 分类 / Classification
 
-Public-doc summary: Azure Speech SSML can specify voice, language, style, role, emphasis, speaking rate, pitch, volume, and silence. Public docs list neural styles including assistant, calm, empathetic, friendly, gentle, sad, whispering, and other emotional or scenario styles. Pricing docs distinguish prebuilt neural voices from custom voice and personal voice.
+Azure prebuilt neural voices 与 SSML/style routes 归为 Class A / B / C；custom neural voice 与 personal voice 归为 Class D/E，并在本 benchmark 中 deferred。
 
-Benchmark stance: primary first internal listening benchmark candidate. It has the strongest combination of Chinese support, prebuilt voices, SSML/prosody controls, gentle/empathy/calm style controls, and enterprise documentation clarity.
+Azure prebuilt neural voices and SSML/style routes are classified as Class A / B / C; custom neural voice and personal voice are Class D/E and deferred in this benchmark.
 
-Governance notes: API key required; safe text upload required; generated output may be stored locally only if terms/account policy allow it. Personal/custom voice routes are blocked.
+#### 公开文档摘要 / Public-doc Summary
+
+Azure Speech SSML 可指定 voice、language、style、role、emphasis、speaking rate、pitch、volume 与 silence。公开文档列出 assistant、calm、empathetic、friendly、gentle、sad、whispering 等 neural styles 或 scenario styles；pricing docs 区分 prebuilt neural voices、custom voice 与 personal voice。
+
+Azure Speech SSML can specify voice, language, style, role, emphasis, speaking rate, pitch, volume, and silence. Public docs list neural or scenario styles such as assistant, calm, empathetic, friendly, gentle, sad, and whispering; pricing docs distinguish prebuilt neural voices from custom voice and personal voice.
+
+#### Benchmark 立场 / Benchmark Stance
+
+Azure 是 first internal listening benchmark 的 primary candidate。它在中文支持、prebuilt voices、SSML / prosody controls、gentle / empathy / calm style controls 与 enterprise documentation clarity 上组合最强。
+
+Azure is a primary candidate for the first internal listening benchmark. It has the strongest combination of Mandarin support, prebuilt voices, SSML/prosody controls, gentle/empathy/calm style controls, and enterprise documentation clarity.
+
+#### 治理说明 / Governance Notes
+
+Azure 需要 API key 与 safe text upload。generated output 只有在 terms / account policy 允许时才能本地保存。personal voice 与 custom voice routes 在本 benchmark 中 blocked。
+
+Azure requires an API key and safe text upload. Generated output may be stored locally only if the terms and account policy allow it. Personal voice and custom voice routes are blocked in this benchmark.
 
 ### 4.4 Google Cloud Text-to-Speech
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://cloud.google.com/text-to-speech/docs/list-voices-and-types
 - https://cloud.google.com/text-to-speech/docs/create-audio-text
 - https://cloud.google.com/text-to-speech/docs/ssml
 - https://cloud.google.com/text-to-speech/pricing
 
-Classification: Class A / C for standard/WaveNet/Neural2/Chirp voices; custom voice routes are deferred.
+#### 分类 / Classification
 
-Public-doc summary: Google lists Mandarin Chinese `cmn-CN` voices including Chirp 3 HD, Standard, and WaveNet voices. Voice-type docs indicate Chirp 3 HD is suitable for conversational agents and supports text streaming, while Standard/WaveNet/Neural2 support SSML. Pricing docs list character-based prices for Chirp 3 HD, WaveNet, Standard, Neural2, and related voice classes.
+Google Standard、WaveNet、Neural2 与 Chirp voices 归为 Class A / C；custom voice routes 在本 benchmark 中 deferred。
 
-Benchmark stance: allowed as stable baseline comparison. Useful for Mandarin naturalness and provider-cost baseline, but emotional/style control appears less directly JOI-oriented than Azure, ElevenLabs, MiniMax, or Alibaba.
+Google Standard, WaveNet, Neural2, and Chirp voices are classified as Class A / C; custom voice routes are deferred in this benchmark.
 
-Governance notes: API key/billing required; safe text upload required; custom voice is not part of this benchmark. Chirp 3 HD has strong streaming potential but has documented regionalization/data-residency caveats that must be recorded before runtime use.
+#### 公开文档摘要 / Public-doc Summary
+
+Google 列出 Mandarin Chinese `cmn-CN` voices，包括 Chirp 3 HD、Standard 与 WaveNet voices。voice-type docs 指出 Chirp 3 HD 适合 conversational agents 并支持 text streaming，而 Standard / WaveNet / Neural2 support SSML。pricing docs 列出 Chirp 3 HD、WaveNet、Standard、Neural2 等 voice classes 的 character-based pricing。
+
+Google lists Mandarin Chinese `cmn-CN` voices including Chirp 3 HD, Standard, and WaveNet voices. Voice-type docs indicate that Chirp 3 HD is suitable for conversational agents and supports text streaming, while Standard, WaveNet, and Neural2 support SSML. Pricing docs list character-based prices for Chirp 3 HD, WaveNet, Standard, Neural2, and related voice classes.
+
+#### Benchmark 立场 / Benchmark Stance
+
+Google 可作为 stable baseline comparison。它适合 Mandarin naturalness 与 provider-cost baseline，但 emotional / style control 与 JOI 目标的直接贴合度低于 Azure、ElevenLabs、MiniMax 或 Alibaba。
+
+Google may serve as a stable baseline comparison. It is useful for Mandarin naturalness and provider-cost baseline work, but its emotional/style control appears less directly JOI-oriented than Azure, ElevenLabs, MiniMax, or Alibaba.
+
+#### 治理说明 / Governance Notes
+
+Google 需要 API key / billing 与 safe text upload。custom voice 不属于本 benchmark。Chirp 3 HD 具备强 streaming potential，但 documented regionalization / data-residency caveats 必须在 runtime 使用前记录。
+
+Google requires API key/billing and safe text upload. Custom voice is not part of this benchmark. Chirp 3 HD has strong streaming potential, but documented regionalization/data-residency caveats must be recorded before runtime use.
 
 ### 4.5 MiniMax Speech
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://platform.minimax.io/docs/api-reference/api-overview
 - https://www.minimax-speech.com/
 
-Classification: Class B / C for text-only preset/default voice benchmark if official docs confirm the exact voice route; Class D/E for voice cloning is deferred.
+#### 分类 / Classification
 
-Public-doc summary: MiniMax public pages describe speech capabilities, 40+ languages, Mandarin support, streaming time-to-first-byte claims, per-sentence emotion/style prompts, voice agents, on-prem options, and voice cloning. The API docs provide an official documentation index for speech/API capabilities.
+MiniMax 若官方文档确认 exact text-only preset/default voice route，可归为 Class B / C；voice cloning route 归为 Class D/E，并在本 benchmark 中 deferred。
 
-Benchmark stance: high-potential Chinese emotional TTS candidate, but should enter first benchmark only after Owner confirms exact API doc page, voice id route, pricing, region, data retention, and no-reference preset voice availability.
+MiniMax can be classified as Class B / C if official docs confirm the exact text-only preset/default voice route; the voice cloning route is Class D/E and deferred in this benchmark.
 
-Governance notes: API key required; safe text upload required; clone/custom/reference paths blocked. Terms/privacy and generated-output storage rights need explicit record before execution.
+#### 公开文档摘要 / Public-doc Summary
+
+MiniMax public pages 描述 speech capabilities、40+ languages、Mandarin support、streaming time-to-first-byte claims、per-sentence emotion/style prompts、voice agents、on-prem options 与 voice cloning。API docs 提供 speech/API capabilities 的 official documentation index。
+
+MiniMax public pages describe speech capabilities, 40+ languages, Mandarin support, streaming time-to-first-byte claims, per-sentence emotion/style prompts, voice agents, on-prem options, and voice cloning. The API docs provide an official documentation index for speech/API capabilities.
+
+#### Benchmark 立场 / Benchmark Stance
+
+MiniMax 是 high-potential Chinese emotional TTS candidate，但只有在 Owner 确认 exact API doc page、voice id route、pricing、region、data retention 与 no-reference preset voice availability 后，才能进入 first benchmark。
+
+MiniMax is a high-potential Chinese emotional TTS candidate, but it should enter the first benchmark only after the Owner confirms the exact API doc page, voice id route, pricing, region, data retention, and no-reference preset voice availability.
+
+#### 治理说明 / Governance Notes
+
+MiniMax 需要 API key 与 safe text upload。clone / custom / reference paths blocked。terms / privacy 与 generated-output storage rights 必须在执行前明确记录。
+
+MiniMax requires an API key and safe text upload. Clone, custom, and reference paths are blocked. Terms/privacy and generated-output storage rights must be explicitly recorded before execution.
 
 ### 4.6 BytePlus / Volcengine Seed Speech TTS
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://docs.byteplus.com/en/docs/byteplusvoice/texttospeechv2
 - https://docs.byteplus.com/id/docs/byteplusvoice/TTS_Billing
 
-Classification: Class B / C for TTS 2.0 text-only routes; Class D/E for Voice Replication is deferred.
+#### 分类 / Classification
 
-Public-doc summary: BytePlus Seed Speech docs list TTS 2.0, bi-directional streaming WebSocket, unidirectional streaming HTTP, voice list, billing, and separate Voice Replication sections. Public TTS 2.0 docs describe text prompts controlling emotion, tone, speech rate, and pitch.
+BytePlus / Volcengine TTS 2.0 text-only routes 归为 Class B / C；Voice Replication 归为 Class D/E，并在本 benchmark 中 deferred。
 
-Benchmark stance: strong Chinese/emotion candidate, but first benchmark should use only standard TTS voices and safe text. It is a good future realtime candidate because official docs expose WebSocket/streaming routes.
+BytePlus / Volcengine TTS 2.0 text-only routes are classified as Class B / C; Voice Replication is Class D/E and deferred in this benchmark.
 
-Governance notes: Voice Replication is blocked. Terms, region, data retention, account boundary, and generated-audio local storage rights need Owner review.
+#### 公开文档摘要 / Public-doc Summary
+
+BytePlus Seed Speech docs 列出 TTS 2.0、bi-directional streaming WebSocket、unidirectional streaming HTTP、voice list、billing 与独立 Voice Replication sections。公开 TTS 2.0 docs 描述 text prompts 控制 emotion、tone、speech rate 与 pitch。
+
+BytePlus Seed Speech docs list TTS 2.0, bi-directional streaming WebSocket, unidirectional streaming HTTP, voice list, billing, and separate Voice Replication sections. Public TTS 2.0 docs describe text prompts controlling emotion, tone, speech rate, and pitch.
+
+#### Benchmark 立场 / Benchmark Stance
+
+BytePlus / Volcengine 是 strong Chinese / emotion candidate，但 first benchmark 应只使用 standard TTS voices 与 safe text。它也是 good future realtime candidate，因为官方文档暴露 WebSocket / streaming routes。
+
+BytePlus / Volcengine is a strong Chinese/emotion candidate, but the first benchmark should use only standard TTS voices and safe text. It is also a good future realtime candidate because official docs expose WebSocket/streaming routes.
+
+#### 治理说明 / Governance Notes
+
+Voice Replication blocked。terms、region、data retention、account boundary 与 generated-audio local storage rights 需要 Owner review。
+
+Voice Replication is blocked. Terms, region, data retention, account boundary, and generated-audio local storage rights need Owner review.
 
 ### 4.7 Alibaba Cloud Model Studio / Qwen-TTS / CosyVoice API
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://www.alibabacloud.com/help/en/model-studio/text-to-speech
 - https://www.alibabacloud.com/help/en/model-studio/qwen-tts-realtime
 - https://www.alibabacloud.com/help/en/model-studio/model-pricing
 
-Classification: Class B / C for Qwen-TTS / Qwen-TTS-Realtime text-only routes; Class D/E for voice cloning / voice enrollment / voice design variants is deferred.
+#### 分类 / Classification
 
-Public-doc summary: Alibaba Model Studio documents text-to-speech and realtime speech synthesis routes. Pricing docs list Qwen3-TTS, Qwen-TTS, and Qwen-TTS-Realtime pricing, including international and Chinese Mainland deployment notes. The pricing page also distinguishes voice cloning/enrollment routes, which must remain out of scope.
+Alibaba Qwen-TTS / Qwen-TTS-Realtime text-only routes 归为 Class B / C；voice cloning、voice enrollment 与 voice design variants 归为 Class D/E，并在本 benchmark 中 deferred。
 
-Benchmark stance: primary Chinese benchmark candidate if Owner wants China-local cloud comparison. Good fit for Mandarin naturalness, emotion/style, and realtime direction.
+Alibaba Qwen-TTS / Qwen-TTS-Realtime text-only routes are classified as Class B / C; voice cloning, voice enrollment, and voice design variants are Class D/E and deferred in this benchmark.
 
-Governance notes: API key required; safe text upload required; region and data storage differ by deployment mode and must be recorded. Voice clone, voice enrollment, custom voice, and reference routes are blocked.
+#### 公开文档摘要 / Public-doc Summary
+
+Alibaba Model Studio documents text-to-speech 与 realtime speech synthesis routes。pricing docs 列出 Qwen3-TTS、Qwen-TTS 与 Qwen-TTS-Realtime pricing，并包含 international 与 Chinese Mainland deployment notes。pricing page 也区分 voice cloning / enrollment routes；这些必须保持 out of scope。
+
+Alibaba Model Studio documents text-to-speech and realtime speech synthesis routes. Pricing docs list Qwen3-TTS, Qwen-TTS, and Qwen-TTS-Realtime pricing, including international and Chinese Mainland deployment notes. The pricing page also distinguishes voice cloning/enrollment routes, which must remain out of scope.
+
+#### Benchmark 立场 / Benchmark Stance
+
+如果 Owner 希望加入 China-local cloud comparison，Alibaba 是 primary Chinese benchmark candidate。它适合 Mandarin naturalness、emotion / style 与 realtime direction。
+
+Alibaba is a primary Chinese benchmark candidate if the Owner wants a China-local cloud comparison. It is a good fit for Mandarin naturalness, emotion/style, and the realtime direction.
+
+#### 治理说明 / Governance Notes
+
+Alibaba 需要 API key 与 safe text upload。region 与 data storage 会随 deployment mode 不同而变化，必须记录。voice clone、voice enrollment、custom voice 与 reference routes blocked。
+
+Alibaba requires an API key and safe text upload. Region and data storage differ by deployment mode and must be recorded. Voice clone, voice enrollment, custom voice, and reference routes are blocked.
 
 ### 4.8 Tencent Cloud TTS
 
-Official sources:
+#### 官方来源 / Official sources
 
 - https://www.tencentcloud.com/products/tts
 - https://www.tencentcloud.com/document/product/1154/48916?lang=en
 
-Classification: Class A / C for text-only TTS and realtime synthesis; enterprise custom voices are deferred.
+#### 分类 / Classification
 
-Public-doc summary: Tencent Cloud TTS supports Chinese, English, and Chinese-English, multiple male/female voices, SSML, volume adjustment, speech-rate adjustment, and real-time text-to-speech API docs.
+Tencent Cloud text-only TTS 与 realtime synthesis 归为 Class A / C；enterprise custom voices 在本 benchmark 中 deferred。
 
-Benchmark stance: allowed as a stable Chinese cloud baseline. It is likely less emotionally expressive than Azure/ElevenLabs/MiniMax/Alibaba but useful for Mandarin and implementation comparison.
+Tencent Cloud text-only TTS and realtime synthesis are classified as Class A / C; enterprise custom voices are deferred in this benchmark.
 
-Governance notes: API key required; safe text upload required; public product page mentions enterprise voice customization, which is out of scope. Terms, privacy, cost, and storage rights need record before execution.
+#### 公开文档摘要 / Public-doc Summary
 
-## 5. Evaluation Matrix
+Tencent Cloud TTS supports Chinese、English 与 Chinese-English，提供多个 male / female voices、SSML、volume adjustment、speech-rate adjustment 与 realtime text-to-speech API docs。
 
-Scores are 1-5. Higher is better for JOI's current stage. `Governance Risk` score is inverted: 5 means lower risk. `Implementation Complexity` score is also inverted: 5 means easier.
+Tencent Cloud TTS supports Chinese, English, and Chinese-English, with multiple male/female voices, SSML, volume adjustment, speech-rate adjustment, and realtime text-to-speech API docs.
 
-| Provider | Chinese Naturalness | Softness Potential | Emotional Fit | Presence Fit | No-reference Safety | Text-only Benchmark Safety | Streaming Potential | Micro-response Fit | License / Terms Clarity | Privacy Confidence | Governance Risk | Implementation Complexity |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+#### Benchmark 立场 / Benchmark Stance
+
+Tencent 可作为 stable Chinese cloud baseline。它的 emotional fit 可能低于 Azure / ElevenLabs / MiniMax / Alibaba，但对 Mandarin 与 implementation comparison 有价值。
+
+Tencent may serve as a stable Chinese cloud baseline. Its emotional fit is likely lower than Azure, ElevenLabs, MiniMax, or Alibaba, but it remains useful for Mandarin and implementation comparison.
+
+#### 治理说明 / Governance Notes
+
+Tencent 需要 API key 与 safe text upload。public product page 提到 enterprise voice customization；该路线 out of scope。terms、privacy、cost 与 storage rights 需要执行前记录。
+
+Tencent requires an API key and safe text upload. The public product page mentions enterprise voice customization; that route is out of scope. Terms, privacy, cost, and storage rights need to be recorded before execution.
+
+## 5. 评估矩阵 / Evaluation Matrix
+
+评分为 1-5，分数越高越适合 JOI 当前阶段。`Governance Risk` 使用反向评分：5 表示风险更低；`Implementation Complexity` 也使用反向评分：5 表示更容易落地。
+
+Scores are 1-5, where higher is better for JOI's current stage. `Governance Risk` is scored inversely: 5 means lower risk. `Implementation Complexity` is also scored inversely: 5 means easier implementation.
+
+| Provider | 中文自然度 / Chinese Naturalness | 柔和潜力 / Softness Potential | 情绪适配 / Emotional Fit | Presence 适配 / Presence Fit | No-reference 安全 / No-reference Safety | Text-only benchmark 安全 / Text-only Benchmark Safety | Streaming 潜力 / Streaming Potential | Micro-response 适配 / Micro-response Fit | License / Terms 清晰度 / License-Terms Clarity | Privacy 信心 / Privacy Confidence | Governance Risk | Implementation Complexity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Azure Neural TTS | 5 | 5 | 5 | 4 | 5 | 5 | 4 | 4 | 4 | 4 | 4 | 4 |
 | OpenAI TTS / Realtime | 3 | 4 | 4 | 4 | 5 | 5 | 5 | 5 | 4 | 4 | 4 | 4 |
 | Alibaba Qwen-TTS / Realtime | 5 | 4 | 5 | 4 | 4 | 4 | 5 | 4 | 4 | 3 | 3 | 3 |
@@ -184,116 +330,122 @@ Scores are 1-5. Higher is better for JOI's current stage. `Governance Risk` scor
 | Google Cloud TTS | 4 | 3 | 3 | 3 | 5 | 5 | 4 | 3 | 4 | 4 | 4 | 4 |
 | Tencent Cloud TTS | 4 | 3 | 3 | 3 | 5 | 4 | 4 | 3 | 3 | 3 | 4 | 4 |
 
-## 6. First Internal Listening Benchmark Candidates
+## 6. 首轮内部听感 Benchmark 候选 / First Internal Listening Benchmark Candidates
 
-Recommended first shortlist: 4 providers.
+推荐 first shortlist 为 4 个 providers。若执行 WP 需要更窄边界，可先只跑 Azure + OpenAI；Owner 也可以在偏向中国中文情绪能力时，将 MiniMax 或 BytePlus 换入 top four。
 
-| Rank | Provider | Why enter first benchmark | Allowed route | Hard stops |
-|---:|---|---|---|---|
-| 1 | Azure Neural TTS | Best documented Chinese + SSML/style/prosody control for gentle/calm/empathetic benchmark. | Prebuilt neural voice only; safe text v1; no custom voice. | Any personal/custom voice, real/reference audio, or unapproved storage terms. |
-| 2 | OpenAI TTS | Simple built-in voice route, speech-control instructions, strong micro-response/realtime adjacency. | Built-in voices only; `gpt-4o-mini-tts` or current approved TTS model; safe text v1. | Custom voice, sample audio, private text, runtime connection. |
-| 3 | Alibaba Qwen-TTS / Realtime | Strong Chinese route, realtime option, clear current pricing table, China-local comparison value. | System/default TTS voice only; no voice enrollment/cloning. | Voice clone/enrollment/design, unclear region/data storage, unapproved key/cost. |
-| 4 | ElevenLabs | High emotional/prosody potential and strong micro-response fit. | Stock/library voice only; no clone/design/reference audio. | Voice cloning, voice design, unclear voice provenance, unclear retention/rights. |
+The recommended first shortlist contains four providers. If the execution WP needs a narrower boundary, it may run only Azure + OpenAI first. The Owner may also swap MiniMax or BytePlus into the top four if Chinese emotional capability from China-oriented providers is prioritized.
 
-Owner may swap MiniMax or BytePlus into the top four if China-emotion benchmark is prioritized over provider/legal clarity. If the first execution WP should be narrower, run only Azure + OpenAI first.
+| 排名 / Rank | Provider | 入选原因 / Why enter first benchmark | 允许路线 / Allowed route | 硬停条件 / Hard stops |
+| ---: | --- | --- | --- | --- |
+| 1 | Azure Neural TTS | 中文：中文支持、SSML / style / prosody control、gentle / calm / empathetic benchmark 的文档组合最强。<br>English: Best documented combination for Chinese support, SSML/style/prosody control, and gentle/calm/empathetic benchmarking. | 中文：prebuilt neural voice only；safe text v1；no custom voice。<br>English: Prebuilt neural voice only; safe text v1; no custom voice. | 中文：personal/custom voice、real/reference audio 或 unapproved storage terms 任一出现即停。<br>English: Stop on any personal/custom voice, real/reference audio, or unapproved storage terms. |
+| 2 | OpenAI TTS | 中文：built-in voice route 简单，speech-control instructions 清晰，并贴近 micro-response / realtime architecture。<br>English: Simple built-in voice route, clear speech-control instructions, and strong micro-response/realtime adjacency. | 中文：built-in voices only；`gpt-4o-mini-tts` 或 current approved TTS model；safe text v1。<br>English: Built-in voices only; `gpt-4o-mini-tts` or the currently approved TTS model; safe text v1. | 中文：custom voice、sample audio、private text 或 runtime connection 任一出现即停。<br>English: Stop on custom voice, sample audio, private text, or runtime connection. |
+| 3 | Alibaba Qwen-TTS / Realtime | 中文：中文路线强，具备 realtime option 与当前 pricing table，适合 China-local comparison。<br>English: Strong Chinese route, realtime option, clear current pricing table, and China-local comparison value. | 中文：system/default TTS voice only；no voice enrollment / cloning。<br>English: System/default TTS voice only; no voice enrollment or cloning. | 中文：voice clone/enrollment/design、unclear region/data storage 或 unapproved key/cost 任一出现即停。<br>English: Stop on voice clone/enrollment/design, unclear region/data storage, or unapproved key/cost. |
+| 4 | ElevenLabs | 中文：emotional / prosody potential 与 micro-response fit 强。<br>English: Strong emotional/prosody potential and micro-response fit. | 中文：stock/library voice only；no clone/design/reference audio。<br>English: Stock/library voice only; no clone/design/reference audio. | 中文：voice cloning、voice design、unclear voice provenance 或 unclear retention/rights 任一出现即停。<br>English: Stop on voice cloning, voice design, unclear voice provenance, or unclear retention/rights. |
 
-## 7. Micro-response Benchmark Candidates
+## 7. Micro-response Benchmark 候选 / Micro-response Benchmark Candidates
 
-Recommended candidates for `我在` / `嗯` / `慢慢说` / `不用急` style samples:
+以下候选适合未来生成 `我在` / `嗯` / `慢慢说` / `不用急` 风格的 micro-response samples，但仍必须等待单独 execution WP 授权。
 
-1. ElevenLabs stock/library voice: strongest expressive short-utterance potential; governance must avoid clone/design.
-2. OpenAI built-in TTS voice: simple, low operational complexity, strong realtime adjacency.
-3. Azure Neural TTS: strong style/prosody control and stable Mandarin candidate.
-4. MiniMax Speech: likely strong Chinese emotional short-form candidate pending exact route confirmation.
-5. Alibaba Qwen-TTS: strong Mandarin and realtime fit pending voice-id route confirmation.
+The candidates below are suitable for future `我在` / `嗯` / `慢慢说` / `不用急` style micro-response samples, but they still require a separate execution WP before any generation.
 
-## 8. Future Realtime / Runtime Candidates
+- ElevenLabs stock/library voice：中文：短句 expressive potential 最强，但 governance 必须避开 clone/design。 / English: strongest expressive short-utterance potential, but governance must avoid clone/design.
+- OpenAI built-in TTS voice：中文：操作复杂度低，并贴近 realtime route。 / English: low operational complexity and strong realtime adjacency.
+- Azure Neural TTS：中文：style / prosody control 强，是稳定 Mandarin candidate。 / English: strong style/prosody control and a stable Mandarin candidate.
+- MiniMax Speech：中文：可能具备强中文情绪短句能力，但需确认 exact route。 / English: likely strong Chinese emotional short-form capability, pending exact-route confirmation.
+- Alibaba Qwen-TTS：中文：Mandarin 与 realtime fit 强，但需确认 voice-id route。 / English: strong Mandarin and realtime fit, pending voice-id route confirmation.
 
-Future realtime/runtime candidates, not authorized for runtime now:
+## 8. 未来 Realtime / Runtime 候选 / Future Realtime and Runtime Candidates
 
-| Provider | Future realtime reason | Current limit |
-|---|---|---|
-| OpenAI Realtime | Native realtime voice architecture and built-in voices. | Runtime integration requires DEC and privacy/cost review. |
-| ElevenLabs | Streaming and low-latency Flash models. | Voice library/retention/provenance must be governed. |
-| Alibaba Qwen-TTS-Realtime | Documented realtime TTS pricing and routes. | Region/data-storage/account boundary must be recorded. |
-| BytePlus / Volcengine | Official WebSocket/streaming TTS docs. | Terms/privacy and voice replication separation required. |
-| MiniMax Speech | Publicly advertised sub-200ms streaming TTFB and voice-agent use. | Exact official API route and terms must be confirmed. |
-| Azure Neural TTS | Mature SDK/service ecosystem and SSML controls. | Runtime provider contract and latency profile still need benchmark. |
-| Google Chirp 3 HD | Text streaming support and Mandarin voices. | Chirp regionalization/data-residency caveat must be reviewed. |
-| Tencent Cloud TTS | Real-time TTS API docs and Mandarin support. | Emotional fit likely lower; terms/cost review required. |
+以下 candidates 只用于 future realtime / runtime research；本文件不授权 runtime integration。
 
-## 9. Governance-heavy Deferred Candidates
+The candidates below are only for future realtime/runtime research. This document does not authorize runtime integration.
 
-Deferred candidates are not rejected, but cannot enter first benchmark unless the exact route is reduced to text-only default/preset voice:
+| Provider | 未来 realtime 原因 / Future realtime reason | 当前限制 / Current limit |
+| --- | --- | --- |
+| OpenAI Realtime | 中文：native realtime voice architecture 与 built-in voices。<br>English: Native realtime voice architecture and built-in voices. | 中文：runtime integration 需要 DEC 与 privacy/cost review。<br>English: Runtime integration requires a DEC and privacy/cost review. |
+| ElevenLabs | 中文：streaming 与 low-latency Flash models。<br>English: Streaming and low-latency Flash models. | 中文：voice library、retention、provenance 必须治理。<br>English: Voice library, retention, and provenance must be governed. |
+| Alibaba Qwen-TTS-Realtime | 中文：documented realtime TTS pricing 与 routes。<br>English: Documented realtime TTS pricing and routes. | 中文：region、data-storage、account boundary 必须记录。<br>English: Region, data-storage, and account boundary must be recorded. |
+| BytePlus / Volcengine | 中文：official WebSocket / streaming TTS docs。<br>English: Official WebSocket/streaming TTS docs. | 中文：terms/privacy 与 voice replication separation required。<br>English: Terms/privacy and voice-replication separation are required. |
+| MiniMax Speech | 中文：publicly advertised sub-200ms streaming TTFB 与 voice-agent use。<br>English: Publicly advertised sub-200ms streaming TTFB and voice-agent use. | 中文：exact official API route 与 terms 必须确认。<br>English: Exact official API route and terms must be confirmed. |
+| Azure Neural TTS | 中文：mature SDK/service ecosystem 与 SSML controls。<br>English: Mature SDK/service ecosystem and SSML controls. | 中文：runtime provider contract 与 latency profile 仍需 benchmark。<br>English: Runtime provider contract and latency profile still need benchmark. |
+| Google Chirp 3 HD | 中文：text streaming support 与 Mandarin voices。<br>English: Text streaming support and Mandarin voices. | 中文：Chirp regionalization / data-residency caveat 必须复核。<br>English: Chirp regionalization/data-residency caveat must be reviewed. |
+| Tencent Cloud TTS | 中文：realtime TTS API docs 与 Mandarin support。<br>English: Realtime TTS API docs and Mandarin support. | 中文：emotional fit 可能较低；terms/cost review required。<br>English: Emotional fit may be lower; terms/cost review is required. |
 
-- OpenAI custom voice: requires sample audio and consent; Class D/E.
-- ElevenLabs instant/professional voice cloning and voice design: Class D/E.
-- Azure custom neural voice / personal voice: Class D/E.
-- Google Instant Custom Voice / custom voice routes: Class D/E.
-- Alibaba Qwen voice cloning / voice enrollment / voice design variants: Class D/E.
-- BytePlus / Volcengine Voice Replication: Class D/E.
-- Tencent enterprise custom voice / celebrity-like quick synthesis examples: Class D/E.
-- Any provider whose acceptable quality depends on uploaded reference audio, prompt voice, speaker embedding, or real human voice: Class E and blocked for first benchmark.
+## 9. 治理重型 Deferred 候选 / Governance-heavy Deferred Candidates
 
-## 10. Blocked Candidates
+以下 candidates 并非按 provider name 永久拒绝；它们只有在 exact route 被降级为 text-only default/preset voice 时，才可能进入 first benchmark。
 
-Blocked for the current benchmark:
+The candidates below are not permanently rejected by provider name; they may enter the first benchmark only if the exact route is reduced to a text-only default/preset voice route.
 
-- Any provider requiring real/reference audio to produce acceptable output.
-- Any provider requiring custom voice, clone, voice design, speaker adaptation, or fine-tune.
-- Any provider whose terms, privacy, data retention, or generated-output rights cannot be recorded from official source or account terms.
-- Any provider that cannot support Mandarin Chinese.
-- Any provider that requires uploading private JOI text, real user dialogue, relationship-private content, real audio, prompt_wav, or project secrets.
-- Any route that would be presented as roadshow/runtime/commercial without later DEC.
+- OpenAI custom voice：中文：需要 sample audio 与 consent；Class D/E。 / English: requires sample audio and consent; Class D/E.
+- ElevenLabs instant / professional voice cloning 与 voice design：中文：Class D/E。 / English: Class D/E.
+- Azure custom neural voice / personal voice：中文：Class D/E。 / English: Class D/E.
+- Google Instant Custom Voice / custom voice routes：中文：Class D/E。 / English: Class D/E.
+- Alibaba Qwen voice cloning / voice enrollment / voice design variants：中文：Class D/E。 / English: Class D/E.
+- BytePlus / Volcengine Voice Replication：中文：Class D/E。 / English: Class D/E.
+- Tencent enterprise custom voice / celebrity-like quick synthesis examples：中文：Class D/E。 / English: Class D/E.
+- 任何质量依赖 uploaded reference audio、prompt voice、speaker embedding 或 real human voice 的 provider route：中文：Class E，first benchmark blocked。 / English: any provider route whose acceptable quality depends on uploaded reference audio, prompt voice, speaker embedding, or real human voice is Class E and blocked for the first benchmark.
 
-No provider is permanently blocked by name in this WP; the block applies to routes and governance conditions.
+## 10. 当前 Benchmark blocked 路线 / Blocked Candidates
 
-## 11. Recommended Decision Rule
+以下 blocked 条件适用于 routes 与 governance conditions，不表示某个 provider name 被永久 blocked。
 
-首轮 benchmark 优先选择 text-only default/preset voice, Chinese support, slow/speed/style controls, clear source docs, recordable pricing, no-reference safety, and low implementation complexity.
+The blocked conditions below apply to routes and governance conditions; they do not mean that any provider name is permanently blocked.
 
-首轮不选择 custom voice, clone, reference audio, voice enrollment, voice design, unclear terms, non-Chinese routes, or provider flows that require private content.
+- 中文：任何必须使用 real/reference audio 才能产生可接受 output 的 provider route。 / English: any provider route requiring real/reference audio to produce acceptable output.
+- 中文：任何必须使用 custom voice、clone、voice design、speaker adaptation 或 fine-tune 的 provider route。 / English: any provider route requiring custom voice, clone, voice design, speaker adaptation, or fine-tuning.
+- 中文：任何 terms、privacy、data retention 或 generated-output rights 无法从 official source 或 account terms 记录的 provider route。 / English: any provider route whose terms, privacy, data retention, or generated-output rights cannot be recorded from official sources or account terms.
+- 中文：任何不能支持 Mandarin Chinese 的 route。 / English: any route that cannot support Mandarin Chinese.
+- 中文：任何需要上传 private JOI text、real user dialogue、relationship-private content、real audio、`prompt_wav` 或 project secrets 的 route。 / English: any route requiring private JOI text, real user dialogue, relationship-private content, real audio, `prompt_wav`, or project secrets.
+- 中文：任何会在没有 later DEC 的情况下被呈现为 roadshow / runtime / commercial 的 route。 / English: any route that would be presented as roadshow, runtime, or commercial without a later DEC.
 
-## 12. Proposed Next WP
+## 11. 推荐决策规则 / Recommended Decision Rule
 
-Recommended next WP:
+首轮 benchmark 优先选择 text-only default/preset voice、Chinese support、slow/speed/style controls、clear source docs、recordable pricing、no-reference safety 与 low implementation complexity。
 
-`WP-VOICE-API-BENCHMARK-02B-OWNER-PROVIDER-SELECTION`
+The first benchmark should prioritize text-only default/preset voice, Chinese support, slow/speed/style controls, clear source docs, recordable pricing, no-reference safety, and low implementation complexity.
 
-Purpose:
+首轮不选择 custom voice、clone、reference audio、voice enrollment、voice design、unclear terms、non-Chinese routes，或需要 private content 的 provider flows。
 
-- Owner selects 2-4 providers from the shortlist.
-- Owner confirms max spend/cost boundary and authorized API key/account source.
-- Owner confirms exact voice/model route is default/preset/no-reference.
-- Owner confirms Doc 72 safe text subset for execution.
-- Still no API call, no vendor key use, no audio generation, and no upload until a separate execution WP.
+The first benchmark should not select custom voice, clone, reference audio, voice enrollment, voice design, unclear terms, non-Chinese routes, or provider flows that require private content.
 
-Execution WP after Owner selection:
+## 12. 后续 WP / Proposed Next WP
 
-`WP-VOICE-API-BENCHMARK-03-FIRST-INTERNAL-SMOKE-APPROVAL`
+推荐下一步是 `WP-VOICE-API-BENCHMARK-02B-OWNER-PROVIDER-SELECTION`。该 WP 只让 Owner 从 shortlist 中选择 2-4 个 providers、确认 max spend / cost boundary、authorized API key / account source、default/preset/no-reference exact voice/model route，以及 Doc72 safe text subset。
 
-This later WP should prepare the actual runbook, output directory outside Git, benchmark record template, and final HARD STOP checklist before any API call.
+The recommended next step is `WP-VOICE-API-BENCHMARK-02B-OWNER-PROVIDER-SELECTION`. That WP only lets the Owner choose 2-4 providers from the shortlist and confirm the max spend/cost boundary, authorized API key/account source, exact default/preset/no-reference voice/model route, and Doc72 safe text subset.
 
-## 13. Acceptance Criteria
+即使进入 Owner selection WP，仍不得 API call、不得 vendor key use、不得 audio generation、不得 text/audio upload。实际执行仍需要后续 `WP-VOICE-API-BENCHMARK-03-FIRST-INTERNAL-SMOKE-APPROVAL` 准备 runbook、Git 外 output directory、benchmark record template 与 final HARD STOP checklist。
 
-This WP is complete if:
+Even after the Owner selection WP, there must still be no API call, no vendor-key use, no audio generation, and no text/audio upload. Actual execution still requires a later `WP-VOICE-API-BENCHMARK-03-FIRST-INTERNAL-SMOKE-APPROVAL` to prepare the runbook, output directory outside Git, benchmark record template, and final HARD STOP checklist.
 
-- Every provider has official source URLs.
-- Every provider has a Doc 71 provider class.
-- Every provider has scores across the requested dimensions.
-- First benchmark shortlist is limited to a manageable 2-4 provider set.
-- Micro-response, future realtime, deferred, and blocked categories are explicit.
-- No API call occurred.
-- No vendor key was used.
-- No text/audio was uploaded.
-- No audio was generated.
-- No OPC execution occurred.
-- No runtime integration or roadshow signal occurred.
+## 13. 验收标准 / Acceptance Criteria
 
-## 14. Redlines Confirmed
+本 WP 完成条件如下；这些条件只证明 shortlist 文档完整，不授权执行。
 
-| Redline | Confirmation |
-|---|---|
+This WP is complete under the criteria below; these criteria prove only that the shortlist document is complete, not that execution is authorized.
+
+- 中文：每个 provider 都有 official source URLs。 / English: every provider has official source URLs.
+- 中文：每个 provider 都有 Doc71 provider class。 / English: every provider has a Doc71 provider class.
+- 中文：每个 provider 都覆盖 requested dimensions 的 scores。 / English: every provider has scores across the requested dimensions.
+- 中文：first benchmark shortlist 限制在 manageable 2-4 provider set。 / English: the first benchmark shortlist is limited to a manageable 2-4 provider set.
+- 中文：micro-response、future realtime、deferred 与 blocked categories 均明确。 / English: micro-response, future realtime, deferred, and blocked categories are explicit.
+- 中文：no API call occurred。 / English: no API call occurred.
+- 中文：no vendor key was used。 / English: no vendor key was used.
+- 中文：no text/audio was uploaded。 / English: no text/audio was uploaded.
+- 中文：no audio was generated。 / English: no audio was generated.
+- 中文：no OPC execution occurred。 / English: no OPC execution occurred.
+- 中文：no runtime integration or roadshow signal occurred。 / English: no runtime integration or roadshow signal occurred.
+
+## 14. 红线确认 / Redlines Confirmed
+
+本 WP 的红线确认如下。所有 confirmation 都表示“本 docs-only shortlist 未执行该动作”，不表示未来执行 WP 自动获得授权。
+
+The redline confirmations below mean that this docs-only shortlist did not perform the action; they do not automatically authorize any future execution WP.
+
+| 红线 / Redline | 确认 / Confirmation |
+| --- | --- |
 | No OPC execution | yes |
 | No model download | yes |
 | No inference | yes |
@@ -314,13 +466,19 @@ This WP is complete if:
 | No Google Drive mirror edit | yes |
 | Walla WEM untouched | yes |
 
-## 15. Non-Claims
+## 15. 非声明 / Non-Claims
+
+本文不是 vendor selection、license approval、privacy approval、commercial-use approval、roadshow approval、runtime approval 或 final JOI voice identity approval。
 
 This document is not vendor selection, license approval, privacy approval, commercial-use approval, roadshow approval, runtime approval, or final JOI voice identity approval.
 
-This document does not authorize creating accounts, adding billing, using API keys, uploading Doc 72 text, generating audio, storing audio, or committing media files.
+本文不授权创建 accounts、adding billing、using API keys、uploading Doc72 text、generating audio、storing audio 或 committing media files。
 
-Listening quality claims remain unproven until Owner hears generated samples from an authorized execution WP.
+This document does not authorize creating accounts, adding billing, using API keys, uploading Doc72 text, generating audio, storing audio, or committing media files.
+
+任何 listening quality claim 都必须等到 authorized execution WP 生成 samples 并经 Owner 听感确认后，才可以被记录为证据。
+
+Any listening quality claim remains unproven until an authorized execution WP generates samples and the Owner confirms them by listening.
 
 ## Round 2 Strict Bilingual Restatement / 第二轮严格双语重述 (2026-06-04)
 

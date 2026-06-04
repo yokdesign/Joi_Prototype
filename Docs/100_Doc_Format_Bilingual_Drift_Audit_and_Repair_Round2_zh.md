@@ -131,3 +131,47 @@ This round changes no DEC option, technical conclusion, redline, validation resu
 下一步建议是启动 `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`，专门处理 full checker 中剩余的 MTR explanatory-section risks，而不是在本 WP 中扩大范围。
 
 The next recommendation is `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`, dedicated to the remaining MTR explanatory-section risks in the full checker instead of expanding this WP's scope.
+
+## 13. Doc73 回归修复 / Doc73 Regression Fix
+
+### 问题 / Problem
+
+Owner 人工检查发现 `Docs/73_JOI_Voice_API_Benchmark_Provider_Shortlist_zh.md` 仍不满足主阅读路径双语规范。该文件虽然被 checker 判为 clean，但正文前部仍存在英文标题、英文 provider notes、英文 benchmark stance、英文 acceptance criteria 与英文表格说明缺少紧邻中文对应的问题。
+
+The Owner manually found that `Docs/73_JOI_Voice_API_Benchmark_Provider_Shortlist_zh.md` still did not satisfy the main-reading-path bilingual standard. Although the checker marked it clean, the front body still contained English headings, English provider notes, English benchmark stance, English acceptance criteria, and English table explanations without adjacent Chinese counterparts.
+
+### 根因 / Root Cause
+
+根因是上一版 checker 主要依赖整体语言覆盖、少量 CJK/Latin paragraph 统计与 repair-marker informational count。它已经不再把 repair marker 当作 pass override，但仍没有识别“中英混合但不成对”的结构，也没有检查英文说明标签和英文表格说明是否有中文对应。
+
+The root cause was that the previous checker still relied mostly on whole-file language coverage, coarse CJK/Latin paragraph statistics, and an informational repair-marker count. It no longer used the repair marker as a pass override, but it still did not recognize mixed-language-but-unpaired structure or check whether English explanatory labels and English table notes had Chinese counterparts.
+
+### Doc73 修复 / Doc73 Repair
+
+本次将 Doc73 主阅读路径 in-place 改为中文优先、英文紧跟的正式双语文档。修复覆盖标题、Document Status、Purpose、Upstream Documents、Provider Classes、Provider Reviews、Evaluation Matrix、Benchmark stance、Governance notes、Acceptance Criteria、Redlines、Next WP 与 Non-Claims；provider shortlist、分类、source URLs、scores、redlines、benchmark conclusion 与后续 WP 均保持原技术含义不变。
+
+This repair converts Doc73's main reading path in place into a formal Chinese-first / English-counterpart bilingual document. It covers the title, Document Status, Purpose, Upstream Documents, Provider Classes, Provider Reviews, Evaluation Matrix, Benchmark stance, Governance notes, Acceptance Criteria, Redlines, Next WP, and Non-Claims; the provider shortlist, classifications, source URLs, scores, redlines, benchmark conclusion, and follow-up WP keep their original technical meaning.
+
+### Checker 修复 / Checker Change
+
+checker 现在继续保持 warning-first，并新增主阅读路径检查：main heading bilingual coverage、中文段落缺紧邻英文对应、英文段落缺前置中文对应、`Benchmark stance` / `Governance notes` 等英文说明标签缺中文对应、长英文 paragraph run、以及 provider/governance 表格中的英文-only header 或长英文说明行。repair marker 仍只作为 informational signal，不作为 pass override。
+
+The checker remains warning-first and now adds main-reading-path checks for main-heading bilingual coverage, Chinese paragraphs missing immediate English counterparts, English paragraphs missing preceding Chinese counterparts, English explanatory labels such as `Benchmark stance` / `Governance notes` missing Chinese counterparts, long English paragraph runs, and English-only headers or long English note rows in provider/governance tables. Repair markers remain informational only and do not act as pass overrides.
+
+### 验证 / Validation
+
+修复前，更新后的 checker 能将未修复 Doc73 标记为 suspicious，原因包括 `main_headings_bilingual_coverage_low`、`english_paragraphs_missing_immediate_chinese_counterparts`、`english_explanatory_labels_missing_chinese_counterparts`、`main_reading_path_contains_long_english_paragraph_run` 与 `table_headers_english_only_in_governance_doc`。修复后，Doc73 单文件检查为 files checked=1、clean=1、suspicious=0；Doc71-99 sweep 为 files checked=29、clean=7、suspicious=22；full checker 为 files checked=39、clean=10、suspicious=29，且全部保持 warning-first / report-first。
+
+Before repair, the updated checker marked unrepaired Doc73 as suspicious for `main_headings_bilingual_coverage_low`, `english_paragraphs_missing_immediate_chinese_counterparts`, `english_explanatory_labels_missing_chinese_counterparts`, `main_reading_path_contains_long_english_paragraph_run`, and `table_headers_english_only_in_governance_doc`. After repair, the Doc73 single-file check reports files checked=1, clean=1, suspicious=0; the Doc71-99 sweep reports files checked=29, clean=7, suspicious=22; and the full checker reports files checked=39, clean=10, suspicious=29, all still warning-first / report-first.
+
+### 剩余风险 / Remaining Risks
+
+本 WP 只修复 Doc73 与 checker false negative，不扩大到其他 numbered docs 或 MTR。更严格 checker 暴露的 residual suspicious files 包含 Doc72、Doc74、Doc78-91、Doc93-98，以及 7 份 2026-06-02 / 2026-06-03 voice/debug MTR；这些文件应进入后续独立 bilingual repair WP，而不是在本 WP 中大范围重写。
+
+This WP repairs only Doc73 and the checker false negative. It does not expand into other numbered docs or MTRs. The stricter checker exposes residual suspicious files including Doc72, Doc74, Doc78-91, Doc93-98, and seven 2026-06-02 / 2026-06-03 voice/debug MTRs; those files should move into a later standalone bilingual repair WP instead of being rewritten broadly in this WP.
+
+### 下一步建议 / Next Recommendation
+
+下一步建议是根据 checker 的 residual suspicious report 启动专门的后续修复 WP，优先处理 full checker 中仍然存在的 MTR explanatory-section risks 与任何新暴露的 numbered-doc main-path risks。
+
+The next recommendation is to start a dedicated follow-up repair WP based on the checker's residual suspicious report, prioritizing the remaining MTR explanatory-section risks and any newly exposed numbered-doc main-path risks.
