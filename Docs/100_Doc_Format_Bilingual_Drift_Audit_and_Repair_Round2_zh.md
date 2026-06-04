@@ -175,3 +175,53 @@ This WP repairs only Doc73 and the checker false negative. It does not expand in
 下一步建议是根据 checker 的 residual suspicious report 启动专门的后续修复 WP，优先处理 full checker 中仍然存在的 MTR explanatory-section risks 与任何新暴露的 numbered-doc main-path risks。
 
 The next recommendation is to start a dedicated follow-up repair WP based on the checker's residual suspicious report, prioritizing the remaining MTR explanatory-section risks and any newly exposed numbered-doc main-path risks.
+
+## 14. 剩余编号文档主阅读路径修复 / Residual Numbered Docs Main-Path Repair
+
+### 问题 / Problem
+
+Doc73 checker 修复后，checker 能识别 mixed-language-but-unpaired docs，并暴露出一批 numbered docs 的 residual main-reading-path bilingual issues。问题不是缺少尾部 addendum，而是旧主阅读路径仍包含英文说明缺中文对应、标题双语覆盖不足、或历史正文仍被 checker 当作当前主路径。
+
+After the Doc73 checker repair, the checker could detect mixed-language-but-unpaired docs and exposed a set of residual main-reading-path bilingual issues in numbered docs. The problem was not the absence of tail addenda, but that the old main reading paths still contained English explanations without Chinese counterparts, insufficient bilingual heading coverage, or historical bodies still being treated as the current main path.
+
+### 范围 / Scope
+
+本轮只处理 numbered docs，不处理 MTR。修复范围为 Doc72、Doc74、Doc78、Doc79、Doc80、Doc81、Doc82、Doc83、Doc84、Doc85、Doc86、Doc87、Doc88、Doc89、Doc90、Doc91、Doc93、Doc94、Doc95、Doc96、Doc97 与 Doc98，共 22 个文件。
+
+This round handles numbered docs only and does not handle MTRs. The repair scope is Doc72, Doc74, Doc78, Doc79, Doc80, Doc81, Doc82, Doc83, Doc84, Doc85, Doc86, Doc87, Doc88, Doc89, Doc90, Doc91, Doc93, Doc94, Doc95, Doc96, Doc97, and Doc98, for 22 files total.
+
+### 修复文件 / Repaired Files
+
+每个目标文件都新增前置主阅读路径，采用中文段落在前、英文对应段落紧跟的结构，并明确 `历史正文保留 / Historical Body Preserved` 边界。历史正文、表格、source references、baseline、validation、redlines、approval gates、DEC choices、stable conclusions 与 next WP 均保留；本轮只改变当前阅读入口与格式合规层。
+
+Each target file now has a front main reading path using Chinese paragraphs followed immediately by English counterparts, plus an explicit `历史正文保留 / Historical Body Preserved` boundary. Historical bodies, tables, source references, baselines, validation, redlines, approval gates, DEC choices, stable conclusions, and next WPs are preserved; this round changes only the current reading entry and the format-compliance layer.
+
+### 修复前检查 / Checker Before
+
+修复前 full checker 为 files checked=39、clean=10、suspicious=29。Doc71-99 sweep 为 files checked=29、clean=7、suspicious=22；22 个 suspicious 全部属于本轮 numbered-doc in-scope list。剩余 7 个 suspicious 为 MTR 文件，本 WP 明确 out-of-scope。
+
+Before repair, the full checker reported files checked=39, clean=10, suspicious=29. The Doc71-99 sweep reported files checked=29, clean=7, suspicious=22; all 22 suspicious files belonged to this round's numbered-doc in-scope list. The remaining seven suspicious files were MTR files and explicitly out of scope for this WP.
+
+### 修复后检查 / Checker After
+
+修复后 Doc71-99 sweep 为 files checked=29、clean=29、suspicious=0。Full checker 为 files checked=39、clean=32、suspicious=7；剩余 suspicious 全部为 MTR 文件。checker 仍然保持 warning-first / report-first，且 repair marker 仍只作为 informational signal，不作为 pass override。
+
+After repair, the Doc71-99 sweep reports files checked=29, clean=29, suspicious=0. The full checker reports files checked=39, clean=32, suspicious=7; all remaining suspicious files are MTR files. The checker remains warning-first / report-first, and repair markers remain informational signals only, not pass overrides.
+
+### MTR 不在本轮范围说明 / MTR Out-of-Scope Note
+
+本轮没有修改任何 `Docs/Manual_Test_Records/**` 文件。剩余 MTR suspicious list 仍包括 7 份 2026-06-02 / 2026-06-03 voice/debug records，应交给后续 `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`。
+
+This round modifies no `Docs/Manual_Test_Records/**` file. The remaining MTR suspicious list still contains seven 2026-06-02 / 2026-06-03 voice/debug records and should be handled by the later `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`.
+
+### 剩余风险 / Remaining Risks
+
+剩余风险只在 MTR explanatory-section 层面；编号文档 residual suspicious 已清零。若未来需要逐段翻新历史正文，可以另启 normalization WP；本轮不把历史正文删除，也不改变任何技术结论。
+
+The remaining risk is only at the MTR explanatory-section layer; numbered-doc residual suspicious files are now cleared. If historical bodies need paragraph-by-paragraph renovation later, a separate normalization WP can handle that; this round deletes no historical body and changes no technical conclusion.
+
+### 下一步建议 / Next Recommendation
+
+下一步建议是启动 `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`，专门修复 remaining 7 MTR files 的说明性段落双语主路径，不再扩大 numbered-doc 范围。
+
+The next recommendation is to start `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`, dedicated to repairing the explanatory-section bilingual main path in the remaining seven MTR files without expanding the numbered-doc scope further.

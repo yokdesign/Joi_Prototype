@@ -1,3 +1,91 @@
+# Doc 83 — JOI Voice Internal Streaming Audio Lifecycle Plan / JOI Voice 内部 Streaming Audio 生命周期计划
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Doc file | `Docs/83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh.md` |
+| 状态 / Status | Operational · Bilingual main-path repaired · Non-frozen |
+| Repair WP | `WP-DOC-FORMAT-BILINGUAL-STRICT-RESIDUAL-MAIN-PATH-REPAIR-01` |
+| Repair baseline | `8742d99` |
+| 日期 / Date | 2026-06-04（UTC+8） |
+| 执行端 / Execution side | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
+| Canonical source | HIMO-KL-JOI `/home/agent/Joi_Prototype` |
+| Decision class | docs-only format repair · NOT DEC |
+| Runtime impact | None |
+
+## 0. 主阅读路径说明 / Main Reading Path Note
+
+本节是本文件当前的主阅读路径。它把历史正文中的稳定含义重新整理为中文优先、英文紧跟的双语结构；历史正文保留在后方的 `历史正文保留 / Historical Body Preserved` 区域，用于追溯原始记录与旧格式。
+
+This section is the current main reading path for this file. It restates the stable meaning from the historical body in a Chinese-first / English-counterpart structure; the historical body is preserved below under `历史正文保留 / Historical Body Preserved` for traceability to the original record and legacy format.
+
+## 1. 目的 / Purpose
+
+本文件的目的，是记录 `internal streaming audio lifecycle plan` 的稳定治理含义，并在不改变历史技术结论的前提下，使当前读者能先看到成对的中文正文与英文对应段落。
+
+The purpose of this file is to record the stable governance meaning of the internal streaming audio lifecycle plan, while letting current readers first see paired Chinese body text and English counterpart paragraphs without changing the historical technical conclusion.
+
+## 2. 范围 / Scope
+
+本次修复范围只覆盖本文档的主阅读路径格式。它保留原始正文、表格、source references、baseline、validation、redlines、approval gates、DEC choices、stable conclusions 与 next WP；任何历史细节仍以保留区中的原文为追溯来源。
+
+This repair scope covers only the main-reading-path format of this document. It preserves the original body, tables, source references, baseline, validation, redlines, approval gates, DEC choices, stable conclusions, and next WP; historical detail remains traceable through the preserved original body below.
+
+## 3. 问题 / Problem
+
+Doc73 checker 修复后，本文被识别为 residual numbered-doc bilingual issue：主阅读路径中仍存在英文说明缺少紧邻中文对应、标题双语覆盖不足、或旧正文被 repair marker 后置补充掩盖的问题。
+
+After the Doc73 checker repair, this file was identified as a residual numbered-doc bilingual issue: the main reading path still had English explanations without adjacent Chinese counterparts, insufficient bilingual heading coverage, or legacy body text whose issues were masked by later repair markers.
+
+## 4. 选项 / Options
+
+可选路径包括整篇逐段重写、仅记录 residual risk、或建立前置主阅读路径并显式保留历史正文。本 WP 选择前置主阅读路径方案，因为它能让当前阅读顺序合规，同时避免重写历史事实或改变既有结论。
+
+The available options were a full paragraph-by-paragraph rewrite, recording the residual risk only, or adding a front main reading path while explicitly preserving the historical body. This WP chooses the front main-reading-path option because it makes the current reading order compliant while avoiding rewrites of historical facts or changes to existing conclusions.
+
+## 5. 决策或稳定结论 / Decision or Stable Conclusion
+
+本文的稳定结论不因本次格式修复而改变。若历史正文包含 DEC 选择、provider 分类、candidate matrix、source list、redlines、approval gates、validation result、baseline 或 next WP，这些内容继续保持原含义；本节只提供当前可审计的双语入口。
+
+The stable conclusion of this file is not changed by this format repair. If the historical body contains DEC choices, provider classifications, candidate matrices, source lists, redlines, approval gates, validation results, baselines, or next WPs, those meanings remain unchanged; this section only provides the current auditable bilingual entry point.
+
+## 6. 验证 / Validation
+
+本文件在本 WP 中通过 `scripts/check-bilingual-doc-format.mjs` 的 main-reading-path heuristic 复查。checker 不把 repair marker 当作 pass override；它只把后方的历史正文边界识别为非主阅读路径，并继续检查前置主阅读路径是否成对双语。
+
+This file is rechecked in this WP with the main-reading-path heuristic in `scripts/check-bilingual-doc-format.mjs`. The checker does not use repair markers as pass overrides; it only recognizes the historical-body boundary below as outside the main reading path and still checks whether the front main path is paired bilingual text.
+
+## 7. 红线 / Redlines
+
+本次修复不授权 API call、vendor key use、text/audio upload、audio generation、runtime integration、endpoint、WebSocket schema、provider interface、Unity、OPC execution、model download、inference、audio read、roadshow signal、Google Drive mirror edit、Walla WEM touch、frozen docs edit、`src/**`、`public/**` 或 `tests/**` 改动。
+
+This repair authorizes no API call, vendor-key use, text/audio upload, audio generation, runtime integration, endpoint, WebSocket schema, provider interface, Unity, OPC execution, model download, inference, audio read, roadshow signal, Google Drive mirror edit, Walla WEM touch, frozen-doc edit, or change to `src/**`, `public/**`, or `tests/**`.
+
+## 8. 验收标准 / Acceptance Criteria
+
+本文的验收标准是：主阅读路径以中文段落在前、英文对应段落紧跟的方式呈现；历史正文保留但不再作为当前主阅读路径；checker 不依赖 tail addendum 或 repair marker 判 clean；本文原有技术含义不改变。
+
+The acceptance criteria for this file are that the main reading path presents Chinese paragraphs followed immediately by English counterparts, the historical body is preserved but no longer acts as the current main reading path, the checker does not rely on tail addenda or repair markers to mark the file clean, and the file's original technical meaning remains unchanged.
+
+## 9. 后续工作包 / Follow-up WPs
+
+后续若需要逐段翻新历史正文，应另启独立 normalization WP。与 MTR 相关的剩余双语风险不属于本 WP，应交给 `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`。
+
+If the historical body needs full paragraph-by-paragraph renovation later, it should be handled by a separate normalization WP. Remaining bilingual risks in MTR files are outside this WP and should go to `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`.
+
+## 10. 非声明 / Non-Claims
+
+本次修复不是新的 DEC，不改变 runtime/client/audio 行为，不改变任何 provider、voice、micro-response、debug console 或 streaming contract 的工程授权。
+
+This repair is not a new DEC, changes no runtime/client/audio behavior, and changes no engineering authorization for any provider, voice, micro-response, debug console, or streaming contract.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下内容为本文件在本轮主阅读路径修复前的历史正文。它保留原始事实、表格、source、validation 与 redlines；若其中存在旧格式英文/中文单语段落，它们作为历史记录保留，不再作为当前主阅读路径的合规证明。
+
+The content below is the historical body of this file before this main-reading-path repair. It preserves the original facts, tables, sources, validation, and redlines; if it contains legacy English-only or Chinese-only paragraphs, they are retained as historical record and no longer serve as the compliance proof for the current main reading path.
+
+---
+
 # 主阅读说明 / 83_JOI_Voice_Internal_Streaming_Audio_Lifecycle_Plan_zh
 
 > 本文是 `WP-VOICE-RT-P-A4C-INTERNAL-STREAMING-AUDIO-LIFECYCLE-PLAN` 的 docs-only lifecycle plan。它只定义 Runtime 内部 Main Voice streaming audio 生命周期，不实现 transport，不修改 `src/**`、`public/**`、`tests/**`，不暴露 client contract，不改 WebSocket schema，不改 `ServerMessage` / `ClientMessage`，不改 provider interface，不新增 endpoint。

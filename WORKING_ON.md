@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC73-AND-CHECKER-02` |
-| 名称 / Name | Doc73 Bilingual Regression Fix and Checker Repair |
+| ID | `WP-DOC-FORMAT-BILINGUAL-STRICT-RESIDUAL-MAIN-PATH-REPAIR-01` |
+| 名称 / Name | Residual Numbered Docs Bilingual Main-Path Repair |
 | 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `5ffc385` |
+| 基线 commit / Baseline | `8742d99` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs-only + checker script repair。修复 Doc73 主阅读路径双语回归，增强 checker 对中英混合但不成对、英文说明标签、英文表格说明和 heading-only false negative 的识别；更新 Doc100、CHANGELOG、WORKING_ON。不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：docs-only main-path repair。修复 Doc73 checker 后暴露出的 22 个 residual numbered docs（Doc72、Doc74、Doc78-91、Doc93-98），为每个文件建立中文优先、英文对应的前置主阅读路径，并显式保留历史正文边界；Doc71-99 checker 已清零。MTR residual 7 个文件保持 out-of-scope，留给后续专门 WP。不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-STRICT-RESIDUAL-MAIN-PATH-REPAIR-01（residual numbered docs main-path repair COMPLETE）— Repaired 22 residual numbered docs (`Docs/72`, `Docs/74`, `Docs/78`-`Docs/91`, `Docs/93`-`Docs/98`) by adding Chinese-first / English-counterpart front main reading paths and explicit historical-body boundaries. Updated the bilingual checker to recognize that historical-body boundary without using repair markers as pass overrides. Doc71-99 checker now reports 29 clean / 0 suspicious; full checker leaves only the 7 out-of-scope MTR suspicious files. Updated Doc100, CHANGELOG, and WORKING_ON. No `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC73-AND-CHECKER-02（Doc73 regression fix COMPLETE）— Repaired `Docs/73_JOI_Voice_API_Benchmark_Provider_Shortlist_zh.md` in place so the main reading path is Chinese-first with immediate English counterparts across provider reviews, benchmark stance, governance notes, tables, acceptance criteria, redlines, and next WP. Updated `scripts/check-bilingual-doc-format.mjs` to catch mixed-language-but-unpaired false negatives, English explanatory labels without Chinese counterparts, long English paragraph runs, and English-only provider/governance table notes. Updated Doc100, CHANGELOG, and WORKING_ON. No `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 

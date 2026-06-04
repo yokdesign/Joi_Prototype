@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(format): repair residual numbered docs bilingual main reading paths.
+
 - docs(format): fix Doc73 bilingual regression and checker false negative.
 
 - docs(format): repair Doc72-95 bilingual main reading paths after checker regression exposure.

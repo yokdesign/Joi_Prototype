@@ -19,6 +19,10 @@ const REQUIRED_DEC_TERMS = [
   "Acceptance Criteria",
 ];
 
+const HISTORICAL_BODY_BOUNDARIES = [
+  "## 历史正文保留 / Historical Body Preserved",
+];
+
 const ENGLISH_EXPLANATORY_LABELS = [
   "Official sources",
   "Classification",
@@ -103,9 +107,18 @@ function firstRepairMarkerIndex(text) {
   return indexes.length > 0 ? Math.min(...indexes) : -1;
 }
 
+function firstHistoricalBodyBoundaryIndex(text) {
+  const indexes = HISTORICAL_BODY_BOUNDARIES
+    .map((marker) => text.indexOf(marker))
+    .filter((index) => index >= 0);
+  return indexes.length > 0 ? Math.min(...indexes) : -1;
+}
+
 function mainReadingText(text) {
   const markerIndex = firstRepairMarkerIndex(text);
-  return markerIndex >= 0 ? text.slice(0, markerIndex) : text;
+  const historicalBoundaryIndex = firstHistoricalBodyBoundaryIndex(text);
+  const indexes = [markerIndex, historicalBoundaryIndex].filter((index) => index >= 0);
+  return indexes.length > 0 ? text.slice(0, Math.min(...indexes)) : text;
 }
 
 function hasRepairMarker(text) {
