@@ -319,6 +319,18 @@ run_tests() {
   fi
 }
 
+run_bilingual_docs_warning() {
+  if [[ -f scripts/check-bilingual-doc-format.mjs ]]; then
+    info "Running bilingual docs format check (warning-only)..."
+    if npm run -s docs:check-bilingual; then
+      pass "Bilingual docs format report completed."
+    else
+      warn "Bilingual docs format report returned warnings or failed; continuing because this guard is report-first."
+    fi
+  fi
+}
+
+
 # ── Verify ───────────────────────────────────────────────────
 
 do_verify() {
@@ -338,6 +350,7 @@ do_verify() {
   check_forbidden_files
   check_docs_whitespace_only
   check_secrets
+  run_bilingual_docs_warning
   run_build
   run_tests
 

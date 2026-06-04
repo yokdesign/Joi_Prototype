@@ -29,7 +29,8 @@
     "memory:dump": "tsx src/tools/memoryDump.ts",
     "test:unit": "vitest run",
     "after:verify": "bash scripts/joi-after-action-gate.sh verify",
-    "after:snapshot": "bash scripts/joi-after-action-gate.sh snapshot"
+    "after:snapshot": "bash scripts/joi-after-action-gate.sh snapshot",
+    "docs:check-bilingual": "node scripts/check-bilingual-doc-format.mjs"
   },
   "dependencies": {
     "ws": "^8.18.3",

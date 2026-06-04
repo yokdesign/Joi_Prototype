@@ -265,3 +265,41 @@ The acceptance criteria remain unchanged: the decision boundary is recorded, fol
 任何真实 ducking、gain、mixing 或 playback 需要后续实现 WP 与验证。
 
 Any real ducking, gain, mixing, or playback requires a later implementation WP and validation.
+
+## Round 2 Strict Bilingual Restatement / 第二轮严格双语重述 (2026-06-04)
+
+### Problem / 问题
+
+本节修复 `micro-response mixer / ducking DEC` 文档在 Doc71 onward 双语审计中暴露的格式风险：原文可能存在英文主体、中文主体、标题双语但正文未成对、或历史 addendum 覆盖不够严格的问题。本节不删除原文、不改写历史执行结果、不改变任何已经落地的技术结论。
+
+This section repairs the format risk found during the Doc71-onward bilingual audit for `micro-response mixer / ducking DEC`: the original body may be English-primary, Chinese-primary, heading-only bilingual, or insufficiently covered by an earlier addendum. This section deletes no original text, rewrites no historical execution result, and changes no landed technical conclusion.
+
+### Options or Plan Boundary / 选项或计划边界
+
+本轮可选路径包括：整篇重写、只标记 drift 不修、或追加严格中英成对的规范重述。为保护历史可追溯性并避免改变决策，本轮选择追加规范重述；原始正文继续作为历史记录存在，本节作为当前可审计的双语解释层。
+
+The available repair paths were a full rewrite, marking drift without repair, or appending a strict paired Chinese/English restatement. To preserve historical traceability and avoid changing decisions, this round chooses the appended restatement; the original body remains as history, and this section becomes the current auditable bilingual explanation layer.
+
+### Decision or Stable Conclusion / 决策或稳定结论
+
+本文的稳定含义是：DEC 只允许 internal mixer/ducking policy primitive，真实 playback、gain ducking、overlap experiment、WebSocket/client transport 与 Unity audio 都保持 gated。
+
+The stable meaning of this document is that the DEC allows only an internal mixer/ducking policy primitive; real playback, gain ducking, overlap experiments, WebSocket/client transport, and Unity audio remain gated.
+
+### Redlines / 红线
+
+本次格式修复不授权 `src/**`、`public/**`、`tests/**`、provider interface、WebSocket schema、endpoint、Unity、runtime playback、OPC execution、inference、audio generation、audio read、model download、new npm dependency、Walla WEM 或 Google Drive mirror 改动。
+
+This format repair authorizes no change to `src/**`, `public/**`, `tests/**`, provider interfaces, WebSocket schema, endpoints, Unity, runtime playback, OPC execution, inference, audio generation, audio reads, model downloads, new npm dependencies, Walla WEM, or Google Drive mirrors.
+
+### Acceptance Criteria / 验收标准
+
+验收标准是：本文拥有可检索的严格双语正文覆盖；原始技术含义保持不变；任何未来 worker 都能通过本节识别本文的稳定边界、红线与后续 gate；本节不得被解读为新的 DEC 或 implementation approval。
+
+The acceptance criteria are that this document has searchable strict bilingual body coverage, the original technical meaning remains unchanged, future workers can identify the stable boundary, redlines, and follow-up gates through this section, and this section must not be interpreted as a new DEC or implementation approval.
+
+### Follow-up WPs / 后续工作包
+
+后续 policy primitive 必须保持 metadata-only 与 runtime disabled。
+
+The follow-up policy primitive must remain metadata-only and runtime disabled.

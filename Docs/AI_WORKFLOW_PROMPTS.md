@@ -295,3 +295,21 @@ To update the mirror:
 2. Commit changes
 3. Push to GitHub
 4. Re-export `Docs`, root governance files, and metadata to Google Drive
+
+## Standards Preload Enforcement / 规范预加载强制项 (2026-06-04)
+
+每个 WP 开始前，worker 必须读取并在 checkpoint 中报告以下标准源：`Docs/AI_WORKFLOW_PROMPTS.md`、`Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md`、`Docs/AI_SYNC_WORKFLOW.md`、`Docs/CURRENT_CONTEXT.md`、`Docs/51_Manual_Test_Record_System_zh.md`、`Docs/00_SOURCE_OF_TRUTH.md`、`Docs/AI_HANDOFF.md`，以及 `DECISION_LOG.md` 中最新相关 DEC。不得只依赖 chat memory 或上一轮口头约定。
+
+Before each WP starts, the worker must read and report these standards sources in the checkpoint: `Docs/AI_WORKFLOW_PROMPTS.md`, `Docs/AI_DOCUMENT_FORMAT_STANDARD_zh.md`, `Docs/AI_SYNC_WORKFLOW.md`, `Docs/CURRENT_CONTEXT.md`, `Docs/51_Manual_Test_Record_System_zh.md`, `Docs/00_SOURCE_OF_TRUTH.md`, `Docs/AI_HANDOFF.md`, and the latest relevant DEC in `DECISION_LOG.md`. The worker must not rely only on chat memory or a previous conversational convention.
+
+worker 必须先分类 WP：docs-only、DEC-only、MTR-only、code-only、mixed docs+code、runtime/client contract sensitive、或 frozen-path sensitive。分类结果决定允许触碰的 surface、验证 gates、是否需要 DEC / Owner approval、以及最终 checkpoint 的治理字段。
+
+The worker must first classify the WP as docs-only, DEC-only, MTR-only, code-only, mixed docs+code, runtime/client contract sensitive, or frozen-path sensitive. That classification determines the authorized surfaces, validation gates, DEC / Owner-approval needs, and governance fields in the final checkpoint.
+
+文档改动前后必须报告 files checked、files repaired、bilingual rule applied、skipped files and reasons、remaining bilingual risks。代码改动前后必须报告 authorized surfaces、touched surfaces、tests added/updated、dependency change or no dependency change、endpoint/WebSocket/provider/runtime/client changes or no such changes、after:verify/build/unit result、forbidden path check。
+
+Before and after documentation changes, the worker must report files checked, files repaired, the bilingual rule applied, skipped files and reasons, and remaining bilingual risks. Before and after code changes, the worker must report authorized surfaces, touched surfaces, tests added/updated, dependency change or no dependency change, endpoint/WebSocket/provider/runtime/client changes or no such changes, after:verify/build/unit result, and forbidden-path checks.
+
+每个 final checkpoint 必须包含 standards files read、WP classification、documentation compliance result、code governance compliance result。若任一标准源与本 prompt 冲突，应先报告冲突并请求 Owner 决策，不得自行扩大 scope。
+
+Every final checkpoint must include standards files read, WP classification, documentation compliance result, and code governance compliance result. If any standards source conflicts with the prompt, the worker must report the conflict and request Owner direction instead of expanding scope.

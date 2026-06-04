@@ -321,3 +321,41 @@ This document is not vendor selection, license approval, privacy approval, comme
 This document does not authorize creating accounts, adding billing, using API keys, uploading Doc 72 text, generating audio, storing audio, or committing media files.
 
 Listening quality claims remain unproven until Owner hears generated samples from an authorized execution WP.
+
+## Round 2 Strict Bilingual Restatement / 第二轮严格双语重述 (2026-06-04)
+
+### Problem / 问题
+
+本节修复 `cloud/API TTS provider shortlist` 文档在 Doc71 onward 双语审计中暴露的格式风险：原文可能存在英文主体、中文主体、标题双语但正文未成对、或历史 addendum 覆盖不够严格的问题。本节不删除原文、不改写历史执行结果、不改变任何已经落地的技术结论。
+
+This section repairs the format risk found during the Doc71-onward bilingual audit for `cloud/API TTS provider shortlist`: the original body may be English-primary, Chinese-primary, heading-only bilingual, or insufficiently covered by an earlier addendum. This section deletes no original text, rewrites no historical execution result, and changes no landed technical conclusion.
+
+### Options or Plan Boundary / 选项或计划边界
+
+本轮可选路径包括：整篇重写、只标记 drift 不修、或追加严格中英成对的规范重述。为保护历史可追溯性并避免改变决策，本轮选择追加规范重述；原始正文继续作为历史记录存在，本节作为当前可审计的双语解释层。
+
+The available repair paths were a full rewrite, marking drift without repair, or appending a strict paired Chinese/English restatement. To preserve historical traceability and avoid changing decisions, this round chooses the appended restatement; the original body remains as history, and this section becomes the current auditable bilingual explanation layer.
+
+### Decision or Stable Conclusion / 决策或稳定结论
+
+本文的稳定含义是：provider shortlist 只给未来 benchmark 候选排序和治理分类，不授权 API 调用、key 使用、文本上传、音频生成或 runtime 接入。
+
+The stable meaning of this document is that the provider shortlist ranks and classifies candidates for a future benchmark only; it authorizes no API call, key use, text upload, audio generation, or runtime integration.
+
+### Redlines / 红线
+
+本次格式修复不授权 `src/**`、`public/**`、`tests/**`、provider interface、WebSocket schema、endpoint、Unity、runtime playback、OPC execution、inference、audio generation、audio read、model download、new npm dependency、Walla WEM 或 Google Drive mirror 改动。
+
+This format repair authorizes no change to `src/**`, `public/**`, `tests/**`, provider interfaces, WebSocket schema, endpoints, Unity, runtime playback, OPC execution, inference, audio generation, audio reads, model downloads, new npm dependencies, Walla WEM, or Google Drive mirrors.
+
+### Acceptance Criteria / 验收标准
+
+验收标准是：本文拥有可检索的严格双语正文覆盖；原始技术含义保持不变；任何未来 worker 都能通过本节识别本文的稳定边界、红线与后续 gate；本节不得被解读为新的 DEC 或 implementation approval。
+
+The acceptance criteria are that this document has searchable strict bilingual body coverage, the original technical meaning remains unchanged, future workers can identify the stable boundary, redlines, and follow-up gates through this section, and this section must not be interpreted as a new DEC or implementation approval.
+
+### Follow-up WPs / 后续工作包
+
+后续应把 provider terms、data handling、stock/default voice 支持与 streaming capability 写入 benchmark record。
+
+Follow-up work should record provider terms, data handling, stock/default-voice support, and streaming capability in the benchmark record.

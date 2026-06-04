@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-DRIFT-AUDIT-AND-REPAIR-01` |
-| 名称 / Name | Documentation Bilingual Drift Audit and Repair |
-| 负责 worker / Owner | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `210f864` |
+| ID | `WP-DOC-FORMAT-BILINGUAL-GOVERNANCE-LINE-01` |
+| 名称 / Name | Documentation Bilingual Governance Line |
+| 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `3f8e072` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs-only format repair landing。审计 Docs 81-98、2026-06-02 / 2026-06-03 voice MTRS records 与 `Docs/Voice_Assets/README.md`，新增 Doc99，给 scoped recent voice/debug docs 与 MTRS records 增加 bilingual format repair addenda，并将 Voice Assets README 改为中英成对格式。不改变任何技术决策、不更新 DECISION_LOG、不改 `src/**` / `public/**` / `tests/**`、不触 OPC / audio / runtime。 |
+| 状态 / Status | **COMPLETED**：docs/governance/tooling line。完成 Doc71 onward bilingual repair round 2，新增 Doc100 / Doc101，固化 Standards Preload 到 AI workflow docs，实现 warning-first bilingual documentation checker，并接入 `after:verify` report-first guard。不改变 runtime/client/audio 行为，不新增 endpoint / WebSocket schema / provider interface，不触 OPC / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-GOVERNANCE-LINE-01（bilingual governance line COMPLETE）— Audited 37 files across Doc71-99, recent voice/debug MTR records, and Voice Assets README; appended Round 2 strict bilingual restatements to Doc71-99; added `Docs/100_Doc_Format_Bilingual_Drift_Audit_and_Repair_Round2_zh.md` and `Docs/101_Doc_Format_Bilingual_Lint_Guard_Plan_zh.md`; embedded Standards Preload enforcement into AI workflow docs; added `scripts/check-bilingual-doc-format.mjs` plus `npm run docs:check-bilingual`; wired the checker into `npm run after:verify` as warning/report-first only. No runtime/client/audio behavior change, no endpoint, no WebSocket schema, no provider interface, no Unity, no OPC, no inference, no audio generation/read, no new npm dependency, no Walla WEM touch, no Google Drive mirror edit.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-DRIFT-AUDIT-AND-REPAIR-01（docs format repair COMPLETE）— Audited 26 scoped recent voice/debug docs, voice MTRS records, and Voice Assets README for bilingual body paragraph drift. Added `Docs/99_Doc_Format_Bilingual_Drift_Audit_and_Repair_zh.md`, added bilingual format repair addenda to scoped numbered docs and MTRS records, rewrote `Docs/Voice_Assets/README.md` into paired Chinese / English form, and updated `Docs/DOC_MANIFEST.json`, `CHANGELOG.md`, and `WORKING_ON.md`. This is docs hygiene only: no DECISION_LOG update, no technical decision change, no `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, runtime behavior, OPC, inference, audio generation/read, `/data/joi-voice-lab/**` access, Walla WEM touch, Google Drive mirror edit, roadshow signal, HIMO 8891 restart, or npm dependency.
 
