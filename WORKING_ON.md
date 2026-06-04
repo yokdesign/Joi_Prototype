@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09D-MICRO-RESPONSE-RUNTIME-METRICS-LIFECYCLE-DEC` |
-| 名称 / Name | Micro-response Runtime Metrics Lifecycle DEC |
+| ID | `WP-VOICE-DUPLEX-09E-MICRO-RESPONSE-RUNTIME-METRICS-LIFECYCLE-IMPLEMENT` |
+| 名称 / Name | Micro-response Runtime Metrics Lifecycle Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `5e45631` |
+| 基线 commit / Baseline | `d4048d6` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs-only DEC。新增 DEC-094 / Doc105，决定 micro-response runtime metrics collector 的 future main direction 为 per-session lifecycle；保留 09C precomputed summary path 作为当前 safe baseline；拒绝 global collector / playback-coupled lifecycle；future 09E 只可实现 default-off / inert lifecycle holder，scheduler/provider/mixer/no-self-trigger writes 与 live snapshot wiring 必须后续 DEC / WP；不改 `src/**` / `public/**` / `tests/**`，不接 runtime，不改 endpoint / WebSocket schema / provider interface，不触 OPC / audio / Walla WEM。 |
+| 状态 / Status | **COMPLETED**：code implementation。新增 internal-only `src/voice/microResponseRuntimeMetricsLifecycle.ts` 与 `tests/voice/microResponseRuntimeMetricsLifecycle.test.ts`，实现 default-off / inert per-session micro-response dry-run metrics lifecycle holder；literal `JOI_MICRO_RESPONSE_RUNTIME_METRICS_ENABLED=true` gate；显式 get / existing-get / record / export / reset / dispose / list / snapshot / validation APIs；复用 08Q collector 与 08W `runtime_export` summary exporter；不自动接 scheduler/provider/mixer/no-self-trigger，不自动写 runtime metrics，不自动接 `debug_snapshot`，不改 endpoint / WebSocket schema / provider interface / Debug Console / public，不播放音频，不触 OPC。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-VOICE-DUPLEX-09E-MICRO-RESPONSE-RUNTIME-METRICS-LIFECYCLE-IMPLEMENT（internal lifecycle holder COMPLETE）— Added `src/voice/microResponseRuntimeMetricsLifecycle.ts` and `tests/voice/microResponseRuntimeMetricsLifecycle.test.ts` on baseline `d4048d6`: implements an internal-only, default-off / inert, per-session lifecycle holder for micro-response dry-run runtime metrics. The module exposes `JOI_MICRO_RESPONSE_RUNTIME_METRICS_ENABLED` literal-`"true"` gate parsing, lifecycle creation, get-or-create / existing-get collector access, explicit per-session record, export, reset, dispose, list, snapshot, and validation APIs. It reuses the 08Q metrics collector and 08W `source="runtime_export"` exporter, returns safe empty summaries when disabled or absent, keeps valid exports dry-run-only / observer-safe / no-audio-playback, and preserves false runtime/playback/client-event sentinels. Tests cover gate semantics, disabled no-op behavior, explicit override, session isolation, reset/dispose isolation, safe empty exports, invalid trace counting/validation, max-session bounds, manual 09C precomputed wiring compatibility, and static redlines against scheduler/provider/mixer/no-self-trigger/network/audio/runtime/endpoint/public/debug-snapshot wiring. No `DuplexOrchestrator` change, no automatic scheduler/provider/mixer/no-self-trigger write path, no automatic metrics recording, no live `debug_snapshot` attachment, no endpoint, no WebSocket schema/message type, no `ClientMessage` / `ServerMessage`, no provider interface, no `CosyVoiceTtsProvider`, no `public/**`, no Debug Console live source, no Unity, no playback, no audio read/generation, no OPC, no inference, no `/data/joi-voice-lab/**` access, no npm dependency, no DECISION_LOG / DOC_MANIFEST update, no Walla WEM, no Google Drive mirror, no roadshow signal, and no HIMO 8891 restart.
 
 - 2026-06-04 WP-VOICE-DUPLEX-09D-MICRO-RESPONSE-RUNTIME-METRICS-LIFECYCLE-DEC（DEC-094 COMPLETE / docs-only）— Added `Docs/105_JOI_Voice_Micro_Response_Runtime_Metrics_Lifecycle_DEC_zh.md` on baseline `5e45631`: selects per-session lifecycle as the future direction for micro-response dry-run runtime metrics, keeps 09C precomputed summary wiring as the current safe baseline, allows absent / empty / no-op fallback when no holder exists, rejects global process collectors and playback-coupled lifecycle, and defers automatic runtime dry-run scheduler metric writes to `WP-VOICE-DUPLEX-09F-MICRO-RESPONSE-RUNTIME-DRY-RUN-METRICS-INSTRUMENTATION-DEC`. Recommends `JOI_MICRO_RESPONSE_RUNTIME_METRICS_ENABLED=true` as the future lifecycle-holder gate while preserving `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY=true` for snapshot summary attachment; both gates remain default-disabled and literal-`"true"` only. Future 09E may only implement a default-off / inert per-session holder plus record-only API surface; live snapshot wiring remains a later 09G. No `src/**`, `public/**`, `tests/**`, lifecycle implementation, scheduler wiring, live summary, endpoint, WebSocket schema, provider interface, Unity, playback, audio read/generation, OPC, inference, `/data/joi-voice-lab/**` access, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
