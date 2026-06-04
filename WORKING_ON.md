@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC` |
-| 名称 / Name | Runtime Debug Snapshot Extension Surface DEC |
+| ID | `WP-RUNTIME-DEBUG-SNAPSHOT-EXTENSION-SURFACE-IMPLEMENT` |
+| 名称 / Name | Runtime Debug Snapshot Extension Surface Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `ffa8c65` |
+| 基线 commit / Baseline | `ae187a4` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：DEC-only / docs-only。只读 probe 复核当前 `debug_snapshot` 为 closed `{ session: SessionRecord }` response，request payload 为 optional empty object，Debug Console 依赖 `snapshot.payload.session` 并 raw render snapshot。DEC-092 选择 Option C：future separate debug snapshot envelope，使 `session` 与 redaction-safe `diagnostics` / `debug_extensions` 并列，避免污染 `SessionRecord`。本 WP 未改 `src/**`、`public/**`、`tests/**`、endpoint、WebSocket schema、runtime/client/audio 行为、OPC、Walla WEM 或 Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：code implementation / runtime-client contract sensitive。基于 DEC-092 落地 generic debug snapshot extension surface：新增 `src/debug/debugSnapshot.ts`，定义 `DebugSnapshotPayload`、optional `diagnostics` envelope、namespaced `DebugSnapshotDiagnostics`、`createDebugSnapshotPayload(...)`、`sanitizeDebugSnapshotDiagnostics(...)` 与 `validateDebugSnapshotDiagnostics(...)`；`DuplexOrchestrator.getSnapshot(...)` 改为通过 helper 构造 payload，默认不填 diagnostics，`payload.session` 仍是稳定 core。`src/types.ts` 与 `src/providers/interfaces.ts` 绝对冻结路径未修改；新增 frozen exception ledger 仅 allowlist `src/orchestrator/duplexOrchestrator.ts`。未新增 endpoint / WebSocket message type / ClientMessage request / WebSocket schema；未接 micro-response summary、Debug Console live source、provider、OPC、audio playback/read/generation、runtime restart、Walla WEM 或 Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-RUNTIME-DEBUG-SNAPSHOT-EXTENSION-SURFACE-IMPLEMENT（code implementation COMPLETE）— Added `src/debug/debugSnapshot.ts` with a redaction-safe / namespaced / dev-debug-only diagnostics envelope for future `debug_snapshot.payload` extension: `DebugSnapshotPayload`, `DebugSnapshotDiagnostics`, `RedactionSafeDebugPayload`, `createDebugSnapshotPayload`, `sanitizeDebugSnapshotDiagnostics`, and `validateDebugSnapshotDiagnostics`. Updated `DuplexOrchestrator.getSnapshot(sessionId, diagnostics?)` to route payload construction through the helper while keeping `payload.session` stable and omitting diagnostics by default. Added `tests/runtime/debugSnapshot.test.ts` and extended `tests/tools/tui/tui.test.ts`; coverage includes stable `session`, default absence of diagnostics, explicit empty diagnostics, namespaced diagnostics, raw transcript / raw user text rejection, audio/base64/path/reference-audio rejection, `/data/joi-voice-lab/**` rejection, no `SessionRecord` pollution, no default micro-response summary, no new WebSocket message type, closed `ClientMessage.debug_snapshot` request behavior, helper routing, and TUI ignoring optional diagnostics while reading known-safe session fields. Added frozen exception ledger `scripts/gate/frozen-exceptions/DEC-092_RUNTIME_DEBUG_SNAPSHOT_EXTENSION_SURFACE.txt` only for `src/orchestrator/duplexOrchestrator.ts`; did not modify `src/types.ts` or `src/providers/interfaces.ts`. No endpoint, WebSocket schema change, Debug Console live source, micro-response runtime adapter, runtime playback, provider call, OPC execution, inference/audio generation/read, `/data/joi-voice-lab/**` access, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 
 - 2026-06-04 WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC（DEC-092 COMPLETE / docs-only）— Added `Docs/103_Runtime_Debug_Snapshot_Surface_DEC_zh.md` on baseline `ffa8c65`: selects Option C, a future separate debug snapshot envelope, so `debug_snapshot.payload` may later keep `session` beside redaction-safe `diagnostics` / `debug_extensions` instead of polluting `SessionRecord`. Readonly probe recorded `ClientMessage.debug_snapshot` optional empty payload, `debugSnapshotSchema` optional empty payload, `ServerMessage.debug_snapshot.payload = { session: SessionRecord }`, `DuplexOrchestrator.getSnapshot(...)` producer shape, Debug Console `snapshot.payload.session` dependence and raw JSON rendering, TUI opt-in pull behavior, and current test sentinels. Endpoint and WebSocket push are deferred or rejected; 08Y manual global injection remains short-term fallback. No `src/**`, `public/**`, `tests/**`, `ServerMessage`, `ClientMessage`, `SessionRecord`, WebSocket schema, endpoint, runtime behavior, Debug Console live source, micro-response adapter, playback, audio generation/read, OPC, inference, `/data/joi-voice-lab/**` access, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, audio binary/raw logs/raw metrics, new npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 

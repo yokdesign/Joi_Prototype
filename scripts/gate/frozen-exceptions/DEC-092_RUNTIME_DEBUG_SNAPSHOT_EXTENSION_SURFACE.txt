@@ -1,0 +1,22 @@
+# Frozen exception allowlist for DEC-092 / WP-RUNTIME-DEBUG-SNAPSHOT-EXTENSION-SURFACE-IMPLEMENT.
+#
+# Scope:
+#   Implement the generic runtime debug snapshot extension surface chosen by
+#   DEC-092 while preserving the absolute-frozen `src/types.ts` and
+#   `src/providers/interfaces.ts` contracts.
+#
+# Allowed frozen paths:
+#   - `src/orchestrator/duplexOrchestrator.ts` only, so `getSnapshot(...)` can
+#     construct the `debug_snapshot.payload` through the redaction-safe helper.
+#
+# Explicit non-allowlist:
+#   - `src/types.ts` MUST NOT be modified.
+#   - `src/providers/interfaces.ts` MUST NOT be modified.
+#   - No endpoint, WebSocket schema, provider interface, runtime playback,
+#     OPC, audio generation/read, or micro-response runtime adapter is allowed.
+#
+# Gate usage for this WP:
+#   JOI_FROZEN_EXCEPTION=DEC-092_RUNTIME_DEBUG_SNAPSHOT_EXTENSION_SURFACE npm run after:verify
+#
+# Exact paths only. No wildcards.
+src/orchestrator/duplexOrchestrator.ts

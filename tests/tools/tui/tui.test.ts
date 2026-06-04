@@ -1568,6 +1568,44 @@ describe("himo-tui — Phase 3 WsObserver (passive mode)", () => {
     expect(s.lastError).toContain("ECONNREFUSED");
     obs.stop();
   });
+
+  it("ignores optional diagnostics while preserving known-safe session extraction", () => {
+    const sock = new MockSocket();
+    const obs = new WsObserver({
+      url: "ws://mock.test/",
+      sessionId: null,
+      pullIntervalMs: 1000,
+      connectTimeoutMs: 1000,
+      socketFactory: () => sock,
+      clock: () => 1_000_000,
+    });
+    obs.start();
+    sock.fire("open");
+    sock.fire(
+      "message",
+      JSON.stringify({
+        type: "debug_snapshot",
+        sessionId: "session-diagnostics-123456",
+        seq: 12,
+        timestamp: 1_000_010,
+        payload: {
+          session: {
+            duplexState: { state: "listening" },
+            userTurnState: { state: "silent" },
+          },
+          diagnostics: {
+            runtime_metrics: { observer_only: true },
+          },
+        },
+      }),
+    );
+    const s = obs.getState().summary!;
+    expect(s.lastSeq).toBe(12);
+    expect(s.lastSessionIdRedacted).toBe("…3456");
+    expect(s.duplexState).toBe("listening");
+    expect(s.userTurnState).toBe("silent");
+    obs.stop();
+  });
 });
 
 describe("himo-tui — Phase 3 WsObserver (pull mode)", () => {

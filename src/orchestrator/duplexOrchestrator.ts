@@ -5,6 +5,7 @@ import { DuplexStateMachine } from "../duplex/stateMachine.js";
 import { InterruptionManager, type InterruptionSnapshot } from "../duplex/interruptionManager.js";
 import { EmotionStateMachine } from "../emotion/emotionStateMachine.js";
 import { EmotionAuthority } from "../emotion/emotionAuthority.js";
+import { createDebugSnapshotPayload, type DebugSnapshotDiagnostics } from "../debug/debugSnapshot.js";
 import { EmotionGovernor } from "../emotion/emotionGovernor.js";
 import { RunRecorder } from "../logging/runRecorder.js";
 import { MemoryManager } from "../memory/memoryManager.js";
@@ -433,13 +434,13 @@ export class DuplexOrchestrator {
     void this.runAssistantTurn(sessionId, turn.turnId, transcript, userStateVector, emotionHypothesis, sessionSummary);
   }
 
-  getSnapshot(sessionId: string): ServerMessage {
+  getSnapshot(sessionId: string, diagnostics?: DebugSnapshotDiagnostics): ServerMessage {
     return {
       type: "debug_snapshot",
       sessionId,
       seq: this.sessions.nextSeq(sessionId),
       timestamp: Date.now(),
-      payload: { session: this.sessions.snapshot(sessionId) }
+      payload: createDebugSnapshotPayload(this.sessions.snapshot(sessionId), diagnostics)
     };
   }
 
