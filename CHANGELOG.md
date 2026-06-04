@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(format): fix Doc71 bilingual main-reading-path regression and remove checker repair-marker pass override.
+
 - docs(format): enforce bilingual workflow preload and add a warning-first bilingual documentation guard for `WP-DOC-FORMAT-BILINGUAL-GOVERNANCE-LINE-01`.
 
 - docs(format): repair bilingual documentation drift for `WP-DOC-FORMAT-BILINGUAL-DRIFT-AUDIT-AND-REPAIR-01`. Audits Docs 81-98, 2026-06-02 / 2026-06-03 voice MTRS records, and `Docs/Voice_Assets/README.md`; adds `Docs/99_Doc_Format_Bilingual_Drift_Audit_and_Repair_zh.md`; adds bilingual format repair addenda to scoped recent voice/debug docs and MTRS records; rewrites `Docs/Voice_Assets/README.md` into paired Chinese / English form; and updates `Docs/DOC_MANIFEST.json` for Doc99. This is docs hygiene only: no DECISION_LOG update, no technical decision change, no `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, runtime behavior, OPC, inference, audio generation/read, `/data/joi-voice-lab/**` access, Walla WEM touch, Google Drive mirror edit, roadshow signal, HIMO 8891 restart, or npm dependency.

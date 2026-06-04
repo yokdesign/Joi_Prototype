@@ -83,3 +83,25 @@ The recommendation is to add a warning-first checker: by default it should inspe
 本轮不改变任何技术决策，不更新 `DECISION_LOG.md`，不改 runtime behavior，不改 WebSocket schema，不新增 endpoint，不接 Unity，不触 OPC，不执行 inference，不生成或读取 audio，不访问 `/data/joi-voice-lab/**`，不触 Walla WEM，不直接编辑 Google Drive mirror。
 
 This round changes no technical decision, does not update `DECISION_LOG.md`, changes no runtime behavior, changes no WebSocket schema, adds no endpoint, connects no Unity surface, touches no OPC, runs no inference, generates or reads no audio, accesses no `/data/joi-voice-lab/**`, touches no Walla WEM, and edits no Google Drive mirror directly.
+
+## 11. Doc71 回归修复记录 / Doc71 Regression Correction Note
+
+Owner 人工验证发现，Doc71 在上一轮治理后仍然不合规：主阅读路径的前部仍是英文主体，尾部才追加 bilingual repair marker。该状态不满足“正文主体段落必须中英成对出现”的规范，因为读者首先看到的治理正文仍不是中文优先、英文对应的正式文档。
+
+The Owner manually verified that Doc71 remained non-compliant after the previous governance round: the main reading path still began with an English-primary body, and the bilingual repair marker appeared only at the tail. That state does not satisfy the rule that body paragraphs must appear as Chinese/English pairs, because the first governance body seen by a reader was still not Chinese-first with English counterparts.
+
+根因是 `scripts/check-bilingual-doc-format.mjs` 将 explicit bilingual repair marker / addendum 当作 pass override：一旦 marker 存在，脚本直接把文件标记为 covered，而没有继续检查 marker 之前的主阅读路径。这造成了 Doc71 “前文未修、尾部已补、checker 仍通过”的 false negative。
+
+The root cause was that `scripts/check-bilingual-doc-format.mjs` treated explicit bilingual repair markers/addenda as a pass override: once a marker existed, the script marked the file as covered and did not keep checking the main reading path before the marker. This created the false negative where Doc71 had an unrepaired front body, an appended repair tail, and a passing checker result.
+
+本回归修复将 Doc71 原文主路径 in-place 改为中文优先、英文紧跟的双语文档，并移除对尾部 addendum 的依赖。provider classes、candidate matrix、benchmark levels、redlines、approval gates、official sources、baseline facts 与 next WP 均保持原技术含义不变。
+
+This regression fix rewrites Doc71's main path in place into a Chinese-first document with immediate English counterparts, removing reliance on a tail addendum. Provider classes, the candidate matrix, benchmark levels, redlines, approval gates, official sources, baseline facts, and next WP preserve their original technical meaning.
+
+checker 同步改为 warning-first main-reading-path heuristic：repair marker 只作为 informational signal 计数，不能再让文件直接 pass。若 marker 前的主体存在大段英文/中文单语正文、只有标题双语、或 addendum-only 修复形态，checker 会标记 suspicious。
+
+The checker is updated into a warning-first main-reading-path heuristic: repair markers are counted only as informational signals and can no longer make a file pass directly. If the body before the marker contains large monolingual English/Chinese blocks, heading-only bilingualism, or an addendum-only repair shape, the checker marks the file as suspicious.
+
+剩余风险是 Doc72-99 中仍可能存在类似 append-only repair pattern。它们不在本回归修复的重写范围内；本 WP 只修 Doc71 与 checker false negative，并把剩余风险交给后续校准/逐文档 normalization WP。
+
+The remaining risk is that Doc72-99 may still contain similar append-only repair patterns. They are outside the rewrite scope of this regression fix; this WP fixes only Doc71 and the checker false negative, and leaves the remaining risk to a later calibration or per-document normalization WP.

@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-GOVERNANCE-LINE-01` |
-| 名称 / Name | Documentation Bilingual Governance Line |
+| ID | `WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC71-AND-CHECKER-01` |
+| 名称 / Name | Doc71 Bilingual Regression Fix and Checker False-Negative Repair |
 | 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `3f8e072` |
+| 基线 commit / Baseline | `4df7311` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs/governance/tooling line。完成 Doc71 onward bilingual repair round 2，新增 Doc100 / Doc101，固化 Standards Preload 到 AI workflow docs，实现 warning-first bilingual documentation checker，并接入 `after:verify` report-first guard。不改变 runtime/client/audio 行为，不新增 endpoint / WebSocket schema / provider interface，不触 OPC / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：Doc71 main-reading-path bilingual repair + checker regression fix。将 `Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md` in-place 改为中文优先、英文对应；修改 `scripts/check-bilingual-doc-format.mjs`，repair marker 只作 informational signal，不再作为 pass override；在 Doc100 记录 false negative correction。不改 runtime/client/audio，不触 OPC / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC71-AND-CHECKER-01（Doc71 bilingual regression fix COMPLETE）— Repaired `Docs/71_JOI_Voice_API_Benchmark_Governance_zh.md` in place so the main reading path is Chinese-first with immediate English counterparts. Updated `scripts/check-bilingual-doc-format.mjs` so explicit repair markers are informational only and no longer act as pass overrides. Added a Doc100 regression correction note, preserved original governance conclusions, and changed no runtime/client/audio behavior.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-GOVERNANCE-LINE-01（bilingual governance line COMPLETE）— Audited 37 files across Doc71-99, recent voice/debug MTR records, and Voice Assets README; appended Round 2 strict bilingual restatements to Doc71-99; added `Docs/100_Doc_Format_Bilingual_Drift_Audit_and_Repair_Round2_zh.md` and `Docs/101_Doc_Format_Bilingual_Lint_Guard_Plan_zh.md`; embedded Standards Preload enforcement into AI workflow docs; added `scripts/check-bilingual-doc-format.mjs` plus `npm run docs:check-bilingual`; wired the checker into `npm run after:verify` as warning/report-first only. No runtime/client/audio behavior change, no endpoint, no WebSocket schema, no provider interface, no Unity, no OPC, no inference, no audio generation/read, no new npm dependency, no Walla WEM touch, no Google Drive mirror edit.
 

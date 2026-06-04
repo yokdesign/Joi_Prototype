@@ -1,287 +1,242 @@
-# JOI Voice API Benchmark Governance
+# Doc 71 — JOI Voice API Benchmark 治理 / JOI Voice API Benchmark Governance
 
-- Work package: WP-VOICE-API-BENCHMARK-GOVERNANCE-01
-- Date: 2026-06-01
-- Status: Governance plan only
-- Execution side: Win11 / Codex -> HIMO-KL-JOI
-- Repository: /home/agent/Joi_Prototype
-- Baseline before landing: 26313cc
-- Upstream docs: Docs/69_JOI_Voice_Alt_TTS_Route_Selection_Plan_zh.md, Docs/70_JOI_Voice_Identity_Governance_zh.md
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| Work package / 工作包 | `WP-VOICE-API-BENCHMARK-GOVERNANCE-01` |
+| Date / 日期 | 2026-06-01 |
+| Status / 状态 | Governance plan only / 仅治理计划 |
+| Execution side / 执行端 | Win11 / Codex -> HIMO-KL-JOI |
+| Repository / 仓库 | `/home/agent/Joi_Prototype` |
+| Baseline before original landing / 原始落地前基线 | `26313cc` |
+| Regression repair baseline / 回归修复基线 | `4df7311` |
+| Upstream docs / 上游文档 | `Docs/69_JOI_Voice_Alt_TTS_Route_Selection_Plan_zh.md`, `Docs/70_JOI_Voice_Identity_Governance_zh.md` |
 
-This document authorizes no API execution. It defines which cloud/API TTS routes may be considered for a later controlled benchmark and what governance must be complete before any text is sent to a vendor.
+本文不授权任何 API 执行。本文只定义后续受控 benchmark 中哪些 cloud/API TTS 路线可以被考虑，以及在任何文本发送给 vendor 之前必须完成哪些治理条件。
 
-## 1. Purpose
+This document authorizes no API execution. It only defines which cloud/API TTS routes may be considered in a later controlled benchmark and what governance must be complete before any text is sent to a vendor.
 
-CosyVoice built-in speaker inventory is closed for the current JOI baseline: `中文女` was rejected and the current CosyVoice-300M-SFT built-in inventory has no acceptable JOI baseline candidate. The next voice step should compare local/open-source routes with cloud/API TTS listening benchmarks, but cloud/API benchmark execution must be governed first.
+## 1. 目的 / Purpose
+
+当前 JOI baseline 的 CosyVoice built-in speaker inventory 已关闭：`中文女` 已被 Owner 拒绝，当前 CosyVoice-300M-SFT built-in inventory 中没有可接受的 JOI baseline speaker candidate。下一步 voice 工作需要比较 local/open-source 路线与 cloud/API TTS 听感 benchmark，但 cloud/API benchmark 执行必须先完成治理。
+
+The CosyVoice built-in speaker inventory is closed for the current JOI baseline: `中文女` was rejected by the Owner, and the current CosyVoice-300M-SFT built-in inventory has no acceptable JOI baseline speaker candidate. The next voice step should compare local/open-source routes with cloud/API TTS listening benchmarks, but cloud/API benchmark execution must be governed first.
+
+本文回答 API/cloud TTS benchmark 的准入治理问题。本文不选择最终 JOI voice identity，也不授权 runtime integration。
 
 This document answers the governance questions for API/cloud TTS benchmark entry. It does not select the final JOI voice identity and does not authorize runtime integration.
 
-## 2. Scope And Redlines
+## 2. 范围与红线 / Scope And Redlines
 
-In scope:
+本文范围包括 public documentation research、future benchmark provider classification、safe benchmark text rules、benchmark record schema、storage and review policy，以及下一阶段 safe-text-set WP 的定义。
 
-- Public documentation research only.
-- Provider classification for future benchmark eligibility.
-- Safe benchmark text rules.
-- Benchmark record schema.
-- Storage and review policy.
-- Next safe-text-set work package definition.
+This document covers public documentation research, future benchmark provider classification, safe benchmark text rules, benchmark record schema, storage and review policy, and the definition of the next safe-text-set WP.
 
-Out of scope:
+本文不授权 API call、vendor key、audio generation、JOI text / user text / project-private text / prompt text / audio / reference audio upload、real voice、`prompt_wav`、voice clone、custom voice training、OPC execution、runtime integration、roadshow、public demo 或 commercial use。
 
-- No API call.
-- No vendor key.
-- No audio generation.
-- No upload of JOI text, user text, project-private text, prompt text, audio, or reference audio.
-- No real voice, no prompt_wav, no voice clone, no custom voice training.
-- No OPC execution.
-- No runtime integration.
-- No roadshow, public demo, or commercial use.
+This document authorizes no API call, vendor key, audio generation, upload of JOI text / user text / project-private text / prompt text / audio / reference audio, real voice, `prompt_wav`, voice clone, custom voice training, OPC execution, runtime integration, roadshow, public demo, or commercial use.
 
-## 3. Provider Classes
+## 3. Provider 分类 / Provider Classes
 
-| Class | Name | Benchmark entry stance | Governance notes |
-|---|---|---:|---|
-| A | Text-only default voice provider | Allowed candidate | Uses provider-owned default voices or documented stock voices. Requires safe text only and provider record. |
-| B | Text-only emotional/style voice provider | Allowed candidate | Uses documented style, emotion, speed, pitch, or prosody controls without custom identity. Requires safe text only and provider record. |
-| C | Streaming realtime voice provider | Allowed candidate for future latency benchmark | May be evaluated later with safe text only. Runtime integration remains separately blocked. |
-| D | Custom voice / clone provider | Blocked for initial benchmark | Triggers voice identity governance, consent, provenance, and Owner approval. Not eligible for WP-VOICE-API-BENCHMARK-01. |
-| E | Provider requiring uploaded reference audio | Blocked for initial benchmark | Requires reference audio/prompt voice and therefore triggers voice governance. Not eligible for no-reference benchmark. |
-| F | Unclear terms / unsuitable governance | Hard stop | Terms, retention, commercial-use, or upload handling are unclear enough that benchmark cannot proceed. |
+Provider 分类用于 future benchmark eligibility 判断。`Allowed candidate` 只表示该类 provider 可以在后续 Owner 授权的 execution WP 中被考虑；它不等于当前可以调用 API。
 
-## 4. Candidate Provider Matrix
+Provider classes are used for future benchmark eligibility. `Allowed candidate` means only that the provider class may be considered in a later Owner-authorized execution WP; it does not mean an API may be called now.
 
-Scores are governance-entry judgments for a future internal benchmark, not listening results. `Allowed` means eligible only after API keys, safe text, and provider records are approved.
+| Class / 类别 | Name / 名称 | Benchmark entry stance / Benchmark 准入态度 | Governance notes / 治理说明 |
+| --- | --- | --- | --- |
+| A | Text-only default voice provider / 仅文本默认声音 provider | Allowed candidate / 可作为候选 | Uses provider-owned default voices or documented stock voices; requires safe text only and provider record. / 使用 provider-owned default voices 或 documented stock voices；只允许 safe text，并需要 provider record。 |
+| B | Text-only emotional/style voice provider / 仅文本情绪或风格 provider | Allowed candidate / 可作为候选 | Uses documented style, emotion, speed, pitch, or prosody controls without custom identity. / 可使用 documented style、emotion、speed、pitch、prosody 控制，但不得创建 custom identity。 |
+| C | Streaming realtime voice provider / streaming realtime voice provider | Allowed candidate for future latency benchmark / 可作为未来 latency benchmark 候选 | May be evaluated later with safe text only; runtime integration remains separately blocked. / 后续只能用 safe text 评估；runtime integration 仍单独阻断。 |
+| D | Custom voice / clone provider / 自定义或克隆声音 provider | Blocked for initial benchmark / 初始 benchmark 阻断 | Triggers voice identity governance, consent, provenance, and Owner approval. / 触发 voice identity governance、consent、provenance 与 Owner approval。 |
+| E | Provider requiring uploaded reference audio / 需要上传 reference audio 的 provider | Blocked for initial benchmark / 初始 benchmark 阻断 | Requires reference audio or prompt voice and therefore triggers voice governance. / 需要 reference audio 或 prompt voice，因此触发 voice governance。 |
+| F | Unclear terms / unsuitable governance / 条款不清或治理不适配 | Hard stop / 硬停 | Terms, retention, commercial-use, or upload handling are unclear enough that benchmark cannot proceed. / terms、retention、commercial-use 或 upload handling 不清时，benchmark 不得推进。 |
 
-| Provider | Class | Chinese naturalness expectation | Soft/emotional controls | No-reference/default voice | Streaming/realtime | Initial benchmark stance | Governance risk note |
-|---|---|---:|---:|---:|---:|---|---|
-| OpenAI TTS / Realtime voice route | A / C | 4 | 3 | Yes | Yes | Allowed for internal safe-text benchmark | Use built-in voices only. No custom voice route for baseline. Runtime/realtime use requires later DEC. |
-| ElevenLabs | B / C, with D/E blocked | 4 | 5 | Yes for stock/library voices | Yes | Allowed only for stock/default/library voices | Clone, custom voice, voice design, or uploaded reference audio are blocked. Retention and allowed-use terms must be recorded. |
-| Azure Neural TTS | A / B / C, with D/E blocked | 5 | 4 | Yes | Yes via service/SDK routes | Allowed | Strong Chinese neural voice inventory and SSML/prosody/style controls. Custom/personal voice routes are blocked. |
-| Google Cloud TTS | A / C | 4 | 3 | Yes | Partial/provider-specific | Allowed | Useful stable baseline; emotional style control is less central. Terms, region, and voice type must be recorded. |
-| MiniMax | B / C, with D/E blocked | 5 | 5 | Provider-specific yes | Provider-specific yes | Allowed only after terms/retention confirmation | Strong Chinese/emotional candidate. Clone/custom/reference routes are blocked. Chinese-region terms require Owner review. |
-| BytePlus / Volcengine TTS | B / C, with D/E blocked | 5 | 4 | Provider-specific yes | Provider-specific yes | Allowed only after terms/retention confirmation | Strong Chinese candidate. Region, data retention, and commercial-use terms must be confirmed. Clone/custom routes blocked. |
-| Alibaba Cloud / Model Studio Qwen-TTS / CosyVoice API | B / C, with D/E blocked | 5 | 4 | Provider-specific yes | Yes for realtime route | Allowed only after terms/retention confirmation | Text-only stock voice/system voice route may be benchmarked. Custom voice/reference routes blocked. |
-| Tencent Cloud TTS | A / C | 4 | 3 | Yes | Provider-specific yes | Allowed only after terms/retention confirmation | Stable Chinese commercial TTS candidate. Emotional fit must be proven by listening benchmark. |
-| Other Chinese emotion TTS providers | F until reviewed | Unknown | Unknown | Unknown | Unknown | Blocked until classified | Must provide official docs, terms URL, data handling notes, and no-reference support before benchmark entry. |
+## 4. 候选 Provider 矩阵 / Candidate Provider Matrix
 
-## 5. Benchmark Use Levels
+下表分数是 future internal benchmark 的治理准入判断，不是听感结果。`Allowed` 只表示在 API keys、safe text 与 provider records 获批之后可进入后续 benchmark。
 
-This document reuses the voice governance levels from Docs/70_JOI_Voice_Identity_Governance_zh.md.
+The scores below are governance-entry judgments for a future internal benchmark, not listening results. `Allowed` means eligible only after API keys, safe text, and provider records are approved.
 
-| Level | Meaning | API benchmark policy |
-|---|---|---|
-| Level 1 | Internal research / isolated evaluation | Allowed target for first benchmark after safe text set approval. |
-| Level 2 | Internal prototype assets | Requires Owner review of benchmark outputs and storage. No runtime default. |
-| Level 3 | Runtime candidate | Requires DEC and integration review. Not authorized here. |
-| Level 4 | Roadshow/public demo | Requires second approval and provider commercial/public-use review. Not authorized here. |
-| Level 5 | Commercial/product identity | Requires full voice identity governance and legal/commercial review. Not authorized here. |
+| Provider / Provider | Class / 类别 | 中文自然度预期 / Chinese naturalness expectation | 柔和/情绪控制 / Soft-emotional controls | No-reference/default voice / 无参考默认声 | Streaming/realtime / 流式实时 | Initial benchmark stance / 初始 benchmark 态度 | Governance risk note / 治理风险说明 |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| OpenAI TTS / Realtime voice route | A / C | 4 | 3 | Yes | Yes | Allowed for internal safe-text benchmark / 可进入内部 safe-text benchmark | Use built-in voices only. Runtime/realtime use requires later DEC. / 仅用 built-in voices；runtime/realtime 需后续 DEC。 |
+| ElevenLabs | B / C, with D/E blocked | 4 | 5 | Yes for stock/library voices | Yes | Allowed only for stock/default/library voices / 仅 stock/default/library voices 可进入 | Clone、custom voice、voice design 或 uploaded reference audio 均阻断；retention 与 allowed-use terms 必须记录。 |
+| Azure Neural TTS | A / B / C, with D/E blocked | 5 | 4 | Yes | Yes via service/SDK routes | Allowed / 可进入 | Strong Chinese neural voice inventory and SSML/prosody/style controls. / 中文 neural voice inventory 强，支持 SSML/prosody/style controls。 |
+| Google Cloud TTS | A / C | 4 | 3 | Yes | Partial/provider-specific | Allowed / 可进入 | Stable baseline; emotional style control is less central. / 适合作稳定 baseline，但 emotional style control 不是核心优势。 |
+| MiniMax | B / C, with D/E blocked | 5 | 5 | Provider-specific yes | Provider-specific yes | Allowed only after terms/retention confirmation / terms/retention 确认后才可进入 | Strong Chinese/emotional candidate; China-region terms require Owner review. / 中文与情绪潜力强；中国区条款需 Owner review。 |
+| BytePlus / Volcengine TTS | B / C, with D/E blocked | 5 | 4 | Provider-specific yes | Provider-specific yes | Allowed only after terms/retention confirmation / terms/retention 确认后才可进入 | Region、data retention 与 commercial-use terms 必须确认；clone/custom routes 阻断。 |
+| Alibaba Cloud / Model Studio Qwen-TTS / CosyVoice API | B / C, with D/E blocked | 5 | 4 | Provider-specific yes | Yes for realtime route | Allowed only after terms/retention confirmation / terms/retention 确认后才可进入 | Text-only stock voice/system voice route may be benchmarked; custom/reference routes blocked. / 可评估 text-only stock/system voice；custom/reference route 阻断。 |
+| Tencent Cloud TTS | A / C | 4 | 3 | Yes | Provider-specific yes | Allowed only after terms/retention confirmation / terms/retention 确认后才可进入 | Stable Chinese commercial TTS candidate; emotional fit must be proven by listening. / 稳定中文商业 TTS 候选；情绪适配需听感证明。 |
+| Other Chinese emotion TTS providers / 其他中文情绪 TTS provider | F until reviewed | Unknown | Unknown | Unknown | Unknown | Blocked until classified / 分类前阻断 | Must provide official docs, terms URL, data handling notes, and no-reference support. / 必须提供 official docs、terms URL、data handling notes 与 no-reference support。 |
 
-## 6. Required Pre-Benchmark Governance Checks
+## 5. Benchmark 使用等级 / Benchmark Use Levels
 
-Before any API/cloud TTS benchmark call, the operator must complete and record:
+本文复用 `Docs/70_JOI_Voice_Identity_Governance_zh.md` 的 voice governance levels。等级只定义 future use boundary，不授权当前执行。
 
-- Provider class: A, B, C, D, E, or F.
-- Official documentation URL for TTS behavior.
-- Terms URL and date checked.
-- Data retention / training / logging note.
-- Region and account/project boundary.
-- API key authorization source.
-- Benchmark text set id.
-- Input sensitivity class: must be public-safe synthetic text only.
-- Voice id or model id.
-- Confirmation that no real voice, prompt_wav, reference audio, private JOI text, user dialogue, memory, or project secret is used.
-- Owner approval for the exact provider list and text set before execution.
+This document reuses the voice governance levels from `Docs/70_JOI_Voice_Identity_Governance_zh.md`. The levels define only future use boundaries and do not authorize execution now.
 
-## 7. Allowed Benchmark Text
+| Level / 等级 | Meaning / 含义 | API benchmark policy / API benchmark policy |
+| --- | --- | --- |
+| Level 1 | Internal research / isolated evaluation / 内部研究与隔离评估 | Allowed target for first benchmark after safe text set approval. / safe text set 获批后可作为 first benchmark 目标。 |
+| Level 2 | Internal prototype assets / 内部 prototype assets | Requires Owner review of outputs and storage; no runtime default. / 需要 Owner review outputs 与 storage；不得成为 runtime default。 |
+| Level 3 | Runtime candidate / runtime 候选 | Requires DEC and integration review; not authorized here. / 需要 DEC 与 integration review；本文不授权。 |
+| Level 4 | Roadshow/public demo / 路演或公开 demo | Requires second approval and provider commercial/public-use review; not authorized here. / 需要二次 approval 与 provider commercial/public-use review；本文不授权。 |
+| Level 5 | Commercial/product identity / 商业或产品 identity | Requires full voice identity governance and legal/commercial review; not authorized here. / 需要完整 voice identity governance 与 legal/commercial review；本文不授权。 |
 
-Allowed benchmark input must be short, synthetic, public-safe, reproducible, and designed only to test voice qualities:
+## 6. Benchmark 前治理检查 / Required Pre-Benchmark Governance Checks
 
-- Chinese naturalness.
-- Softness and warmth.
-- Emotional carry without private relationship content.
-- Slow expression, pauses, and gentle pacing.
-- Micro-response fit for short acknowledgements and grounding phrases.
+任何 API/cloud TTS benchmark call 之前，operator 必须记录 provider class、official documentation URL、terms URL and date checked、data retention/training/logging note、region and account/project boundary、API key authorization source、benchmark text set id、input sensitivity class、voice id/model id，以及无 real voice、`prompt_wav`、reference audio、private JOI text、user dialogue、memory 或 project secret 的确认。
+
+Before any API/cloud TTS benchmark call, the operator must record the provider class, official documentation URL, terms URL and date checked, data retention/training/logging note, region and account/project boundary, API key authorization source, benchmark text set ID, input sensitivity class, voice/model ID, and confirmation that no real voice, `prompt_wav`, reference audio, private JOI text, user dialogue, memory, or project secret is used.
+
+Owner 必须先批准 exact provider list 与 exact text set，execution WP 才能开始。没有该批准时，任何 vendor call 都是 hard stop。
+
+The Owner must approve the exact provider list and exact text set before an execution WP starts. Without that approval, any vendor call is a hard stop.
+
+## 7. 允许的 Benchmark 文本 / Allowed Benchmark Text
+
+允许的 benchmark input 必须短、合成、public-safe、可复现，并且只用于测试 voice qualities：中文自然度、softness and warmth、无 private relationship content 的 emotional carry、slow expression、pauses、gentle pacing，以及 micro-response fit。
+
+Allowed benchmark input must be short, synthetic, public-safe, reproducible, and designed only to test voice qualities: Chinese naturalness, softness and warmth, emotional carry without private relationship content, slow expression, pauses, gentle pacing, and micro-response fit.
+
+允许文本可以包含 neutral fictional lines，例如 weather-neutral comfort、task-neutral acknowledgement 或 abstract encouragement。文本不得包含 real user context 或 JOI-private relationship language。
 
 Allowed text may include neutral fictional lines such as weather-neutral comfort, task-neutral acknowledgement, or abstract encouragement. It must not contain real user context or JOI-private relationship language.
 
-The next WP must create a stable text set id, for example `JOI-VOICE-SAFE-TEXT-SET-01`, with each line numbered and classified.
+下一 WP 必须创建 stable text set id，例如 `JOI-VOICE-SAFE-TEXT-SET-01`，并给每一行文本编号和分类。
 
-## 8. Prohibited Vendor-Upload Text
+The next WP must create a stable text set ID, for example `JOI-VOICE-SAFE-TEXT-SET-01`, with each line numbered and classified.
 
-The following must never be sent to a vendor during benchmark:
+## 8. 禁止上传给 Vendor 的文本 / Prohibited Vendor-Upload Text
 
-- Real user dialogues.
-- Real relationship content.
-- Personal privacy, names, girlfriend/family/friend details, contact details, or identity details.
-- Company governance details, financing details, roadmap details, or unpublished commercial plans.
-- Server details, IPs, file paths, credentials, API keys, tokens, secrets, or internal prompts.
-- Medical, legal, financial, employment, or other sensitive personal content.
-- Sensitive memories.
-- Prompt_wav, real audio, reference audio, or any cloned/custom voice material.
+benchmark 中绝不能向 vendor 发送 real user dialogues、real relationship content、personal privacy、names、girlfriend/family/friend details、contact details、identity details、company governance details、financing details、roadmap details、unpublished commercial plans、server details、IPs、file paths、credentials、API keys、tokens、secrets、internal prompts、medical/legal/financial/employment sensitive content、sensitive memories、`prompt_wav`、real audio、reference audio 或 cloned/custom voice material。
 
-If a benchmark requires any prohibited input, it is a hard stop.
+The benchmark must never send real user dialogues, real relationship content, personal privacy, names, girlfriend/family/friend details, contact details, identity details, company governance details, financing details, roadmap details, unpublished commercial plans, server details, IPs, file paths, credentials, API keys, tokens, secrets, internal prompts, medical/legal/financial/employment sensitive content, sensitive memories, `prompt_wav`, real audio, reference audio, or cloned/custom voice material to a vendor.
 
-## 9. Voice Preset And Clone Policy
+如果任何 benchmark 需要上述输入，operator 必须 hard stop。
 
-Vendor default voice: allowed for internal benchmark if the provider has clear terms and the voice is provider-owned/stock.
+If any benchmark requires any of the above input, the operator must hard stop.
 
-Provider voice preset/library voice: allowed for internal benchmark if it is not a clone of a real person supplied by us and terms permit evaluation. The exact voice id/name must be recorded.
+## 9. Voice Preset 与 Clone Policy / Voice Preset And Clone Policy
 
-Voice clone/custom voice: blocked for the initial API benchmark. Any clone, custom voice, personal voice, voice design from uploaded audio, or route requiring reference audio triggers a separate Voice Identity Governance WP and Owner approval.
+vendor default voice 可用于 internal benchmark，前提是 provider terms 清晰且该 voice 是 provider-owned/stock voice。
 
-Reference audio/prompt voice: blocked. No prompt_wav or uploaded audio may be used in this WP or the next safe-text benchmark WP.
+A vendor default voice may be used for an internal benchmark if the provider terms are clear and the voice is a provider-owned/stock voice.
 
-## 10. Benchmark Audio Storage
+provider voice preset/library voice 可用于 internal benchmark，前提是它不是我们提供的真实人物 clone，terms 允许 evaluation，并且 exact voice id/name 被记录。
 
-Generated benchmark audio, if later authorized, must not be committed to Git.
+A provider voice preset/library voice may be used for an internal benchmark if it is not a clone of a real person supplied by us, terms permit evaluation, and the exact voice ID/name is recorded.
 
-Allowed storage:
+voice clone/custom voice 在 initial API benchmark 中被阻断。任何 clone、custom voice、personal voice、uploaded-audio voice design 或需要 reference audio 的 route 都触发单独 Voice Identity Governance WP 与 Owner approval。
 
-- OPC/local evaluation storage only, outside the repository unless a later storage policy says otherwise.
-- File naming must include provider, model/voice id, benchmark text set id, date, and sample id.
-- A metadata record must exist for each output.
+Voice clone/custom voice is blocked for the initial API benchmark. Any clone, custom voice, personal voice, voice design from uploaded audio, or route requiring reference audio triggers a separate Voice Identity Governance WP and Owner approval.
 
-Required metadata:
+reference audio/prompt voice 被阻断。本文及后续 safe-text benchmark WP 均不得使用 `prompt_wav` 或 uploaded audio。
 
-- Provider.
-- Model / voice id.
-- Terms URL.
-- Date checked.
-- Benchmark text set id.
-- Input sensitivity class.
-- Output file path.
-- Cost.
-- Region.
-- Privacy note.
-- Data retention note.
-- Allowed use.
-- Prohibited use.
-- Owner rating.
-- License note.
-- Next decision.
+Reference audio/prompt voice is blocked. Neither this document nor the next safe-text benchmark WP may use `prompt_wav` or uploaded audio.
 
-Roadshow, public demo, runtime, or commercial use of any generated audio requires separate Owner approval and likely DEC.
+## 10. Benchmark Audio 存储 / Benchmark Audio Storage
 
-## 11. Runtime And Streaming Policy
+如果后续获得明确授权生成 benchmark audio，音频不得提交进 Git。允许的存储位置是 repository 外部的 OPC/local evaluation storage，除非未来 storage policy 另行规定。
 
-Streaming/realtime candidates may be documented as future-capable, but no runtime connection is authorized by this WP.
+If benchmark audio is explicitly authorized later, the audio must not be committed to Git. The allowed storage location is OPC/local evaluation storage outside the repository unless a future storage policy says otherwise.
 
-A provider may be suitable for future realtime/streaming if it supports:
+输出文件名必须包含 provider、model/voice id、benchmark text set id、date 与 sample id。每个 output 必须有 metadata record。
 
-- Low-latency streaming or realtime TTS.
-- Stable Chinese voice quality.
-- Interruptible or chunked output behavior.
-- Terms compatible with runtime use.
-- Region and retention posture acceptable to Owner.
+Output filenames must include provider, model/voice ID, benchmark text set ID, date, and sample ID. Each output must have a metadata record.
+
+metadata 必须记录 provider、model/voice id、terms URL、date checked、benchmark text set id、input sensitivity class、output file path、cost、region、privacy note、data retention note、allowed use、prohibited use、Owner rating、license note 与 next decision。
+
+Metadata must record provider, model/voice ID, terms URL, date checked, benchmark text set ID, input sensitivity class, output file path, cost, region, privacy note, data retention note, allowed use, prohibited use, Owner rating, license note, and next decision.
+
+任何 generated audio 的 roadshow、public demo、runtime 或 commercial use 都需要单独 Owner approval，且通常需要 DEC。
+
+Roadshow, public demo, runtime, or commercial use of any generated audio requires separate Owner approval and likely a DEC.
+
+## 11. Runtime 与 Streaming Policy / Runtime And Streaming Policy
+
+streaming/realtime candidates 可以被记录为 future-capable，但本文不授权任何 runtime connection。
+
+Streaming/realtime candidates may be documented as future-capable, but this document authorizes no runtime connection.
+
+适合作未来 realtime/streaming evaluation 的 provider 应支持 low-latency streaming or realtime TTS、stable Chinese voice quality、interruptible or chunked output behavior、runtime-compatible terms，以及 Owner 可接受的 region and retention posture。
+
+A provider suitable for future realtime/streaming evaluation should support low-latency streaming or realtime TTS, stable Chinese voice quality, interruptible or chunked output behavior, runtime-compatible terms, and a region/retention posture acceptable to the Owner.
+
+OpenAI Realtime、ElevenLabs streaming、Azure streaming/SDK routes、Alibaba realtime TTS 与部分中文 cloud WebSocket routes 是 future streaming evaluation 候选。runtime integration 必须另开 WP 与 DEC。
 
 OpenAI Realtime, ElevenLabs streaming, Azure streaming/SDK routes, Alibaba realtime TTS, and some Chinese cloud WebSocket routes are candidates for future streaming evaluation. Runtime integration requires a separate WP and DEC.
 
-## 12. Micro-Response Suitability
+## 12. Micro-response 适配性 / Micro-Response Suitability
 
-Short-term micro-response assets should favor providers with:
+短期 micro-response assets 应优先考虑 stable no-reference/default voices、soft Chinese delivery at slow pace、predictable short utterance behavior、clear license/terms for internal generated assets，以及 low operational complexity。
 
-- Stable no-reference/default voices.
-- Soft Chinese delivery at slow pace.
-- Predictable short utterance behavior.
-- Clear license/terms for internal generated assets.
-- Low operational complexity.
+Short-term micro-response assets should favor stable no-reference/default voices, soft Chinese delivery at slow pace, predictable short utterance behavior, clear license/terms for internal generated assets, and low operational complexity.
 
-Best initial candidates for micro-response benchmark:
+初步 micro-response benchmark 候选排序为：Azure Neural TTS、OpenAI TTS、ElevenLabs stock/library voices、Alibaba / MiniMax / BytePlus / Volcengine、Google Cloud TTS 与 Tencent Cloud TTS。该排序只用于 benchmark planning，不代表听感结论或 baseline selection。
 
-1. Azure Neural TTS: strong Chinese voice inventory, SSML/prosody/style controls, clear enterprise documentation.
-2. OpenAI TTS: simple text-only built-in voice route and future realtime adjacency.
-3. ElevenLabs stock/library voices: strong emotional style potential, but clone/custom routes must stay blocked.
-4. Alibaba / MiniMax / BytePlus / Volcengine: likely strong Chinese/emotion fit, pending terms/retention review.
-5. Google Cloud TTS and Tencent Cloud TTS: useful stable baselines, with emotional fit to be proven by listening.
+The preliminary micro-response benchmark candidate order is Azure Neural TTS, OpenAI TTS, ElevenLabs stock/library voices, Alibaba / MiniMax / BytePlus / Volcengine, Google Cloud TTS, and Tencent Cloud TTS. This ordering is for benchmark planning only and is not a listening result or baseline selection.
 
-## 13. License And Terms Clarity
+## 13. License 与 Terms 清晰度 / License And Terms Clarity
 
-License clarity is higher when the provider offers official product documentation, public terms, documented stock voices, documented data handling, and commercial/public-use language.
+当 provider 提供 official product documentation、public terms、documented stock voices、documented data handling 与 commercial/public-use language 时，license/terms clarity 更高。
 
-Preliminary clarity:
+License/terms clarity is higher when the provider offers official product documentation, public terms, documented stock voices, documented data handling, and commercial/public-use language.
 
-- Higher clarity: Azure, Google Cloud, Tencent Cloud, OpenAI, Alibaba Cloud where official docs and terms are recorded.
-- Medium clarity: ElevenLabs stock/library use, subject to plan-specific retention and voice-library terms review.
-- Needs explicit Owner review: MiniMax, BytePlus/Volcengine, and any China-region provider where terms, retention, or generated-audio use vary by product/account.
-- Blocked: any provider whose terms do not clearly allow internal benchmark, whose data handling is unclear, or whose route requires custom voice/reference audio for acceptable quality.
+初步 clarity 判断：Azure、Google Cloud、Tencent Cloud、OpenAI 与 Alibaba Cloud 在 official docs and terms 被记录时 clarity 较高；ElevenLabs stock/library use 为 medium clarity，取决于 plan-specific retention 与 voice-library terms；MiniMax、BytePlus/Volcengine 与任何 China-region provider 需要 explicit Owner review；terms 不清、data handling 不清或需要 reference audio/custom voice 才可达质量的 provider 阻断。
 
-## 14. Owner Review, DEC, And Hard Stop
+The preliminary clarity judgment is that Azure, Google Cloud, Tencent Cloud, OpenAI, and Alibaba Cloud have higher clarity when official docs and terms are recorded; ElevenLabs stock/library use has medium clarity depending on plan-specific retention and voice-library terms; MiniMax, BytePlus/Volcengine, and any China-region provider require explicit Owner review; providers with unclear terms, unclear data handling, or acceptable quality only through reference audio/custom voice are blocked.
 
-Owner review is required before the first API benchmark for:
+## 14. Owner Review、DEC 与 Hard Stop / Owner Review, DEC, And Hard Stop
 
-- Provider list.
-- Text set id and exact lines.
-- API key/account authorization.
-- Storage location.
-- Benchmark record template.
-- Any candidate that may later be promoted beyond internal listening.
+第一次 API benchmark 前，Owner 必须 review provider list、text set id and exact lines、API key/account authorization、storage location、benchmark record template，以及任何可能被提升到 internal listening 之外用途的 candidate。
 
-DEC is required before:
+Before the first API benchmark, the Owner must review the provider list, text set ID and exact lines, API key/account authorization, storage location, benchmark record template, and any candidate that may later be promoted beyond internal listening.
 
-- Runtime integration.
-- Roadshow/public demo.
-- Commercial/product use.
-- Choosing a provider voice as JOI default identity.
-- Any clone/custom/personal/reference voice route.
-- Any use of sensitive or project-specific text.
+runtime integration、roadshow/public demo、commercial/product use、choosing a provider voice as JOI default identity、clone/custom/personal/reference voice route、或使用 sensitive/project-specific text 之前必须有 DEC。
 
-Hard stop if:
+A DEC is required before runtime integration, roadshow/public demo, commercial/product use, choosing a provider voice as JOI default identity, any clone/custom/personal/reference voice route, or any use of sensitive/project-specific text.
 
-- Real audio or reference audio is required.
-- Clone/custom voice is requested.
-- API key is not explicitly authorized.
-- Benchmark text contains sensitive/private/project content.
-- Provider terms, retention, or generated-audio rights are unclear.
-- Provider prohibits the intended use.
-- Work drifts toward runtime integration.
-- Work drifts toward roadshow/public/commercial use.
+hard stop 条件包括：需要 real audio/reference audio、请求 clone/custom voice、API key 未明确授权、benchmark text 包含 sensitive/private/project content、provider terms/retention/generated-audio rights 不清、provider 禁止 intended use、工作漂向 runtime integration，或工作漂向 roadshow/public/commercial use。
 
-## 15. Next Work Package
+Hard-stop conditions include requiring real audio/reference audio, requesting clone/custom voice, lacking explicit API-key authorization, benchmark text containing sensitive/private/project content, unclear provider terms/retention/generated-audio rights, provider prohibition of the intended use, drift toward runtime integration, or drift toward roadshow/public/commercial use.
 
-Recommended next WP:
+## 15. 后续 WP / Next Work Package
 
-`WP-VOICE-API-BENCHMARK-01-SAFE-TEXT-SET`
+推荐下一 WP 是 `WP-VOICE-API-BENCHMARK-01-SAFE-TEXT-SET`。该 WP 应设计一组 small public-safe Chinese benchmark text set，仅用于 internal listening；包含 short micro-responses、soft emotional lines、slow pacing lines 与 neutral control lines；给每行稳定 ID 与 sensitivity class；并定义 scoring rubric。
 
-Purpose:
+The recommended next WP is `WP-VOICE-API-BENCHMARK-01-SAFE-TEXT-SET`. That WP should design a small public-safe Chinese benchmark text set for internal listening only; include short micro-responses, soft emotional lines, slow pacing lines, and neutral control lines; assign stable IDs and sensitivity classes; and define the scoring rubric.
 
-- Design a small public-safe Chinese benchmark text set for internal listening only.
-- Include short micro-responses, soft emotional lines, slow pacing lines, and neutral control lines.
-- Assign a stable text set id and per-line ids.
-- Define input sensitivity class for each line.
-- Define expected scoring rubric.
-- Do not call APIs, generate audio, upload text, or use vendor keys unless a later execution WP explicitly authorizes it.
+下一 WP 仍不得调用 API、生成 audio、上传 text 或使用 vendor keys，除非后续 execution WP 明确授权。
 
-Minimum safe text set requirements:
+The next WP still must not call APIs, generate audio, upload text, or use vendor keys unless a later execution WP explicitly authorizes it.
 
-- 12 to 20 Chinese lines.
-- No private facts or names.
-- No relationship-specific private phrasing.
-- No project secrets or implementation details.
-- Each line under a short length suitable for micro-response benchmark.
-- Include pauses through punctuation only, not SSML unless a later execution WP permits provider-specific SSML.
+minimum safe text set 要求：12 到 20 条中文 lines；无 private facts or names；无 relationship-specific private phrasing；无 project secrets or implementation details；每行较短，适合 micro-response benchmark；只用 punctuation 表达 pauses，不使用 SSML，除非未来 execution WP 允许 provider-specific SSML。
 
-## 16. Direct Answers
+Minimum safe text set requirements are 12 to 20 Chinese lines; no private facts or names; no relationship-specific private phrasing; no project secrets or implementation details; each line should be short enough for micro-response benchmarking; pauses should be expressed through punctuation only, not SSML, unless a future execution WP permits provider-specific SSML.
 
-1. API/cloud providers that can enter candidates: OpenAI, ElevenLabs, Azure Neural TTS, Google Cloud TTS, MiniMax, BytePlus/Volcengine, Alibaba Cloud/Model Studio, Tencent Cloud, and other providers only after official docs/terms classify them as Class A/B/C.
-2. Pre-benchmark checks: provider class, official docs, terms URL, retention, region, key authorization, safe text id, voice/model id, sensitivity class, storage, Owner approval.
-3. Allowed benchmark text: public-safe synthetic Chinese lines testing naturalness, softness, emotion, slow pace, and micro-response behavior.
-4. Prohibited vendor-upload text: real dialogue, private relationship content, personal/company/server/secret/sensitive content, real audio, prompt_wav, reference audio.
-5. Vendor default voice: allowed for internal benchmark if terms are clear.
-6. Provider voice preset: allowed if provider-owned/library voice and exact id is recorded.
-7. Voice clone/custom voice: blocked for initial benchmark; requires separate governance and DEC.
-8. Benchmark audio storage: local/OPC evaluation storage only with metadata; no Git.
-9. Audio in Git: prohibited.
-10. Roadshow/public demo: not authorized; requires second approval and likely DEC.
-11. Runtime: not authorized; streaming capability may be documented only.
-12. Owner review: required before benchmark execution.
-13. DEC: required for runtime, public/commercial use, baseline identity adoption, clone/custom/reference routes, or sensitive content.
-14. Hard stop: any reference audio, custom/clone voice, unauthorized key, sensitive text, unclear terms, prohibited use, runtime drift, or public/commercial drift.
-15. Next WP: `WP-VOICE-API-BENCHMARK-01-SAFE-TEXT-SET`.
+## 16. 直接回答 / Direct Answers
 
-## 17. Official Sources Checked
+可进入候选的 API/cloud providers 包括 OpenAI、ElevenLabs、Azure Neural TTS、Google Cloud TTS、MiniMax、BytePlus/Volcengine、Alibaba Cloud/Model Studio、Tencent Cloud，以及在 official docs/terms 确认为 Class A/B/C 后的其它 providers。
 
-Official documentation reviewed for governance classification:
+API/cloud providers that can enter candidates include OpenAI, ElevenLabs, Azure Neural TTS, Google Cloud TTS, MiniMax, BytePlus/Volcengine, Alibaba Cloud/Model Studio, Tencent Cloud, and other providers only after official docs/terms classify them as Class A/B/C.
+
+pre-benchmark checks 必须覆盖 provider class、official docs、terms URL、retention、region、key authorization、safe text id、voice/model id、sensitivity class、storage 与 Owner approval。允许文本只能是 public-safe synthetic Chinese lines；禁止文本包括 real dialogue、private relationship content、personal/company/server/secret/sensitive content、real audio、`prompt_wav` 与 reference audio。
+
+Pre-benchmark checks must cover provider class, official docs, terms URL, retention, region, key authorization, safe text ID, voice/model ID, sensitivity class, storage, and Owner approval. Allowed text must be public-safe synthetic Chinese lines only; prohibited text includes real dialogue, private relationship content, personal/company/server/secret/sensitive content, real audio, `prompt_wav`, and reference audio.
+
+vendor default voice 与 provider-owned/library preset voice 可以在 terms 清晰、exact id/name 记录、且不涉及 clone/custom/reference route 时用于 internal benchmark。voice clone/custom voice 初始阻断，需要 separate governance and DEC。
+
+Vendor default voices and provider-owned/library preset voices may be used for internal benchmarking when terms are clear, exact ID/name is recorded, and no clone/custom/reference route is involved. Voice clone/custom voice is blocked initially and requires separate governance and DEC.
+
+benchmark audio 只能留在 local/OPC evaluation storage 并带 metadata，不得进 Git。roadshow/public demo、runtime、commercial use、baseline identity adoption、clone/custom/reference route 或 sensitive content 都需要 Owner review 与通常的 DEC。
+
+Benchmark audio may stay only in local/OPC evaluation storage with metadata and must not enter Git. Roadshow/public demo, runtime, commercial use, baseline identity adoption, clone/custom/reference routes, or sensitive content require Owner review and usually a DEC.
+
+## 17. 官方来源 / Official Sources Checked
+
+以下官方文档用于 route eligibility 与 governance classification。它们不替代 exact account/plan terms review。
+
+The following official documents were used for route eligibility and governance classification. They do not replace exact account/plan terms review.
 
 - OpenAI Text-to-Speech: https://platform.openai.com/docs/guides/text-to-speech
 - OpenAI Realtime: https://platform.openai.com/docs/guides/realtime
@@ -299,48 +254,22 @@ Official documentation reviewed for governance classification:
 - BytePlus Speech docs: https://docs.byteplus.com/en/docs/speech/
 - Tencent Cloud Text To Speech product: https://www.tencentcloud.com/products/tts
 
+provider terms、data retention 与 generated-audio use rights 仍必须在 exact account/plan 上于 execution 前检查。本文只记录 route eligibility。
+
 Provider terms, data retention, and generated-audio use rights must still be checked on the exact account/plan before execution. This document records route eligibility only.
 
-## 18. Non-Claims
+## 18. 非主张 / Non-Claims
+
+本文不主张任何 provider 已经听起来像 JOI。听感质量必须由后续使用 approved safe text 的 benchmark 证明。
 
 This document does not claim that any provider already sounds like JOI. Listening quality must be proven by a later benchmark using approved safe text only.
 
+本文不授权 vendor API use、cost、key creation、runtime integration、public demo 或 generated audio distribution。
+
 This document does not authorize vendor API use, cost, key creation, runtime integration, public demo, or generated audio distribution.
 
-## Round 2 Strict Bilingual Restatement / 第二轮严格双语重述 (2026-06-04)
+## 19. 回归修复记录 / Regression Repair Note
 
-### Problem / 问题
+2026-06-04 的 `WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC71-AND-CHECKER-01` 将本文从 append-only bilingual addendum 修复为主阅读路径 in-place 双语。该修复不改变原治理结论、provider classes、redlines、approval gates、source list、baseline facts 或 next WP。
 
-本节修复 `JOI cloud/API TTS benchmark entry governance` 文档在 Doc71 onward 双语审计中暴露的格式风险：原文可能存在英文主体、中文主体、标题双语但正文未成对、或历史 addendum 覆盖不够严格的问题。本节不删除原文、不改写历史执行结果、不改变任何已经落地的技术结论。
-
-This section repairs the format risk found during the Doc71-onward bilingual audit for `JOI cloud/API TTS benchmark entry governance`: the original body may be English-primary, Chinese-primary, heading-only bilingual, or insufficiently covered by an earlier addendum. This section deletes no original text, rewrites no historical execution result, and changes no landed technical conclusion.
-
-### Options or Plan Boundary / 选项或计划边界
-
-本轮可选路径包括：整篇重写、只标记 drift 不修、或追加严格中英成对的规范重述。为保护历史可追溯性并避免改变决策，本轮选择追加规范重述；原始正文继续作为历史记录存在，本节作为当前可审计的双语解释层。
-
-The available repair paths were a full rewrite, marking drift without repair, or appending a strict paired Chinese/English restatement. To preserve historical traceability and avoid changing decisions, this round chooses the appended restatement; the original body remains as history, and this section becomes the current auditable bilingual explanation layer.
-
-### Decision or Stable Conclusion / 决策或稳定结论
-
-本文的稳定含义是：云端/API TTS 只可在 provider 分类、安全文本集、terms/retention 记录、Owner 授权与无 reference-audio 路线确认后进入内部 benchmark。
-
-The stable meaning of this document is that cloud/API TTS may enter internal benchmarking only after provider classification, safe-text-set approval, terms/retention recording, Owner authorization, and confirmation that the route does not require reference audio.
-
-### Redlines / 红线
-
-本次格式修复不授权 `src/**`、`public/**`、`tests/**`、provider interface、WebSocket schema、endpoint、Unity、runtime playback、OPC execution、inference、audio generation、audio read、model download、new npm dependency、Walla WEM 或 Google Drive mirror 改动。
-
-This format repair authorizes no change to `src/**`, `public/**`, `tests/**`, provider interfaces, WebSocket schema, endpoints, Unity, runtime playback, OPC execution, inference, audio generation, audio reads, model downloads, new npm dependencies, Walla WEM, or Google Drive mirrors.
-
-### Acceptance Criteria / 验收标准
-
-验收标准是：本文拥有可检索的严格双语正文覆盖；原始技术含义保持不变；任何未来 worker 都能通过本节识别本文的稳定边界、红线与后续 gate；本节不得被解读为新的 DEC 或 implementation approval。
-
-The acceptance criteria are that this document has searchable strict bilingual body coverage, the original technical meaning remains unchanged, future workers can identify the stable boundary, redlines, and follow-up gates through this section, and this section must not be interpreted as a new DEC or implementation approval.
-
-### Follow-up WPs / 后续工作包
-
-后续应先锁定 safe text set 与 provider record，再由独立执行 WP 才能调用 vendor API。
-
-Follow-up work should first lock the safe text set and provider record; vendor API calls require a separate execution WP.
+The 2026-06-04 `WP-DOC-FORMAT-BILINGUAL-REGRESSION-FIX-DOC71-AND-CHECKER-01` changes this document from an append-only bilingual addendum repair to an in-place bilingual main reading path. This repair does not change the original governance conclusions, provider classes, redlines, approval gates, source list, baseline facts, or next WP.
