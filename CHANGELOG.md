@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(format): repair residual MTR bilingual main reading paths.
+
 - docs(format): repair residual numbered docs bilingual main reading paths.
 
 - docs(format): fix Doc73 bilingual regression and checker false negative.

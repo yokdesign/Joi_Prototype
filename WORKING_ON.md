@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-STRICT-RESIDUAL-MAIN-PATH-REPAIR-01` |
-| 名称 / Name | Residual Numbered Docs Bilingual Main-Path Repair |
+| ID | `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01` |
+| 名称 / Name | Residual MTR Bilingual Main-Path Repair |
 | 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `8742d99` |
+| 基线 commit / Baseline | `321f022` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs-only main-path repair。修复 Doc73 checker 后暴露出的 22 个 residual numbered docs（Doc72、Doc74、Doc78-91、Doc93-98），为每个文件建立中文优先、英文对应的前置主阅读路径，并显式保留历史正文边界；Doc71-99 checker 已清零。MTR residual 7 个文件保持 out-of-scope，留给后续专门 WP。不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：docs-only MTR main-path repair。修复 full bilingual checker 中剩余的 7 个 `Docs/Manual_Test_Records/**` suspicious records，为每个文件新增中文优先、英文对应的前置 MTR 主阅读路径，并通过 `历史正文保留 / Historical Body Preserved` 边界完整保留原始 evidence body。`npm run docs:check-bilingual` 已清零为 39 clean / 0 suspicious。未修复或重写 numbered docs；Doc100 仅追加审计记录小节。不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01（residual MTR main-path repair COMPLETE）— Repaired the remaining 7 MTR suspicious records under `Docs/Manual_Test_Records/**` by adding Chinese-first / English-counterpart front MTR main reading paths covering Summary, Validation, Redlines, and Next, while preserving original evidence bodies behind `历史正文保留 / Historical Body Preserved`. Full bilingual checker now reports 39 clean / 0 suspicious. Updated Doc100, CHANGELOG, and WORKING_ON. No numbered-doc repair, no `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-STRICT-RESIDUAL-MAIN-PATH-REPAIR-01（residual numbered docs main-path repair COMPLETE）— Repaired 22 residual numbered docs (`Docs/72`, `Docs/74`, `Docs/78`-`Docs/91`, `Docs/93`-`Docs/98`) by adding Chinese-first / English-counterpart front main reading paths and explicit historical-body boundaries. Updated the bilingual checker to recognize that historical-body boundary without using repair markers as pass overrides. Doc71-99 checker now reports 29 clean / 0 suspicious; full checker leaves only the 7 out-of-scope MTR suspicious files. Updated Doc100, CHANGELOG, and WORKING_ON. No `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 

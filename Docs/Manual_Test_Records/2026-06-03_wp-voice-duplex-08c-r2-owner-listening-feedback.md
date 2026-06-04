@@ -14,6 +14,38 @@ artifact_scope: feedback record only; no Git binary
 
 # WP-VOICE-DUPLEX-08C-R2-OWNER-LISTENING-FEEDBACK-RECORD - Owner feedback on R2 ack/presence assets
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 只归档 Owner 对 08C-R2 acknowledgement/presence package 的听感反馈。原始结论是 exactly two files have problems：presence_002 与 ack_002；其余 R2 files 作为 Owner-accepted candidates 进入未来 registry discussion 的输入，但仍需独立 08D DEC。
+
+This MTR only archives Owner listening feedback for the 08C-R2 acknowledgement/presence package. The original conclusion is that exactly two files have problems: presence_002 and ack_002; the other R2 files become Owner-accepted candidate inputs for future registry discussion, but still require a standalone 08D DEC.
+
+### 验证 / Validation
+
+原记录中的 feedback scope、Owner listening table、candidate set after feedback、Validation 表格与 status statement 仍是权威证据。本次格式修复不改变任何 Owner status、duration、RTF、sha256、accepted/rejected classification 或 future registry suitability。
+
+The feedback scope, Owner listening table, candidate set after feedback, Validation table, and status statement in the original record remain the authoritative evidence. This format repair changes no Owner status, duration, RTF, sha256, accepted/rejected classification, or future registry suitability.
+
+### 红线 / Redlines
+
+本次修复不生成音频、不运行 OPC、不接 runtime、不改变 registry、provider、mixer、ducking、AEC、client contract、endpoint 或 WebSocket schema；不提交 audio binary/raw metrics/raw logs，不触 Walla WEM 或 Google Drive mirror。
+
+This repair generates no audio, runs no OPC work, connects no runtime, and changes no registry, provider, mixer, ducking, AEC, client contract, endpoint, or WebSocket schema; it commits no audio binary/raw metrics/raw logs and touches no Walla WEM or Google Drive mirror.
+
+### 下一步 / Next
+
+后续 08D registry DEC 可使用本反馈作为候选输入，但必须由 Owner 明确 kickoff；本记录不会自动触发 registry/runtime/transport/client/mixer/ducking/AEC action。
+
+The future 08D registry DEC may use this feedback as candidate input, but it must be explicitly kicked off by the Owner; this record does not automatically trigger registry/runtime/transport/client/mixer/ducking/AEC action.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0. 结论 / Conclusion
 
 Owner completed a listening pass on the 08C-R2 acknowledgement / presence reroll package and reported that exactly two files have problems:

@@ -14,6 +14,38 @@ artifact_scope: OPC-local audio/eval/log paths only; no Git binary
 
 # WP-VOICE-DUPLEX-08C-MICRO-RESPONSE-ASSET-EVAL-RECORD - synthetic micro-response asset smoke
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 记录 08C OPC-local synthetic-only micro-response asset smoke/eval。原始执行事实是 11 个 WAV synthesis 全部完成，4 个 objective-smoke candidate pass，2 个 Owner-listening review candidate，5 个因 duration overflow 被拒绝；Git 只保存指标摘要、hash、路径和候选结论，不保存 WAV、raw metrics 或 logs。
+
+This MTR records the 08C OPC-local synthetic-only micro-response asset smoke/eval. The original execution facts are 11 WAV syntheses completed, 4 objective-smoke candidate passes, 2 Owner-listening review candidates, and 5 duration-overflow rejections; Git stores only metric summaries, hashes, paths, and candidate conclusions, not WAV files, raw metrics, or logs.
+
+### 验证 / Validation
+
+原记录中的 service readiness、generation protocol、asset records、eval dimensions 与 Validation 表格仍是权威证据。本次格式修复没有重新运行 OPC、没有生成或读取音频、没有改变任何 duration、RTF、sha256、path、candidate status 或 validation result。
+
+The service-readiness, generation-protocol, asset-record, eval-dimension, and Validation tables in the original record remain the authoritative evidence. This format repair reruns no OPC work, generates or reads no audio, and changes no duration, RTF, sha256, path, candidate status, or validation result.
+
+### 红线 / Redlines
+
+本次修复只改变该 MTR 的说明性阅读入口；不改 src/public/tests，不新增 endpoint，不改 WebSocket schema/provider interface，不接 Unity/runtime/mixer/AEC，不触 OPC，不提交 audio binary/raw metrics/raw logs，不触 Walla WEM 或 Google Drive mirror。
+
+This repair changes only the explanatory reading entry for this MTR; it changes no src/public/tests surface, adds no endpoint, changes no WebSocket schema or provider interface, connects no Unity/runtime/mixer/AEC surface, touches no OPC, commits no audio binary/raw metrics/raw logs, and touches no Walla WEM or Google Drive mirror.
+
+### 下一步 / Next
+
+后续候选是否进入 registry 仍由 Owner listening feedback 与独立 08D DEC 决定；本 MTR 不授权 runtime playback、registry wiring、client transport 或 micro-response runtime。
+
+Whether later candidates enter the registry is still decided by Owner listening feedback and the standalone 08D DEC; this MTR authorizes no runtime playback, registry wiring, client transport, or micro-response runtime.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0. 结论 / Conclusion
 
 08C completed one OPC-local synthetic-only micro-response asset smoke/eval using the existing A1 CosyVoice3 HTTP service. The run generated 11 WAV assets from the 08B approved short-text batch, with `11/11` synthesis OK, `4` objective-smoke candidate pass, `2` Owner-listening review candidates, and `5` rejected for objective duration overflow.

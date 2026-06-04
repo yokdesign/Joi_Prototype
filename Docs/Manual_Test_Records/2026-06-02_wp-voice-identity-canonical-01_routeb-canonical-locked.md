@@ -6,6 +6,38 @@
 
 ---
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 归档 Route B designed-synthetic canonical JOI Mandarin female voice v1 的锁定结论。原始记录保留配方、seed provenance、Owner listening conclusion、artifact locations 与 future-adjustable boundary；它不是 DEC，也不是 runtime integration authorization。
+
+This MTR archives the locked conclusion for the Route B designed-synthetic canonical JOI Mandarin female voice v1. The original record preserves the recipe, seed provenance, Owner listening conclusion, artifact locations, and future-adjustable boundary; it is not a DEC and not runtime integration authorization.
+
+### 验证 / Validation
+
+原记录中的 locked recipe、iteration path、artifacts 与 cross-references 仍是权威证据。本次格式修复不改变 canonical seed sha256、final set path、Owner selection、baseline、route classification 或 future-adjustability statement。
+
+The locked-recipe, iteration-path, artifact, and cross-reference sections in the original record remain the authoritative evidence. This format repair changes no canonical seed sha256, final set path, Owner selection, baseline, route classification, or future-adjustability statement.
+
+### 红线 / Redlines
+
+本次修复不授权真人录音、real user voice、clone、adaptation、fine-tune、training、runtime integration、Git audio binary、OPC production config change、container、8891 restart、roadshow signal、Walla WEM 或 Google Drive mirror edit。
+
+This repair authorizes no real recording, real user voice, clone, adaptation, fine-tune, training, runtime integration, Git audio binary, OPC production config change, container, 8891 restart, roadshow signal, Walla WEM touch, or Google Drive mirror edit.
+
+### 下一步 / Next
+
+后续 runtime integration 仍受 DEC-079 分阶段治理；若未来更换 seed、Route A 真人授权或微调路线，必须由独立 Owner kickoff 与对应治理文件处理。
+
+Later runtime integration remains governed by DEC-079 phases; any future seed replacement, Route A licensed voice route, or fine-tune route must be handled through an independent Owner kickoff and the corresponding governance artifact.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0. Front-matter
 
 | 字段 / Field | 值 / Value |

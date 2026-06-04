@@ -15,6 +15,38 @@ filename_note: Owner-suggested filename keeps 2026-06-02 stem; actual execution 
 
 # WP-VOICE-DUPLEX-08C-R2-MICRO-RESPONSE-ACK-PRESENCE-REROLL - acknowledgement / presence reroll
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 记录 08C-R2 acknowledgement / presence 窄范围 reroll。原始执行事实是 8 个 WAV synthesis 全部完成，范围只限 acknowledgement 与 presence；旧 08C 的 ack_001 与 presence_001 已按 Owner 听感更新为 rejected，本记录不进入 08D registry。
+
+This MTR records the narrow 08C-R2 acknowledgement / presence reroll. The original execution facts are 8 WAV syntheses completed and scope limited to acknowledgement and presence; the earlier 08C ack_001 and presence_001 assets are updated to rejected per Owner listening feedback, and this record does not enter the 08D registry.
+
+### 验证 / Validation
+
+原记录中的 OPC readiness、old rejected assets、new reroll candidates、candidate interpretation 与 Validation 表格仍是权威证据。本次格式修复不改变任何 generated count、duration_ms、RTF、sha256、Owner-review status、rejected reason 或 registry suitability。
+
+The OPC-readiness, old-rejected-assets, new-reroll-candidates, candidate-interpretation, and Validation tables in the original record remain the authoritative evidence. This format repair changes no generated count, duration_ms, RTF, sha256, Owner-review status, rejection reason, or registry suitability.
+
+### 红线 / Redlines
+
+本次修复只补 MTR 双语阅读入口；不扩展到 concern/pause/neutral，不接 runtime，不实现 mixer/AEC/Unity，不新增 endpoint 或 schema，不触 OPC，不生成音频，不提交 audio binary/raw metrics/raw logs，不触 Walla WEM 或 Google Drive mirror。
+
+This repair only adds the bilingual reading entry for the MTR; it does not expand into concern/pause/neutral, connect runtime, implement mixer/AEC/Unity, add an endpoint or schema, touch OPC, generate audio, commit audio binary/raw metrics/raw logs, or touch Walla WEM or Google Drive mirror.
+
+### 下一步 / Next
+
+后续只能由 Owner listening feedback 与独立 08D DEC 决定候选是否进入 registry；本记录不自动触发 registry、runtime、transport、client、mixer、ducking 或 AEC 工作。
+
+Only Owner listening feedback and the standalone 08D DEC can decide whether candidates enter the registry; this record does not automatically trigger registry, runtime, transport, client, mixer, ducking, or AEC work.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0. 结论 / Conclusion
 
 08C-R2 completed a narrow OPC-local synthetic-only reroll for acknowledgement and presence micro-response candidates. The run generated `8/8` WAV assets using the existing A1 CosyVoice3 HTTP service and did not enter 08D registry DEC.

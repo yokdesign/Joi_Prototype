@@ -3,6 +3,38 @@
 
 ---
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 记录 WP-VOICE-RT-P-A2 HIMO-side CosyVoiceTtsProvider smoke。原始执行事实证明 provider 在 default-off gate 下可通过临时 tunnel 调用 A1 OPC service，并把 WAV artifact 写入 gitignored runtime path，同时保持现有 text-only StreamingTTSProvider contract。
+
+This MTR records the WP-VOICE-RT-P-A2 HIMO-side CosyVoiceTtsProvider smoke. The original execution facts prove the provider can call the A1 OPC service through a temporary tunnel under a default-off gate and write a WAV artifact to a gitignored runtime path while preserving the existing text-only StreamingTTSProvider contract.
+
+### 验证 / Validation
+
+原记录中的 targeted validation、provider smoke output、OPC health、audio route evidence 与 tunnel lifecycle evidence 仍是权威证据。本次格式修复不改变 test counts、artifact bytes、sha256、sample rate、audio_s、route status 或 runtime health result。
+
+The targeted validation, provider smoke output, OPC health, audio route evidence, and tunnel lifecycle evidence in the original record remain authoritative. This format repair changes no test count, artifact bytes, sha256, sample rate, audio_s, route status, or runtime health result.
+
+### 红线 / Redlines
+
+本次修复不改变 provider interface、ServerMessage、ClientMessage、WebSocket envelope、Unity-facing contract、RoadshowSignal schema 或 HIMO client-facing endpoint；不重启 runtime、不下载 model、不训练、不触 OPC container、不提交 WAV/logs/metrics。
+
+This repair changes no provider interface, ServerMessage, ClientMessage, WebSocket envelope, Unity-facing contract, RoadshowSignal schema, or HIMO client-facing endpoint; it does not restart runtime, download a model, train, touch an OPC container, or commit WAV/log/metric artifacts.
+
+### 下一步 / Next
+
+A2 的历史 next step 是 A3 artifact-route transport；该 follow-up 已发生，当前修复只保持记录格式合规，不重新打开 A2 implementation。
+
+The historical A2 next step was A3 artifact-route transport; that follow-up has already happened, and this repair only keeps the record format-compliant without reopening A2 implementation.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0 Front-matter
 
 | 字段 / Field | 值 / Value |

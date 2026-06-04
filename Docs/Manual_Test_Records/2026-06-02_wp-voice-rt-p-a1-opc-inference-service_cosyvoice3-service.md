@@ -3,6 +3,38 @@
 
 ---
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 记录 WP-VOICE-RT-P-A1 OPC-local CosyVoice3 resident HTTP service smoke。原始执行事实证明服务在 OPC localhost 上 ready，能完成 synthetic-only POST smoke 并返回 WAV artifact metrics，同时保持 HIMO 8891 runtime 未接入、未重启。
+
+This MTR records the WP-VOICE-RT-P-A1 OPC-local CosyVoice3 resident HTTP service smoke. The original execution facts prove the service was ready on OPC localhost, handled synthetic-only POST smoke requests, and returned WAV artifact metrics while keeping the HIMO 8891 runtime unintegrated and unrestarted.
+
+### 验证 / Validation
+
+原记录中的 session metadata、test records、service health、bind evidence、smoke output、tunnel/public exposure evidence 与 runtime health evidence 仍是权威证据。本次格式修复不重新执行 OPC、不改变 load_s、latency、RTF、sha256、service path 或 health result。
+
+The session metadata, test records, service health, bind evidence, smoke output, tunnel/public exposure evidence, and runtime health evidence in the original record remain authoritative. This format repair reruns no OPC work and changes no load_s, latency, RTF, sha256, service path, or health result.
+
+### 红线 / Redlines
+
+本次修复不接 HIMO runtime，不新增 public endpoint，不部署 production service，不下载 model，不训练，不提交 service scripts/logs/weights/WAV，不触 OPC container、8891 restart、Walla WEM 或 Google Drive mirror。
+
+This repair does not connect the HIMO runtime, add a public endpoint, deploy a production service, download a model, train, commit service scripts/logs/weights/WAV files, or touch an OPC container, 8891 restart, Walla WEM, or Google Drive mirror.
+
+### 下一步 / Next
+
+A1 的历史 next step 是 A2 HIMO-side CosyVoiceTtsProvider；该 follow-up 已发生，当前修复只保持记录格式合规，不重新打开 A1 execution。
+
+The historical A1 next step was the A2 HIMO-side CosyVoiceTtsProvider; that follow-up has already happened, and this repair only keeps the record format-compliant without reopening A1 execution.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0 Front-matter
 
 | 字段 / Field | 值 / Value |

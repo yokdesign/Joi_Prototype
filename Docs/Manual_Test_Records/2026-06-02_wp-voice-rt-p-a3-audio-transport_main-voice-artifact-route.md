@@ -13,6 +13,38 @@ runtime_scope: HIMO 8891 unchanged; no restart
 
 # WP-VOICE-RT-P-A3-AUDIO-TRANSPORT-IMPLEMENT — Main Voice artifact route
 
+## MTR 主阅读路径 / MTR Main Reading Path
+
+### 摘要 / Summary
+
+本 MTR 记录 WP-VOICE-RT-P-A3 Main Voice audio transport over existing artifact route。原始执行事实是现有 GAP-04 route 已足以承载本阶段 WAV artifact discovery/playback，因此没有新增 endpoint、WebSocket field 或 client contract。
+
+This MTR records WP-VOICE-RT-P-A3 Main Voice audio transport over the existing artifact route. The original execution fact is that the existing GAP-04 route was sufficient for this-stage WAV artifact discovery/playback, so no endpoint, WebSocket field, or client contract was added.
+
+### 验证 / Validation
+
+原记录中的 contract fit、implemented scope、UI sentinel test、build、after-action gate、runtime health 与 existing audio route evidence 仍是权威证据。本次格式修复不改变 browser limitation、route status、test counts、content-length 或 runtime health result。
+
+The contract-fit, implemented-scope, UI sentinel test, build, after-action gate, runtime health, and existing-audio-route evidence in the original record remain authoritative. This format repair changes no browser limitation, route status, test count, content-length, or runtime health result.
+
+### 红线 / Redlines
+
+本次修复不新增 endpoint、WebSocket schema、Unity、micro-response、mixer、AEC、OPC execution、model download、inference、audio generation、vendor API/key、runtime restart、Git audio artifact 或 frozen-doc change。
+
+This repair adds no endpoint, WebSocket schema, Unity surface, micro-response, mixer, AEC, OPC execution, model download, inference, audio generation, vendor API/key, runtime restart, Git audio artifact, or frozen-doc change.
+
+### 下一步 / Next
+
+若后续要做 streaming 或 duplex wiring，仍必须按 DEC-080/later WP 分阶段授权；本记录只保留 A3 artifact-route evidence。
+
+Any later streaming or duplex wiring must still be authorized through DEC-080/later staged WPs; this record only preserves A3 artifact-route evidence.
+
+## 历史正文保留 / Historical Body Preserved
+
+以下为原始 MTR 正文与此前双语附录，作为历史证据完整保留。本次修复只新增上方当前主阅读路径。
+
+The following original MTR body and prior bilingual addendum are preserved intact as historical evidence. This repair only adds the current main reading path above.
+
 ## §0. 结论 / Conclusion
 
 A3 completed as a minimal Main Voice audio transport over the existing GAP-04 audio artifact route. The current contract was sufficient, so no HARD STOP gap was triggered.

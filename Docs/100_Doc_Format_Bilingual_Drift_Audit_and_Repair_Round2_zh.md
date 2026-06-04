@@ -225,3 +225,51 @@ The remaining risk is only at the MTR explanatory-section layer; numbered-doc re
 下一步建议是启动 `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`，专门修复 remaining 7 MTR files 的说明性段落双语主路径，不再扩大 numbered-doc 范围。
 
 The next recommendation is to start `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01`, dedicated to repairing the explanatory-section bilingual main path in the remaining seven MTR files without expanding the numbered-doc scope further.
+
+## 15. MTR 主阅读路径修复 / MTR Main-Path Repair
+
+### 问题 / Problem
+
+前一轮 numbered-doc repair 完成后，full checker 仍留下 7 个 suspicious 文件，且全部位于 `Docs/Manual_Test_Records/`。这些 MTR 已有尾部 bilingual addendum，但当前 checker 只检查主阅读路径；因此尾部补充不能再作为通过依据。
+
+After the previous numbered-doc repair, the full checker still left seven suspicious files, all under `Docs/Manual_Test_Records/`. These MTRs already had tail bilingual addenda, but the current checker inspects only the main reading path, so tail addenda can no longer serve as the basis for passing.
+
+### 范围 / Scope
+
+本轮只修复 checker 报告中的 7 个 MTR 文件，并更新本审计记录、`CHANGELOG.md` 与 `WORKING_ON.md`。本轮没有修复或重写 numbered Docs；Doc100 仅作为审计记录追加本小节。
+
+This round repairs only the seven MTR files reported by the checker and updates this audit record, `CHANGELOG.md`, and `WORKING_ON.md`. It does not repair or rewrite numbered Docs; Doc100 only receives this audit-record section.
+
+### 修复的 MTR 文件 / Repaired MTR Files
+
+修复文件为 7 个 2026-06-02 / 2026-06-03 voice/debug MTR：08C asset eval、08C-R2 ack/presence reroll、Route B canonical voice lock、A1 OPC service smoke、A2 CosyVoice provider smoke、A3 artifact transport smoke、以及 08C-R2 Owner listening feedback。
+
+The repaired files are seven 2026-06-02 / 2026-06-03 voice/debug MTRs: 08C asset eval, 08C-R2 ack/presence reroll, Route B canonical voice lock, A1 OPC service smoke, A2 CosyVoice provider smoke, A3 artifact transport smoke, and 08C-R2 Owner listening feedback.
+
+每个文件都新增前置 `MTR 主阅读路径 / MTR Main Reading Path`，覆盖 Summary、Validation、Redlines 与 Next；原始 MTR 正文、metrics、hash、paths、Owner feedback、validation result 与历史 bilingual addendum 通过 `历史正文保留 / Historical Body Preserved` 边界完整保留。
+
+Each file now has a front `MTR 主阅读路径 / MTR Main Reading Path` covering Summary, Validation, Redlines, and Next; the original MTR body, metrics, hashes, paths, Owner feedback, validation results, and historical bilingual addenda are preserved intact behind the `历史正文保留 / Historical Body Preserved` boundary.
+
+### 修复前检查 / Checker Before
+
+修复前 full checker 报告 files checked=39、clean=32、suspicious=7。7 个 suspicious 全部是 MTR 文件；Doc71-99 numbered docs 已在前一轮保持 clean。
+
+Before repair, the full checker reported files checked=39, clean=32, suspicious=7. All seven suspicious files were MTR files; Doc71-99 numbered docs were already clean from the previous round.
+
+### 修复后检查 / Checker After
+
+修复后 full checker 报告 files checked=39、clean=39、suspicious=0。checker 仍保持 warning-first / report-first，repair marker 仍只是 informational signal，不作为 pass override。
+
+After repair, the full checker reports files checked=39, clean=39, suspicious=0. The checker remains warning-first / report-first, and repair markers remain informational signals only, not pass overrides.
+
+### 剩余风险 / Remaining Risks
+
+本轮没有发现剩余 MTR suspicious。历史正文仍按 evidence-preservation 原则保留；如果未来要逐段重排历史 MTR body，应另启 normalization WP，而不是在本格式修复中改变历史执行事实。
+
+This round leaves no remaining MTR suspicious file. Historical bodies remain preserved under the evidence-preservation principle; if future paragraph-by-paragraph normalization of historical MTR bodies is needed, it should be handled by a separate normalization WP rather than changing historical execution facts in this format repair.
+
+### 下一步建议 / Next Recommendation
+
+下一步建议回到 voice/runtime 主线或启动一个小型 docs-format guard hardening WP，用于决定 `docs:check-bilingual` 是否从 warning-only 升级到更强 gate。
+
+The next recommendation is to return to the voice/runtime mainline or start a small docs-format guard hardening WP to decide whether `docs:check-bilingual` should move from warning-only to a stronger gate.
