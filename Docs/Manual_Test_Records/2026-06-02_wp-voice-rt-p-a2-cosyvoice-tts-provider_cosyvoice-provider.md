@@ -137,3 +137,33 @@ cache-control: private, max-age=60
 `WP-VOICE-RT-P-A3-AUDIO-TRANSPORT-IMPLEMENT`
 
 A3 should decide how the existing text-only `tts_chunk` flow exposes or schedules the out-of-band WAV artifact for client playback without changing frozen contracts unless DEC-079 is explicitly extended.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+A2 记录 HIMO-side `CosyVoiceTtsProvider` smoke：provider 在 dev gate 下调用 OPC tunnel，并把 WAV artifact 写入 gitignored runtime path。
+
+A2 records the HIMO-side `CosyVoiceTtsProvider` smoke: under a dev gate, the provider calls OPC through a tunnel and writes a WAV artifact to a gitignored runtime path.
+
+### B. Redlines / 红线
+
+本记录不改变 provider interface、WebSocket schema、ServerMessage/ClientMessage、Unity 或 runtime production path。
+
+This record changes no provider interface, WebSocket schema, ServerMessage/ClientMessage, Unity boundary, or runtime production path.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+后续 A3 负责通过既有 artifact route 承载 Main Voice audio transport。
+
+The A3 follow-up carries Main Voice audio transport through the existing artifact route.

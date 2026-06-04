@@ -191,3 +191,33 @@ This document does not implement realtime streaming; does not implement `speech.
 - `src/providers/interfaces.ts` — current text-only `StreamingTTSProvider`; not modified by A4.
 
 文档结束 / End of document.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's technical conclusion, status, baseline, validation result, artifact status, redlines, or follow-up WP.
+
+### A. 核心含义 / Core Meaning
+
+本文确认 A4 只是一份 duplex TTS wiring plan：短期继续使用 A3 的 offline-style artifact route，未来 realtime Main Voice 才预留 streaming-style chunk transport。
+
+This document confirms that A4 is only a duplex TTS wiring plan: short-term Main Voice stays on A3's offline-style artifact route, while future realtime Main Voice reserves a streaming-style chunk transport.
+
+### B. 边界 / Boundaries
+
+它不授权 streaming 实现，也不授权 WebSocket、endpoint、provider interface、Unity、OPC 或音频生成变更。
+
+It authorizes no streaming implementation and no WebSocket, endpoint, provider-interface, Unity, OPC, or audio-generation change.
+
+### C. 红线 / Redlines
+
+本文仍保持 docs-only / evidence-only / plan-only 边界；除非原文已经明确授权，否则不得把本文内容升级为 runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、Git binary 或 Walla WEM touch。
+
+This document keeps its docs-only / evidence-only / plan-only boundary. Unless the original document explicitly authorized it, its content must not be upgraded into runtime behavior, endpoint changes, WebSocket schema changes, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, Git binaries, or Walla WEM touch.
+
+### D. 后续 / Follow-up
+
+后续若需要 client-visible streaming，必须先进入独立 DEC。
+
+Any later client-visible streaming work must first enter a standalone DEC.

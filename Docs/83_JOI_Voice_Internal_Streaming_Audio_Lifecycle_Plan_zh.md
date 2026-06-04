@@ -373,3 +373,33 @@ This WP does not implement streaming audio. It does not add `MainVoiceAudioReque
 - `src/types.ts` and `src/providers/interfaces.ts` — current contracts; not modified by A4C.
 
 文档结束 / End of document.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's technical conclusion, status, baseline, validation result, artifact status, redlines, or follow-up WP.
+
+### A. 核心含义 / Core Meaning
+
+本文把 DEC-080 Option C 展开为 internal Main Voice audio lifecycle plan，用于统一 future request、chunk、completion、failure、cancel 与 artifact fallback 语义。
+
+This document expands DEC-080 Option C into an internal Main Voice audio lifecycle plan that standardizes future request, chunk, completion, failure, cancel, and artifact-fallback semantics.
+
+### B. 边界 / Boundaries
+
+本文不改变 runtime contract，不实现 streaming，也不让 lifecycle object 进入 client-visible schema。
+
+It does not change the runtime contract, implement streaming, or expose lifecycle objects through client-visible schema.
+
+### C. 红线 / Redlines
+
+本文仍保持 docs-only / evidence-only / plan-only 边界；除非原文已经明确授权，否则不得把本文内容升级为 runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、Git binary 或 Walla WEM touch。
+
+This document keeps its docs-only / evidence-only / plan-only boundary. Unless the original document explicitly authorized it, its content must not be upgraded into runtime behavior, endpoint changes, WebSocket schema changes, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, Git binaries, or Walla WEM touch.
+
+### D. 后续 / Follow-up
+
+实现 lifecycle primitive 仍需独立 Owner kickoff。
+
+Implementing the lifecycle primitive still requires a separate Owner kickoff.

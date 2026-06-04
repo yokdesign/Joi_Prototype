@@ -305,3 +305,33 @@ Recommended scope for A5B, if Owner authorizes:
 - leave client-visible audio transport as A3 artifact route.
 
 If Owner wants client-visible streaming instead, do not start A5B. Start a future `WP-VOICE-RT-P-A6-STREAMING-CLIENT-CONTRACT-DEC` first.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's technical conclusion, status, baseline, validation result, artifact status, redlines, or follow-up WP.
+
+### A. 核心含义 / Core Meaning
+
+本文规划 internal streaming audio lifecycle 如何在现有 provider、artifact route 与 future debug evidence 之间布线。
+
+This document plans how the internal streaming audio lifecycle would be wired among the existing provider, artifact route, and future debug evidence surfaces.
+
+### B. 边界 / Boundaries
+
+它只描述 pipeline staging，不修改 provider interface、WebSocket schema、endpoint、Debug Console 或 Unity。
+
+It describes pipeline staging only and changes no provider interface, WebSocket schema, endpoint, Debug Console surface, or Unity boundary.
+
+### C. 红线 / Redlines
+
+本文仍保持 docs-only / evidence-only / plan-only 边界；除非原文已经明确授权，否则不得把本文内容升级为 runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、Git binary 或 Walla WEM touch。
+
+This document keeps its docs-only / evidence-only / plan-only boundary. Unless the original document explicitly authorized it, its content must not be upgraded into runtime behavior, endpoint changes, WebSocket schema changes, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, Git binaries, or Walla WEM touch.
+
+### D. 后续 / Follow-up
+
+后续实现必须保持 internal-only，除非新的 DEC 明确打开 client transport。
+
+Later implementation must remain internal-only unless a new DEC explicitly opens client transport.

@@ -89,3 +89,33 @@ This record is not a DEC; does not integrate into runtime (runtime integration n
 - [`Docs/70_JOI_Voice_Identity_Governance_zh.md`](../70_JOI_Voice_Identity_Governance_zh.md) — 音色身份治理。
 
 文档结束 / End of record.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+本记录归档 Route B designed-synthetic canonical JOI voice v1 的锁定结论与配方边界。
+
+This record archives the locked conclusion and recipe boundary for the Route B designed-synthetic canonical JOI voice v1.
+
+### B. Redlines / 红线
+
+它不包含真人录音授权、不声明商用可用、不授权 clone/adaptation/fine-tune，也不把 audio binary 放进 Git。
+
+It contains no real-voice recording authorization, makes no commercial-use claim, authorizes no clone/adaptation/fine-tune, and puts no audio binary into Git.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+后续 runtime integration 已由 DEC-079 分阶段治理，任何变更仍需独立 kickoff。
+
+Runtime integration is governed separately by DEC-079 phases, and any change still requires an independent kickoff.

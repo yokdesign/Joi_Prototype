@@ -233,3 +233,45 @@ Future gated WPs：
 - `WP-VOICE-DUPLEX-08W-MICRO-RESPONSE-RUNTIME-TRACE-SUMMARY-EXPORT-IMPLEMENT`
 
 08T 完成后不得自动进入 08U。
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's DEC number, decision status, technical conclusion, redlines, baseline, validation result, or follow-up WP.
+
+### A. 问题 / Problem
+
+DEC-088 的问题是 08S observer 的 payload source 应该来自哪里，以及如何防止 fixture/debug summary 被误用成 runtime event。
+
+DEC-088 asks where the 08S observer payload source should come from and how to prevent fixture/debug summaries from being mistaken for runtime events.
+
+### B. 选项 / Options
+
+本文原有 Options section 仍为权威记录；本附录不新增候选路线。Options 的治理含义是比较保守保留、内部抽象/metadata-only 路线、以及 endpoint / WebSocket / playback 等高风险路线，并明确哪些路线被接受、延后或拒绝。
+
+The original Options section remains the authoritative record; this addendum adds no new candidate route. The governance meaning of the options is to compare conservative retention, internal-abstraction or metadata-only paths, and higher-risk endpoint / WebSocket / playback paths, then state which path is accepted, deferred, or rejected.
+
+### C. 决策 / Decision
+
+决策选择 manual / fixture-only payload 作为 immediate path，runtime export、endpoint、WebSocket push 与 playback-coupled source 均延后或拒绝。
+
+The decision selects manual / fixture-only payload as the immediate path; runtime export, endpoints, WebSocket push, and playback-coupled sources are deferred or rejected.
+
+### D. 红线 / Redlines
+
+本文的红线继续有效：不得把 dry-run、metadata、debug summary 或 planning text 升级为 audio playback、client-visible event、runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、voice clone/adaptation/fine-tune、Git binary 或 Walla WEM touch。
+
+The document's redlines remain in force: dry-run evidence, metadata, debug summaries, or planning text must not be upgraded into audio playback, client-visible events, runtime behavior, endpoints, WebSocket schema, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, voice clone/adaptation/fine-tune, Git binaries, or Walla WEM touch.
+
+### E. 完成标准 / Acceptance Criteria
+
+本文完成标准保持不变：决策边界已记录，follow-up WP 已明确，scope creep 被禁止，且任何进入实现、runtime、client contract 或 audio path 的工作都必须由后续 Owner kickoff / DEC 单独授权。
+
+The acceptance criteria remain unchanged: the decision boundary is recorded, follow-up WPs are identified, scope creep is forbidden, and any work entering implementation, runtime, client contract, or audio paths must be separately authorized by a later Owner kickoff / DEC.
+
+### F. 后续 / Follow-up
+
+后续 08U 只能实现 fixture-backed adapter；runtime trace export 需进入 08V。
+
+The 08U follow-up may implement only the fixture-backed adapter; runtime trace export must move to 08V.

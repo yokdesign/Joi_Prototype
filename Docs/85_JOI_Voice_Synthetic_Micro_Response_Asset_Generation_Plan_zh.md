@@ -404,3 +404,33 @@ This WP is accepted only if:
 ## 14. Non-claims
 
 本文不是 DEC，不授权 runtime integration，不授权 micro-response provider，不授权 registry，不授权 mixer / ducking，不授权 AEC / no-self-trigger，不授权 Unity playback，不授权 client-visible streaming，不授权生成任何音频，不授权 OPC / inference / model download，不授权真实语音、reference audio、`prompt_wav`、voice clone、speaker adaptation、fine-tune，也不授权把任何音频二进制加入 Git。
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's technical conclusion, status, baseline, validation result, artifact status, redlines, or follow-up WP.
+
+### A. 核心含义 / Core Meaning
+
+本文规划 synthetic-only micro-response asset generation，用于获得短语、时长、分类和安全标签证据，而不是实现 runtime micro-response。
+
+This document plans synthetic-only micro-response asset generation to obtain phrase, duration, category, and safety-label evidence, not to implement runtime micro-response.
+
+### B. 边界 / Boundaries
+
+计划限定资产在 OPC-local / Git-excluded 路径，禁止真实语音、reference audio、prompt_wav、voice clone、runtime、mixer、AEC 或 endpoint 扩张。
+
+The plan confines assets to OPC-local / Git-excluded paths and forbids real speech, reference audio, prompt_wav, voice cloning, runtime wiring, mixer, AEC, or endpoint expansion.
+
+### C. 红线 / Redlines
+
+本文仍保持 docs-only / evidence-only / plan-only 边界；除非原文已经明确授权，否则不得把本文内容升级为 runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、Git binary 或 Walla WEM touch。
+
+This document keeps its docs-only / evidence-only / plan-only boundary. Unless the original document explicitly authorized it, its content must not be upgraded into runtime behavior, endpoint changes, WebSocket schema changes, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, Git binaries, or Walla WEM touch.
+
+### D. 后续 / Follow-up
+
+后续 registry、provider、mixer、AEC 均需各自独立 WP 或 DEC。
+
+Registry, provider, mixer, and AEC follow-ups each require their own WP or DEC.

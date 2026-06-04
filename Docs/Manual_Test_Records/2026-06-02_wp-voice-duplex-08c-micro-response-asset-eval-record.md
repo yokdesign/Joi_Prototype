@@ -144,3 +144,33 @@ Rejected/deferred:
 08C is complete as an OPC-local synthetic micro-response asset evidence record. It does not authorize runtime playback, registry wiring, client transport, Unity, mixer/ducking, AEC/no-self-trigger, or schema/provider-interface changes.
 
 Next recommended WP: `WP-VOICE-DUPLEX-08D-MICRO-RESPONSE-ASSET-REGISTRY-DEC`.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+08C 记录一次 OPC-local synthetic-only micro-response asset smoke/eval，只归档指标、hash、路径和候选结论，不把 WAV、raw metrics 或 logs 放进 Git。
+
+08C records one OPC-local synthetic-only micro-response asset smoke/eval. It archives metrics, hashes, paths, and candidate conclusions only, and does not put WAV files, raw metrics, or logs into Git.
+
+### B. Redlines / 红线
+
+本记录不授权 runtime micro-response、mixer、AEC/no-self-trigger、endpoint、WebSocket schema、Unity 或 provider interface change。
+
+This record authorizes no runtime micro-response, mixer, AEC/no-self-trigger, endpoint, WebSocket schema, Unity, or provider-interface change.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+`WP-VOICE-DUPLEX-08C-R2-MICRO-RESPONSE-ACK-PRESENCE-REROLL` 已作为后续窄范围 reroll 执行；registry use 仍需 08D DEC。
+
+`WP-VOICE-DUPLEX-08C-R2-MICRO-RESPONSE-ACK-PRESENCE-REROLL` has already run as a narrow follow-up reroll; registry use still requires the 08D DEC.

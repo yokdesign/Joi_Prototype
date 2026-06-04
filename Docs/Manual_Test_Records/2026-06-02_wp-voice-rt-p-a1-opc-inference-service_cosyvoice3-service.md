@@ -124,3 +124,33 @@ HIMO_8891_HEALTH_OK
 `WP-VOICE-RT-P-A2-COSYVOICE-TTS-PROVIDER-IMPLEMENT`
 
 A2 should create the HIMO-side `CosyVoiceTtsProvider` behind `JOI_COSYVOICE_TTS_ENABLED` default-off, use Node built-in `fetch`, call this OPC service only through an SSH tunnel or equivalent local-only path, and gracefully fall back to `mockTtsProvider` on timeout or OPC unreachability.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+A1 记录 OPC-local CosyVoice3 resident HTTP service smoke，证明服务可在 OPC 内部完成 synthetic-only request 并返回 artifact metrics。
+
+A1 records the OPC-local CosyVoice3 resident HTTP service smoke, proving the service can handle synthetic-only requests inside OPC and return artifact metrics.
+
+### B. Redlines / 红线
+
+本记录不接 HIMO runtime、不新增 public endpoint、不部署生产服务、不下载模型、不训练、不提交 service scripts/logs/weights。
+
+This record does not connect HIMO runtime, add a public endpoint, deploy production service, download models, train, or commit service scripts, logs, or weights.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+后续 A2 通过 default-off provider gate 在 HIMO 侧调用该服务。
+
+The A2 follow-up calls this service from HIMO through a default-off provider gate.

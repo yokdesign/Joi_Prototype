@@ -89,3 +89,33 @@ Executed on HIMO-KL-JOI from `/home/agent/Joi_Prototype`:
 A3 is complete for the scoped debug-console Main Voice artifact transport. It enables the frontend to discover and play A2-produced WAV artifacts over the existing audio route once a runtime turn produces a persisted artifact.
 
 A3 在限定范围内完成：Debug Console 可在 turn 完成后经既有 audio route 发现并播放 A2 产生的 Main Voice WAV artifact。下一阶段若要把真实 CosyVoice provider 接入实际 duplex turn flow，应作为新的 WP 明确授权，并继续保持 endpoint/schema 边界。
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+A3 记录 Main Voice audio transport over existing artifact route，证明现有 route 足以承载本阶段完整 WAV artifact playback。
+
+A3 records Main Voice audio transport over the existing artifact route and proves the current route is sufficient for this-stage full-WAV artifact playback.
+
+### B. Redlines / 红线
+
+它没有新增 endpoint、WebSocket field、schema、provider interface、Unity 或 autoplay；live browser pass 未在 runtime 8891 上声称。
+
+It adds no endpoint, WebSocket field, schema, provider interface, Unity behavior, or autoplay; no live-browser pass is claimed on runtime 8891.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+后续若要 streaming 或 duplex wiring，必须按 DEC-080 / later WP 分阶段推进。
+
+Any later streaming or duplex wiring must proceed through DEC-080 / later staged WPs.

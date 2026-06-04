@@ -109,3 +109,33 @@ Until those gates close, the registry remains governance metadata only.
 ## 8. Non-claims
 
 08E does not claim runtime availability, playback readiness, product readiness, Unity readiness, roadshow readiness, or safety readiness. It only makes the current candidate metadata easier to inspect and govern.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's technical conclusion, status, baseline, validation result, artifact status, redlines, or follow-up WP.
+
+### A. 核心含义 / Core Meaning
+
+本文记录 08E metadata registry landing：registry 是 Git 内 metadata record，不是 runtime-readable audio asset store。
+
+This document records the 08E metadata registry landing: the registry is an in-Git metadata record, not a runtime-readable audio asset store.
+
+### B. 边界 / Boundaries
+
+它保留候选解释、Owner listening status、safety labels 与 Git binary redlines，但不授权 provider、loader、endpoint、mixer 或 playback。
+
+It preserves candidate interpretation, Owner listening status, safety labels, and Git-binary redlines, but authorizes no provider, loader, endpoint, mixer, or playback.
+
+### C. 红线 / Redlines
+
+本文仍保持 docs-only / evidence-only / plan-only 边界；除非原文已经明确授权，否则不得把本文内容升级为 runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、Git binary 或 Walla WEM touch。
+
+This document keeps its docs-only / evidence-only / plan-only boundary. Unless the original document explicitly authorized it, its content must not be upgraded into runtime behavior, endpoint changes, WebSocket schema changes, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, Git binaries, or Walla WEM touch.
+
+### D. 后续 / Follow-up
+
+后续 registry consumer 或 runtime provider 仍需单独治理。
+
+Any registry consumer or runtime provider remains separately governed.

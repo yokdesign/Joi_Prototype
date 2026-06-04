@@ -135,3 +135,33 @@ Special caution:
 08C-R2 is complete as a narrow acknowledgement / presence reroll evidence record. It does not authorize runtime playback, registry wiring, client transport, Unity, mixer/ducking, AEC/no-self-trigger, or schema/provider-interface changes.
 
 Next recommended step: Owner listening review of R2 WAVs, then a separate `WP-VOICE-DUPLEX-08D-MICRO-RESPONSE-ASSET-REGISTRY-DEC` only if Owner explicitly kicks it off.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+08C-R2 只 reroll acknowledgement 与 presence 两类 synthetic candidates，并记录 objective metrics 与 Owner-review 状态。
+
+08C-R2 rerolls only acknowledgement and presence synthetic candidates and records objective metrics plus Owner-review status.
+
+### B. Redlines / 红线
+
+本记录不进入 08D，不扩展到 concern/pause/neutral，不接 runtime，不提交 audio binary 或 raw metrics。
+
+This record does not enter 08D, does not expand into concern/pause/neutral, does not connect runtime, and does not commit audio binaries or raw metrics.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+后续候选是否进入 registry 由 Owner listening feedback 与独立 08D DEC 决定。
+
+Whether candidates enter the registry is decided by Owner listening feedback and the standalone 08D DEC.

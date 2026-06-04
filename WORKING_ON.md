@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-08Y-MICRO-RESPONSE-DEBUG-CONSOLE-RUNTIME-SUMMARY-INTEGRATION-IMPLEMENT` |
-| 名称 / Name | Micro-response Debug Console Runtime Summary Integration Implement |
+| ID | `WP-DOC-FORMAT-BILINGUAL-DRIFT-AUDIT-AND-REPAIR-01` |
+| 名称 / Name | Documentation Bilingual Drift Audit and Repair |
 | 负责 worker / Owner | Win11 / Codex GPT-5.5 -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `2a460fb` |
+| 基线 commit / Baseline | `210f864` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：implementation landing。新增 dev-only / explicit-manual-injection `runtime_export` summary adapter，把 redaction-safe 08W payload 通过手动 `installMicroResponseRuntimeSummaryExport(...)` 写入现有 08S observer global payload surface。默认 inert，不自动读取 runtime，不新增 endpoint，不改 WebSocket schema / `ServerMessage` / `ClientMessage`，不接 live runtime source，不发 client event，不播放音频，不接 Unity、不触 OPC。 |
+| 状态 / Status | **COMPLETED**：docs-only format repair landing。审计 Docs 81-98、2026-06-02 / 2026-06-03 voice MTRS records 与 `Docs/Voice_Assets/README.md`，新增 Doc99，给 scoped recent voice/debug docs 与 MTRS records 增加 bilingual format repair addenda，并将 Voice Assets README 改为中英成对格式。不改变任何技术决策、不更新 DECISION_LOG、不改 `src/**` / `public/**` / `tests/**`、不触 OPC / audio / runtime。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-DOC-FORMAT-BILINGUAL-DRIFT-AUDIT-AND-REPAIR-01（docs format repair COMPLETE）— Audited 26 scoped recent voice/debug docs, voice MTRS records, and Voice Assets README for bilingual body paragraph drift. Added `Docs/99_Doc_Format_Bilingual_Drift_Audit_and_Repair_zh.md`, added bilingual format repair addenda to scoped numbered docs and MTRS records, rewrote `Docs/Voice_Assets/README.md` into paired Chinese / English form, and updated `Docs/DOC_MANIFEST.json`, `CHANGELOG.md`, and `WORKING_ON.md`. This is docs hygiene only: no DECISION_LOG update, no technical decision change, no `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, runtime behavior, OPC, inference, audio generation/read, `/data/joi-voice-lab/**` access, Walla WEM touch, Google Drive mirror edit, roadshow signal, HIMO 8891 restart, or npm dependency.
 
 - 2026-06-04 WP-VOICE-DUPLEX-08Y-MICRO-RESPONSE-DEBUG-CONSOLE-RUNTIME-SUMMARY-INTEGRATION-IMPLEMENT（runtime summary adapter COMPLETE）— Added `public/debug-console-micro-response-runtime-summary-source.js`, a one-line script include in `public/debug.html`, a minimal runtime_export label extension in `public/debug-console-micro-response-trace-observer.js`, and `tests/ui/debugConsoleMicroResponseRuntimeSummarySource.test.ts` on baseline `2a460fb`. The adapter is dev-only, inert by default, and explicit-manual-injection only: it accepts validated `source="runtime_export"` summaries, normalizes them to the existing 08S observer payload shape, writes only to `window.__joiDebugConsoleMicroResponseTraceSummary` when `installMicroResponseRuntimeSummaryExport(...)` is called, and can clear only its own runtime_export payload without removing fixture data. It rejects missing / fixture / unknown source, truthy `runtime_effect` / `playback_started` / `client_event_emitted`, non-zero side-effect counters, raw transcript / user text / raw trace fields, audio/base64/local path/reference-audio fields, OPC-local paths, and playback-implying wording. No endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, live runtime source, provider interface, `CosyVoiceTtsProvider`, Unity, playback, microphone, ASR/VAD, AEC/DSP, mixer runtime, OPC execution, inference/audio generation/read, `/data/joi-voice-lab/**` access, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, audio binary/raw logs/raw metrics, new npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 

@@ -326,3 +326,45 @@ Future 08S must not large-modify `public/debug.html`. If modification is needed,
 ## 18. Non-claims
 
 This DEC does not authorize runtime micro-response playback, micro-response registry DEC, mixer runtime, ducking, AEC / no-self-trigger implementation, WebSocket schema changes, endpoint changes, Unity integration, OPC execution, inference, audio generation, audio reading, NVIDIA NIM, Docker, model download, real speech, reference audio, `prompt_wav`, voice cloning, adaptation, fine-tuning, or any public client-visible behavior change.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's DEC number, decision status, technical conclusion, redlines, baseline, validation result, or follow-up WP.
+
+### A. 问题 / Problem
+
+DEC-087 的问题是 Debug Console 是否可以展示 micro-response dry-run summary。
+
+DEC-087 asks whether the Debug Console may display micro-response dry-run summaries.
+
+### B. 选项 / Options
+
+本文原有 Options section 仍为权威记录；本附录不新增候选路线。Options 的治理含义是比较保守保留、内部抽象/metadata-only 路线、以及 endpoint / WebSocket / playback 等高风险路线，并明确哪些路线被接受、延后或拒绝。
+
+The original Options section remains the authoritative record; this addendum adds no new candidate route. The governance meaning of the options is to compare conservative retention, internal-abstraction or metadata-only paths, and higher-risk endpoint / WebSocket / playback paths, then state which path is accepted, deferred, or rejected.
+
+### C. 决策 / Decision
+
+决策允许 read-only observer，但要求先有安全 extension slot，并禁止 raw audio、raw transcript、runtime behavior、endpoint、WebSocket 或 playback wording。
+
+The decision allows a read-only observer but requires a safe extension slot first and forbids raw audio, raw transcript, runtime behavior, endpoints, WebSocket changes, or playback-implying wording.
+
+### D. 红线 / Redlines
+
+本文的红线继续有效：不得把 dry-run、metadata、debug summary 或 planning text 升级为 audio playback、client-visible event、runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、voice clone/adaptation/fine-tune、Git binary 或 Walla WEM touch。
+
+The document's redlines remain in force: dry-run evidence, metadata, debug summaries, or planning text must not be upgraded into audio playback, client-visible events, runtime behavior, endpoints, WebSocket schema, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, voice clone/adaptation/fine-tune, Git binaries, or Walla WEM touch.
+
+### E. 完成标准 / Acceptance Criteria
+
+本文完成标准保持不变：决策边界已记录，follow-up WP 已明确，scope creep 被禁止，且任何进入实现、runtime、client contract 或 audio path 的工作都必须由后续 Owner kickoff / DEC 单独授权。
+
+The acceptance criteria remain unchanged: the decision boundary is recorded, follow-up WPs are identified, scope creep is forbidden, and any work entering implementation, runtime, client contract, or audio paths must be separately authorized by a later Owner kickoff / DEC.
+
+### F. 后续 / Follow-up
+
+后续 observer implementation 必须是 modular, read-only, and inert unless supplied safe payload.
+
+The follow-up observer implementation must be modular, read-only, and inert unless supplied with a safe payload.

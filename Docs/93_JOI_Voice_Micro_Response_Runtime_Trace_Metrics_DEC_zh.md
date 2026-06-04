@@ -318,3 +318,45 @@ Optional future WPs:
 ## 18. Non-claims
 
 This DEC does not claim micro-response runtime is enabled, audio can play, a client contract exists, a Debug Console panel exists, AEC is solved, streaming micro-response transport exists, or JOI can safely overlap Main Voice with micro-response.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's DEC number, decision status, technical conclusion, redlines, baseline, validation result, or follow-up WP.
+
+### A. 问题 / Problem
+
+DEC-086 的问题是是否可以把 dry-run evidence traces 聚合为 runtime trace metrics。
+
+DEC-086 asks whether dry-run evidence traces may be aggregated into runtime trace metrics.
+
+### B. 选项 / Options
+
+本文原有 Options section 仍为权威记录；本附录不新增候选路线。Options 的治理含义是比较保守保留、内部抽象/metadata-only 路线、以及 endpoint / WebSocket / playback 等高风险路线，并明确哪些路线被接受、延后或拒绝。
+
+The original Options section remains the authoritative record; this addendum adds no new candidate route. The governance meaning of the options is to compare conservative retention, internal-abstraction or metadata-only paths, and higher-risk endpoint / WebSocket / playback paths, then state which path is accepted, deferred, or rejected.
+
+### C. 决策 / Decision
+
+决策接受 internal-only metrics collector，输出 redaction-safe counters 和 breakdowns；它不调度、不播放、不发 client event。
+
+The decision accepts an internal-only metrics collector that emits redaction-safe counters and breakdowns; it does not schedule, play audio, or emit client events.
+
+### D. 红线 / Redlines
+
+本文的红线继续有效：不得把 dry-run、metadata、debug summary 或 planning text 升级为 audio playback、client-visible event、runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、voice clone/adaptation/fine-tune、Git binary 或 Walla WEM touch。
+
+The document's redlines remain in force: dry-run evidence, metadata, debug summaries, or planning text must not be upgraded into audio playback, client-visible events, runtime behavior, endpoints, WebSocket schema, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, voice clone/adaptation/fine-tune, Git binaries, or Walla WEM touch.
+
+### E. 完成标准 / Acceptance Criteria
+
+本文完成标准保持不变：决策边界已记录，follow-up WP 已明确，scope creep 被禁止，且任何进入实现、runtime、client contract 或 audio path 的工作都必须由后续 Owner kickoff / DEC 单独授权。
+
+The acceptance criteria remain unchanged: the decision boundary is recorded, follow-up WPs are identified, scope creep is forbidden, and any work entering implementation, runtime, client contract, or audio paths must be separately authorized by a later Owner kickoff / DEC.
+
+### F. 后续 / Follow-up
+
+后续 Debug Console 或 runtime summary export 必须继续保持 summary-only。
+
+Any later Debug Console or runtime summary export must remain summary-only.

@@ -101,3 +101,33 @@ Minimum category coverage is now available for a future registry DEC: acknowledg
 08C-R2 Owner listening feedback is recorded. The project now has a six-file accepted R2 candidate set for future registry discussion, but no registry, runtime, transport, client, mixer, ducking, or AEC action is authorized here.
 
 Next recommended step: `WP-VOICE-DUPLEX-08D-MICRO-RESPONSE-ASSET-REGISTRY-DEC`, only after explicit Owner kickoff.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本 MTRS record 的双语说明覆盖。它不改变原始执行结果、metrics、hash、artifact path、Owner feedback、validation result、baseline 或 follow-up gate。
+
+This addendum repairs bilingual explanatory coverage for this MTRS record only. It does not change the original execution result, metrics, hashes, artifact paths, Owner feedback, validation result, baseline, or follow-up gate.
+
+### A. Summary / 摘要
+
+本记录只归档 Owner 对 08C-R2 acknowledgement / presence package 的听感反馈，并更新候选/拒绝状态。
+
+This record only archives Owner listening feedback for the 08C-R2 acknowledgement / presence package and updates candidate/rejection status.
+
+### B. Redlines / 红线
+
+它不生成音频、不运行 OPC、不接 runtime、不改变 registry、provider、mixer、ducking、AEC 或 client contract。
+
+It generates no audio, runs no OPC work, connects no runtime, and changes no registry, provider, mixer, ducking, AEC, or client contract.
+
+### C. Validation / 验证
+
+原有 Validation / Evidence 表格仍为权威记录；本附录不新增或伪造任何命令输出、测试结果、音频结果或 OPC 结果。
+
+The original Validation / Evidence tables remain authoritative. This addendum adds or fabricates no command output, test result, audio result, or OPC result.
+
+### D. Next WP / 后续 WP
+
+后续 08D registry DEC 可使用该反馈作为候选输入，但不会由本记录自动触发。
+
+The future 08D registry DEC may use this feedback as candidate input, but this record does not trigger it automatically.

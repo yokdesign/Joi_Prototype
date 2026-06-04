@@ -234,3 +234,45 @@ This WP is complete when:
 This DEC does not claim JOI has AEC, no-self-trigger runtime integration, audio loopback, playback reference stream, client AEC status, Unity AEC, WebRTC AEC, microphone suppression, client-visible micro-response playback, or runtime scheduling.
 
 It only selects the next safe boundary: internal no-self-trigger policy primitive first.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 DEC 编号、decision status、technical conclusion、redlines、baseline、validation result 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's DEC number, decision status, technical conclusion, redlines, baseline, validation result, or follow-up WP.
+
+### A. 问题 / Problem
+
+DEC-084 的问题是如何防止 JOI 自己的输出声音被再次当作用户输入触发响应。
+
+DEC-084 asks how JOI should prevent its own output audio from being re-ingested as user input and triggering responses.
+
+### B. 选项 / Options
+
+本文原有 Options section 仍为权威记录；本附录不新增候选路线。Options 的治理含义是比较保守保留、内部抽象/metadata-only 路线、以及 endpoint / WebSocket / playback 等高风险路线，并明确哪些路线被接受、延后或拒绝。
+
+The original Options section remains the authoritative record; this addendum adds no new candidate route. The governance meaning of the options is to compare conservative retention, internal-abstraction or metadata-only paths, and higher-risk endpoint / WebSocket / playback paths, then state which path is accepted, deferred, or rejected.
+
+### C. 决策 / Decision
+
+决策保留 AEC / no-self-trigger 作为 future safety layer，但当前不启用 mic、ASR、AEC、DSP、sensor capture 或 real audio ingestion。
+
+The decision reserves AEC / no-self-trigger as a future safety layer, but enables no microphone, ASR, AEC, DSP, sensor capture, or real-audio ingestion now.
+
+### D. 红线 / Redlines
+
+本文的红线继续有效：不得把 dry-run、metadata、debug summary 或 planning text 升级为 audio playback、client-visible event、runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、voice clone/adaptation/fine-tune、Git binary 或 Walla WEM touch。
+
+The document's redlines remain in force: dry-run evidence, metadata, debug summaries, or planning text must not be upgraded into audio playback, client-visible events, runtime behavior, endpoints, WebSocket schema, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, voice clone/adaptation/fine-tune, Git binaries, or Walla WEM touch.
+
+### E. 完成标准 / Acceptance Criteria
+
+本文完成标准保持不变：决策边界已记录，follow-up WP 已明确，scope creep 被禁止，且任何进入实现、runtime、client contract 或 audio path 的工作都必须由后续 Owner kickoff / DEC 单独授权。
+
+The acceptance criteria remain unchanged: the decision boundary is recorded, follow-up WPs are identified, scope creep is forbidden, and any work entering implementation, runtime, client contract, or audio paths must be separately authorized by a later Owner kickoff / DEC.
+
+### F. 后续 / Follow-up
+
+后续任何真实 capture 或 self-trigger policy implementation 都必须单独授权。
+
+Any future real capture or self-trigger policy implementation must be authorized separately.

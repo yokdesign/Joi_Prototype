@@ -432,3 +432,33 @@ Read-only audit validation:
 ## 15. Non-claims
 
 This document does not authorize 08S implementation, extension slot implementation, Debug Console refactor, endpoint work, WebSocket work, runtime behavior change, audio playback, Unity integration, OPC execution, model download, inference, audio generation, audio read, or any public client-visible behavior change.
+
+## Bilingual Format Repair Addendum / 双语格式修复附录 (2026-06-04)
+
+本附录仅修复本文的双语格式覆盖。它不改变本文的 technical conclusion、status、baseline、validation result、artifact status、redlines 或 follow-up WP。
+
+This addendum repairs bilingual format coverage only. It does not change this document's technical conclusion, status, baseline, validation result, artifact status, redlines, or follow-up WP.
+
+### A. 核心含义 / Core Meaning
+
+本文审计 `public/debug.html` 的 surface debt，并指出继续直接追加大段 observer 逻辑会扩大 monolith 风险。
+
+This document audits `public/debug.html` surface debt and notes that directly appending more observer logic would increase monolith risk.
+
+### B. 边界 / Boundaries
+
+计划建议先建立 minimal extension slot，再通过 separate observer module 接入新 debug panels。
+
+The plan recommends establishing a minimal extension slot first, then adding new debug panels through separate observer modules.
+
+### C. 红线 / Redlines
+
+本文仍保持 docs-only / evidence-only / plan-only 边界；除非原文已经明确授权，否则不得把本文内容升级为 runtime behavior、endpoint、WebSocket schema、provider interface、Unity integration、OPC execution、audio generation/read、real speech、reference audio、`prompt_wav`、Git binary 或 Walla WEM touch。
+
+This document keeps its docs-only / evidence-only / plan-only boundary. Unless the original document explicitly authorized it, its content must not be upgraded into runtime behavior, endpoint changes, WebSocket schema changes, provider-interface changes, Unity integration, OPC execution, audio generation/read, real speech, reference audio, `prompt_wav`, Git binaries, or Walla WEM touch.
+
+### D. 后续 / Follow-up
+
+后续 Debug Console 扩展应优先使用 slot/module pattern，并保持 small `debug.html` diff。
+
+Future Debug Console extensions should prefer the slot/module pattern and keep `debug.html` diffs small.
