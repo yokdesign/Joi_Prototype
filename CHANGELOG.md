@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(voice): decide micro-response runtime snapshot integration for `WP-VOICE-DUPLEX-08Z-MICRO-RESPONSE-RUNTIME-SNAPSHOT-INTEGRATION-DEC`. Adds `Docs/102_JOI_Voice_Micro_Response_Runtime_Snapshot_Integration_DEC_zh.md` and appends `DEC-091`: selects Option A, manual adapter only, because readonly probe shows current `debug_snapshot` is a closed `{ session: SessionRecord }` payload, `SessionRecord` has no extension bag, and Debug Console raw JSON displays the full snapshot. The DEC rejects direct runtime snapshot integration for now, defers typed snapshot fields / endpoints / WebSocket push / playback-coupled events, preserves 08Y dev-only explicit manual `runtime_export` source as the only authorized path, and recommends `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC` before any 09A adapter implementation. No `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Unity, runtime behavior, snapshot adapter implementation, playback, audio generation/read, OPC, inference, `/data/joi-voice-lab/**` access, new npm dependency, Walla WEM touch, Google Drive mirror edit, roadshow signal, HIMO 8891 restart, or frozen docs modification.
+
 - docs(format): repair residual MTR bilingual main reading paths.
 
 - docs(format): repair residual numbered docs bilingual main reading paths.

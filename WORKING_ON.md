@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01` |
-| 名称 / Name | Residual MTR Bilingual Main-Path Repair |
-| 负责 worker / Owner | Win11 / Codex Goal Mode -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `321f022` |
+| ID | `WP-VOICE-DUPLEX-08Z-MICRO-RESPONSE-RUNTIME-SNAPSHOT-INTEGRATION-DEC` |
+| 名称 / Name | Micro-response Runtime Snapshot Integration DEC |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `d70d08e` |
 | 启动时间 / Started | 2026-06-04（UTC+8） |
-| 状态 / Status | **COMPLETED**：docs-only MTR main-path repair。修复 full bilingual checker 中剩余的 7 个 `Docs/Manual_Test_Records/**` suspicious records，为每个文件新增中文优先、英文对应的前置 MTR 主阅读路径，并通过 `历史正文保留 / Historical Body Preserved` 边界完整保留原始 evidence body。`npm run docs:check-bilingual` 已清零为 39 clean / 0 suspicious。未修复或重写 numbered docs；Doc100 仅追加审计记录小节。不改 runtime/client/audio 行为，不触 OPC / Walla WEM / Google Drive mirror。 |
+| 状态 / Status | **COMPLETED**：DEC-only / docs-only。只读 probe 发现当前 `debug_snapshot` 是封闭 `{ session: SessionRecord }` payload，`SessionRecord` 无 extension bag，Debug Console raw JSON 直接展示整份 snapshot；因此选择 Option A manual adapter only，不授权 runtime snapshot adapter implementation。新增 Doc102 / DEC-091，推荐下一步先做 `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC`。未改 `src/**`、`public/**`、`tests/**`、endpoint、WebSocket schema、runtime/client/audio 行为、OPC、Walla WEM 或 Google Drive mirror。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-04 WP-VOICE-DUPLEX-08Z-MICRO-RESPONSE-RUNTIME-SNAPSHOT-INTEGRATION-DEC（DEC-091 COMPLETE / docs-only）— Added `Docs/102_JOI_Voice_Micro_Response_Runtime_Snapshot_Integration_DEC_zh.md` on baseline `d70d08e`: selects Option A manual adapter only after readonly probe showed current `debug_snapshot` is a closed `{ session: SessionRecord }` payload, `SessionRecord` has no extension bag, and Debug Console raw JSON renders the full snapshot. The DEC keeps 08Y dev-only explicit manual `runtime_export` source as the only authorized path; rejects direct runtime snapshot adapter implementation for now; defers typed snapshot fields, endpoint, WebSocket / `ServerMessage` push, and playback-coupled runtime events; and recommends `WP-RUNTIME-DEBUG-SNAPSHOT-SURFACE-DEC` before any 09A adapter implementation. No `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, Unity, runtime behavior, snapshot adapter, playback, audio generation/read, OPC, inference, `/data/joi-voice-lab/**` access, real speech/reference audio/`prompt_wav`, clone/adaptation/fine-tune, audio binary/raw logs/raw metrics, new npm dependency, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 restart, or frozen docs modification.
 
 - 2026-06-04 WP-DOC-FORMAT-BILINGUAL-MTR-MAIN-PATH-REPAIR-01（residual MTR main-path repair COMPLETE）— Repaired the remaining 7 MTR suspicious records under `Docs/Manual_Test_Records/**` by adding Chinese-first / English-counterpart front MTR main reading paths covering Summary, Validation, Redlines, and Next, while preserving original evidence bodies behind `历史正文保留 / Historical Body Preserved`. Full bilingual checker now reports 39 clean / 0 suspicious. Updated Doc100, CHANGELOG, and WORKING_ON. No numbered-doc repair, no `src/**`, `public/**`, `tests/**`, runtime/client/audio behavior, OPC, Walla WEM, or Google Drive mirror changes.
 
