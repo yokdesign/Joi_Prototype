@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10K-MICRO-RESPONSE-MANUAL-REVIEW-DEBUG-CONSOLE-OWNER-VALIDATION` |
-| 名称 / Name | Micro-response Manual Review Debug Console Owner Validation |
+| ID | `WP-VOICE-DUPLEX-10L-MICRO-RESPONSE-OWNER-MANUAL-LISTENING-REVIEW` |
+| 名称 / Name | Micro-response Owner Manual Listening Review |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `b25cbb9` |
+| 基线 commit / Baseline | `a955fd1` |
 | 启动时间 / Started | 2026-06-06（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/125_JOI_Voice_Micro_Response_Manual_Review_Debug_Console_Owner_Validation_zh.md`，作为 10D -> 10F -> 10C -> 10H -> 10J -> 10G dev-only manual review chain 的工程验证与 Owner 手动评审准备报告。记录 now-can / still-cannot、gate matrix、manual review data flow、Debug Console UI behavior、safe/forbidden descriptor fields、validated safety claims、not-made claims、Owner checklist、known limitations 与 deferred work。此 WP 不声称 Owner 已听过或接受；不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/126_JOI_Voice_Micro_Response_Owner_Manual_Listening_Review_zh.md`，作为 10D -> 10F -> 10C -> 10H -> 10J -> 10G dev-only manual review chain 的 Owner 手动听感评审包。Acceptance 记录为 `pending`，原因是本 WP 输入没有 explicit Owner listening result；不把测试通过、build 通过、UI 存在或 descriptor chain ready 推断为 Owner accepted。记录 listening preconditions、review steps、pending / accepted / rejected / blocked state rules、safe/forbidden descriptor fields、validated safety claims、not-made claims、known limitations、deferred work 与 next feedback-record WP。此 WP 不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10L-MICRO-RESPONSE-OWNER-MANUAL-LISTENING-REVIEW（Owner manual listening review package COMPLETE / acceptance PENDING）— Added `Docs/126_JOI_Voice_Micro_Response_Owner_Manual_Listening_Review_zh.md` on baseline `a955fd1` as the bilingual Owner-readable manual listening review record for the dev-only manual review chain: 10D metadata staging -> 10F file staging helper -> 10C safe playback descriptor -> 10H descriptor source -> 10J `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor` -> 10G Debug Console manual review UI. Owner manual listening acceptance is recorded as `pending` because this WP input provides no explicit Owner listening result; no accepted/rejected state is inferred from tests, build, UI existence, or descriptor-chain readiness. The document records now-can / still-cannot boundaries, gate matrix, manual listening preconditions, high-level review steps, acceptance state rules, safe and forbidden descriptor fields, validated safety claims, not-made claims, known limitations, deferred work, and the recommended `WP-VOICE-DUPLEX-10M-MICRO-RESPONSE-OWNER-LISTENING-FEEDBACK-RECORD`. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, runtime-triggered playback, autoplay/programmatic play, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-06 WP-VOICE-DUPLEX-10K-MICRO-RESPONSE-MANUAL-REVIEW-DEBUG-CONSOLE-OWNER-VALIDATION（engineering validation + Owner review prep COMPLETE）— Added `Docs/125_JOI_Voice_Micro_Response_Manual_Review_Debug_Console_Owner_Validation_zh.md` on baseline `b25cbb9` as a bilingual Owner-readable validation report. The report validates the dev-only manual review preparation chain: 10D metadata staging -> 10F file staging helper -> 10C safe playback descriptor -> 10H descriptor source -> 10J `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor` -> 10G Debug Console manual review UI. It records current now-can / still-cannot boundaries, gate matrix, manual review data flow, UI behavior, safe and forbidden descriptor fields, validated safety claims, claims not made, Owner manual review checklist, known limitations, deferred work, and next recommended Owner listening review WP. Owner acceptance is not claimed. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
