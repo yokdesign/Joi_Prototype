@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT` |
-| 名称 / Name | Micro-response Manual Review Descriptor Snapshot Integration Implement |
+| ID | `WP-VOICE-DUPLEX-10K-MICRO-RESPONSE-MANUAL-REVIEW-DEBUG-CONSOLE-OWNER-VALIDATION` |
+| 名称 / Name | Micro-response Manual Review Debug Console Owner Validation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `61c4898` |
+| 基线 commit / Baseline | `b25cbb9` |
 | 启动时间 / Started | 2026-06-06（UTC+8） |
-| 状态 / Status | **COMPLETED**：使用 DEC-110 frozen exception 最小修改 `src/orchestrator/duplexOrchestrator.ts`，将 10H manual review descriptor source 接入 existing `getSnapshot(sessionId, diagnostics?)` diagnostics assembly。新增 `tests/voice/microResponseManualReviewDescriptorSnapshotIntegration.test.ts`，更新 10H source boundary test。默认 gate off 时保持 absent；gate on 但无 staged source input 时只附加安全 `absent` / blocked descriptor；只有 already-safe 10H ready diagnostics input 且当前 required gates 全开时才保留 ready descriptor。不改 endpoint / route / WebSocket / `ClientMessage` / `ServerMessage` / `SessionRecord` / provider / `public/**`，不触 staging / copy / audio read / playback / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/125_JOI_Voice_Micro_Response_Manual_Review_Debug_Console_Owner_Validation_zh.md`，作为 10D -> 10F -> 10C -> 10H -> 10J -> 10G dev-only manual review chain 的工程验证与 Owner 手动评审准备报告。记录 now-can / still-cannot、gate matrix、manual review data flow、Debug Console UI behavior、safe/forbidden descriptor fields、validated safety claims、not-made claims、Owner checklist、known limitations 与 deferred work。此 WP 不声称 Owner 已听过或接受；不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10K-MICRO-RESPONSE-MANUAL-REVIEW-DEBUG-CONSOLE-OWNER-VALIDATION（engineering validation + Owner review prep COMPLETE）— Added `Docs/125_JOI_Voice_Micro_Response_Manual_Review_Debug_Console_Owner_Validation_zh.md` on baseline `b25cbb9` as a bilingual Owner-readable validation report. The report validates the dev-only manual review preparation chain: 10D metadata staging -> 10F file staging helper -> 10C safe playback descriptor -> 10H descriptor source -> 10J `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor` -> 10G Debug Console manual review UI. It records current now-can / still-cannot boundaries, gate matrix, manual review data flow, UI behavior, safe and forbidden descriptor fields, validated safety claims, claims not made, Owner manual review checklist, known limitations, deferred work, and next recommended Owner listening review WP. Owner acceptance is not claimed. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-06 WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT（DEC-110 frozen-path implementation COMPLETE）— Used `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` to modify only the authorized frozen path `src/orchestrator/duplexOrchestrator.ts`. Existing `getSnapshot(sessionId, diagnostics?)` now validates the 10H `micro_response_manual_review_descriptor` namespace, strips invalid injected descriptor payloads, attaches a safe `absent` / blocked descriptor from the 10H source when the descriptor source gate is enabled but no staged source input exists, and preserves an already-safe 10H ready descriptor only when the current required gates are enabled. Added `tests/voice/microResponseManualReviewDescriptorSnapshotIntegration.test.ts` and updated the 10H source boundary test. The integration keeps descriptor data only under `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor`; it does not enter `SessionRecord` / `session.payload`, does not alter endpoint/route/WebSocket/schema/message/provider/public/audio route surfaces, and does not stage/copy/read/generate/play audio, call OPC/TTS/inference, access `/data/joi-voice-lab/**`, expose raw paths/transcripts/audio/message payloads, or add audio/model/binary files. Walla WEM and Google Drive mirror untouched.
 
