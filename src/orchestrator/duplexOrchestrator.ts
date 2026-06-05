@@ -42,6 +42,8 @@ import type {
   ResponsePayload,
   RiskFlag,
   ServerMessage,
+  SafetyFallbackState,
+  SpeechPlaybackState,
   TurnRecord
 } from "../types.js";
 import { EventBus } from "../utils/events.js";
@@ -64,6 +66,21 @@ import {
   buildSessionSummary,
   buildUserStateVector
 } from "./localStateExtractor.js";
+import {
+  MICRO_RESPONSE_RUNTIME_DRY_RUN_OPPORTUNITY_ENV_GATE,
+} from "../voice/microResponseRuntimeDryRunOpportunity.js";
+import {
+  MICRO_RESPONSE_RUNTIME_DRY_RUN_RESULT_SINK_ENV_GATE,
+  createMicroResponseRuntimeDryRunResultSink,
+  type MicroResponseRuntimeDryRunResultSink,
+} from "../voice/microResponseRuntimeDryRunResultSink.js";
+import {
+  MICRO_RESPONSE_RUNTIME_DRY_RUN_SCHEDULER_BRIDGE_ENV_GATE,
+} from "../voice/microResponseRuntimeDryRunSchedulerBridge.js";
+import {
+  MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENV_GATE,
+  runMicroResponseRuntimeLiveHookCoordinator,
+} from "../voice/microResponseRuntimeLiveHookCoordinator.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -93,6 +110,54 @@ const LAYER1_SAFETY_MODES: ReadonlySet<string> = new Set([
  */
 const LAYER1_PRODUCTION_WIRING_FLAG_ENV = "JOI_LAYER1_PRODUCTION_WIRING_ENABLED";
 
+type MicroResponseRuntimeLiveHookInput = Parameters<typeof runMicroResponseRuntimeLiveHookCoordinator>[0];
+type MicroResponseRuntimeLiveHookSourceEvent = NonNullable<MicroResponseRuntimeLiveHookInput["source_event"]>;
+type MicroResponseRuntimeMainVoiceState = NonNullable<MicroResponseRuntimeLiveHookInput["main_voice_state"]>;
+type MicroResponseRuntimeSafetyMode = NonNullable<MicroResponseRuntimeLiveHookInput["safety_mode"]>;
+
+function isMicroResponseRuntimeLiveHookRequiredGateChainEnabled(
+  envLike: Readonly<Record<string, string | undefined | null>> = process.env,
+): boolean {
+  return (
+    envLike[MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENV_GATE] === "true" &&
+    envLike[MICRO_RESPONSE_RUNTIME_DRY_RUN_RESULT_SINK_ENV_GATE] === "true" &&
+    envLike[MICRO_RESPONSE_RUNTIME_DRY_RUN_OPPORTUNITY_ENV_GATE] === "true" &&
+    envLike[MICRO_RESPONSE_RUNTIME_DRY_RUN_SCHEDULER_BRIDGE_ENV_GATE] === "true"
+  );
+}
+
+function microResponseMainVoiceStateFromPlayback(
+  playbackState: SpeechPlaybackState["state"],
+): MicroResponseRuntimeMainVoiceState {
+  switch (playbackState) {
+    case "starting":
+      return "starting";
+    case "playing":
+      return "playing";
+    case "stopping":
+      return "ending";
+    case "idle":
+    case "interrupted":
+    case "ended":
+    case "error":
+      return "idle";
+    default:
+      return "unknown";
+  }
+}
+
+function isMicroResponsePlaybackActive(playbackState: SpeechPlaybackState["state"]): boolean {
+  return playbackState === "starting" || playbackState === "playing" || playbackState === "stopping";
+}
+
+function microResponseSafetyModeFromSafetyState(
+  safety: SafetyFallbackState,
+): MicroResponseRuntimeSafetyMode {
+  if (safety.duplex_permission === "disabled") return "disabled";
+  if (safety.fallback_level !== "level_0" || safety.duplex_permission !== "full") return "conservative";
+  return safety.safety_mode;
+}
+
 export class DuplexOrchestrator {
   private readonly stateMachine: DuplexStateMachine;
   private readonly metrics: MetricsCollector;
@@ -100,6 +165,7 @@ export class DuplexOrchestrator {
   private readonly responsePipeline: ResponsePipeline;
   private readonly duplexPolicy = new DuplexPolicy();
   private readonly avatarControllers = new Map<string, AvatarRuntimeController>();
+  private readonly microResponseRuntimeDryRunResultSinks = new Map<string, MicroResponseRuntimeDryRunResultSink>();
 
   private readonly emotionMachine: EmotionStateMachine;
   private readonly emotionAuthority: EmotionAuthority;
@@ -301,6 +367,7 @@ export class DuplexOrchestrator {
     this.interruptionManager.reset(sessionId);
     this.snapshotRecovery.removeSnapshot(sessionId);
     this.recoveryContexts.delete(sessionId);
+    this.microResponseRuntimeDryRunResultSinks.delete(sessionId);
     if (this.silentPresence.isInSilence(sessionId)) {
       this.silentPresence.exitSilence(sessionId);
       // No state machine transition needed during cleanup
@@ -1013,6 +1080,8 @@ export class DuplexOrchestrator {
     this.syncClock.finalizeTurn(sessionId, turnId);
     this.syncClock.removeTurn(sessionId, turnId);
 
+    this.maybeRunMicroResponseRuntimeLiveHook(sessionId, turnId, "turn_finished");
+
     // Memory: write assistant response to working memory
     if (turn?.assistantText) {
       this.memoryManager.writeWorking("default_user", sessionId, {
@@ -1381,6 +1450,71 @@ export class DuplexOrchestrator {
     this.sessions.appendEvent(sessionId, envelope);
     this.bus.emit("envelope", envelope);
     return envelope;
+  }
+
+  private maybeRunMicroResponseRuntimeLiveHook(
+    sessionId: string,
+    turnId: string,
+    sourceEvent: MicroResponseRuntimeLiveHookSourceEvent,
+  ): void {
+    if (!isMicroResponseRuntimeLiveHookRequiredGateChainEnabled()) return;
+    const input = this.buildMicroResponseRuntimeLiveHookInput(sessionId, turnId, sourceEvent);
+    if (!input) return;
+    const resultSink = this.getMicroResponseRuntimeDryRunResultSink(sessionId);
+
+    try {
+      runMicroResponseRuntimeLiveHookCoordinator(input, { resultSink });
+    } catch {
+      // DEC-101: runtime hook failures must remain internal and must not
+      // change turn completion, client messages, playback, or debug payloads.
+    }
+  }
+
+  private buildMicroResponseRuntimeLiveHookInput(
+    sessionId: string,
+    turnId: string,
+    sourceEvent: MicroResponseRuntimeLiveHookSourceEvent,
+  ): MicroResponseRuntimeLiveHookInput | null {
+    const turn = this.sessions.getTurn(sessionId, turnId);
+    if (!turn) return null;
+
+    const session = this.sessions.snapshot(sessionId);
+    const playbackState = session.speechPlaybackState.state;
+    const userSpeaking =
+      session.userTurnState.state === "speech_active" ||
+      session.userTurnState.is_user_likely_continuing === true;
+
+    return {
+      sessionId,
+      turnId,
+      source_event: sourceEvent,
+      main_voice_state: microResponseMainVoiceStateFromPlayback(playbackState),
+      playback_active: isMicroResponsePlaybackActive(playbackState),
+      user_speaking: userSpeaking,
+      user_speaking_confidence: userSpeaking ? Math.max(0, Math.min(1, session.userTurnState.confidence)) : 0,
+      interruption_candidate: this.interruptionManager.getPhase(sessionId) !== "none",
+      recent_micro_response_ids: [],
+      recent_output_trace_summary: {
+        source: "orchestrator_turn_completion",
+        turn_status: turn.status,
+        duplex_state: session.duplexState.state,
+        playback_state: playbackState,
+        safety_mode: session.safetyFallbackState.safety_mode,
+        fallback_level: session.safetyFallbackState.fallback_level,
+      },
+      requested_category: "acknowledgement",
+      safety_mode: microResponseSafetyModeFromSafetyState(session.safetyFallbackState),
+      risk_flag: session.safetyFallbackState.risk_flag,
+      created_at_ms: Date.now(),
+    };
+  }
+
+  private getMicroResponseRuntimeDryRunResultSink(sessionId: string): MicroResponseRuntimeDryRunResultSink {
+    const existing = this.microResponseRuntimeDryRunResultSinks.get(sessionId);
+    if (existing) return existing;
+    const created = createMicroResponseRuntimeDryRunResultSink();
+    this.microResponseRuntimeDryRunResultSinks.set(sessionId, created);
+    return created;
   }
 
   private buildRoutingContext(

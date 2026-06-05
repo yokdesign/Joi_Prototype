@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC` |
-| 名称 / Name | Micro-response Runtime Live Hook Frozen Exception Authorization DEC |
+| ID | `WP-VOICE-DUPLEX-09R-R2-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-FROZEN-PATH-IMPLEMENT` |
+| 名称 / Name | Micro-response Runtime Live Hook Frozen-path Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `787b960` |
+| 基线 commit / Baseline | `876eb93` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：完成 09R frozen exception authorization DEC + narrow ledger。新增 `Docs/112_JOI_Voice_Micro_Response_Runtime_Live_Hook_Frozen_Exception_Authorization_DEC_zh.md` as `DEC-101`，选择 Option B：只为未来 `09R-R2` 授权窄 frozen exception ledger。新增 `scripts/gate/frozen-exceptions/DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK.txt`，future env var 为 `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK`，future frozen allowlist 仅 `src/orchestrator/duplexOrchestrator.ts`。本 WP 未实现 runtime hook，未修改 `src/**` / `tests/**` / `public/**`，未改 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / `CosyVoiceTtsProvider` / artifact route，未接 Unity / OPC / audio / inference，未触 Walla WEM / Google Drive mirror / HIMO 8891。 |
+| 状态 / Status | **COMPLETED**：实现 DEC-101 授权的最小 frozen-path runtime live hook。只修改 `src/orchestrator/duplexOrchestrator.ts` 作为 `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK` 允许的唯一路径；hook 默认关闭、dry-run-only、internal sink-only，并且必须四个 gate 全开才会在 happy-path `turn_finished` 后构建 redaction-safe runtime summary 并写入每 session 内存 09P sink。未改 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / `CosyVoiceTtsProvider` / artifact route / `public/**`；未接 Unity / Debug Console observer / OPC / audio playback / inference；未触 Walla WEM / Google Drive mirror / HIMO 8891。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09R-R2-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-FROZEN-PATH-IMPLEMENT（DEC-101 frozen-path live hook implementation COMPLETE）— Implemented the narrow default-off / dry-run-only runtime live hook authorized by `DEC-101` and `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK` on baseline `876eb93`. The only frozen implementation path is `src/orchestrator/duplexOrchestrator.ts`: after successful `turn_finished`, the orchestrator checks all four required gates (`JOI_MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENABLED`, 09P sink, 09I opportunity, and 09K-L scheduler), builds only redaction-safe state labels from existing session / turn / playback / safety metadata, and writes sanitized 09Q results into an orchestrator-scoped per-session 09P in-memory sink. The sink is lazy-created only after all gates pass and is deleted on `cleanupSession`. Added `tests/voice/microResponseRuntimeLiveHookOrchestratorIntegration.test.ts` for gate-off behavior, partial-gate no-op, all-gates sink recording, payload-shape preservation, `debug_snapshot` no scheduling, missing-state no-op, and orchestrator-instance isolation; updated the existing 09K-L scheduler bridge sentinel so DEC-101 permits only the gate-constant reference in `DuplexOrchestrator` while direct bridge execution remains forbidden. No endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, `public/**`, Debug Console observer, Unity, OPC, inference, audio read/generation/playback, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC（frozen exception authorization COMPLETE）— Added `Docs/112_JOI_Voice_Micro_Response_Runtime_Live_Hook_Frozen_Exception_Authorization_DEC_zh.md` as `DEC-101` on baseline `787b960`: selects Option B, a narrow frozen exception ledger for the future 09R-R2 runtime live hook implementation. Created `scripts/gate/frozen-exceptions/DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK.txt`; future gate usage is `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK npm run after:verify`; future frozen allowlist is exactly `src/orchestrator/duplexOrchestrator.ts`. This WP is governance-only: no runtime hook implementation, no `src/**`, no `tests/**`, no `public/**`, no endpoint, no WebSocket schema/message type, no `ClientMessage` / `ServerMessage`, no provider interface / `CosyVoiceTtsProvider`, no artifact route, no Debug Console UI, no Unity, no playback/audio read/generation, no OPC, no inference, no `/data/joi-voice-lab/**`, no npm dependency, no Walla WEM touch, no Google Drive mirror edit, no roadshow signal, and no HIMO 8891 restart.
 
@@ -248,7 +250,7 @@
 
 ---
 
-最后更新 / Last update: 2026-06-05（WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC — COMPLETE：DEC-101 + narrow frozen exception ledger for future 09R-R2; no runtime implementation; no src/tests/public changes; Walla WEM untouched）
+最后更新 / Last update: 2026-06-05（WP-VOICE-DUPLEX-09R-R2-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-FROZEN-PATH-IMPLEMENT — COMPLETE：DEC-101-authorized frozen-path live hook implemented; default-off / dry-run-only / internal sink-only; no endpoint/schema/provider/public/audio/OPC changes; Walla WEM untouched）
 
 历史更新 / Historical update: 2026-06-02（WP-VOICE-RT-P-B-CANNED-PLAYBACK-IMPLEMENT PARTIAL — DEC-079 Phase B canned voice playback 前端控件落地 `public/debug.html`（default-off via `localStorage.JOI_VOICE_CANNED_PLAYBACK="1"` 或 `?voice_canned=1`；5 句经既有 GAP-04 audio route GET 播放；无 autoplay/POST/新 endpoint/新依赖/contract 改动；不接 OPC）；PARTIAL 因 canned 音频尚不在 `artifacts/tts-audio/canned/`（按 WP 边界不复制 OPC 音频），点击显 not-found，音频落位推迟到独立 `WP-VOICE-RT-P-B2-CANNED-AUDIO-ARTIFACT-PREP`；验证 UI 反走私 366/366 + build tsc 0 + test 1922 passed|2 skipped + gate 四 PASS；单文件 diff 仅 `public/debug.html` + CHANGELOG + WORKING_ON；不触 src/OPC/runtime/Walla WEM/Google Drive；本 commit 经 `github-joi-write` writable channel push）
 

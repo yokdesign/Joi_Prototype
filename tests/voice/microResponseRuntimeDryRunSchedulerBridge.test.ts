@@ -290,8 +290,15 @@ describe("microResponseRuntimeDryRunSchedulerBridge", () => {
   });
 
   it("does not auto-wire the bridge into runtime, WebSocket, providers, or Debug Console surfaces", () => {
+    const orchestratorSource = readRepoFile("src/orchestrator/duplexOrchestrator.ts");
+
+    // DEC-101 allows the orchestrator to read the scheduler gate as part of
+    // the 09R-R2 live-hook gate chain, but still forbids direct bridge execution.
+    expect(orchestratorSource).toContain("MICRO_RESPONSE_RUNTIME_DRY_RUN_SCHEDULER_BRIDGE_ENV_GATE");
+    expect(orchestratorSource).not.toContain("runMicroResponseDryRunFromOpportunity");
+    expect(orchestratorSource).not.toContain("evaluateMicroResponseDryRunSchedule");
+
     for (const path of [
-      "src/orchestrator/duplexOrchestrator.ts",
       "src/websocket/server.ts",
       "src/debug/debugSnapshot.ts",
       "src/types.ts",
