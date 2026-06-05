@@ -3098,3 +3098,20 @@
 - Redlines: change no endpoint / route / WebSocket schema / `ClientMessage` / `ServerMessage` / `src/types.ts` / `src/providers/interfaces.ts` / provider interface / `CosyVoiceTtsProvider` / artifact route / `public/**` / `src/debug/debugSnapshot.ts` / 09T source / Unity / OPC scripts / `/data/joi-voice-lab/**` / `package.json` / `package-lock.json`. Touch no Walla WEM, do not directly edit the Google Drive mirror, do not restart HIMO 8891, do not run inference, and do not read/write/generate audio.
 - Lifecycle：本 DEC 为 governance-only authorization，baseline `fe850ea`，改动范围为 Doc114 + `DECISION_LOG.md` + `Docs/DOC_MANIFEST.json` + `CHANGELOG.md` + `WORKING_ON.md` + `scripts/gate/frozen-exceptions/DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION.txt`；commit message `docs(voice): authorize micro-response debug snapshot summary integration`。
 - Lifecycle: this DEC is governance-only authorization, baseline `fe850ea`, with changes limited to Doc114, `DECISION_LOG.md`, `Docs/DOC_MANIFEST.json`, `CHANGELOG.md`, `WORKING_ON.md`, and `scripts/gate/frozen-exceptions/DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION.txt`; commit message `docs(voice): authorize micro-response debug snapshot summary integration`.
+
+## DEC-104 — JOI Voice Micro-response Debug Console Live Snapshot Observer Boundary (WP-VOICE-DUPLEX-09W-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-DEC-AND-SAFE-IMPLEMENT-GOAL)
+
+Status: Accepted — Option B safe public/UI observer authorized.
+状态：已接受 — 授权 Option B 安全 public/UI 观察器。
+
+Decision: The Debug Console may render a read-only Micro-response dry-run diagnostics card that consumes only debug_snapshot.payload.diagnostics.micro_response_sink_summary.
+决策：Debug Console 可以渲染只读 Micro-response dry-run 诊断卡片，且只能消费 debug_snapshot.payload.diagnostics.micro_response_sink_summary。
+
+Boundary: no endpoint, no WebSocket schema/message change, no ClientMessage / ServerMessage change, no SessionRecord / session.payload change, no DuplexOrchestrator change, no provider/TTS/audio/OPC/Unity/runtime behavior change.
+边界：不新增 endpoint，不修改 WebSocket schema/message，不修改 ClientMessage / ServerMessage，不修改 SessionRecord / session.payload，不修改 DuplexOrchestrator，不改变 provider/TTS/audio/OPC/Unity/runtime 行为。
+
+Rejected: endpoint/stream/WebSocket trace route and raw trace record rendering are rejected because they would expand the internal-only observer boundary and expose unsafe raw payload surfaces.
+拒绝项：拒绝 endpoint/stream/WebSocket trace route 和 raw trace record rendering，因为它们会扩大 internal-only observer 边界并暴露不安全 raw payload surface。
+
+Record: Docs/115_JOI_Voice_Micro_Response_Debug_Console_Live_Snapshot_Observer_DEC_zh.md.
+记录：Docs/115_JOI_Voice_Micro_Response_Debug_Console_Live_Snapshot_Observer_DEC_zh.md.

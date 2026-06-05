@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09V-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-IMPLEMENT` |
-| 名称 / Name | Micro-response Debug Snapshot Summary Integration Implement |
+| ID | `WP-VOICE-DUPLEX-09W-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-DEC-AND-SAFE-IMPLEMENT-GOAL` |
+| 名称 / Name | Micro-response Debug Console Live Snapshot Observer DEC and Safe Implement |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `f922f6a` |
+| 基线 commit / Baseline | `e697a29` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：在 DEC-103 frozen exception 下仅修改 `src/orchestrator/duplexOrchestrator.ts`，让 existing `getSnapshot(sessionId, diagnostics?)` 只读取 already-existing per-session 09P sink，并在 `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true` 时通过 09T helper 附加 summary-only `debug_snapshot.payload.diagnostics.micro_response_sink_summary`。新增聚焦 09V tests。无 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / public UI / audio route / OPC / inference / audio generation / scheduler/coordinator snapshot execution / playback / runtime restart / Walla WEM / Google Drive mirror 改动。 |
+| 状态 / Status | **COMPLETED**：新增 DEC-104 / Doc115，选择 Option B，并实现只读 Debug Console `Micro-response dry-run` diagnostics card。UI 只消费 existing `debug_snapshot.payload.diagnostics.micro_response_sink_summary`，通过 existing extension slot 渲染 summary/status/count/breakdown/redaction/sentinel fields；无 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / audio route / OPC / inference / playback / runtime restart / Walla WEM / Google Drive mirror 改动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09W-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-DEC-AND-SAFE-IMPLEMENT-GOAL（DEC-104 + safe public UI observer COMPLETE）— Added `Docs/115_JOI_Voice_Micro_Response_Debug_Console_Live_Snapshot_Observer_DEC_zh.md` as `DEC-104`, selecting Option B after readonly evidence showed `public/debug.html` already consumes `debug_snapshot` and `public/debug-console-extension-slot.js` already provides an inert extension slot. Added `public/debug-console-micro-response-snapshot-diagnostics-observer.js` and a minimal `public/debug.html` hook to refresh the observer from the already-received snapshot. The card reads only `debug_snapshot.payload.diagnostics.micro_response_sink_summary`, renders status/count/breakdown/redaction/sentinel fields, handles absent/disabled/sink-absent/empty/records-available states, blocks unsafe raw records/ids/transcript/audio/path/client/server/session payload values from DOM rendering, no-ops when the mount container is missing, and does not mutate the incoming snapshot. Added `tests/ui/debugConsoleMicroResponseSnapshotDiagnosticsObserver.test.ts` with targeted UI/guard coverage. No `src/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09V-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-IMPLEMENT（DEC-103 frozen-path implementation COMPLETE）— Implemented the authorized 09V live `debug_snapshot` diagnostics assembly on baseline `f922f6a`. The only frozen implementation path is `src/orchestrator/duplexOrchestrator.ts`: `getSnapshot(sessionId, diagnostics?)` now reads only an already-existing per-session 09P dry-run result sink, formats it through the existing 09T source, and merges `micro_response_sink_summary` into `payload.diagnostics` only when `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true`. Added `tests/voice/microResponseDebugSnapshotSummaryIntegration.test.ts` for gated summary attachment, observer-off behavior with an existing sink, missing-sink no-op, caller diagnostics preservation, repeated snapshot no-mutation, and source sentinels against lazy sink creation / coordinator calls / endpoint or contract drift. No endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, public UI, artifact/audio route, scheduler/coordinator execution from snapshot, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
