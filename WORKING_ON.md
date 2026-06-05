@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10H-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SOURCE-DEC-AND-SAFE-IMPLEMENT-GOAL` |
-| 名称 / Name | Micro-response Manual Review Descriptor Source DEC And Safe Implement |
+| ID | `WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC` |
+| 名称 / Name | Micro-response Manual Review Descriptor Snapshot Integration DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `228f9b1` |
+| 基线 commit / Baseline | `47f699c` |
 | 启动时间 / Started | 2026-06-06（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/123_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Source_DEC_zh.md` as `DEC-109`，选择 Option B：pure internal descriptor source only。新增 `src/voice/microResponseManualReviewDescriptorSource.ts` 与 `tests/voice/microResponseManualReviewDescriptorSource.test.ts`。source 只消费 already-safe 10C / 10D / 10F result，输出 diagnostics-ready `micro_response_manual_review_descriptor`，不接 live `debug_snapshot`，不创建 frozen ledger，不改 `public/**`，不改 endpoint / route / WebSocket / `ClientMessage` / `ServerMessage` / `SessionRecord` / `DuplexOrchestrator` / provider / `CosyVoiceTtsProvider`，不触 OPC / TTS / inference / `/data/joi-voice-lab/**`，不产生 staging/playback side effect，不提交 audio/model/binary。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md` as `DEC-110`，选择 Option B：future-only narrow frozen exception ledger。创建 `scripts/gate/frozen-exceptions/DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION.txt`，只授权未来 10J 在 `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` 下触碰 exact path `src/orchestrator/duplexOrchestrator.ts`。10I 不实现 live `debug_snapshot` integration，不改 `src/**` / `public/**` / `tests/**` / endpoint / route / WebSocket / message contract / provider / audio route，不触 OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC（DEC-110 + future 10J frozen ledger authorization COMPLETE）— Added `Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md` as `DEC-110` on baseline `47f699c`, selecting Option B: future-only narrow frozen exception ledger. Read-only inspection confirmed live `debug_snapshot.payload.diagnostics` is assembled through `DuplexOrchestrator.getSnapshot(sessionId, diagnostics?)`, and no already-wired non-frozen live diagnostics assembly point was found. Created `scripts/gate/frozen-exceptions/DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION.txt`, authorizing only future `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` use against exact path `src/orchestrator/duplexOrchestrator.ts`. 10I itself implements no live integration. Future 10J must keep descriptor-only, default-off, dev-only, manual-review-only, no staging/copying/audio read/playback, no OPC/TTS/inference, no endpoint/route/WebSocket/schema/message/session/provider/public/audio route changes, no `/data/joi-voice-lab/**`, no raw path/transcript/audio/message payload exposure, and no audio/model/binary Git addition. Walla WEM and Google Drive mirror untouched.
 
 - 2026-06-06 WP-VOICE-DUPLEX-10H-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SOURCE-DEC-AND-SAFE-IMPLEMENT-GOAL（DEC-109 + pure descriptor source COMPLETE）— Added `Docs/123_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Source_DEC_zh.md` as `DEC-109` on baseline `228f9b1`, selecting Option B: pure internal descriptor source only. Added `src/voice/microResponseManualReviewDescriptorSource.ts` and `tests/voice/microResponseManualReviewDescriptorSource.test.ts`. The source requires `JOI_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SOURCE_ENABLED=true`, 10F file staging gate, 10D review asset staging gate, 10C dev-only playback gate, and client-visible audio gate; it does not require reserved runtime playback gate `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true`. It accepts only already-safe 10C / 10D / 10F result objects, validates matching safe ids and `/audio/tts-audio/micro_response_dev/<registry_id>.wav` URL shape, emits diagnostics-ready `micro_response_manual_review_descriptor`, and rejects raw source/destination paths, `/data`, transcript/prompt/message payloads, provider payloads, base64/raw audio, unsafe URLs, and side-effect flags without echoing forbidden content. Live `debug_snapshot` integration is deferred to 10I. No endpoint, route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, `public/**`, runtime playback, OPC/TTS/inference, `/data/joi-voice-lab/**` access, staging/playback side effect, audio/model/binary Git addition, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 

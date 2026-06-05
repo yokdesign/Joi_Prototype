@@ -1,0 +1,39 @@
+# Frozen exception ledger for DEC-110 / 10J.
+# 冻结例外账本：DEC-110 / 10J。
+#
+# WP authorized by this ledger:
+# - WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT
+#
+# Authorizing DEC:
+# - Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md
+#
+# Baseline for authorization:
+# - 47f699c
+#
+# Required future env var:
+# - JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION
+#
+# Purpose:
+# - Permit only the smallest future live debug_snapshot diagnostics attachment for the
+#   10H manual review descriptor source.
+# - Descriptor may appear only at:
+#   debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor
+#
+# Allowed behavior:
+# - Future 10J may add minimal read-only snapshot diagnostics assembly in the exact
+#   path listed below.
+# - Future 10J may read already-safe, in-process 10H descriptor-source inputs only
+#   if all 10H gates remain respected.
+#
+# Forbidden behavior:
+# - No endpoint, route, WebSocket schema, ClientMessage, ServerMessage, SessionRecord,
+#   session.payload, provider interface, CosyVoiceTtsProvider, artifact/audio route,
+#   public UI, Unity, OPC, TTS, inference, Docker, NVIDIA NIM, roadshow, or package changes.
+# - No staging, copying, reading, generating, or playing audio during snapshot reads.
+# - No /data/joi-voice-lab access.
+# - No raw source path, raw destination path, raw transcript, prompt, message payload,
+#   session payload, client/server payload, provider payload, base64 audio, raw audio,
+#   audio/model/binary, OPC path, or CosyVoice internal data exposure.
+# - No broad src/**, broad tests/**, public/**, package.json, package-lock.json,
+#   Google Drive mirror, Walla WEM, or audio/model/binary authorization.
+src/orchestrator/duplexOrchestrator.ts

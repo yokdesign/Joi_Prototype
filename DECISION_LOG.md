@@ -3233,3 +3233,29 @@ Deferred: future live diagnostics attachment is deferred to `WP-VOICE-DUPLEX-10I
 
 Record: `Docs/123_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Source_DEC_zh.md`.
 记录：`Docs/123_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Source_DEC_zh.md`。
+
+## DEC-110 — JOI Voice Micro-response Manual Review Descriptor Snapshot Integration Boundary (WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC)
+
+Status: Accepted — Option B selected for a future-only narrow frozen exception ledger.
+状态：已接受 — 选择 Option B，作为 future-only 窄 frozen exception ledger。
+
+Decision: future 10J may attach the 10H sanitized manual review descriptor source into live `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor`, but only through the existing snapshot diagnostics assembly path in `src/orchestrator/duplexOrchestrator.ts` and only under `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION`.
+决策：future 10J 可以把 10H sanitized manual review descriptor source 接入 live `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor`，但只能通过 `src/orchestrator/duplexOrchestrator.ts` 中现有 snapshot diagnostics assembly path，并且只能在 `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` 下执行。
+
+Evidence: read-only inspection found live diagnostics are assembled by `DuplexOrchestrator.getSnapshot(sessionId, diagnostics?)`; no already-wired non-frozen live diagnostics assembly point was found.
+证据：只读检查确认 live diagnostics 由 `DuplexOrchestrator.getSnapshot(sessionId, diagnostics?)` 组装；未发现已经接入 live snapshot 的非冻结 diagnostics assembly point。
+
+Ledger: created `scripts/gate/frozen-exceptions/DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION.txt`, authorizing only `src/orchestrator/duplexOrchestrator.ts` for the future 10J implementation.
+Ledger：创建 `scripts/gate/frozen-exceptions/DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION.txt`，仅授权 future 10J implementation 触碰 `src/orchestrator/duplexOrchestrator.ts`。
+
+Boundary: 10I implements no live integration and changes no `src/**`, `public/**`, `tests/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, staging/copying/audio read/playback, OPC/TTS/inference, `/data/joi-voice-lab/**`, package files, Walla WEM, Google Drive mirror, roadshow signal, HIMO 8891 runtime, or audio/model/binary files.
+边界：10I 不实现 live integration，不修改 `src/**`、`public/**`、`tests/**`、endpoint/route、WebSocket schema/message、`ClientMessage` / `ServerMessage`、`SessionRecord` / `session.payload`、provider interface / `CosyVoiceTtsProvider`、artifact/audio route、staging/copying/audio read/playback、OPC/TTS/inference、`/data/joi-voice-lab/**`、package files、Walla WEM、Google Drive mirror、roadshow signal、HIMO 8891 runtime 或 audio/model/binary files。
+
+Rejected: endpoint/WebSocket descriptor source and playback/staging during snapshot are rejected; future snapshot integration must be read-only, default-off, descriptor-only, dev-only, and manual-review-only.
+拒绝项：拒绝 endpoint/WebSocket descriptor source 与 snapshot 期间 playback/staging；future snapshot integration 必须保持 read-only、default-off、descriptor-only、dev-only 与 manual-review-only。
+
+Record: `Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md`.
+记录：`Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md`。
+
+Next recommended WP: `WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT`.
+下一推荐 WP：`WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT`。
