@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC` |
-| 名称 / Name | Micro-response Review Asset File Staging DEC |
+| ID | `WP-VOICE-DUPLEX-10F-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-IMPLEMENT` |
+| 名称 / Name | Micro-response Review Asset File Staging Implement |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `93e3ee1` |
-| 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md` as `DEC-107`。选择 Option B：future-only operator-provided dev-only file staging outside Git，目标目录为 ignored `artifacts/tts-audio/micro_response_dev/`，descriptor URL shape 继续使用 `/audio/tts-audio/micro_response_dev/<registry_id>.wav`。本 WP 仅文档：不实现 file staging，不复制/读取/生成 audio，不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / provider / runtime / artifact lifecycle，不访问 OPC 或 `/data/joi-voice-lab/**`。未来推荐 10F file staging implement，仅在 Owner 明确授权后启动。 |
+| 基线 commit / Baseline | `ff05fc1` |
+| 启动时间 / Started | 2026-06-06（UTC+8） |
+| 状态 / Status | **COMPLETED**：实现 DEC-107 允许的 dev-only/operator-manual micro-response review asset file staging helper。新增 `src/voice/microResponseReviewAssetFileStaging.ts` 与 `tests/voice/microResponseReviewAssetFileStaging.test.ts`；helper 默认关闭，要求 `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true`、10D staging gate、10C dev-only/client-visible descriptor gates、dev/manual/operator-confirmed context，以及已通过 10D staging 的 safe result。它仅把 operator-provided `.wav` 从 OS/operator path 复制到 ignored `artifacts/tts-audio/micro_response_dev/`，并只返回 safe descriptor metadata。没有 endpoint / route / WebSocket / public UI / runtime hook / provider / OPC / TTS / inference / real project audio / `/data/joi-voice-lab/**` / Git audio binary 改动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10F-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-IMPLEMENT（dev-only file staging helper COMPLETE）— Added internal-only `src/voice/microResponseReviewAssetFileStaging.ts` and `tests/voice/microResponseReviewAssetFileStaging.test.ts` on baseline `ff05fc1`. The helper implements the DEC-107 approved, default-off, dev-only/operator-manual staging boundary: it requires `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true`, the 10D metadata staging gate, the 10C dev-only/client-visible descriptor gates, dev/manual/operator confirmation, and a 10D staged safe result with Owner-accepted / retained / review-authorized evidence. It validates registry id, source path, destination root, file extension, file size, symlink/source/destination safety, blocks `/data` and `/data/joi-voice-lab` paths before file access, copies only an operator-provided `.wav` into ignored `artifacts/tts-audio/micro_response_dev/`, and returns only safe descriptor metadata shaped as `/audio/tts-audio/micro_response_dev/<registry_id>.wav` without raw source/destination paths. Tests use only OS-temp dummy files. No endpoint, route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, public UI, runtime hook, provider interface / `CosyVoiceTtsProvider`, OPC/TTS/inference, real project audio, `/data/joi-voice-lab/**` access, audio generation/playback/runtime read, audio/model/binary Git addition, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC（DEC-107 docs-only COMPLETE）— Added `Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md` as `DEC-107` on baseline `93e3ee1`. Selected Option B as a future-only boundary: operator-provided, dev-only file staging outside Git into ignored `artifacts/tts-audio/micro_response_dev/`. The DEC distinguishes 10D metadata staging, file staging, 10C playback descriptors, browser playback, and runtime playback; defines retained artifact and Owner accepted review asset policy; carries forward `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`, `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true`, and `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`; adds future `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true`; keeps `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` reserved for runtime playback DEC; rejects Git audio binaries, `/data/joi-voice-lab/**`, OPC output paths, CosyVoice/TTS/inference, runtime-triggered staging, endpoint/route/WebSocket/public UI changes, and raw path exposure. This WP is docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route implementation, playback/audio read/copy/generation, OPC, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
