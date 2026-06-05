@@ -3141,3 +3141,29 @@ Record: `Docs/118_JOI_Voice_Micro_Response_Playback_Client_Visible_Audio_DEC_zh.
 
 Next recommended WP: `WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN`.
 下一推荐 WP：`WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN`。
+
+## DEC-106 — JOI Voice Micro-response Review Asset Staging Boundary (WP-VOICE-DUPLEX-10D-MICRO-RESPONSE-REVIEW-ASSET-STAGING-DEC-AND-SAFE-IMPLEMENT-GOAL)
+
+Status: Accepted — Option B selected and implemented as a safe metadata-only review asset staging helper.
+状态：已接受 — 选择 Option B，并实现为安全的 metadata-only review asset staging helper。
+
+Decision: add an internal-only, default-off, dev/manual-only staging helper that can classify a safe micro-response review asset summary as `staged` only when the caller supplies explicit approved, Owner-accepted, retained, and review-authorized evidence; raw live registry entries with OPC-local paths or generation metadata are rejected.
+决策：新增 internal-only、default-off、dev/manual-only staging helper；只有调用方提供 explicit approved、Owner-accepted、retained 与 review-authorized evidence 时，helper 才能把安全 micro-response review asset summary 判为 `staged`；含 OPC-local path 或 generation metadata 的 raw live registry entry 会被拒绝。
+
+Implementation: added `src/voice/microResponseReviewAssetStaging.ts` and `tests/voice/microResponseReviewAssetStaging.test.ts`; the helper outputs stripped safe asset summaries only and records `audioRead=false`, `audioCopied=false`, `audioGenerated=false`, `runtimeTriggered=false`, `playbackStarted=false`, and `clientEventEmitted=false`.
+实现：新增 `src/voice/microResponseReviewAssetStaging.ts` 与 `tests/voice/microResponseReviewAssetStaging.test.ts`；helper 只输出 stripped safe asset summary，并保持 `audioRead=false`、`audioCopied=false`、`audioGenerated=false`、`runtimeTriggered=false`、`playbackStarted=false` 与 `clientEventEmitted=false`。
+
+Boundary: this DEC does not stage audio files, copy/read/generate audio, create URLs, create endpoints/routes, change WebSocket schema/message types, change `ClientMessage` / `ServerMessage`, change `SessionRecord` / `session.payload`, change `DuplexOrchestrator`, change provider interfaces, change `CosyVoiceTtsProvider`, change `public/**`, connect Unity, or touch OPC.
+边界：本 DEC 不暂存音频文件，不复制/读取/生成音频，不创建 URL，不新增 endpoint/route，不修改 WebSocket schema/message type，不修改 `ClientMessage` / `ServerMessage`，不修改 `SessionRecord` / `session.payload`，不修改 `DuplexOrchestrator`，不修改 provider interface，不修改 `CosyVoiceTtsProvider`，不改 `public/**`，不接 Unity，不触 OPC。
+
+Gate: `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true` is default-off and literal `"true"` only; it authorizes only metadata staging decisions and does not authorize 10C descriptors, UI playback, runtime playback, file staging, OPC access, or audio transport.
+Gate：`JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true` 默认关闭且只接受 literal `"true"`；它只授权 metadata staging decision，不授权 10C descriptor、UI playback、runtime playback、file staging、OPC access 或 audio transport。
+
+Rejected: direct raw registry staging, file-copy staging, endpoint/route/schema/UI work, runtime-triggered playback, Unity playback, mixer/AEC/barge-in, OPC/TTS/inference, and audio binary handling are rejected for 10D.
+拒绝项：10D 拒绝 direct raw registry staging、file-copy staging、endpoint/route/schema/UI work、runtime-triggered playback、Unity playback、mixer/AEC/barge-in、OPC/TTS/inference 与 audio binary handling。
+
+Record: `Docs/120_JOI_Voice_Micro_Response_Review_Asset_Staging_DEC_zh.md`.
+记录：`Docs/120_JOI_Voice_Micro_Response_Review_Asset_Staging_DEC_zh.md`。
+
+Next recommended WP: `WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC`.
+下一推荐 WP：`WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC`。
