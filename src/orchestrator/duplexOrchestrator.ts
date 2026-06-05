@@ -84,6 +84,13 @@ import {
 import {
   createMicroResponseDebugSnapshotSinkSummaryDiagnostics,
 } from "../voice/microResponseDebugSnapshotSinkSummarySource.js";
+import {
+  createMicroResponseManualReviewDescriptorDiagnostics,
+  isMicroResponseManualReviewDescriptorSourceEnabled,
+  MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_DIAGNOSTICS_KEY,
+  resolveMicroResponseManualReviewDescriptorSourceGates,
+  validateMicroResponseManualReviewDescriptorPayload,
+} from "../voice/microResponseManualReviewDescriptorSource.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -127,6 +134,34 @@ function isMicroResponseRuntimeLiveHookRequiredGateChainEnabled(
     envLike[MICRO_RESPONSE_RUNTIME_DRY_RUN_OPPORTUNITY_ENV_GATE] === "true" &&
     envLike[MICRO_RESPONSE_RUNTIME_DRY_RUN_SCHEDULER_BRIDGE_ENV_GATE] === "true"
   );
+}
+
+function areMicroResponseManualReviewDescriptorRequiredGatesEnabled(
+  envLike: Readonly<Record<string, string | undefined | null>> = process.env,
+): boolean {
+  const gates = resolveMicroResponseManualReviewDescriptorSourceGates(envLike);
+  return gates.source.enabled &&
+    gates.file_staging.enabled &&
+    gates.review_asset_staging.enabled &&
+    gates.dev_only_playback.enabled &&
+    gates.client_visible_audio.enabled;
+}
+
+function omitMicroResponseManualReviewDescriptorDiagnostics(
+  diagnostics?: DebugSnapshotDiagnostics,
+): DebugSnapshotDiagnostics | undefined {
+  if (diagnostics?.[MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_DIAGNOSTICS_KEY] === undefined) {
+    return diagnostics;
+  }
+
+  const next: Record<string, DebugSnapshotDiagnostics[string]> = {};
+  for (const [key, value] of Object.entries(diagnostics)) {
+    if (key !== MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_DIAGNOSTICS_KEY) {
+      next[key] = value as DebugSnapshotDiagnostics[string];
+    }
+  }
+
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 function microResponseMainVoiceStateFromPlayback(
@@ -519,13 +554,41 @@ export class DuplexOrchestrator {
     sessionId: string,
     diagnostics?: DebugSnapshotDiagnostics,
   ): DebugSnapshotDiagnostics | undefined {
+    const manualReviewDescriptorDiagnostics =
+      this.createMicroResponseManualReviewDescriptorSnapshotDiagnostics(diagnostics);
     const summaryDiagnostics = createMicroResponseDebugSnapshotSinkSummaryDiagnostics({
       sink: this.microResponseRuntimeDryRunResultSinks.get(sessionId),
       env: process.env,
     });
 
-    if (!summaryDiagnostics.ok || summaryDiagnostics.value == null) return diagnostics;
-    return { ...(diagnostics ?? {}), ...summaryDiagnostics.value };
+    if (!summaryDiagnostics.ok || summaryDiagnostics.value == null) return manualReviewDescriptorDiagnostics;
+    return { ...(manualReviewDescriptorDiagnostics ?? {}), ...summaryDiagnostics.value };
+  }
+
+  private createMicroResponseManualReviewDescriptorSnapshotDiagnostics(
+    diagnostics?: DebugSnapshotDiagnostics,
+  ): DebugSnapshotDiagnostics | undefined {
+    const descriptor = diagnostics?.[MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_DIAGNOSTICS_KEY];
+    const diagnosticsWithoutDescriptor = omitMicroResponseManualReviewDescriptorDiagnostics(diagnostics);
+
+    if (!isMicroResponseManualReviewDescriptorSourceEnabled(process.env)) {
+      return diagnosticsWithoutDescriptor;
+    }
+
+    if (descriptor !== undefined &&
+      areMicroResponseManualReviewDescriptorRequiredGatesEnabled(process.env) &&
+      validateMicroResponseManualReviewDescriptorPayload(descriptor).ok) {
+      return diagnostics;
+    }
+
+    const descriptorDiagnostics = createMicroResponseManualReviewDescriptorDiagnostics({
+      env: process.env,
+    });
+    if (!descriptorDiagnostics.ok || descriptorDiagnostics.value == null) {
+      return diagnosticsWithoutDescriptor;
+    }
+
+    return { ...(diagnosticsWithoutDescriptor ?? {}), ...descriptorDiagnostics.value };
   }
 
   private handleTurnActions(

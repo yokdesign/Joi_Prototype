@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC` |
-| 名称 / Name | Micro-response Manual Review Descriptor Snapshot Integration DEC |
+| ID | `WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT` |
+| 名称 / Name | Micro-response Manual Review Descriptor Snapshot Integration Implement |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `47f699c` |
+| 基线 commit / Baseline | `61c4898` |
 | 启动时间 / Started | 2026-06-06（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md` as `DEC-110`，选择 Option B：future-only narrow frozen exception ledger。创建 `scripts/gate/frozen-exceptions/DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION.txt`，只授权未来 10J 在 `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` 下触碰 exact path `src/orchestrator/duplexOrchestrator.ts`。10I 不实现 live `debug_snapshot` integration，不改 `src/**` / `public/**` / `tests/**` / endpoint / route / WebSocket / message contract / provider / audio route，不触 OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
+| 状态 / Status | **COMPLETED**：使用 DEC-110 frozen exception 最小修改 `src/orchestrator/duplexOrchestrator.ts`，将 10H manual review descriptor source 接入 existing `getSnapshot(sessionId, diagnostics?)` diagnostics assembly。新增 `tests/voice/microResponseManualReviewDescriptorSnapshotIntegration.test.ts`，更新 10H source boundary test。默认 gate off 时保持 absent；gate on 但无 staged source input 时只附加安全 `absent` / blocked descriptor；只有 already-safe 10H ready diagnostics input 且当前 required gates 全开时才保留 ready descriptor。不改 endpoint / route / WebSocket / `ClientMessage` / `ServerMessage` / `SessionRecord` / provider / `public/**`，不触 staging / copy / audio read / playback / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-IMPLEMENT（DEC-110 frozen-path implementation COMPLETE）— Used `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` to modify only the authorized frozen path `src/orchestrator/duplexOrchestrator.ts`. Existing `getSnapshot(sessionId, diagnostics?)` now validates the 10H `micro_response_manual_review_descriptor` namespace, strips invalid injected descriptor payloads, attaches a safe `absent` / blocked descriptor from the 10H source when the descriptor source gate is enabled but no staged source input exists, and preserves an already-safe 10H ready descriptor only when the current required gates are enabled. Added `tests/voice/microResponseManualReviewDescriptorSnapshotIntegration.test.ts` and updated the 10H source boundary test. The integration keeps descriptor data only under `debug_snapshot.payload.diagnostics.micro_response_manual_review_descriptor`; it does not enter `SessionRecord` / `session.payload`, does not alter endpoint/route/WebSocket/schema/message/provider/public/audio route surfaces, and does not stage/copy/read/generate/play audio, call OPC/TTS/inference, access `/data/joi-voice-lab/**`, expose raw paths/transcripts/audio/message payloads, or add audio/model/binary files. Walla WEM and Google Drive mirror untouched.
 
 - 2026-06-06 WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC（DEC-110 + future 10J frozen ledger authorization COMPLETE）— Added `Docs/124_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Snapshot_Integration_DEC_zh.md` as `DEC-110` on baseline `47f699c`, selecting Option B: future-only narrow frozen exception ledger. Read-only inspection confirmed live `debug_snapshot.payload.diagnostics` is assembled through `DuplexOrchestrator.getSnapshot(sessionId, diagnostics?)`, and no already-wired non-frozen live diagnostics assembly point was found. Created `scripts/gate/frozen-exceptions/DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION.txt`, authorizing only future `JOI_FROZEN_EXCEPTION=DEC-110_10J_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SNAPSHOT_INTEGRATION` use against exact path `src/orchestrator/duplexOrchestrator.ts`. 10I itself implements no live integration. Future 10J must keep descriptor-only, default-off, dev-only, manual-review-only, no staging/copying/audio read/playback, no OPC/TTS/inference, no endpoint/route/WebSocket/schema/message/session/provider/public/audio route changes, no `/data/joi-voice-lab/**`, no raw path/transcript/audio/message payload exposure, and no audio/model/binary Git addition. Walla WEM and Google Drive mirror untouched.
 

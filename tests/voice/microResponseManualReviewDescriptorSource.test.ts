@@ -410,9 +410,9 @@ describe("micro-response manual review descriptor source", () => {
     expect(source).not.toContain("/data/joi-voice-lab/");
   });
 
-  it("does not modify endpoint, WebSocket schema, provider interface, public UI, or frozen runtime files", () => {
+  it("keeps the DEC-110 live integration limited to the authorized frozen snapshot path", () => {
+    const orchestratorSource = readRepoFile("src/orchestrator/duplexOrchestrator.ts");
     const forbiddenFiles = [
-      "src/orchestrator/duplexOrchestrator.ts",
       "src/websocket/protocol.ts",
       "src/websocket/server.ts",
       "src/websocket/audioRoute.ts",
@@ -420,6 +420,14 @@ describe("micro-response manual review descriptor source", () => {
       "src/providers/cosyVoiceTtsProvider.ts",
       "public/debug.html",
     ];
+
+    expect(orchestratorSource).toContain("createMicroResponseManualReviewDescriptorDiagnostics");
+    expect(orchestratorSource).toContain("MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_DIAGNOSTICS_KEY");
+    expect(orchestratorSource).not.toContain("stageMicroResponseReviewAssetFile");
+    expect(orchestratorSource).not.toContain("stageMicroResponseReviewAsset(");
+    expect(orchestratorSource).not.toContain("createMicroResponseDevOnlyManualPlaybackDescriptor(");
+    expect(orchestratorSource).not.toContain("CosyVoiceTtsProvider");
+    expect(orchestratorSource).not.toContain("/data/joi-voice-lab/");
 
     for (const file of forbiddenFiles) {
       const text = readRepoFile(file);
