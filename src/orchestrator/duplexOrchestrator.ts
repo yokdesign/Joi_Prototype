@@ -81,6 +81,9 @@ import {
   MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENV_GATE,
   runMicroResponseRuntimeLiveHookCoordinator,
 } from "../voice/microResponseRuntimeLiveHookCoordinator.js";
+import {
+  createMicroResponseDebugSnapshotSinkSummaryDiagnostics,
+} from "../voice/microResponseDebugSnapshotSinkSummarySource.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -502,13 +505,27 @@ export class DuplexOrchestrator {
   }
 
   getSnapshot(sessionId: string, diagnostics?: DebugSnapshotDiagnostics): ServerMessage {
+    const snapshotDiagnostics = this.createDebugSnapshotDiagnostics(sessionId, diagnostics);
     return {
       type: "debug_snapshot",
       sessionId,
       seq: this.sessions.nextSeq(sessionId),
       timestamp: Date.now(),
-      payload: createDebugSnapshotPayload(this.sessions.snapshot(sessionId), diagnostics)
+      payload: createDebugSnapshotPayload(this.sessions.snapshot(sessionId), snapshotDiagnostics)
     };
+  }
+
+  private createDebugSnapshotDiagnostics(
+    sessionId: string,
+    diagnostics?: DebugSnapshotDiagnostics,
+  ): DebugSnapshotDiagnostics | undefined {
+    const summaryDiagnostics = createMicroResponseDebugSnapshotSinkSummaryDiagnostics({
+      sink: this.microResponseRuntimeDryRunResultSinks.get(sessionId),
+      env: process.env,
+    });
+
+    if (!summaryDiagnostics.ok || summaryDiagnostics.value == null) return diagnostics;
+    return { ...(diagnostics ?? {}), ...summaryDiagnostics.value };
   }
 
   private handleTurnActions(

@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09U-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-AUTHORIZATION-DEC` |
-| 名称 / Name | Micro-response Debug Snapshot Summary Integration Authorization DEC |
+| ID | `WP-VOICE-DUPLEX-09V-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-IMPLEMENT` |
+| 名称 / Name | Micro-response Debug Snapshot Summary Integration Implement |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `fe850ea` |
+| 基线 commit / Baseline | `f922f6a` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 Doc114 / DEC-103 与 `DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION` frozen exception ledger，授权 future 09V 在 strict gate 下只修改 `src/orchestrator/duplexOrchestrator.ts`，从 existing per-session 09P sink 读取 summary-only metadata 并附加到 `debug_snapshot.payload.diagnostics.micro_response_sink_summary`。本 WP 只做治理授权；无 `src/**` / `tests/**` / `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider / audio route / OPC / inference / audio / scheduler / playback / runtime behavior / Walla WEM / Google Drive mirror 改动。 |
+| 状态 / Status | **COMPLETED**：在 DEC-103 frozen exception 下仅修改 `src/orchestrator/duplexOrchestrator.ts`，让 existing `getSnapshot(sessionId, diagnostics?)` 只读取 already-existing per-session 09P sink，并在 `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true` 时通过 09T helper 附加 summary-only `debug_snapshot.payload.diagnostics.micro_response_sink_summary`。新增聚焦 09V tests。无 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / public UI / audio route / OPC / inference / audio generation / scheduler/coordinator snapshot execution / playback / runtime restart / Walla WEM / Google Drive mirror 改动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09V-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-IMPLEMENT（DEC-103 frozen-path implementation COMPLETE）— Implemented the authorized 09V live `debug_snapshot` diagnostics assembly on baseline `f922f6a`. The only frozen implementation path is `src/orchestrator/duplexOrchestrator.ts`: `getSnapshot(sessionId, diagnostics?)` now reads only an already-existing per-session 09P dry-run result sink, formats it through the existing 09T source, and merges `micro_response_sink_summary` into `payload.diagnostics` only when `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true`. Added `tests/voice/microResponseDebugSnapshotSummaryIntegration.test.ts` for gated summary attachment, observer-off behavior with an existing sink, missing-sink no-op, caller diagnostics preservation, repeated snapshot no-mutation, and source sentinels against lazy sink creation / coordinator calls / endpoint or contract drift. No endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, public UI, artifact/audio route, scheduler/coordinator execution from snapshot, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09U-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-AUTHORIZATION-DEC（DEC-103 frozen exception authorization COMPLETE）— Added `Docs/114_JOI_Voice_Micro_Response_Debug_Snapshot_Summary_Integration_Authorization_DEC_zh.md` on baseline `fe850ea`, selecting Option C: future 09V may attach the existing 09T `micro_response_sink_summary` source to live `debug_snapshot.payload.diagnostics` only from inside existing `DuplexOrchestrator.getSnapshot(...)`, by reading an already-existing per-session 09P sink and never creating a sink, executing scheduler/coordinator/provider paths, writing metrics/sink records, or changing playback/client behavior. Created `scripts/gate/frozen-exceptions/DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION.txt`; future gate usage is `JOI_FROZEN_EXCEPTION=DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION npm run after:verify`; frozen allowlist is exactly `src/orchestrator/duplexOrchestrator.ts`. This WP is governance-only: no runtime integration, no `src/**`, no `tests/**`, no `public/**`, no endpoint, no WebSocket schema/message type, no `ClientMessage` / `ServerMessage`, no provider interface / `CosyVoiceTtsProvider`, no artifact/audio route, no Debug Console UI, no scheduler/coordinator execution, no playback/audio read/generation, no OPC, no `/data/joi-voice-lab/**`, no npm dependency, no Walla WEM touch, no Google Drive mirror edit, no roadshow signal, and no HIMO 8891 restart.
 
