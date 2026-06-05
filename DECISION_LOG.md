@@ -3115,3 +3115,29 @@ Rejected: endpoint/stream/WebSocket trace route and raw trace record rendering a
 
 Record: Docs/115_JOI_Voice_Micro_Response_Debug_Console_Live_Snapshot_Observer_DEC_zh.md.
 记录：Docs/115_JOI_Voice_Micro_Response_Debug_Console_Live_Snapshot_Observer_DEC_zh.md.
+
+## DEC-105 — JOI Voice Micro-response Playback / Client-visible Audio Boundary (WP-VOICE-DUPLEX-10A-MICRO-RESPONSE-PLAYBACK-CLIENT-VISIBLE-AUDIO-DEC)
+
+Status: Accepted — Option B selected for a future dev-only manual playback boundary; 10A is docs-only and implements no playback.
+状态：已接受 — 选择 Option B 作为未来 dev-only 手动播放边界；10A 仅文档，不实现播放。
+
+Decision: future work may plan dev-only, manual, asset-only playback of existing pre-approved micro-response assets for Owner listening review; immediate playback, runtime-triggered playback, client-visible events, OPC/TTS generation, and Unity playback are not authorized.
+决策：未来工作可以规划 dev-only、manual、asset-only 播放已预批准 micro-response asset，用于 Owner 听感评审；立即播放、runtime-triggered playback、client-visible event、OPC/TTS generation 与 Unity playback 均未授权。
+
+Boundary: 10A changes only governance documents and indexes. It changes no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface, `CosyVoiceTtsProvider`, artifact/audio route, Unity, OPC, package files, or frozen exception ledger.
+边界：10A 只修改治理文档与索引。不修改 `src/**`、`tests/**`、`public/**`、endpoint/route、WebSocket schema/message、`ClientMessage` / `ServerMessage`、`SessionRecord` / `session.payload`、`DuplexOrchestrator`、provider interface、`CosyVoiceTtsProvider`、artifact/audio route、Unity、OPC、package files 或 frozen exception ledger。
+
+Future allowed scope: a future standalone WP may audit route fit and, if safe, add a dev-only/manual review UI that plays only allowlisted Owner-accepted or explicitly retained synthetic assets, default-off, manual-click-only, single-asset-at-a-time, and no-autoplay.
+未来允许范围：未来独立 WP 可以审查 route fit，并在安全时新增 dev-only/manual review UI，只播放 allowlisted、Owner accepted 或明确保留的 synthetic asset，默认关闭、仅手动点击、一次一个 asset、禁止 autoplay。
+
+Required gates: future dev-only manual playback must require `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true` and `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`; `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` is reserved for a future runtime-triggered playback DEC and is not authorized by 10A.
+必需 gates：未来 dev-only 手动播放必须要求 `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true` 与 `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`；`JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` 保留给未来 runtime-triggered playback DEC，10A 不授权使用。
+
+Redlines: no runtime playback implementation, no client-visible event implementation, no public UI implementation in 10A, no WebSocket/schema/endpoint change, no artifact route change, no OPC / CosyVoice / TTS / inference / audio generation, no `/data/joi-voice-lab/**` access, no Unity, no mixer/AEC/barge-in implementation, no raw transcript/audio/path/message payload exposure, no Walla WEM or Google Drive mirror touch.
+红线：10A 不实现 runtime playback、不实现 client-visible event、不实现 public UI、不改 WebSocket/schema/endpoint、不改 artifact route、不触 OPC / CosyVoice / TTS / inference / audio generation、不访问 `/data/joi-voice-lab/**`、不接 Unity、不实现 mixer/AEC/barge-in、不暴露 raw transcript/audio/path/message payload、不触 Walla WEM 或 Google Drive mirror。
+
+Record: `Docs/118_JOI_Voice_Micro_Response_Playback_Client_Visible_Audio_DEC_zh.md`.
+记录：`Docs/118_JOI_Voice_Micro_Response_Playback_Client_Visible_Audio_DEC_zh.md`。
+
+Next recommended WP: `WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN`.
+下一推荐 WP：`WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN`。

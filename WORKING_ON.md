@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09Y-MICRO-RESPONSE-DEBUG-CONSOLE-OBSERVER-OWNER-ACCEPTANCE-CLOSEOUT` |
-| 名称 / Name | Micro-response Debug Console Observer Acceptance Closeout |
+| ID | `WP-VOICE-DUPLEX-10A-MICRO-RESPONSE-PLAYBACK-CLIENT-VISIBLE-AUDIO-DEC` |
+| 名称 / Name | Micro-response Playback / Client-visible Audio Boundary DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `70e2cec` |
+| 基线 commit / Baseline | `e699065` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 Doc117，作为 docs-only acceptance closeout 收口 09R-R2 -> 09T -> 09V -> 09W -> 09X observer chain。记录 now-can、still-cannot、gate matrix、visible/forbidden fields、validated safety claims、manual Owner acceptance checklist、known limitations 与 next product boundary；状态为 engineering validation complete / ready for Owner manual acceptance，不声称 Owner accepted；无 `src/**` / `tests/**` / `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / `CosyVoiceTtsProvider` / audio route / playback / audio / OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror 改动。 |
+| 状态 / Status | **COMPLETED**：新增 Doc118 / DEC-105，选择 Option B 作为未来 dev-only/manual/asset-only micro-response playback 听感评审边界。10A 本身 docs-only，不实现 playback，不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / `CosyVoiceTtsProvider` / artifact/audio route / Unity / OPC / `/data/joi-voice-lab/**`。未来推荐先进入 10B route-fit/gap plan。 |
 
 ## 排队中 / Queued
 
