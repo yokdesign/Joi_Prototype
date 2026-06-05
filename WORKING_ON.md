@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09X-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-VALIDATION-AND-OWNER-REVIEW` |
-| 名称 / Name | Micro-response Debug Console Live Snapshot Observer Validation and Owner Review |
+| ID | `WP-VOICE-DUPLEX-09Y-MICRO-RESPONSE-DEBUG-CONSOLE-OBSERVER-OWNER-ACCEPTANCE-CLOSEOUT` |
+| 名称 / Name | Micro-response Debug Console Observer Acceptance Closeout |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `fba8465` |
+| 基线 commit / Baseline | `70e2cec` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 Doc116，作为 docs-only Owner review handoff 验证 09R-R2 -> 09T -> 09V -> 09W chain：internal dry-run sink -> `debug_snapshot.payload.diagnostics.micro_response_sink_summary` -> read-only Debug Console `Micro-response dry-run` card。记录 gate matrix、allowed visible fields、forbidden raw fields、proven safety claims、non-claims、manual Owner review checklist、limitations 与 next recommended playback/client-visible audio DEC boundary；无 `src/**` / `tests/**` / `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / `CosyVoiceTtsProvider` / audio route / playback / audio / OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror 改动。 |
+| 状态 / Status | **COMPLETED**：新增 Doc117，作为 docs-only acceptance closeout 收口 09R-R2 -> 09T -> 09V -> 09W -> 09X observer chain。记录 now-can、still-cannot、gate matrix、visible/forbidden fields、validated safety claims、manual Owner acceptance checklist、known limitations 与 next product boundary；状态为 engineering validation complete / ready for Owner manual acceptance，不声称 Owner accepted；无 `src/**` / `tests/**` / `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / `CosyVoiceTtsProvider` / audio route / playback / audio / OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror 改动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09Y-MICRO-RESPONSE-DEBUG-CONSOLE-OBSERVER-OWNER-ACCEPTANCE-CLOSEOUT（docs-only acceptance closeout COMPLETE）— Added `Docs/117_JOI_Voice_Micro_Response_Debug_Console_Observer_Acceptance_Closeout_zh.md` on baseline `70e2cec` to close the micro-response Debug Console observer engineering line. The closeout records the validated 09R-R2 -> 09T -> 09V -> 09W -> 09X chain, exact now-can and still-cannot boundaries, gate matrix, Debug Console review steps, visible/forbidden fields, validated safety claims, non-claims, manual Owner acceptance checklist, known limitations, and next product boundary `WP-VOICE-DUPLEX-10A-MICRO-RESPONSE-PLAYBACK-CLIENT-VISIBLE-AUDIO-DEC`. Status is engineering validation complete / ready for Owner manual acceptance; Owner acceptance is not claimed because this WP input did not include explicit visual acceptance. No `src/**`, `tests/**`, `public/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, package metadata, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09X-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-VALIDATION-AND-OWNER-REVIEW（docs-only validation + Owner review handoff COMPLETE）— Added `Docs/116_JOI_Voice_Micro_Response_Debug_Console_Observer_Validation_And_Owner_Review_zh.md` on baseline `fba8465` to validate and close the current micro-response Debug Console visualization slice. The report explains what now works (gated internal dry-run records -> safe `micro_response_sink_summary` diagnostics -> read-only `Micro-response dry-run` card), what still cannot happen (no playback, no OPC/CosyVoice/TTS call, no raw records/transcript/audio/path, no client-visible micro-response event, no Unity playback), the gate matrix, visible/forbidden fields, proven safety claims, non-claims, validation commands, manual Owner review checklist, limitations, and next recommended product boundary. No `src/**`, `tests/**`, `public/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
