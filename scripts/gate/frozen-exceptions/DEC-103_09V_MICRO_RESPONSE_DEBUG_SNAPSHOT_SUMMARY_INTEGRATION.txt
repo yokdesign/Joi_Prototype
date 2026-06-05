@@ -1,0 +1,53 @@
+# DEC-103 — 09V micro-response debug snapshot summary integration frozen exception allowlist
+# -----------------------------------------------------------------------------------------
+# Authorized by: DEC-103 and Doc 114.
+# WP: WP-VOICE-DUPLEX-09U-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-AUTHORIZATION-DEC.
+# Baseline: fe850ea.
+# Intended future implementation WP:
+#   WP-VOICE-DUPLEX-09V-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-IMPLEMENT.
+#
+# Default-off semantics:
+#   This file has NO effect unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION
+#   when invoking scripts/joi-after-action-gate.sh or npm run after:verify.
+#
+# Authorized future work:
+#   A later Owner-kickoff-gated implementation WP may attach the existing 09T
+#   `micro_response_sink_summary` diagnostics source to live `debug_snapshot`
+#   payloads by reading an already-existing per-session 09P sink from inside
+#   `DuplexOrchestrator.getSnapshot(...)`. The future implementation must be
+#   read-only, existing-sink-only, default-off, and summary-only.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard, no directory
+#     prefix, no glob, and no broad src/** or tests/** entry is permitted.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - The exception lifts only the frozen-file check for the exact path below.
+#     Any other modified frozen path must still fail the gate.
+#
+# Explicit non-allowlist:
+#   - No src/types.ts or src/providers/interfaces.ts.
+#   - No src/websocket/**, endpoint, route, ClientMessage, ServerMessage, or
+#     WebSocket protocol/schema files.
+#   - No src/debug/debugSnapshot.ts or src/voice/** changes.
+#   - No provider interface, CosyVoiceTtsProvider, artifact route, public/**,
+#     Debug Console UI, Unity-facing code, OPC scripts, /data/joi-voice-lab/**,
+#     package.json, or package-lock.json.
+#
+# Runtime redlines for the future WP:
+#   - No sink creation from a debug_snapshot request.
+#   - No scheduler/coordinator/provider/mixer/no-self-trigger execution.
+#   - No sink write, metrics write, playback, audio output, TTS inference, OPC
+#     access, audio read, or client-visible micro-response event.
+#   - No raw records, ids, transcript, audio, path, provider payload,
+#     client/server/debug/session payload, exception stack, or raw log exposure.
+#
+# Mandatory future gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION npm run after:verify
+#
+# Intended one-WP use:
+#   This exception is intended only for the next 09V implementation attempt.
+#   If 09V lands or is rejected, Owner should decide whether to archive this
+#   file under scripts/gate/frozen-exceptions/_archive/.
+
+src/orchestrator/duplexOrchestrator.ts

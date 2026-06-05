@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09T-MICRO-RESPONSE-DEBUG-SNAPSHOT-SINK-SUMMARY-SOURCE-IMPLEMENT` |
-| 名称 / Name | Micro-response Debug Snapshot Sink Summary Source |
+| ID | `WP-VOICE-DUPLEX-09U-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-AUTHORIZATION-DEC` |
+| 名称 / Name | Micro-response Debug Snapshot Summary Integration Authorization DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `da01b68` |
+| 基线 commit / Baseline | `fe850ea` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 internal-only `src/voice/microResponseDebugSnapshotSinkSummarySource.ts` + `tests/voice/microResponseDebugSnapshotSinkSummarySource.test.ts`，实现 DEC-102 允许的 09P dry-run result sink summary source。source 默认缺席，只在 `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true` 且显式传入已有 sink 时返回 summary-only count/status/breakdown/sentinel metadata；diagnostics helper 使用安全 namespace `micro_response_sink_summary`，但本 WP 未接入 live `debug_snapshot` 调用点，因为 09T 未授权修改 `DuplexOrchestrator` / WebSocket handler / message contract。无 `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider / audio route / OPC / inference / audio / scheduler / playback / runtime side effect / Walla WEM / Google Drive mirror 改动。 |
+| 状态 / Status | **COMPLETED**：新增 Doc114 / DEC-103 与 `DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION` frozen exception ledger，授权 future 09V 在 strict gate 下只修改 `src/orchestrator/duplexOrchestrator.ts`，从 existing per-session 09P sink 读取 summary-only metadata 并附加到 `debug_snapshot.payload.diagnostics.micro_response_sink_summary`。本 WP 只做治理授权；无 `src/**` / `tests/**` / `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider / audio route / OPC / inference / audio / scheduler / playback / runtime behavior / Walla WEM / Google Drive mirror 改动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09U-MICRO-RESPONSE-DEBUG-SNAPSHOT-SUMMARY-INTEGRATION-AUTHORIZATION-DEC（DEC-103 frozen exception authorization COMPLETE）— Added `Docs/114_JOI_Voice_Micro_Response_Debug_Snapshot_Summary_Integration_Authorization_DEC_zh.md` on baseline `fe850ea`, selecting Option C: future 09V may attach the existing 09T `micro_response_sink_summary` source to live `debug_snapshot.payload.diagnostics` only from inside existing `DuplexOrchestrator.getSnapshot(...)`, by reading an already-existing per-session 09P sink and never creating a sink, executing scheduler/coordinator/provider paths, writing metrics/sink records, or changing playback/client behavior. Created `scripts/gate/frozen-exceptions/DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION.txt`; future gate usage is `JOI_FROZEN_EXCEPTION=DEC-103_09V_MICRO_RESPONSE_DEBUG_SNAPSHOT_SUMMARY_INTEGRATION npm run after:verify`; frozen allowlist is exactly `src/orchestrator/duplexOrchestrator.ts`. This WP is governance-only: no runtime integration, no `src/**`, no `tests/**`, no `public/**`, no endpoint, no WebSocket schema/message type, no `ClientMessage` / `ServerMessage`, no provider interface / `CosyVoiceTtsProvider`, no artifact/audio route, no Debug Console UI, no scheduler/coordinator execution, no playback/audio read/generation, no OPC, no `/data/joi-voice-lab/**`, no npm dependency, no Walla WEM touch, no Google Drive mirror edit, no roadshow signal, and no HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09T-MICRO-RESPONSE-DEBUG-SNAPSHOT-SINK-SUMMARY-SOURCE-IMPLEMENT（source-only COMPLETE）— Added `src/voice/microResponseDebugSnapshotSinkSummarySource.ts` and `tests/voice/microResponseDebugSnapshotSinkSummarySource.test.ts` on baseline `da01b68`: implements DEC-102's allowed server/internal read-only source for summarizing an already-existing 09P micro-response dry-run result sink. The source is explicit-input only, default absent, enabled only by literal `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true`, exposes no raw records, ids, transcript, audio, path, client/server/debug/session payload, and returns only summary/count/status/breakdown/sentinel metadata. It can create sanitizer-compatible diagnostics under `micro_response_sink_summary` for a future explicit caller, but this WP intentionally does not wire live `debug_snapshot` because the available live attachment points require frozen/contract-sensitive changes outside 09T authorization. No `public/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, Debug Console UI, scheduler/coordinator/live-hook execution, playback/audio read/generation, OPC, inference, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
