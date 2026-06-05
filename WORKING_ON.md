@@ -13,17 +13,18 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09R-R2-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-FROZEN-PATH-IMPLEMENT` |
-| 名称 / Name | Micro-response Runtime Live Hook Frozen-path Implementation |
+| ID | `WP-VOICE-DUPLEX-09S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-DEC` |
+| 名称 / Name | Micro-response Debug Console Trace Observer DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `876eb93` |
+| 基线 commit / Baseline | `21ae0ab` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：实现 DEC-101 授权的最小 frozen-path runtime live hook。只修改 `src/orchestrator/duplexOrchestrator.ts` 作为 `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK` 允许的唯一路径；hook 默认关闭、dry-run-only、internal sink-only，并且必须四个 gate 全开才会在 happy-path `turn_finished` 后构建 redaction-safe runtime summary 并写入每 session 内存 09P sink。未改 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / `CosyVoiceTtsProvider` / artifact route / `public/**`；未接 Unity / Debug Console observer / OPC / audio playback / inference；未触 Walla WEM / Google Drive mirror / HIMO 8891。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/113_JOI_Voice_Micro_Response_Debug_Console_Trace_Observer_DEC_zh.md` / `DEC-102`，选择 Option B：未来只允许 server/internal read-only diagnostics extension source 观察 already-existing 09P sink summary 或 validated runtime export summary；默认缺席，推荐新 gate `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true`，并在复用 09C attachment helper 时继续要求 `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY=true`。本 WP 不实现 observer，不改 `src/**` / `public/**` / `tests/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / `CosyVoiceTtsProvider` / `DuplexOrchestrator` / Debug Console UI，不触 OPC / audio / inference / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror / roadshow / HIMO 8891。 |
 
 ## 排队中 / Queued
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
+- **WP-VOICE-DUPLEX-09T-MICRO-RESPONSE-DEBUG-SNAPSHOT-SINK-SUMMARY-SOURCE-IMPLEMENT** — implement DEC-102 Option B only if Owner kicks off: server/internal read-only 09P sink summary source for `debug_snapshot.payload.diagnostics.micro_response`; must stay default absent, no scheduler/provider/playback, no endpoint/WebSocket/schema/public UI, and HARD STOP if a new contract/frozen authorization is needed.
 - **WP-VOICE-OPC-04C-TORCH-MODELSCOPE-DEPENDENCY-PLAN** — select CUDA-compatible PyTorch / torchaudio / ModelScope dependency route（plan/lock first；no model download；no training；no runtime integration；needed before heavy TTS/ASR framework install）
 - **WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT** — first synthetic-only TTS benchmark on OPC（one ModelScope-first candidate, likely CosyVoice2 after dependency lock；outputs outside Git；summary only with Owner authorization）
 - **WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT** — first synthetic/consent-only ASR benchmark on OPC（one ModelScope-first candidate, likely SenseVoiceSmall after dependency lock；no real user voice）
@@ -38,6 +39,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09S-MICRO-RESPONSE-DEBUG-CONSOLE-TRACE-OBSERVER-DEC（DEC-102 docs-only COMPLETE）— Added `Docs/113_JOI_Voice_Micro_Response_Debug_Console_Trace_Observer_DEC_zh.md` on baseline `21ae0ab`, selecting Option B: a future server/internal read-only diagnostics extension source may observe only already-existing 09P sink summaries or validated runtime export summaries, expose only sanitized summary/count/status/breakdown/sentinel fields, and attach through `debug_snapshot.payload.diagnostics.micro_response` or an equivalent safe namespace. Required future gate is `JOI_MICRO_RESPONSE_DEBUG_TRACE_OBSERVER_ENABLED=true`; if 09C precomputed attachment helper is reused, `JOI_DEBUG_SNAPSHOT_MICRO_RESPONSE_SUMMARY=true` remains required. `debug_snapshot` must stay read-only and must not trigger scheduling/provider/mixer/no-self-trigger/metrics/sink writes/playback/client events/OPC access. No implementation, no `src/**`, `public/**`, `tests/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, `DuplexOrchestrator`, Debug Console UI, audio/playback/inference, `/data/joi-voice-lab/**`, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09R-R2-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-FROZEN-PATH-IMPLEMENT（DEC-101 frozen-path live hook implementation COMPLETE）— Implemented the narrow default-off / dry-run-only runtime live hook authorized by `DEC-101` and `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK` on baseline `876eb93`. The only frozen implementation path is `src/orchestrator/duplexOrchestrator.ts`: after successful `turn_finished`, the orchestrator checks all four required gates (`JOI_MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENABLED`, 09P sink, 09I opportunity, and 09K-L scheduler), builds only redaction-safe state labels from existing session / turn / playback / safety metadata, and writes sanitized 09Q results into an orchestrator-scoped per-session 09P in-memory sink. The sink is lazy-created only after all gates pass and is deleted on `cleanupSession`. Added `tests/voice/microResponseRuntimeLiveHookOrchestratorIntegration.test.ts` for gate-off behavior, partial-gate no-op, all-gates sink recording, payload-shape preservation, `debug_snapshot` no scheduling, missing-state no-op, and orchestrator-instance isolation; updated the existing 09K-L scheduler bridge sentinel so DEC-101 permits only the gate-constant reference in `DuplexOrchestrator` while direct bridge execution remains forbidden. No endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, `public/**`, Debug Console observer, Unity, OPC, inference, audio read/generation/playback, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
