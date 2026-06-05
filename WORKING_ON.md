@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09W-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-DEC-AND-SAFE-IMPLEMENT-GOAL` |
-| 名称 / Name | Micro-response Debug Console Live Snapshot Observer DEC and Safe Implement |
+| ID | `WP-VOICE-DUPLEX-09X-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-VALIDATION-AND-OWNER-REVIEW` |
+| 名称 / Name | Micro-response Debug Console Live Snapshot Observer Validation and Owner Review |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `e697a29` |
+| 基线 commit / Baseline | `fba8465` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 DEC-104 / Doc115，选择 Option B，并实现只读 Debug Console `Micro-response dry-run` diagnostics card。UI 只消费 existing `debug_snapshot.payload.diagnostics.micro_response_sink_summary`，通过 existing extension slot 渲染 summary/status/count/breakdown/redaction/sentinel fields；无 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / audio route / OPC / inference / playback / runtime restart / Walla WEM / Google Drive mirror 改动。 |
+| 状态 / Status | **COMPLETED**：新增 Doc116，作为 docs-only Owner review handoff 验证 09R-R2 -> 09T -> 09V -> 09W chain：internal dry-run sink -> `debug_snapshot.payload.diagnostics.micro_response_sink_summary` -> read-only Debug Console `Micro-response dry-run` card。记录 gate matrix、allowed visible fields、forbidden raw fields、proven safety claims、non-claims、manual Owner review checklist、limitations 与 next recommended playback/client-visible audio DEC boundary；无 `src/**` / `tests/**` / `public/**` / endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / `CosyVoiceTtsProvider` / audio route / playback / audio / OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror 改动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09X-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-VALIDATION-AND-OWNER-REVIEW（docs-only validation + Owner review handoff COMPLETE）— Added `Docs/116_JOI_Voice_Micro_Response_Debug_Console_Observer_Validation_And_Owner_Review_zh.md` on baseline `fba8465` to validate and close the current micro-response Debug Console visualization slice. The report explains what now works (gated internal dry-run records -> safe `micro_response_sink_summary` diagnostics -> read-only `Micro-response dry-run` card), what still cannot happen (no playback, no OPC/CosyVoice/TTS call, no raw records/transcript/audio/path, no client-visible micro-response event, no Unity playback), the gate matrix, visible/forbidden fields, proven safety claims, non-claims, validation commands, manual Owner review checklist, limitations, and next recommended product boundary. No `src/**`, `tests/**`, `public/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09W-MICRO-RESPONSE-DEBUG-CONSOLE-LIVE-SNAPSHOT-OBSERVER-DEC-AND-SAFE-IMPLEMENT-GOAL（DEC-104 + safe public UI observer COMPLETE）— Added `Docs/115_JOI_Voice_Micro_Response_Debug_Console_Live_Snapshot_Observer_DEC_zh.md` as `DEC-104`, selecting Option B after readonly evidence showed `public/debug.html` already consumes `debug_snapshot` and `public/debug-console-extension-slot.js` already provides an inert extension slot. Added `public/debug-console-micro-response-snapshot-diagnostics-observer.js` and a minimal `public/debug.html` hook to refresh the observer from the already-received snapshot. The card reads only `debug_snapshot.payload.diagnostics.micro_response_sink_summary`, renders status/count/breakdown/redaction/sentinel fields, handles absent/disabled/sink-absent/empty/records-available states, blocks unsafe raw records/ids/transcript/audio/path/client/server/session payload values from DOM rendering, no-ops when the mount container is missing, and does not mutate the incoming snapshot. Added `tests/ui/debugConsoleMicroResponseSnapshotDiagnosticsObserver.test.ts` with targeted UI/guard coverage. No `src/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
