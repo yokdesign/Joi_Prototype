@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09O-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-DEC` |
-| 名称 / Name | Micro-response Runtime Live Hook Boundary DEC |
+| ID | `WP-VOICE-DUPLEX-09P-MICRO-RESPONSE-RUNTIME-DRY-RUN-RESULT-SINK-IMPLEMENT` |
+| 名称 / Name | Micro-response Runtime Dry-run Result Sink |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `eb97dfd` |
+| 基线 commit / Baseline | `f5091c2` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：完成 09O DEC-only live hook boundary。新增 `Docs/110_JOI_Voice_Micro_Response_Runtime_Live_Hook_DEC_zh.md` / `DEC-099`，选择 **Option B — isolated dry-run result sink first, live hook later**。Readonly probe 确认 runtime 有可读 session / turn / playback / safety state，但没有隔离 result sink 或 runtime-owned 09E lifecycle holder，无法证明 dry-run result 不会进入 debug snapshot payload session、client/server payload、playback state、persistent transcript 或 raw storage。因此 09O 不触 `src/**` / `public/**` / `tests/**`，不接 `DuplexOrchestrator`，不建 live hook，不新增 endpoint，不改 WebSocket schema/message、`ClientMessage` / `ServerMessage`、provider interface 或 `CosyVoiceTtsProvider`，不接 Unity，不播放/读取/生成音频，不触 OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror / roadshow / HIMO 8891。下一步推荐 `WP-VOICE-DUPLEX-09P-MICRO-RESPONSE-RUNTIME-DRY-RUN-RESULT-SINK-IMPLEMENT`，只做 isolated sink / lifecycle holder。 |
+| 状态 / Status | **COMPLETED**：完成 09P isolated internal dry-run result sink primitive。新增 `src/voice/microResponseRuntimeDryRunResultSink.ts` 与 `tests/voice/microResponseRuntimeDryRunResultSink.test.ts`：提供 explicit-instance / in-memory-only / bounded / non-client-visible / non-session-payload result sink，包含 `JOI_MICRO_RESPONSE_RUNTIME_DRY_RUN_RESULT_SINK_ENABLED=true` gate helper、real bounded sink、noop sink、validation/sanitization、record/latest/list/clear methods、safe summary formatter。Sink 只存 allow-listed redaction-safe metadata，拒绝 raw transcript/audio/path/client/server/debug/session/provider payload 字段，不 stringify unknown raw payload，不自动接 runtime/debug snapshot/playback/client。未改 `src/orchestrator/**`、endpoint、WebSocket schema/message、`ClientMessage` / `ServerMessage`、provider interface、`CosyVoiceTtsProvider`、`public/**`；未接 Unity；未播放/读取/生成音频；未触 OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror / roadshow / HIMO 8891。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09P-MICRO-RESPONSE-RUNTIME-DRY-RUN-RESULT-SINK-IMPLEMENT（isolated result sink COMPLETE）— Added `src/voice/microResponseRuntimeDryRunResultSink.ts` and `tests/voice/microResponseRuntimeDryRunResultSink.test.ts` on baseline `f5091c2`: implements the DEC-099 prerequisite as an explicit-instance, in-memory-only, bounded, non-client-visible, non-session-payload dry-run result sink primitive. The module exports `JOI_MICRO_RESPONSE_RUNTIME_DRY_RUN_RESULT_SINK_ENABLED`, gate helper, real bounded sink, noop sink, validation/sanitization, record/latest/list/clear methods, and safe summary formatter. It stores only allow-listed redaction-safe metadata (`status`, `final_action`, `reason`, safe gate state, candidate metadata, metrics summary, evidence summary, validation counts, false side-effect sentinels), rejects raw transcript/audio/path/client/server/debug/session/provider payload fields, stores no arbitrary nested raw payload, and performs no network/file/runtime I/O. No `src/orchestrator/**`, live hook, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, `public/**`, Debug Console, playback/audio read/generation, OPC, inference, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09O-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-DEC（live hook boundary DEC COMPLETE / docs-only）— Added `Docs/110_JOI_Voice_Micro_Response_Runtime_Live_Hook_DEC_zh.md` as `DEC-099` on baseline `eb97dfd`: selects Option B, isolated dry-run result sink first and live hook later. The DEC defines live runtime hook scope, allowed redaction-safe runtime summary inputs, forbidden raw transcript/audio/provider/debug/client inputs, result sink storage boundaries, debug/client isolation, gate-off behavior, invalid-state behavior, and future gates `JOI_MICRO_RESPONSE_RUNTIME_DRY_RUN_RESULT_SINK_ENABLED=true` and `JOI_MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENABLED=true`. It records that 09E lifecycle may be reused as a future component but is not currently a runtime-owned sink, and that 09M-N must not be invoked from runtime until sink safety is proven. No `src/**`, `public/**`, `tests/**`, live hook, result sink implementation, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, Unity, playback/audio read/generation, OPC, inference, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
