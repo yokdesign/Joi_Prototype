@@ -3210,3 +3210,26 @@ Deferred: a future `WP-VOICE-DUPLEX-10H-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-
 
 Record: `Docs/122_JOI_Voice_Micro_Response_Dev_Manual_Review_UI_DEC_zh.md`.
 记录：`Docs/122_JOI_Voice_Micro_Response_Dev_Manual_Review_UI_DEC_zh.md`。
+
+## DEC-109 — JOI Voice Micro-response Manual Review Descriptor Source Boundary (WP-VOICE-DUPLEX-10H-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SOURCE-DEC-AND-SAFE-IMPLEMENT-GOAL)
+
+Status: Accepted — Option B selected and implemented as a pure internal descriptor source only.
+状态：已接受 — 选择 Option B，并实现为纯 internal descriptor source only。
+
+Decision: add a default-off, side-effect-free descriptor source that accepts only already-safe 10C playback descriptor, 10D review asset staging, and 10F file staging results, then emits a sanitized diagnostics-ready `micro_response_manual_review_descriptor` object for the 10G renderer shape.
+决策：新增 default-off、无副作用的 descriptor source；它只接受 already-safe 的 10C playback descriptor、10D review asset staging 与 10F file staging result，并输出 sanitized diagnostics-ready `micro_response_manual_review_descriptor` object，供 10G renderer shape 使用。
+
+Implementation: added `src/voice/microResponseManualReviewDescriptorSource.ts` and `tests/voice/microResponseManualReviewDescriptorSource.test.ts`; the source validates all required gates, matching safe ids, safe `/audio/tts-audio/micro_response_dev/<registry_id>.wav` URL shape, allowed output fields, redaction sentinels, and no-mutation behavior.
+实现：新增 `src/voice/microResponseManualReviewDescriptorSource.ts` 与 `tests/voice/microResponseManualReviewDescriptorSource.test.ts`；source 校验所有 required gates、matching safe ids、安全 `/audio/tts-audio/micro_response_dev/<registry_id>.wav` URL shape、allowed output fields、redaction sentinels 与 no-mutation 行为。
+
+Gates: ready descriptors require `JOI_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SOURCE_ENABLED=true`, `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true`, `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`, `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true`, and `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`; reserved `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` is explicitly not required.
+Gates：ready descriptor 需要 `JOI_MICRO_RESPONSE_MANUAL_REVIEW_DESCRIPTOR_SOURCE_ENABLED=true`、`JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true`、`JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`、`JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true` 与 `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`；明确不要求 reserved `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true`。
+
+Boundary: no live `debug_snapshot` integration, no frozen exception ledger, no endpoint/route/WebSocket schema/message change, no `ClientMessage` / `ServerMessage`, no `SessionRecord` / `session.payload`, no `DuplexOrchestrator`, no provider interface / `CosyVoiceTtsProvider`, no `public/**`, no staging call, no playback, no file/network/audio I/O, no OPC/TTS/inference, no `/data/joi-voice-lab/**`, and no audio/model/binary Git addition.
+边界：不做 live `debug_snapshot` integration，不创建 frozen exception ledger，不修改 endpoint/route/WebSocket schema/message，不修改 `ClientMessage` / `ServerMessage`，不修改 `SessionRecord` / `session.payload`，不修改 `DuplexOrchestrator`，不修改 provider interface / `CosyVoiceTtsProvider`，不改 `public/**`，不调用 staging，不播放，不做 file/network/audio I/O，不触 OPC/TTS/inference，不访问 `/data/joi-voice-lab/**`，不添加 audio/model/binary 到 Git。
+
+Deferred: future live diagnostics attachment is deferred to `WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC`, which must decide whether a frozen exception ledger is required before any `DuplexOrchestrator.getSnapshot(...)` integration.
+延后项：future live diagnostics attachment 延后到 `WP-VOICE-DUPLEX-10I-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SNAPSHOT-INTEGRATION-DEC`，该 WP 必须在任何 `DuplexOrchestrator.getSnapshot(...)` integration 前决定是否需要 frozen exception ledger。
+
+Record: `Docs/123_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Source_DEC_zh.md`.
+记录：`Docs/123_JOI_Voice_Micro_Response_Manual_Review_Descriptor_Source_DEC_zh.md`。
