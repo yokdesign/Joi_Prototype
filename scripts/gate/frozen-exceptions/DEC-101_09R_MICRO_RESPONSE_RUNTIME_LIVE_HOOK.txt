@@ -1,0 +1,50 @@
+# DEC-101 — 09R micro-response runtime live hook frozen exception allowlist
+# ---------------------------------------------------------------------------
+# Authorized by: DEC-101 and Doc 112.
+# WP: WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC.
+# Baseline: 787b960.
+# Intended future implementation WP:
+#   WP-VOICE-DUPLEX-09R-R2-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-FROZEN-PATH-IMPLEMENT.
+#
+# Default-off semantics:
+#   This file has NO effect unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK
+#   when invoking scripts/joi-after-action-gate.sh or npm run after:verify.
+#
+# Authorized future work:
+#   A later Owner-kickoff-gated implementation WP may add the smallest
+#   default-off, dry-run-only, internal sink-only micro-response runtime live
+#   hook inside src/orchestrator/duplexOrchestrator.ts. The hook may call the
+#   already-authorized 09Q live hook coordinator only with redaction-safe
+#   runtime summary metadata and an explicit 09P sink.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard, no directory
+#     prefix, no glob, and no broad src/** or tests/** entry is permitted.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - The exception lifts only the frozen-file check for the exact path below.
+#     Any other modified frozen path must still fail the gate.
+#
+# Explicit non-allowlist:
+#   - No endpoint or route files.
+#   - No WebSocket schema, ClientMessage, or ServerMessage contract files.
+#   - No provider interface, CosyVoiceTtsProvider, or artifact route files.
+#   - No Debug Console UI or public/** files.
+#   - No Unity-facing code, OPC scripts, /data/joi-voice-lab/**, package.json,
+#     or package-lock.json.
+#
+# Runtime redlines for the future WP:
+#   - No playback, no audio output, no TTS inference, no OPC access.
+#   - No raw transcript/audio/path/provider/debug/client/session payload storage.
+#   - No debug_snapshot-triggered scheduler execution.
+#   - No client-visible micro-response behavior.
+#
+# Mandatory future gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK npm run after:verify
+#
+# Intended one-WP use:
+#   This exception is intended only for the next 09R-R2 implementation attempt.
+#   If R2 lands or is rejected, Owner should decide whether to archive this
+#   file under scripts/gate/frozen-exceptions/_archive/.
+
+src/orchestrator/duplexOrchestrator.ts

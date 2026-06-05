@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-09Q-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-DEC-AND-SAFE-INTEGRATION-GOAL` |
-| 名称 / Name | Micro-response Runtime Live Hook DEC and Safe Integration |
+| ID | `WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC` |
+| 名称 / Name | Micro-response Runtime Live Hook Frozen Exception Authorization DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c8a78e8` |
+| 基线 commit / Baseline | `787b960` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：完成 09Q live hook integration DEC + Option B pure adapter/coordinator。新增 `Docs/111_JOI_Voice_Micro_Response_Runtime_Live_Hook_Integration_DEC_zh.md` as `DEC-100`，选择 pure live-hook adapter/coordinator only：只通过显式函数调用连接 already-safe runtime summary、09M-N coordinator 与 09P result sink，不接 `DuplexOrchestrator`。新增 `src/voice/microResponseRuntimeLiveHookCoordinator.ts` 与 `tests/voice/microResponseRuntimeLiveHookCoordinator.test.ts`：提供 `JOI_MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENABLED=true` default-off literal gate，要求 live hook / sink / opportunity / scheduler gates 与 explicit enabled sink 同时满足才调用 09M-N 并写 sanitized 09P record；gate-off / missing sink / disabled sink / invalid state no-op；dry-run runner exception 转 safe internal status；multiple sink instances isolated。未改 `src/orchestrator/**`、endpoint、route、WebSocket schema/message、`ClientMessage` / `ServerMessage`、provider interface、`CosyVoiceTtsProvider`、artifact route、`public/**`；未接 Unity；未播放/读取/生成音频；未触 OPC / `/data/joi-voice-lab/**` / Walla WEM / Google Drive mirror / roadshow / HIMO 8891。 |
+| 状态 / Status | **COMPLETED**：完成 09R frozen exception authorization DEC + narrow ledger。新增 `Docs/112_JOI_Voice_Micro_Response_Runtime_Live_Hook_Frozen_Exception_Authorization_DEC_zh.md` as `DEC-101`，选择 Option B：只为未来 `09R-R2` 授权窄 frozen exception ledger。新增 `scripts/gate/frozen-exceptions/DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK.txt`，future env var 为 `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK`，future frozen allowlist 仅 `src/orchestrator/duplexOrchestrator.ts`。本 WP 未实现 runtime hook，未修改 `src/**` / `tests/**` / `public/**`，未改 endpoint / WebSocket schema / `ClientMessage` / `ServerMessage` / provider interface / `CosyVoiceTtsProvider` / artifact route，未接 Unity / OPC / audio / inference，未触 Walla WEM / Google Drive mirror / HIMO 8891。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC（frozen exception authorization COMPLETE）— Added `Docs/112_JOI_Voice_Micro_Response_Runtime_Live_Hook_Frozen_Exception_Authorization_DEC_zh.md` as `DEC-101` on baseline `787b960`: selects Option B, a narrow frozen exception ledger for the future 09R-R2 runtime live hook implementation. Created `scripts/gate/frozen-exceptions/DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK.txt`; future gate usage is `JOI_FROZEN_EXCEPTION=DEC-101_09R_MICRO_RESPONSE_RUNTIME_LIVE_HOOK npm run after:verify`; future frozen allowlist is exactly `src/orchestrator/duplexOrchestrator.ts`. This WP is governance-only: no runtime hook implementation, no `src/**`, no `tests/**`, no `public/**`, no endpoint, no WebSocket schema/message type, no `ClientMessage` / `ServerMessage`, no provider interface / `CosyVoiceTtsProvider`, no artifact route, no Debug Console UI, no Unity, no playback/audio read/generation, no OPC, no inference, no `/data/joi-voice-lab/**`, no npm dependency, no Walla WEM touch, no Google Drive mirror edit, no roadshow signal, and no HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09Q-MICRO-RESPONSE-RUNTIME-LIVE-HOOK-DEC-AND-SAFE-INTEGRATION-GOAL（live hook integration DEC + pure adapter COMPLETE）— Added `Docs/111_JOI_Voice_Micro_Response_Runtime_Live_Hook_Integration_DEC_zh.md` as `DEC-100` on baseline `c8a78e8`: selects Option B, pure live-hook adapter/coordinator only. Added `src/voice/microResponseRuntimeLiveHookCoordinator.ts` and `tests/voice/microResponseRuntimeLiveHookCoordinator.test.ts`: the adapter is explicit-call / explicit-sink / default-off / dry-run-only, introduces `JOI_MICRO_RESPONSE_RUNTIME_LIVE_HOOK_ENABLED=true`, requires live hook gate + 09P sink gate + explicit enabled sink + 09I opportunity gate + 09K-L scheduler gate before any dry-run attempt, validates input through 09M-N, calls 09M-N only with safe validated input, writes only sanitized summary metadata into the 09P sink, converts dry-run runner exceptions into safe internal status, and keeps multiple sink instances isolated. No `src/orchestrator/**`, frozen exception ledger, endpoint, route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, artifact route, `public/**`, Debug Console UI, playback/audio read/generation, OPC, inference, `/data/joi-voice-lab/**`, npm dependency, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
@@ -246,7 +248,7 @@
 
 ---
 
-最后更新 / Last update: 2026-06-03（WP-DEBUG-CONSOLE-SURFACE-DEBT-AUDIT-AND-MODULARIZATION-PLAN — COMPLETE：docs-only Debug Console surface debt audit；public/debug.html 6107-line monolith recorded；no safe panel registry currently present；recommend extension slot WP before 08S；no public/src/tests/runtime/client/audio/OPC changes；Walla WEM untouched）
+最后更新 / Last update: 2026-06-05（WP-VOICE-DUPLEX-09R-FROZEN-EXCEPTION-LEDGER-AUTHORIZATION-DEC — COMPLETE：DEC-101 + narrow frozen exception ledger for future 09R-R2; no runtime implementation; no src/tests/public changes; Walla WEM untouched）
 
 历史更新 / Historical update: 2026-06-02（WP-VOICE-RT-P-B-CANNED-PLAYBACK-IMPLEMENT PARTIAL — DEC-079 Phase B canned voice playback 前端控件落地 `public/debug.html`（default-off via `localStorage.JOI_VOICE_CANNED_PLAYBACK="1"` 或 `?voice_canned=1`；5 句经既有 GAP-04 audio route GET 播放；无 autoplay/POST/新 endpoint/新依赖/contract 改动；不接 OPC）；PARTIAL 因 canned 音频尚不在 `artifacts/tts-audio/canned/`（按 WP 边界不复制 OPC 音频），点击显 not-found，音频落位推迟到独立 `WP-VOICE-RT-P-B2-CANNED-AUDIO-ARTIFACT-PREP`；验证 UI 反走私 366/366 + build tsc 0 + test 1922 passed|2 skipped + gate 四 PASS；单文件 diff 仅 `public/debug.html` + CHANGELOG + WORKING_ON；不触 src/OPC/runtime/Walla WEM/Google Drive；本 commit 经 `github-joi-write` writable channel push）
 
