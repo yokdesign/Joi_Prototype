@@ -2949,6 +2949,12 @@
         try { observer.refreshMicroResponseSnapshotDiagnosticsObserver(snapshotMessage); } catch (_err) { /* defensive */ }
       }
 
+      function refreshMicroResponseManualReview(snapshotMessage) {
+        const observer = window.__joiMicroResponseManualReviewObserver__;
+        if (!observer || typeof observer.refreshMicroResponseManualReviewObserver !== "function") return;
+        try { observer.refreshMicroResponseManualReviewObserver(snapshotMessage); } catch (_err) { /* defensive */ }
+      }
+
       function updateState(snapshotMessage) {
         lastSnapshot = snapshotMessage;
         const session = snapshotMessage.payload.session;
@@ -3003,6 +3009,7 @@
             try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
           }
           refreshMicroResponseSnapshotDiagnostics(snapshotMessage);
+          refreshMicroResponseManualReview(snapshotMessage);
           return;
         }
         el("eventLog").innerHTML = events.map((evt) => {
@@ -3052,6 +3059,7 @@
           try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
         }
         refreshMicroResponseSnapshotDiagnostics(snapshotMessage);
+        refreshMicroResponseManualReview(snapshotMessage);
       }
 
       function renderRunSelectors() {
@@ -6118,5 +6126,6 @@
     <script src="/debug-console-micro-response-summary-fixture-source.js"></script>
     <script src="/debug-console-micro-response-runtime-summary-source.js"></script>
     <script src="/debug-console-micro-response-snapshot-diagnostics-observer.js"></script>
+    <script src="/debug-console-micro-response-manual-review-observer.js"></script>
   </body>
 </html>

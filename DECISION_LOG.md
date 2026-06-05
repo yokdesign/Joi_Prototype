@@ -3190,3 +3190,23 @@ Record: `Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md`.
 
 Next recommended WP: `WP-VOICE-DUPLEX-10F-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-IMPLEMENT`, only after explicit Owner implementation authorization.
 下一推荐 WP：`WP-VOICE-DUPLEX-10F-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-IMPLEMENT`，仅在 Owner 明确授权 implementation 后启动。
+
+## DEC-108 — JOI Voice Micro-response Dev Manual Review UI Boundary (WP-VOICE-DUPLEX-10G-MICRO-RESPONSE-DEV-MANUAL-REVIEW-UI-DEC-AND-SAFE-IMPLEMENT-GOAL)
+
+Status: Accepted — Option B selected and implemented as a pure read-only Debug Console renderer, with live descriptor injection deferred.
+状态：已接受 — 选择 Option B，并实现为纯只读 Debug Console renderer；live descriptor 注入延后。
+
+Decision: Debug Console may render a dev-only/manual-only micro-response review card only from an already-safe descriptor shape. Because read-only inspection found no existing live descriptor source in `debug_snapshot.payload.diagnostics`, this WP implements renderer-only behavior and treats descriptor absence as a normal state.
+决策：Debug Console 只能从 already-safe descriptor shape 渲染 dev-only/manual-only micro-response review card。由于只读检查未发现 `debug_snapshot.payload.diagnostics` 中已有 live descriptor source，本 WP 只实现 renderer-only 行为，并把 descriptor absent 视为正常状态。
+
+Implementation: added `public/debug-console-micro-response-manual-review-observer.js` and `tests/ui/debugConsoleMicroResponseManualReviewObserver.test.ts`; minimally updated `public/debug.html` to load the module and pass existing `debug_snapshot` messages into its read-only refresh hook. The renderer validates the future key `micro_response_manual_review_descriptor`, rejects unsafe URLs/fields, renders absent/disabled/blocked/not-staged/ready states, and creates `<audio controls preload="none">` only for validated ready descriptors.
+实现：新增 `public/debug-console-micro-response-manual-review-observer.js` 与 `tests/ui/debugConsoleMicroResponseManualReviewObserver.test.ts`；最小更新 `public/debug.html` 以加载该模块，并把 existing `debug_snapshot` message 传给只读 refresh hook。renderer 校验 future key `micro_response_manual_review_descriptor`，拒绝 unsafe URL/field，渲染 absent/disabled/blocked/not-staged/ready 状态，并且只在 validated ready descriptor 时创建 `<audio controls preload="none">`。
+
+Boundary: no endpoint, no `/audio/tts-audio/` route change, no WebSocket schema/message change, no `ClientMessage` / `ServerMessage` change, no `SessionRecord` / `session.payload` change, no `DuplexOrchestrator` change, no provider interface / `CosyVoiceTtsProvider` change, no `src/**` server/runtime change, no runtime-triggered playback, no autoplay, no programmatic play, no OPC/TTS/inference, no `/data/joi-voice-lab/**`, and no audio/model/binary Git addition.
+边界：不新增 endpoint，不修改 `/audio/tts-audio/` route，不修改 WebSocket schema/message，不修改 `ClientMessage` / `ServerMessage`，不修改 `SessionRecord` / `session.payload`，不修改 `DuplexOrchestrator`，不修改 provider interface / `CosyVoiceTtsProvider`，不修改 `src/**` server/runtime，不实现 runtime-triggered playback，不 autoplay，不 programmatic play，不触 OPC/TTS/inference，不访问 `/data/joi-voice-lab/**`，不添加 audio/model/binary 到 Git。
+
+Deferred: a future `WP-VOICE-DUPLEX-10H-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SOURCE-DEC` must decide whether and how a 10F safe descriptor may enter existing diagnostics/debug payload without adding endpoint, route, or WebSocket schema changes.
+延后项：未来 `WP-VOICE-DUPLEX-10H-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTOR-SOURCE-DEC` 必须决定 10F safe descriptor 是否以及如何进入 existing diagnostics/debug payload，且不得新增 endpoint、route 或 WebSocket schema change。
+
+Record: `Docs/122_JOI_Voice_Micro_Response_Dev_Manual_Review_UI_DEC_zh.md`.
+记录：`Docs/122_JOI_Voice_Micro_Response_Dev_Manual_Review_UI_DEC_zh.md`。
