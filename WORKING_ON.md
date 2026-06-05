@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN` |
-| 名称 / Name | Micro-response Dev-only Manual Playback Route-fit Plan |
+| ID | `WP-VOICE-DUPLEX-10C-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ADAPTER-IMPLEMENT` |
+| 名称 / Name | Micro-response Dev-only Manual Playback Adapter Implement |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `60342d2` |
+| 基线 commit / Baseline | `99a8866` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 Doc119 作为 docs-only / non-DEC route-fit plan。结论：现有 `/audio/tts-audio/<sessionId>/<filename>` 可在 future 10C 中条件复用为 dev-only/manual micro-response review 的只读 byte transport，但必须通过默认关闭、allowlist-driven、route-safe adapter 承载治理语义；route 本身不能直接作为 micro-response governance layer。10B 不实现 playback，不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket schema / provider interface / runtime contract / artifact lifecycle，不访问 OPC 或 `/data/joi-voice-lab/**`，不复制或读取音频。未来推荐 10C adapter implementation；若需要 endpoint、route、schema、provider、OPC、audio copy 或 sha256 staging evidence 变更，必须 HARD STOP。 |
+| 状态 / Status | **COMPLETED**：新增 internal-only `src/voice/microResponseDevOnlyManualPlaybackAdapter.ts` 与 targeted tests。adapter 是 default-off / dev-only / manual-only / asset-only / descriptor-only，只有在 `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true` 与 `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true` 同时开启、请求为 dev + manual、asset 在显式 allowlist 且 registry status 安全时，才返回 safe descriptor；`JOI_MICRO_RESPONSE_PLAYBACK_ENABLED` 仍保留给未来 runtime playback DEC，不作为 10C gate。10C 不实现 UI playback，不改 `public/**` / endpoint / route / WebSocket / provider / runtime / artifact lifecycle，不读取/复制/生成 audio，不访问 OPC 或 `/data/joi-voice-lab/**`。未来推荐先进入 10D review asset staging DEC，再考虑 Debug Console 手动播放 UI。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-10C-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ADAPTER-IMPLEMENT（internal adapter COMPLETE）— Added `src/voice/microResponseDevOnlyManualPlaybackAdapter.ts` and `tests/voice/microResponseDevOnlyManualPlaybackAdapter.test.ts` on baseline `99a8866`: implements the 10B route-fit recommendation as a pure descriptor adapter, not playback. The adapter is explicit-options / explicit-instance based, default-off, dev-only/manual-only/asset-only, and returns a safe future-UI descriptor only when both Doc118 gates are literal true, the request is `mode: "dev"` + `manual: true`, the selected registry id is known, Owner-approved/retained/review-authorized, explicitly allowlisted, and route components are safe. It preserves `generatedAudio=false`, `runtimeTriggered=false`, `playbackStarted=false`, `audioRead=false`, `audioCopied=false`, and `audioGenerated=false`, derives descriptor URLs as `/audio/tts-audio/micro_response_dev/<registry_id>.wav` without checking file existence, and strips raw `local_audio_path` / `/data/joi-voice-lab/**` from descriptor output. Expected invalid cases return safe blocked statuses instead of throwing. No `public/**`, endpoint/route implementation, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, runtime hook, scheduler/coordinator, playback execution, HTML audio element, OPC/TTS/inference, `/data/joi-voice-lab/**`, audio read/copy/generation, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN（docs-only route-fit plan COMPLETE）— Added `Docs/119_JOI_Voice_Micro_Response_Dev_Only_Manual_Playback_Route_Fit_Plan_zh.md` on baseline `60342d2`: concludes the existing `/audio/tts-audio/<sessionId>/<filename>` route is conditionally reusable as dumb read-only byte transport for future dev-only/manual Owner listening review, but not as a standalone micro-response governance layer. Future 10C should add a default-off, allowlist-driven, route-safe adapter and small manual UI layer, use only pre-staged artifacts under `artifacts/tts-audio/micro_response_dev/`, expose no OPC-local path, inherit Doc118 gates, and hard-stop if endpoint/route/WebSocket/provider/runtime contract, OPC access, audio copy, generation, or sha256 staging evidence is required. This WP is docs-only: no `src/**`, `tests/**`, `public/**`, endpoint, route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, artifact route implementation, playback/audio read/generation/copy, OPC, `/data/joi-voice-lab/**`, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
