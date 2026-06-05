@@ -3167,3 +3167,26 @@ Record: `Docs/120_JOI_Voice_Micro_Response_Review_Asset_Staging_DEC_zh.md`.
 
 Next recommended WP: `WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC`.
 下一推荐 WP：`WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC`。
+
+## DEC-107 — JOI Voice Micro-response Review Asset File Staging Boundary (WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC)
+
+Status: Accepted — Option B selected for future-only operator-provided dev-only file staging outside Git.
+状态：已接受 — 选择 Option B 作为未来 operator-provided、dev-only、outside-Git file staging 边界。
+
+Decision: future work may stage a retained, Owner-accepted or explicitly retained micro-response review asset into `artifacts/tts-audio/micro_response_dev/<registry_id>.wav`, but only in a separate implementation WP, under manual/operator context, outside Git, and after 10D metadata staging evidence passes.
+决策：未来工作可以把 retained、Owner-accepted 或 explicitly retained 的 micro-response review asset 暂存到 `artifacts/tts-audio/micro_response_dev/<registry_id>.wav`，但只能在独立 implementation WP 中、manual/operator context 下、outside Git 执行，并且必须先通过 10D metadata staging evidence。
+
+Destination: `artifacts/tts-audio/micro_response_dev/` is selected as the future local dev-only cache because `artifacts/` is already ignored by `.gitignore` and the existing `/audio/tts-audio/` route can serve the path as dumb byte transport without route changes.
+目标：选择 `artifacts/tts-audio/micro_response_dev/` 作为未来 local dev-only cache，因为 `artifacts/` 已被 `.gitignore` 忽略，existing `/audio/tts-audio/` route 可在不改 route 的情况下作为 dumb byte transport 服务该路径。
+
+Gates: future implementation must require `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true` and `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`; if it produces descriptors, it must also require `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true` and `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`. `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` remains reserved for a later runtime playback DEC.
+Gates：未来 implementation 必须要求 `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true` 与 `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`；如产生 descriptor，还必须要求 `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true` 与 `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`。`JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` 仍保留给后续 runtime playback DEC。
+
+Rejected: committing review audio to Git, staging directly from `/data/joi-voice-lab/**` or OPC output paths, calling CosyVoice / TTS / inference, runtime-triggered file staging, endpoint/route/WebSocket/public UI changes in this line, raw path exposure, and audio/model/binary Git additions are rejected.
+拒绝项：拒绝把 review audio 提交到 Git、直接从 `/data/joi-voice-lab/**` 或 OPC output path 暂存、调用 CosyVoice / TTS / inference、runtime-triggered file staging、本线中的 endpoint/route/WebSocket/public UI changes、raw path exposure，以及 audio/model/binary Git additions。
+
+Record: `Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md`.
+记录：`Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md`。
+
+Next recommended WP: `WP-VOICE-DUPLEX-10F-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-IMPLEMENT`, only after explicit Owner implementation authorization.
+下一推荐 WP：`WP-VOICE-DUPLEX-10F-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-IMPLEMENT`，仅在 Owner 明确授权 implementation 后启动。

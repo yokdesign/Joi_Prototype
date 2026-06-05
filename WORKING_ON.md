@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10D-MICRO-RESPONSE-REVIEW-ASSET-STAGING-DEC-AND-SAFE-IMPLEMENT-GOAL` |
-| 名称 / Name | Micro-response Review Asset Staging DEC And Safe Implement |
+| ID | `WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC` |
+| 名称 / Name | Micro-response Review Asset File Staging DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `a2ebc16` |
+| 基线 commit / Baseline | `93e3ee1` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/120_JOI_Voice_Micro_Response_Review_Asset_Staging_DEC_zh.md` as `DEC-106`，选择 Option B：internal-only / default-off / metadata-only review asset staging helper。新增 `src/voice/microResponseReviewAssetStaging.ts` 与 targeted tests；helper 只接受安全摘要与 explicit approved / Owner-accepted / retained / review-authorized evidence，拒绝含 OPC-local path、generation/provider metadata、prompt/reference/raw text/transcript/payload/audio bytes 的 raw live registry entry。10D 不暂存音频、不复制/读取/生成音频、不创建 URL、不改 `public/**` / endpoint / route / WebSocket / provider / runtime / artifact lifecycle，不访问 OPC 或 `/data/joi-voice-lab/**`。未来推荐进入 10E file staging DEC 或 dev-only manual review UI DEC。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md` as `DEC-107`。选择 Option B：future-only operator-provided dev-only file staging outside Git，目标目录为 ignored `artifacts/tts-audio/micro_response_dev/`，descriptor URL shape 继续使用 `/audio/tts-audio/micro_response_dev/<registry_id>.wav`。本 WP 仅文档：不实现 file staging，不复制/读取/生成 audio，不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / provider / runtime / artifact lifecycle，不访问 OPC 或 `/data/joi-voice-lab/**`。未来推荐 10F file staging implement，仅在 Owner 明确授权后启动。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-10E-MICRO-RESPONSE-REVIEW-ASSET-FILE-STAGING-DEC（DEC-107 docs-only COMPLETE）— Added `Docs/121_JOI_Voice_Micro_Response_Review_Asset_File_Staging_DEC_zh.md` as `DEC-107` on baseline `93e3ee1`. Selected Option B as a future-only boundary: operator-provided, dev-only file staging outside Git into ignored `artifacts/tts-audio/micro_response_dev/`. The DEC distinguishes 10D metadata staging, file staging, 10C playback descriptors, browser playback, and runtime playback; defines retained artifact and Owner accepted review asset policy; carries forward `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`, `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED=true`, and `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED=true`; adds future `JOI_MICRO_RESPONSE_REVIEW_ASSET_FILE_STAGING_ENABLED=true`; keeps `JOI_MICRO_RESPONSE_PLAYBACK_ENABLED=true` reserved for runtime playback DEC; rejects Git audio binaries, `/data/joi-voice-lab/**`, OPC output paths, CosyVoice/TTS/inference, runtime-triggered staging, endpoint/route/WebSocket/public UI changes, and raw path exposure. This WP is docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route implementation, playback/audio read/copy/generation, OPC, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-10D-MICRO-RESPONSE-REVIEW-ASSET-STAGING-DEC-AND-SAFE-IMPLEMENT-GOAL（DEC-106 + metadata staging helper COMPLETE）— Added `Docs/120_JOI_Voice_Micro_Response_Review_Asset_Staging_DEC_zh.md` as `DEC-106` on baseline `a2ebc16`, selecting Option B: a safe internal-only metadata staging helper before any future file staging or UI playback. Added `src/voice/microResponseReviewAssetStaging.ts` and `tests/voice/microResponseReviewAssetStaging.test.ts`. The helper is default-off behind `JOI_MICRO_RESPONSE_REVIEW_ASSET_STAGING_ENABLED=true`, dev/manual-only, requires explicit approved / Owner-accepted / retained / review-authorized evidence, rejects raw live registry entries carrying OPC-local paths or generation/provider metadata, and returns only stripped safe asset summaries with `audioRead=false`, `audioCopied=false`, `audioGenerated=false`, `runtimeTriggered=false`, `playbackStarted=false`, and `clientEventEmitted=false`. No audio files were staged, read, copied, generated, or committed. No `public/**`, endpoint/route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, runtime playback, UI playback, OPC/TTS/inference, `/data/joi-voice-lab/**` access, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
