@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10A-MICRO-RESPONSE-PLAYBACK-CLIENT-VISIBLE-AUDIO-DEC` |
-| 名称 / Name | Micro-response Playback / Client-visible Audio Boundary DEC |
+| ID | `WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN` |
+| 名称 / Name | Micro-response Dev-only Manual Playback Route-fit Plan |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `e699065` |
+| 基线 commit / Baseline | `60342d2` |
 | 启动时间 / Started | 2026-06-05（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 Doc118 / DEC-105，选择 Option B 作为未来 dev-only/manual/asset-only micro-response playback 听感评审边界。10A 本身 docs-only，不实现 playback，不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket schema / `ClientMessage` / `ServerMessage` / `SessionRecord` / `session.payload` / `DuplexOrchestrator` / provider interface / `CosyVoiceTtsProvider` / artifact/audio route / Unity / OPC / `/data/joi-voice-lab/**`。未来推荐先进入 10B route-fit/gap plan。 |
+| 状态 / Status | **COMPLETED**：新增 Doc119 作为 docs-only / non-DEC route-fit plan。结论：现有 `/audio/tts-audio/<sessionId>/<filename>` 可在 future 10C 中条件复用为 dev-only/manual micro-response review 的只读 byte transport，但必须通过默认关闭、allowlist-driven、route-safe adapter 承载治理语义；route 本身不能直接作为 micro-response governance layer。10B 不实现 playback，不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket schema / provider interface / runtime contract / artifact lifecycle，不访问 OPC 或 `/data/joi-voice-lab/**`，不复制或读取音频。未来推荐 10C adapter implementation；若需要 endpoint、route、schema、provider、OPC、audio copy 或 sha256 staging evidence 变更，必须 HARD STOP。 |
 
 ## 排队中 / Queued
 
@@ -38,6 +38,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-05 WP-VOICE-DUPLEX-10B-MICRO-RESPONSE-DEV-ONLY-MANUAL-PLAYBACK-ROUTE-FIT-PLAN（docs-only route-fit plan COMPLETE）— Added `Docs/119_JOI_Voice_Micro_Response_Dev_Only_Manual_Playback_Route_Fit_Plan_zh.md` on baseline `60342d2`: concludes the existing `/audio/tts-audio/<sessionId>/<filename>` route is conditionally reusable as dumb read-only byte transport for future dev-only/manual Owner listening review, but not as a standalone micro-response governance layer. Future 10C should add a default-off, allowlist-driven, route-safe adapter and small manual UI layer, use only pre-staged artifacts under `artifacts/tts-audio/micro_response_dev/`, expose no OPC-local path, inherit Doc118 gates, and hard-stop if endpoint/route/WebSocket/provider/runtime contract, OPC access, audio copy, generation, or sha256 staging evidence is required. This WP is docs-only: no `src/**`, `tests/**`, `public/**`, endpoint, route, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, provider interface / `CosyVoiceTtsProvider`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, artifact route implementation, playback/audio read/generation/copy, OPC, `/data/joi-voice-lab/**`, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-05 WP-VOICE-DUPLEX-09Y-MICRO-RESPONSE-DEBUG-CONSOLE-OBSERVER-OWNER-ACCEPTANCE-CLOSEOUT（docs-only acceptance closeout COMPLETE）— Added `Docs/117_JOI_Voice_Micro_Response_Debug_Console_Observer_Acceptance_Closeout_zh.md` on baseline `70e2cec` to close the micro-response Debug Console observer engineering line. The closeout records the validated 09R-R2 -> 09T -> 09V -> 09W -> 09X chain, exact now-can and still-cannot boundaries, gate matrix, Debug Console review steps, visible/forbidden fields, validated safety claims, non-claims, manual Owner acceptance checklist, known limitations, and next product boundary `WP-VOICE-DUPLEX-10A-MICRO-RESPONSE-PLAYBACK-CLIENT-VISIBLE-AUDIO-DEC`. Status is engineering validation complete / ready for Owner manual acceptance; Owner acceptance is not claimed because this WP input did not include explicit visual acceptance. No `src/**`, `tests/**`, `public/**`, endpoint, WebSocket schema/message type, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, playback/audio read/generation, OPC, `/data/joi-voice-lab/**`, package metadata, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
