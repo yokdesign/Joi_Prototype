@@ -91,7 +91,7 @@ bash scripts/joi-session-brief.sh
 
 1. `WORKING_ON.md` — 找到 `## 当前活跃 / Active` 与 `## 最近完成 / Recently Completed` 顶 3 条
 2. `CHANGELOG.md` — 读 `## Unreleased` 全部条目 + 最新 release section（如 `[2026-05-27] v0.17.0`）头
-3. `DECISION_LOG.md` — 最新 5 条 DEC（DEC-075 ~ DEC-079；最新 = DEC-079 Voice Runtime Integration）
+3. `DECISION_LOG.md` — 最新 5 条 DEC（DEC-108 ~ DEC-112；最新 = DEC-112 Doc 24 Real Provider Status Calibration）
 4. `Docs/DOC_MANIFEST.json` — `python3 -c "import json; json.load(open('Docs/DOC_MANIFEST.json')); print('ok')"` 解析通过
 5. `Docs/AI_HANDOFF.md` — 项目阶段 + 优先级 + Required Reading 列表
 
@@ -135,10 +135,10 @@ bash scripts/joi-session-brief.sh
 - WP-A4 Round 3 Apple Bridge evidence 已归档为首条 MTRS canonical record
 
 ### §5.6 Governance
-- DEC-075（himo-tui Phase 1）/ DEC-076（HIMO-KL-JOI sole truth）/ DEC-077（TUI Phase 4 zero-dep lock）/ **DEC-078（MTRS File Writer endpoint 授权）/ DEC-079（JOI Voice Runtime Integration 授权,先 B 后 A）** 全部 active（最新 = DEC-079）
+- DEC-075（himo-tui Phase 1）/ DEC-076（HIMO-KL-JOI sole truth）/ DEC-077（TUI Phase 4 zero-dep lock）/ DEC-078（MTRS File Writer endpoint 授权）/ DEC-079（JOI Voice Runtime Integration 授权,先 B 后 A）全部 active；其后 **DEC-080 … DEC-112** 已连续落地（micro-response runtime dry-run / live-hook / debug observer / coverage expansion 系列 + DEC-112 Doc 24 现状校准），**最新 = DEC-112**。完整链路与编号说明见 `DECISION_LOG.md` 顶部 Numbering Note。
 - CHORE-GOV-02 SSH writable channel 已 active；后续所有 commit 经 `github-joi-write` push
 - CHORE-GOV-01-PHASE-2-SECONDARY-CLEANUP **Done**（2026-05-28 on baseline `82a4325`）— wording cleanup 已 land：`Docs/AI_HANDOFF.md:23` / `Docs/AI_WORKFLOW_PROMPTS.md:177` / `.cursor/rules/joi-after-action-gate.mdc:35` / `scripts/manus_session_start.sh` / `scripts/manus_push_report.sh` 中的当前指向旧 VPS 称谓全部统一为 `HIMO-KL-JOI VPS`；`Docs/00_*` ~ `Docs/26_*` frozen / `Docs/25` D-7 frozen / `Docs/38_*` `Docs/39_*` `Docs/40_*` 数据合规上下文 "海外 VPS" / `Docs/45_*` historical audit / `Docs/48_*` `Docs/49_*` MTRS pre-MTRS sibling / `Docs/Manus_Reports/**` 外部 snapshot / `scripts/gate/frozen-exceptions/DEC-076_*.txt` ledger / `WORKING_ON.md` `CHANGELOG.md` `DECISION_LOG.md` 中的 historical Recently Completed / changelog entry / Numbering Note 等全部保留为字面 historical fact / 合规语境 byte-equivalent
-- 测试基线：**1922 passed | 2 skipped** / 69 test files / tsc 0 errors（reconciled 2026-06-02；实时值用 `gate verify` 校准）
+- 测试基线：**2336 passed | 2 skipped** / 69 test files / tsc 0 errors（reconciled 2026-06-07 via gate verify；实时值仍以 `gate verify` 为准）
 
 ### §5.8 Voice track（reconciled 2026-06-02）
 - **GAP-07（中文情感 TTS 天花板）的现行解法 = 本地开源 voice 轨**（Docs 52–77）：CosyVoice/OPC 4×4090 私有语音实验室。
