@@ -1,6 +1,6 @@
 # Joi_Prototype
 
-Joi Phase 1 的核心技术原型（**v0.13.0**）：可运行、可观测、可回放、可验证的中文语音双工陪伴 AI 系统；支持 **Mock / Real LLM** 双模式切换、**StateAwareRouter 多模型路由**（primary / escalation / utility 三角色 + ProviderRegistry 健康管理 + 弱网保护 + 路由惯性 + Zod 事件校验）与 **Emotion Authority 情绪裁决**（§04 映射表 + 阻尼表达锁定 + EmotionGovernor 跨 turn 主动治理 + 情感记忆低置信度写入），便于协议闭环验证与真实 LLM 行为评估。
+Joi 中文语音双工陪伴 AI 原型（**v0.19.0**；Phase 1 已 Freeze 通过，当前处于 **Phase 2 P0**）：可运行、可观测、可回放、可验证的中文语音双工陪伴 AI 系统；支持 **Mock / Real LLM** 双模式切换、**StateAwareRouter 多模型路由**（primary / escalation / utility 三角色 + ProviderRegistry 健康管理 + 弱网保护 + 路由惯性 + Zod 事件校验）与 **Emotion Authority 情绪裁决**（§04 映射表 + 阻尼表达锁定 + EmotionGovernor 跨 turn 主动治理 + 情感记忆低置信度写入），便于协议闭环验证与真实 LLM 行为评估。最新实时进度以 `Docs/CURRENT_CONTEXT.md` 与 `WORKING_ON.md` 为准。
 
 ---
 

@@ -146,15 +146,18 @@ bash scripts/joi-session-brief.sh
 - **DEC-079 授权 runtime 接入（先 B 后 A）**：Phase B 固定语料经 GAP-04 audio route 已可在 `public/debug.html` 出声（`localStorage.JOI_VOICE_CANNED_PLAYBACK="1"`）；Phase A（OPC 常驻推理 + `CosyVoiceTtsProvider` + duplex 接入）各阶段需 Owner kickoff。
 - 旧 OpenAI `gpt-4o-mini-tts` 路线天花板仍在,不再是主攻方向。
 
-### §5.7 Queued WPs（per WORKING_ON.md）
+### §5.7 Queued WPs（per WORKING_ON.md，reconciled 2026-06-07）
+- WP-VOICE-DUPLEX-10R-MICRO-RESPONSE-BATCH-01-OWNER-TEXT-REVIEW-RECORD（记录 Owner 对 Batch 01 的文本/语气决策；等 Owner 实际审阅结果）
+- WP-VOICE-OPC-04C-TORCH-MODELSCOPE-DEPENDENCY-PLAN（CUDA-compatible PyTorch / torchaudio / ModelScope 依赖路线 plan/lock）
+- WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT（OPC 首个 synthetic-only TTS benchmark，likely CosyVoice2）
+- WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT（OPC 首个 synthetic/consent-only ASR benchmark，likely SenseVoiceSmall）
 - WP-A2 vendor TTS shootout（需 Owner 提供 vendor API keys）
-- WP-A3 vendor selection + DEC-074（GAP-03-B 已先行落地分类器扩展）
-- WP-A4 续 sessions（Round 1 / Round 2 已归档为 Doc 48 / Doc 49）
-- WP-A5-FULL-REHEARSAL-IMPLEMENT（用 Rehearsal Operator Panel）
-- CHORE-GOV-01-PHASE-2-SECONDARY-CLEANUP
+- WP-A3 vendor selection + DEC-074（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3）
+- Unity presence layer planning（等 voice benchmark evidence；需独立 Owner kickoff）
+- WP-A4 续 sessions（Round 1/2/3 + Full Rehearsal 已归档；后续 round 需 Owner kickoff）
 - WP-A5-PHASE-4A-vii / WP-A5-PHASE-4B-DEPENDENCY-INTRO-DEC / WP-A5-PHASE-5-DEC
 - Doc 27 Round-2A
-- PLAN-02-A..E（OPC 4×4090 readiness sub-WPs）
+- PLAN-02-A..E（OPC 4×4090 readiness sub-WPs，per Doc 47）
 
 ---
 
