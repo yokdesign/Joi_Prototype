@@ -1,0 +1,63 @@
+# DEC-113 — Frozen Docs/01 Phase-1 Scope Reconciliation with PRD v2.2
+#            (CHORE-EXTREF-PRD-ARCH-INTAKE-01 follow-up)
+# Authorized by: DEC-113 (DECISION_LOG entry, owner-approved 2026-06-07 via chat
+#                kickoff: Owner adjudicated the three divergences C1/C2/C3 found in
+#                the read-only diff landed at commit f10ec4e — C1 keep Docs/01, C2
+#                adopt PRD narrowing, C3 clarifying merge — authorizing a WP to write
+#                DEC-113 into DECISION_LOG and calibrate Docs/01 under this exact
+#                single-file frozen exception).
+# Authorized work: in `Docs/01_Project_Goal.md`, additive calibration only:
+#                  (a) bump the version header from v1.1 to v1.2 with a DEC-113
+#                      decision-calibration pointer;
+#                  (b) append a new section "## 12. 决策校准 / Decision Calibration
+#                      (DEC-113)" that, per Owner adjudication:
+#                      - C1 (multimodal perception scope, §6.2): REAFFIRMS §6.2 as
+#                        authoritative (camera / Kinect-like body sensing / posture /
+#                        proximity perception remain Phase 1 scope); records that the
+#                        PRD v2.2 §2.3/§2.4 visual-perception deferral is a
+#                        non-authoritative simplification, NOT an approved narrowing,
+#                        and that the current voice-only runtime is an in-progress
+#                        subset, not a scope reduction. §6.2 body text is unchanged.
+#                      - C2 (long-term memory, §6.5): CALIBRATES §6.5 for Phase 1 —
+#                        aggressive-but-controlled write remains the design intent /
+#                        direction, but the formal Phase-1 long-term memory launch is
+#                        DEFERRED; the Phase-1 baseline is session-level short context
+#                        with bounded writes under safety / correction / decay. This
+#                        calibration takes precedence over §6.5's literal Phase-1
+#                        on-launch wording. §6.5 body text is unchanged.
+#                      - C3 (relationship tone, §3): CLARIFIES §3 — the "暧昧陪伴型 /
+#                        ambiguously intimate companionship" positioning is bound to a
+#                        "清醒的温柔 / 清晰边界 / 独立存在 / gentle-but-sober,
+#                        clearly-bounded, independent presence" tone; the two are
+#                        consistent (see existing §3 "接近亲密但不完全占有" and §3.1),
+#                        not contradictory. §3 body text is unchanged.
+# Tradeoff (accepted by owner):
+#   - This is a one-shot additive calibration. After it lands, `Docs/01` reverts to
+#     its normal frozen status (the file is not removed from FROZEN_PATTERNS); future
+#     edits require a fresh DEC + a fresh ledger.
+#   - The pre-calibration v1.1 text and section structure are preserved in git
+#     history; no canonical §3 / §6.2 / §6.5 prose is deleted or rewritten — only an
+#     additive §12 calibration section and the version line change.
+# Scope: DEC-113 only. Strictly NON-scope for the FROZEN allowlist:
+#   - does NOT rewrite or delete any existing §1–§11 prose; only adds §12 + bumps the
+#     version line;
+#   - does NOT change any other frozen document under `Docs/00–26`;
+#   - does NOT modify any file under `src/**` / `public/**` / `tools/**` / `tests/**`
+#     (this ledger under `scripts/gate/frozen-exceptions/` is the only `scripts/`
+#     addition; the gate script itself is unchanged);
+#   - does NOT modify `package.json` / `package-lock.json` / `tsconfig.json` / any
+#     dependency / import path / env var / fetch / WebSocket / endpoint / provider
+#     interface / `DuplexOrchestrator` / runtime contract / event schema;
+#   - does NOT modify any pre-existing frozen-exception ledger file;
+#   - does NOT modify `scripts/joi-after-action-gate.sh` itself;
+#   - does NOT touch the owner-locked untracked Walla WEM report under
+#     `Docs/Manus_Reports/`;
+#   - does NOT touch the HIMO-KL-JOI runtime on port 8891 or the OPC container;
+#   - generates no audio; accesses no `/data/joi-voice-lab/**`; introduces no real
+#     user data.
+# Note: the same WP also updates NON-frozen files outside this allowlist as part of
+#   the reconciliation (DECISION_LOG.md, the two Docs/External_References intake files
+#   + README, Docs/DOC_MANIFEST.json diff_flags, CHANGELOG.md, WORKING_ON.md); none of
+#   those match FROZEN_PATTERNS and none require this exception.
+# Frozen-path allowlist (exact one-file scope for the gate):
+Docs/01_Project_Goal.md

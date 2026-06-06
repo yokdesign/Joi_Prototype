@@ -1,4 +1,7 @@
-# 01_Project_Goal.md v1.1
+# 01_Project_Goal.md v1.2
+
+> 决策校准 / Decision calibration: 见本文件末尾 **§12（DEC-113）**——对 C1 感知范围（维持）、C2 长期记忆（Phase 1 收窄）、C3 关系语气（澄清合并）的裁定。§1–§11 正文未改写。
+> See **§12 (DEC-113)** at the end of this file for the C1 / C2 / C3 adjudication; §1–§11 prose is unchanged.
 
 ## 1. 项目名称 / Project Name
 
@@ -537,3 +540,35 @@ The sign that this system succeeds is not “it can already chat,” but:
 
 > **用户真切地感觉到，她刚刚在这里。**  
 > **The user genuinely feels that she was just here.**
+
+---
+
+## 12. 决策校准 / Decision Calibration (DEC-113, 2026-06-07)
+
+本节为 `DEC-113` 落地的**附加式校准**，用于对齐本北极星与外部 `Joi_Master_PRD_v2.2.md` / `joi_system_architecture_v_1.md`（见 `Docs/External_References/`，二者为 **non-authoritative** 外部参考）之间在 `CHORE-EXTREF-PRD-ARCH-INTAKE-01`（commit `f10ec4e`）只读比对中发现的三处差异。**§1–§11 的既有正文未被改写或删除**；如本节与 §1–§11 在所述具体点上不一致，**以本节为准**。
+
+This section is the **additive calibration** landed by `DEC-113`, reconciling this north star with the external `Joi_Master_PRD_v2.2.md` / `joi_system_architecture_v_1.md` (see `Docs/External_References/`; both are **non-authoritative** external references) on the three divergences found in the read-only diff of `CHORE-EXTREF-PRD-ARCH-INTAKE-01` (commit `f10ec4e`). **The existing §1–§11 prose is not rewritten or deleted**; where this section and §1–§11 differ on the specific points stated here, **this section prevails**.
+
+### 12.1 C1 多模态感知范围 — 维持本文件（不收窄） / Keep (no narrowing)
+
+`§6.2 多模态感知` **保持权威**：摄像头输入、Kinect 式体感设备、表情感知、动作/姿态感知、用户距离与存在状态感知，**仍属于 Phase 1 感知范围**。PRD v2.2 §2.3/§2.4 将视觉/距离/注意力感知 Defer 出 Phase 1 的表述，被裁定为**非权威的简化**，**不**构成对本北极星的收窄授权。当前以语音为主、尚无摄像头/体感的 runtime，是**进行中的实现子集（in-progress subset）**，而非已批准的范围缩减。
+
+`§6.2 Multimodal Perception` **remains authoritative**: camera input, Kinect-like body sensing, facial-expression perception, gesture/posture awareness, and user proximity & presence awareness **remain in Phase 1 perception scope**. The PRD v2.2 §2.3/§2.4 deferral of visual/distance/attention perception is adjudicated a **non-authoritative simplification** and does **not** authorize narrowing this north star. The current voice-first runtime without camera/body sensing is an **in-progress implementation subset**, not an approved scope reduction.
+
+### 12.2 C2 长期记忆 — 采纳 PRD 收窄（Phase 1 校准） / Adopt PRD narrowing (Phase 1 calibration)
+
+`§6.5 积极写入的长期记忆` 的「积极写入记忆策略」**保留为设计意图 / 方向**；但**正式的 Phase 1 长期记忆上线被 Deferred**。Phase 1 的记忆基线为：**会话级短上下文 + 受安全、纠错、衰减机制约束的有界写入**，与 PRD v2.2 §2.3/§3.7、系统架构 §3.7（Session Context Manager「不正式开放长期记忆产品能力」）一致。在「Phase 1 是否正式上线长期记忆」这一点上，**本校准优先于 §6.5 的字面表述**；§6.5 所描述的积极写入哲学在 Phase 2+ 仍为目标方向。
+
+The "actively writing memory strategy" of `§6.5` is **retained as design intent / direction**; however the **formal Phase-1 long-term-memory launch is DEFERRED**. The Phase-1 memory baseline is **session-level short context plus bounded writes under safety / correction / decay**, consistent with PRD v2.2 §2.3/§3.7 and System Architecture §3.7 (Session Context Manager: "does not formally open long-term memory product capability"). On the specific question of whether Phase 1 formally launches long-term memory, **this calibration prevails over §6.5's literal wording**; the aggressive-write philosophy in §6.5 remains the directional goal for Phase 2+.
+
+### 12.3 C3 关系定位语气 — 澄清式合并 / Clarifying merge
+
+`§3 产品关系定位` 的「**暧昧陪伴型 / ambiguously intimate companionship**」与 PRD v2.2 的「**清醒的温柔 / 清晰边界 / 独立存在 / gentle-but-sober, clearly-bounded, independent presence**」**显式绑定为同一定位的两面，二者一致、不矛盾**：暧昧陪伴是**关系位置**，清醒/有边界/独立是**表达语气**。这与既有 §3「关系上接近亲密，但不完全占有」「不是纯工具，也不是纯服从幻想」及 §3.1 边界表达原则一脉相承。Joi 可以亲密、可以靠近，但始终清醒、有边界、像一个独立存在，而非黏腻或讨好型迎合。
+
+The `§3` "**ambiguously intimate companionship**" positioning and the PRD v2.2 "**gentle-but-sober, clearly-bounded, independent presence**" tone are **explicitly bound as two faces of one positioning, mutually consistent and non-contradictory**: ambiguous companionship is the **relational position**, while sober / bounded / independent is the **expressive tone**. This is continuous with existing §3 ("relationally close but not fully possessive", "neither a pure tool nor a pure obedience fantasy") and the §3.1 boundary-expression principle. Joi may be intimate and may draw close, yet remains lucid, bounded, and like an independent presence — not clingy or people-pleasing.
+
+### 12.4 术语提示 / Terminology note
+
+PRD v2.2 与系统架构中的「**Phase 2 / 3 / 4 / 5**」是**产品能力阶段**（视觉、记忆、A 模式具身、成熟双工、创作者市场），与本仓库工程子阶段「**Phase 2 P0**」（真实 provider 接入与 runtime 基线）**重名但语义不同**，不应混用。
+
+The "**Phase 2 / 3 / 4 / 5**" in PRD v2.2 and the System Architecture are **product-capability phases** (visual, memory, A-mode embodiment, mature duplex, creator market); they share a name with but differ in meaning from the repo engineering sub-phase "**Phase 2 P0**" (real-provider integration and runtime baseline), and must not be conflated.

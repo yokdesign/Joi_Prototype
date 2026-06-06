@@ -9,15 +9,17 @@ EXTERNAL REFERENCE — NON-AUTHORITATIVE / 外部参考 · 非权威
   - 仅当 DECISION_LOG 显式 promote 并在受影响 canonical 文档中体现后，才具备权威性。
   - This file is a non-authoritative external reference; it does NOT override the canonical numbered docs.
 
-与冻结北极星 Docs/01_Project_Goal.md 的已知差异（只读比对，2026-06-07）/ Known divergences vs frozen Docs/01:
+与冻结北极星 Docs/01_Project_Goal.md 的差异（只读比对 2026-06-07；已由 DEC-113 于 2026-06-07 逐项裁定，见 Docs/01 §12）/ Divergences vs frozen Docs/01 (adjudicated by DEC-113, see Docs/01 §12):
   - C1 多模态感知范围：本 PRD §2.3/§2.4 把视觉/距离/注意力感知 Deferred 出 Phase 1（聚焦夜间独处纯语音）；
-    冻结 Docs/01 §6.2 将摄像头/Kinect 体感/姿态感知列为 Phase 1 固定范围。代码现实与本 PRD 一致。
-    冲突归属：scope 名义以 Docs/01 为准，实际执行已按本 PRD 收窄；如确认收窄意图须另开 DEC 更新 Docs/01。
+    冻结 Docs/01 §6.2 将摄像头/Kinect 体感/姿态感知列为 Phase 1 固定范围。
+    【DEC-113 裁定：维持 Docs/01 §6.2 权威；本 PRD 的视觉感知 Defer 为非权威简化，不构成收窄授权；当前纯语音 runtime 为进行中子集。】
   - C2 长期记忆：本 PRD §2.3/§3.7 将正式长期记忆 Deferred（仅会话级短上下文）；
-    冻结 Docs/01 §6.5 将"积极写入长期记忆"列为 Phase 1 核心刚需。代码现实介于两者、偏本 PRD。
+    冻结 Docs/01 §6.5 将"积极写入长期记忆"列为 Phase 1 核心刚需。
+    【DEC-113 裁定：采纳本 PRD 收窄；§6.5 积极写入保留为设计意图，正式 Phase 1 长期记忆 Deferred，Phase 1 = 会话级短上下文 + 有界写入。本 PRD 此点与北极星一致。】
   - C3 关系定位语气：本 PRD §1.3/§3.6 强调"清醒的温柔 / 独立存在 / 清晰边界"；
-    冻结 Docs/01 §3 表述为"暧昧陪伴型"。同向但语气重心不同，须 Owner 裁定当前 canonical 语气。
-另：术语提示——本 PRD 的"Phase 2/3/4/5"为产品能力阶段，与仓库工程子阶段"Phase 2 P0"重名不同义。
+    冻结 Docs/01 §3 表述为"暧昧陪伴型"。
+    【DEC-113 裁定：澄清式合并——"暧昧陪伴型"是关系位置，"清醒/有边界/独立存在"是表达语气，二者一致。本 PRD 此点与北极星一致。】
+另：术语提示——本 PRD 的"Phase 2/3/4/5"为产品能力阶段，与仓库工程子阶段"Phase 2 P0"重名不同义（DEC-113 §12.4 已记录）。
 ============================================================
 -->
 

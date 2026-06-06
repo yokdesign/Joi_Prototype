@@ -16,7 +16,7 @@ EXTERNAL REFERENCE — NON-AUTHORITATIVE / 外部参考 · 非权威
   - 模块命名（DuplexCoordinator / EmotionTargeting / Persona / Planner 等）与代码实际命名
     （DuplexOrchestrator / StateAwareRouter / MemoryManager 等）不完全一致，仅作语义对照，不构成契约。
   - 数据契约对象（AvatarControlPacket 等）形状与代码 SharedContractLayer 大体吻合；以代码 src/contracts/ 与 Docs canonical 为准。
-  - 同 PRD 的 C1/C2/C3 差异同样适用（感知范围 / 长期记忆 / 关系语气），详见 PRD 顶部 banner。
+  - 同 PRD 的 C1/C2/C3 差异同样适用（感知范围 / 长期记忆 / 关系语气），均已由 DEC-113 于 2026-06-07 裁定（C1 维持 Docs/01 / C2 采纳收窄 / C3 澄清合并），详见 Docs/01 §12 与 PRD 顶部 banner。
 ============================================================
 -->
 
