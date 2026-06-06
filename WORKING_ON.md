@@ -13,17 +13,18 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10O-MICRO-RESPONSE-ASSET-COVERAGE-EXPANSION-DEC-AND-PLAN` |
-| 名称 / Name | Micro-response Asset Coverage Expansion DEC And Plan |
+| ID | `WP-VOICE-DUPLEX-10P-MICRO-RESPONSE-COVERAGE-MATRIX-IMPLEMENT` |
+| 名称 / Name | Micro-response Coverage Matrix Implement |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `e848443` |
+| 基线 commit / Baseline | `38d6696` |
 | 启动时间 / Started | 2026-06-06（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/129_JOI_Voice_Micro_Response_Asset_Coverage_Expansion_DEC_And_Plan_zh.md`，登记 `DEC-111`，选择 Option B：runtime playback DEC 恢复前必须先扩展结构化 micro-response minimum coverage set。10N 的五个 Owner 已听过 items（`我在` / `慢慢说` / `没关系` / `我听着` / `不用急`）仅作为 partial heard/reference subset，不构成 broader asset coverage acceptance、runtime playback readiness 或 product playback acceptance。Doc129 定义十类 coverage categories、first expansion target `30-50` reviewed variants、中期 `80-120` variants、核心类别 `4-6` variants、low / medium / warm-high intensity tiers、micro / short / medium length tiers、cooldown / repetition policy、Owner `20-30` item review batches、acceptance thresholds 与 runtime playback readiness gate。推荐下一 WP：`WP-VOICE-DUPLEX-10P-MICRO-RESPONSE-COVERAGE-MATRIX-IMPLEMENT`。此 WP docs-only；不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/130_JOI_Voice_Micro_Response_Asset_Coverage_Matrix_zh.md`，将 DEC-111 / 10O 的 micro-response coverage expansion 计划落成 docs/metadata-only coverage matrix。矩阵包含 55 个文本候选、十个 categories、五个 Owner 已听 reference anchors、25 项 Batch 01 文本/语气审阅候选、review state definitions、repetition / cooldown policy、acceptance thresholds 与 runtime readiness gate。所有行保持 `runtime_ready=no`；新候选保持 `owner_review_state=pending`；`我在` / `慢慢说` / `没关系` / `我听着` / `不用急` 仅为 `partial_heard_reference`，不升级为 full product acceptance。推荐下一 WP：`WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP`。此 WP docs-only；不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
 
 ## 排队中 / Queued
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
+- **WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP** — prepare Batch 01 for Owner text/tone review from the 10P coverage matrix（docs/metadata-only；no audio generation；no OPC；no TTS/inference；no runtime playback；no registry JSON change unless separately authorized）
 - **WP-VOICE-OPC-04C-TORCH-MODELSCOPE-DEPENDENCY-PLAN** — select CUDA-compatible PyTorch / torchaudio / ModelScope dependency route（plan/lock first；no model download；no training；no runtime integration；needed before heavy TTS/ASR framework install）
 - **WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT** — first synthetic-only TTS benchmark on OPC（one ModelScope-first candidate, likely CosyVoice2 after dependency lock；outputs outside Git；summary only with Owner authorization）
 - **WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT** — first synthetic/consent-only ASR benchmark on OPC（one ModelScope-first candidate, likely SenseVoiceSmall after dependency lock；no real user voice）
@@ -38,6 +39,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10P-MICRO-RESPONSE-COVERAGE-MATRIX-IMPLEMENT（coverage matrix COMPLETE / docs-metadata-only）— Added `Docs/130_JOI_Voice_Micro_Response_Asset_Coverage_Matrix_zh.md` on baseline `38d6696`, implementing DEC-111 / 10O as a concrete micro-response coverage matrix. The matrix contains 55 text candidates across ten categories, includes the five Owner-heard items only as `partial_heard_reference` anchors (`我在` / `慢慢说` / `没关系` / `我听着` / `不用急`), marks every row `runtime_ready=no`, marks new candidates `owner_review_state=pending`, defines a 25-item Batch 01 text/tone review set, Batch 02+ placeholders, review-state definitions, repetition / cooldown policy, acceptance thresholds, and the runtime playback readiness gate. Recommended next WP: `WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP`. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, runtime-triggered playback, autoplay/programmatic play, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-06 WP-VOICE-DUPLEX-10O-MICRO-RESPONSE-ASSET-COVERAGE-EXPANSION-DEC-AND-PLAN（DEC-111 coverage expansion plan COMPLETE）— Added `Docs/129_JOI_Voice_Micro_Response_Asset_Coverage_Expansion_DEC_And_Plan_zh.md` on baseline `e848443`, selecting Option B: expand a structured micro-response minimum coverage set before any runtime playback DEC resumes. The plan incorporates 10N Owner feedback, keeps the five heard canned voice items only as partial heard/reference items, rejects the current five-item subset as insufficient for long-term companionship, records repetition / uncanny-valley risk, defines ten required categories, `30-50` first-batch reviewed variants, `80-120` medium target variants, per-category minimums, intensity and length tiers, cooldown / repetition policy, Owner review batch policy, acceptance thresholds, and the runtime playback readiness gate. Recommended next WP: `WP-VOICE-DUPLEX-10P-MICRO-RESPONSE-COVERAGE-MATRIX-IMPLEMENT`. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, runtime-triggered playback, autoplay/programmatic play, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
