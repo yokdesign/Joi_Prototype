@@ -3,7 +3,30 @@
   "stage": "Phase 2 P0",
   "repository_role": "canonical",
   "external_references_path": "Docs/External_References",
-  "external_references_note": "External References are non-authoritative unless promoted by DECISION_LOG and reflected in affected canonical documents.",
+  "external_references_note": "External References are non-authoritative unless promoted by DECISION_LOG and reflected in affected canonical documents. Per-file divergence notes vs the frozen north star live at the top of each imported file and in Docs/External_References/README.md Index. Pre-existing onboarding/briefing files in this directory are governed by this note and are not individually listed below.",
+  "external_references": [
+    {
+      "file": "Docs/External_References/Joi_Master_PRD_v2.2.md",
+      "status": "External Reference · Non-authoritative",
+      "role": "product_requirements_prd_v2_2_intake",
+      "imported_from": "repo-root external file Joi_Master_PRD_v2.2.md (HIMO-KL-JOI workspace root)",
+      "registered_baseline": "d468299",
+      "diff_flags": [
+        "C1 multimodal-perception-scope: PRD §2.3/§2.4 defers visual/distance/attention perception out of Phase 1 (voice-only night-solo scene); frozen Docs/01 §6.2 fixes camera/Kinect/posture perception as Phase 1 scope. Code matches PRD. Nominal scope authority remains Docs/01; narrowing requires a new DEC.",
+        "C2 long-term-memory: PRD §2.3/§3.7 defers formal long-term memory (session-level short context only); frozen Docs/01 §6.5 lists aggressive long-term memory as a Phase 1 core requirement. Code sits between, leaning PRD.",
+        "C3 relationship-tone: PRD §1.3/§3.6 emphasizes 'gentle but sober / independent presence / clear boundaries'; frozen Docs/01 §3 frames it as 'ambiguously intimate companionship'. Same direction, different emphasis; owner adjudication needed.",
+        "Terminology: PRD 'Phase 2/3/4/5' are product-capability phases, not the repo engineering sub-phase 'Phase 2 P0'."
+      ]
+    },
+    {
+      "file": "Docs/External_References/Joi_System_Architecture_v1.0.md",
+      "status": "External Reference · Non-authoritative",
+      "role": "system_architecture_v1_intake",
+      "imported_from": "repo-root external file joi_system_architecture_v_1.md (HIMO-KL-JOI workspace root)",
+      "registered_baseline": "d468299",
+      "note": "Architecture draft serving PRD v2.2. 4-layer topology (Client/Local/Enhanced-Edge·Jetson Orin/Cloud Core) + Dev/Demo/Pilot modes is directional: Dev/Demo/Pilot modes are reflected in code MODE; Jetson Orin edge layer and cloud/edge/local split are not realized (single-host runtime HIMO 8891). Module names (DuplexCoordinator/EmotionTargeting/Persona/Planner) are semantic mappings, not contracts; code uses DuplexOrchestrator/StateAwareRouter/MemoryManager. Same C1/C2/C3 divergences as the PRD apply."
+    }
+  ],
   "last_manual_governance_setup": "2026-05-02",
   "source_policy": {
     "jp_vps_repository": "canonical",
