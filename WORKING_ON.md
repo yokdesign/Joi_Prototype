@@ -13,18 +13,18 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-DUPLEX-10P-MICRO-RESPONSE-COVERAGE-MATRIX-IMPLEMENT` |
-| 名称 / Name | Micro-response Coverage Matrix Implement |
+| ID | `WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP` |
+| 名称 / Name | Micro-response Coverage Batch 01 Text Review Prep |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `38d6696` |
+| 基线 commit / Baseline | `e232de6` |
 | 启动时间 / Started | 2026-06-06（UTC+8） |
-| 状态 / Status | **COMPLETED**：新增 `Docs/130_JOI_Voice_Micro_Response_Asset_Coverage_Matrix_zh.md`，将 DEC-111 / 10O 的 micro-response coverage expansion 计划落成 docs/metadata-only coverage matrix。矩阵包含 55 个文本候选、十个 categories、五个 Owner 已听 reference anchors、25 项 Batch 01 文本/语气审阅候选、review state definitions、repetition / cooldown policy、acceptance thresholds 与 runtime readiness gate。所有行保持 `runtime_ready=no`；新候选保持 `owner_review_state=pending`；`我在` / `慢慢说` / `没关系` / `我听着` / `不用急` 仅为 `partial_heard_reference`，不升级为 full product acceptance。推荐下一 WP：`WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP`。此 WP docs-only；不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
+| 状态 / Status | **COMPLETED**：新增 `Docs/131_JOI_Voice_Micro_Response_Coverage_Batch_01_Text_Review_Prep_zh.md`，从 Doc130 coverage matrix 提取 25 个 `first_batch_candidate=yes` 项，整理为 Owner-readable Batch 01 文本/语气审阅包。所有候选保持 `runtime_ready=no`；五个已听 anchors（`我在` / `慢慢说` / `没关系` / `我听着` / `不用急`）仍仅为 `partial_heard_reference`，不升级为 product acceptance。文档提供逐项审阅块、review state definitions、rubric、accept/reroll/reject 规则、runtime readiness rule 与 redlines。推荐下一 WP：`WP-VOICE-DUPLEX-10R-MICRO-RESPONSE-BATCH-01-OWNER-TEXT-REVIEW-RECORD`。此 WP docs-only；不改 `src/**` / `tests/**` / `public/**` / endpoint / route / WebSocket / contract / provider / OPC / TTS / inference / `/data/joi-voice-lab/**`，不提交 audio/model/binary。 |
 
 ## 排队中 / Queued
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
-- **WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP** — prepare Batch 01 for Owner text/tone review from the 10P coverage matrix（docs/metadata-only；no audio generation；no OPC；no TTS/inference；no runtime playback；no registry JSON change unless separately authorized）
+- **WP-VOICE-DUPLEX-10R-MICRO-RESPONSE-BATCH-01-OWNER-TEXT-REVIEW-RECORD** — record Owner text/tone decisions from the Batch 01 review packet （docs-only unless separately authorized；no audio generation；no OPC；no TTS/inference；no runtime playback；no registry JSON change）
 - **WP-VOICE-OPC-04C-TORCH-MODELSCOPE-DEPENDENCY-PLAN** — select CUDA-compatible PyTorch / torchaudio / ModelScope dependency route（plan/lock first；no model download；no training；no runtime integration；needed before heavy TTS/ASR framework install）
 - **WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT** — first synthetic-only TTS benchmark on OPC（one ModelScope-first candidate, likely CosyVoice2 after dependency lock；outputs outside Git；summary only with Owner authorization）
 - **WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT** — first synthetic/consent-only ASR benchmark on OPC（one ModelScope-first candidate, likely SenseVoiceSmall after dependency lock；no real user voice）
@@ -39,6 +39,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-06 WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP（Batch 01 text/tone review prep COMPLETE / docs-metadata-only）— Added `Docs/131_JOI_Voice_Micro_Response_Coverage_Batch_01_Text_Review_Prep_zh.md` on baseline `e232de6`, extracting the 25 `first_batch_candidate=yes` rows from Doc130 into an Owner-readable review packet. The packet preserves `matrix_id`, category, candidate text, intensity, length tier, cooldown family, similarity family, suggested use context, avoid-when guidance, notes, current review state, and `runtime_ready=no`; it includes the five heard anchors only as `partial_heard_reference`, defines review states, rubric, suggested Owner fill-in format, accept/reroll/reject boundaries, runtime readiness rule, and redlines. Recommended next WP: `WP-VOICE-DUPLEX-10R-MICRO-RESPONSE-BATCH-01-OWNER-TEXT-REVIEW-RECORD`. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, runtime playback, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
 - 2026-06-06 WP-VOICE-DUPLEX-10P-MICRO-RESPONSE-COVERAGE-MATRIX-IMPLEMENT（coverage matrix COMPLETE / docs-metadata-only）— Added `Docs/130_JOI_Voice_Micro_Response_Asset_Coverage_Matrix_zh.md` on baseline `38d6696`, implementing DEC-111 / 10O as a concrete micro-response coverage matrix. The matrix contains 55 text candidates across ten categories, includes the five Owner-heard items only as `partial_heard_reference` anchors (`我在` / `慢慢说` / `没关系` / `我听着` / `不用急`), marks every row `runtime_ready=no`, marks new candidates `owner_review_state=pending`, defines a 25-item Batch 01 text/tone review set, Batch 02+ placeholders, review-state definitions, repetition / cooldown policy, acceptance thresholds, and the runtime playback readiness gate. Recommended next WP: `WP-VOICE-DUPLEX-10Q-MICRO-RESPONSE-COVERAGE-BATCH-01-TEXT-REVIEW-PREP`. Docs-only: no `src/**`, `tests/**`, `public/**`, endpoint/route, WebSocket schema/message, `ClientMessage` / `ServerMessage`, `SessionRecord` / `session.payload`, `DuplexOrchestrator`, provider interface / `CosyVoiceTtsProvider`, artifact/audio route, runtime-triggered playback, autoplay/programmatic play, OPC/CosyVoice/TTS/inference, `/data/joi-voice-lab/**`, audio/model/binary, Walla WEM, Google Drive mirror, roadshow signal, or HIMO 8891 restart.
 
