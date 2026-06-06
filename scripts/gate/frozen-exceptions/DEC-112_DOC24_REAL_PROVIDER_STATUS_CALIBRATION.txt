@@ -1,0 +1,47 @@
+# DEC-112 — Doc 24 Real Provider Status Calibration (CHORE-DOC-DRIFT-RECONCILE-02 follow-up)
+# Authorized by: DEC-112 (DECISION_LOG entry, owner-approved 2026-06-07 via chat
+#                kickoff: Owner selected "approve" on the DEC-112 draft, authorizing
+#                a WP to write DEC-112 into DECISION_LOG and calibrate Doc 24 under
+#                this exact single-file frozen exception).
+# Authorized work: in `Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md`,
+#                  two surgical edits:
+#                  (a) append one calibration-note line after the §1 Document
+#                      Status table recording that DEC-112 calibrated the §M2
+#                      current-state on this baseline (M1/M3/X1 reviewed and
+#                      unchanged);
+#                  (b) replace the §M2 (Real TTS Provider Integration)
+#                      "当前状态 / Current state" zh+en passage so it reflects
+#                      that real `StreamingTTSProvider` implementations now exist
+#                      in code — `OpenRouterTtsProbeProvider` (HTTP MP3 synthesis
+#                      to disk + text-chunk probe downlink) and
+#                      `CosyVoiceTtsProvider` (gated by `JOI_COSYVOICE_TTS_ENABLED`,
+#                      aligned with the DEC-079 local open-source voice track) —
+#                      while `MockTTSProvider` remains the default, real-runtime
+#                      latency/cost/presence acceptance is not yet complete, and
+#                      binary audio downlink still awaits DEC-079 Phase A.
+# Tradeoff (accepted by owner):
+#   - This is a one-shot current-state calibration. After it lands, `Docs/24`
+#     reverts to its normal frozen status (the file is not removed from
+#     FROZEN_PATTERNS); future edits require a fresh DEC + a fresh ledger.
+#   - The pre-calibration §M2 text ("无真实音频流 ... 但无真实实现") is preserved
+#     in git history.
+# Scope: DEC-112 only. Strictly NON-scope:
+#   - does NOT change the M1/M2/M3/X1 P0 goals, acceptance criteria, latency/cost
+#     framing, or any architectural constraint;
+#   - does NOT modify any other frozen document under `Docs/00–26`;
+#   - does NOT modify any file under `src/**` / `public/**` / `tools/**` /
+#     `tests/**` (this ledger under `scripts/gate/frozen-exceptions/` is the only
+#     `scripts/` addition; the gate script itself is unchanged);
+#   - does NOT modify `package.json` / `package-lock.json` / `tsconfig.json` /
+#     any dependency / import path / env var / fetch / WebSocket / endpoint /
+#     provider interface / `DuplexOrchestrator` / runtime contract / event schema;
+#   - does NOT modify `Docs/DOC_MANIFEST.json` (no new Doc is created);
+#   - does NOT modify any pre-existing frozen-exception ledger file;
+#   - does NOT modify `scripts/joi-after-action-gate.sh` itself;
+#   - does NOT touch the owner-locked untracked Walla WEM report under
+#     `Docs/Manus_Reports/`;
+#   - does NOT touch the HIMO-KL-JOI runtime on port 8891 or the OPC container;
+#   - does NOT call any real LLM / TTS / ASR provider; generates no audio;
+#     accesses no `/data/joi-voice-lab/**`; introduces no real user data.
+# Frozen-path allowlist (exact one-file scope for the gate):
+Docs/24_Phase2_P0_Real_Provider_Integration_and_Runtime_Baseline.md

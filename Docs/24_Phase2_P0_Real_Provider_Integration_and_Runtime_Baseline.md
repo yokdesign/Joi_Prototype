@@ -14,6 +14,7 @@
 | Scope        | Phase 2 P0 执行边界：Real LLM / TTS / ASR Provider 接入 + Unity 客户端集成 + 运行时基线建立                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Related Docs | `Phase1_Freeze_Candidate_Report_v0.14.4.md`, `08_12_Week_Milestones.md`, `09_Product_Principles.md`, `11_Safety_Boundary.md`, `12_Demo_Experience_Script.md`, `13_Engineering_Checklist.md`, `15_Runtime_Multi_Model_Routing.md`, `16_StateAwareRouter_Design.md`, `17_ModelRouter_ProviderRegistry_Spec.md`, `18_Routing_Events_and_Schemas.md`, `19_Routing_Principle_Tests_Spec.md`, `20_Routing_Implementation_Checklist.md`, `23_Phase2_Infrastructure_Enhancement_Based_on_Hermes_Experience.md` |
 
+> Calibration note (DEC-112, 2026-06-07): §M2 "Current state" was calibrated to reflect that real `StreamingTTSProvider` implementations (`OpenRouterTtsProbeProvider`, `CosyVoiceTtsProvider`) now exist in code; §M1 (Real LLM) and §X1 (Real ASR) current-state statements were re-reviewed and remain accurate. P0 goals, acceptance criteria, latency/cost framing, and architectural constraints are unchanged. / §M2「当前状态」已校准以反映代码中现已存在真实 `StreamingTTSProvider` 实现；§M1 与 §X1 现状经复核仍准确；P0 目标、验收标准、延迟/成本框架与架构约束不变。
 
 ---
 
@@ -66,9 +67,9 @@ Current state: `RealLLMProvider` already implements an OpenAI-compatible streami
 
 #### M2. Real TTS Provider Integration / 真实 TTS Provider 接入
 
-当前状态：`MockTTSProvider` 以 45ms/chunk 模拟文本分块输出，无真实音频流。`StreamingTTSProvider` 接口已定义（`streamSpeak` + `stop`），但无真实实现。
+当前状态（DEC-112 校准 2026-06-07）：`MockTTSProvider`（45ms/chunk 文本分块模拟）仍为默认 provider；`StreamingTTSProvider` 接口（`streamSpeak` + `stop`）现已有真实实现 — `OpenRouterTtsProbeProvider`（真实 HTTP 合成 MP3 写盘 + 文本-chunk 探针下行）与 `CosyVoiceTtsProvider`（`JOI_COSYVOICE_TTS_ENABLED` gated，对接 DEC-079 本地开源 voice 轨）。但真实运行时环境下的延迟、成本与在场感验收尚未完成，且面向客户端/Unity 的二进制音频下行仍待 DEC-079 Phase A。
 
-Current state: `MockTTSProvider` simulates text chunking at 45ms/chunk with no real audio. The `StreamingTTSProvider` interface is defined but has no real implementation.
+Current state (calibrated 2026-06-07 per DEC-112): `MockTTSProvider` (45ms/chunk text chunking) remains the default provider; the `StreamingTTSProvider` interface (`streamSpeak` + `stop`) now has real implementations — `OpenRouterTtsProbeProvider` (real HTTP MP3 synthesis to disk + text-chunk probe downlink) and `CosyVoiceTtsProvider` (gated by `JOI_COSYVOICE_TTS_ENABLED`, aligned with the DEC-079 local open-source voice track). However, real-runtime latency, cost, and presence acceptance are not yet complete, and client/Unity-facing binary audio downlink still awaits DEC-079 Phase A.
 
 为什么是 P0 必做：
 
