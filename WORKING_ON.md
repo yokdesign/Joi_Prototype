@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-RUNTIME-AUDIBLE-SMOKE-DEC-AND-CONTROLLED-IMPLEMENT` |
+| 名称 / Name | Micro-Response Controlled Dev-Only Audible-Contract Smoke (DEC-120, roadmap S7 / Stage 5) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only + 受控 dev-only smoke，契约代码未改） |
+| 基线 commit / Baseline | `88a6dee` |
+| 启动时间 / Started | 2026-06-07（UTC+8） |
+| 状态 / Status | **PARTIAL（DEC-120;机制级 audible-contract smoke COMPLETED;真实已复审资产人耳 audition DEFERRED/blocker）**:Stages 1–4 已完成(DEC-116/117/118/119)。资产现状:真实已复审 Batch 01 micro-response 资产在 OPC(`/data/joi-voice-lab/**`,本 stage 未授权),DEC-111 称覆盖不足,`artifacts/` gitignore。故用本地 smoke-safe 参考资产(`artifacts/tts-audio/canned/joi_V1-002.wav`,合法 RIFF/WAVE)做机制级 smoke,标 smoke-only,**不**做真实资产人耳 audition。受控 smoke(临时 localhost harness、ephemeral 端口、跑完即删、不入 Git、契约代码未改)证明 DEC-119 契约(`handleAudioRequest` / `/audio/tts-audio/...` + Debug Console `<audio controls>`)正确服务 smoke-safe 资产(GET 200 audio/wav 36558B 与文件一致、合法 RIFF/WAVE;HEAD 200 空 body)并拒绝不安全路径(traversal 400 / 非音频 400 / 缺失 404);既有定向单测 66/66。证明边界:default-off(双 gate)、dev-only、gate-controlled、无 autoplay、无 roadshow default、无 Unity、无生产 runtime playback、无覆盖声明、无 OPC/TTS、无 `/data/joi-voice-lab`、无 Git 二进制、无 raw 路径、self-trigger-safe(DEC-117 AEC-free 包络)。Blocker:真正可听 = 真实已复审资产(OPC)+ 人耳 listener(Owner via 隧道),均需 Owner-kickoff + OPC 授权。新增 `Docs/147` + DEC-120 + manifest + CHANGELOG。下一步:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`(Owner kickoff)。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-CLIENT-VISIBLE-AUDIO-CONTRACT-DEC</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-CLIENT-VISIBLE-AUDIO-CONTRACT-DEC` |
 | 名称 / Name | Client-Visible Audio Contract Boundary (DEC-119, roadmap S6 / Stage 4) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（DEC-first / docs-only，不改 src/tests/public） |
 | 基线 commit / Baseline | `ce67956` |
-| 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **COMPLETED（DEC-119,DEC-first / docs-only,不实现代码）**:裁定音频如何对 browser/Debug Console/未来 Unity 可见而不破坏契约,供 Stage 5 micro-response 可听 smoke。约束:`ServerMessage`/`ClientMessage`/`tts_chunk` 在 `src/types.ts` = PERMANENT_FROZEN → WS schema 不可改、`tts_chunk`(text-only)不可携带音频、WS 仅 JSON 文本帧。决策(Option A):契约 = **复用已存在** HTTP artifact route `GET/HEAD /audio/tts-audio/<sessionId>/<filename>`(`src/websocket/audioRoute.ts` 非冻结,serves .wav/.mp3/.opus)+ Debug Console `<audio controls preload=none>`(**无 autoplay**),双 gate `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED` + `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED`(default off,字面 `"true"`)。拒绝 binary `tts_chunk`/新 WS 音频(B,永久冻结+DEC-080 deferral)、新 endpoint(C,既有 route 已覆盖 DEC-079 R-V7)、现在实现(D,安全非破坏路径已存在)。划分 client-visible(净化 `/audio/tts-audio/...` URL)vs server-internal(raw 路径/`audioRootDir`/OPC/`/data/joi-voice-lab`/registry 内部);dev-only 手动可听 ≠ 产品 runtime 播放(后者仍禁,reserved gate + 未来 runtime DEC + S5 AEC/DEC-117 + coverage/DEC-111)。roadshow 仍 metadata-only/default-off。**结论:安全非破坏路径已存在** → Stage 5 可在既有路径用 smoke-safe 资产、无新契约代码受控可听;无本地 smoke-safe 资产(不触 OPC/不入 Git 二进制)则报阻塞。新增 `Docs/146` + DEC-119 + manifest + CHANGELOG。Frozen-path impact:无。完成后不得自动实现。下一步:Stage 5 micro-response runtime audible smoke(评估 smoke-safe 资产可得性)。 |
+| 状态 / Status | **COMPLETED（DEC-119,DEC-first / docs-only,不实现代码）**:裁定音频如何对 browser/Debug Console/未来 Unity 可见而不破坏契约。约束:`ServerMessage`/`tts_chunk` 在 `src/types.ts` = PERMANENT_FROZEN → WS schema 不可改、`tts_chunk` text-only。决策(Option A):契约 = **复用已存在** HTTP artifact route `/audio/tts-audio/...`(`src/websocket/audioRoute.ts` 非冻结)+ Debug Console `<audio controls>`(无 autoplay),双 gate default-off。拒 binary `tts_chunk`(永久冻结+DEC-080)、新 endpoint(DEC-079 R-V7)、现在实现(安全非破坏路径已存在)。划分 client-visible(净化 URL)vs server-internal(raw 路径/OPC/registry 内部);dev-only 手动 ≠ 产品 runtime 播放(仍禁)。roadshow metadata-only。结论:安全非破坏路径已存在。新增 `Docs/146` + DEC-119 + manifest + CHANGELOG。Frozen-path impact:无。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-ASR-ASYNC-NON-BLOCKING-FLUSH-DEC</summary>
 
@@ -96,6 +107,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-MICRO-RESPONSE-RUNTIME-AUDIBLE-SMOKE-DEC-AND-CONTROLLED-IMPLEMENT(DEC-120,Stage 5)on baseline `88a6dee`:**PARTIAL** —— 机制级 audible-contract smoke COMPLETED,真实已复审资产人耳 audition DEFERRED(blocker)。真实资产在 OPC(未授权)、DEC-111 覆盖不足、`artifacts/` gitignore → 用本地 smoke-safe 参考资产 `canned/joi_V1-002.wav` 做机制 smoke(临时 harness 跑完即删、契约代码未改):DEC-119 契约正确服务(GET 200 audio/wav 36558B、合法 RIFF/WAVE;HEAD 200 空)+ 拒不安全路径(traversal/非音频 400、缺失 404);定向单测 66/66。证明 default-off/dev-only/无 autoplay/无 OPC/无 Git 二进制/self-trigger-safe 等全部 Stage 5 边界。Blocker:真正可听需真实资产(OPC)+ 人耳 listener(Owner 隧道)。新增 `Docs/147` + DEC-120 + manifest + CHANGELOG。下一步:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`(Owner kickoff)。
 
 - 2026-06-07 WP-VOICE-CLIENT-VISIBLE-AUDIO-CONTRACT-DEC(DEC-119,DEC-first / docs-only)on baseline `ce67956`:裁定 client-visible 音频契约。约束:`ServerMessage`/`tts_chunk` 在 `src/types.ts` = PERMANENT_FROZEN → WS schema 不可改、`tts_chunk` text-only。决策(Option A):契约 = **复用已存在** HTTP artifact route `/audio/tts-audio/...`(`src/websocket/audioRoute.ts` 非冻结)+ Debug Console `<audio controls>`(无 autoplay),双 gate default-off。拒 binary `tts_chunk`(永久冻结+DEC-080)、新 endpoint(DEC-079 R-V7 既有 route 已覆盖)、现在实现(安全非破坏路径已存在)。划分 client-visible(净化 URL)vs server-internal(raw 路径/OPC/registry 内部);dev-only 手动 ≠ 产品 runtime 播放(仍禁)。roadshow metadata-only。结论:安全非破坏路径已存在,Stage 5 可在既有路径用 smoke-safe 资产无新代码可听,否则报阻塞。新增 `Docs/146` + DEC-119 + manifest + CHANGELOG。Frozen-path impact:无。
 

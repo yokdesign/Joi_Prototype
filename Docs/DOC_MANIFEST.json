@@ -333,7 +333,8 @@
     "Docs/143_JOI_Voice_S4_Micro_Response_Scheduling_Queue_Cooldown_Suppression_DEC_zh.md",
     "Docs/144_JOI_Voice_S5_Self_Audio_Avoidance_Readiness_DEC_zh.md",
     "Docs/145_JOI_Voice_ASR_NonBlocking_FlushFinal_DEC_zh.md",
-    "Docs/146_JOI_Voice_Client_Visible_Audio_Contract_DEC_zh.md"
+    "Docs/146_JOI_Voice_Client_Visible_Audio_Contract_DEC_zh.md",
+    "Docs/147_JOI_Voice_Micro_Response_Controlled_Dev_Only_Audible_Smoke_DEC_zh.md"
   ],
   "historical_docs": [
     {
