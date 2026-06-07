@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-S3-RUNTIME-E2E-DEV-SMOKE` |
+| 名称 / Name | Runtime End-to-End Real ASR→LLM→TTS Dev Smoke (roadmap S3) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（runtime）+ OPC（ASR 隧道）+ OpenRouter（LLM/TTS） |
+| 基线 commit / Baseline | `e34e994` |
+| 启动时间 / Started | 2026-06-07（UTC+8） |
+| 状态 / Status | **COMPLETED（运行时端到端 dev smoke，非 DEC，docs-only 记录）**：在真实 `DuplexOrchestrator`(`resolveProviders("real")`)跑通一个完整 turn —— 真实 ASR(`SenseVoiceAsrProvider`,经隧道指 OPC SenseVoiceSmall)→真实 LLM(`RealLLMProvider`,primary claude-sonnet-4.5 @ OpenRouter)→TTS(mock 与 real OpenRouter 两趟)。喂合成 WAV「没关系。」(20ms 帧 + ~800ms 尾静音触发 dev-preset VAD speech_end→flushFinal)。结果:深扫真实 ASR `text_final`=`["没关系。"]`(runtime 内识别正确);真实 LLM assistantText=「嗯。\n\n你现在还好吗?」;两趟 `turn_finished=completed`;`state_changed=7`(listening→thinking→speaking→listening 闭合);`tts_chunk=3`。S1 接入在运行时成立 —— 真实管线 ASR→LLM→TTS 首次端到端跑通,闭环不依赖 TTS 厂商。记债:ASR flushFinal 同步阻塞(~0.6s)、canonical CosyVoice TTS(OPC 18897)未常驻(真实 TTS 走 OpenRouter probe)、VAD 为 RMS 基线、真实 TTS 音频字节未逐字节验真。新增 `Docs/140` + manifest + CHANGELOG。harness 临时 `/tmp` 跑完即删不入 Git。非声明:非 DEC、不改 src/tests/接口/契约/endpoint/WebSocket/`DuplexOrchestrator`、不接 Unity、不开 roadshow 默认、不声明 barge-in/AEC/mixer/可听播放已实现、不声明生产就绪。下一步候选:S2(真实 VAD/barge-in)/ S4(mixer/ducking DEC)/ ASR 异步化(还 S1 债)/ 正式 ASR benchmark。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-S1-ASR-PROVIDER-INTEGRATION-DEC-AND-IMPLEMENT</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-S1-ASR-PROVIDER-INTEGRATION-DEC-AND-IMPLEMENT` |
 | 名称 / Name | Real ASR Provider Integration (DEC-114, roadmap S1) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI（src）+ OPC 4×4090（ASR 服务） |
 | 基线 commit / Baseline | `564aa69` |
 | 启动时间 / Started | 2026-06-07（UTC+8） |
 | 状态 / Status | **COMPLETED（DEC-114 + 最小 dev-only 实现，不触任何冻结路径）**：把真实管线里唯一 forced-mock 的核心原语（ASR）接成 env-gated、dev-only、可回退的真实 provider，Mock 仍默认。落 DEC-114（`DECISION_LOG.md` + `Docs/139` + manifest 登记）。新增非冻结 `src/providers/senseVoiceAsrProvider.ts` 实现既有(永久冻结、未改)`StreamingASRProvider`：pushFrame 整段缓冲、flushFinal 内**同步阻塞**识别(因 `turnController.ingestAudio` 同步调 flushFinal、`interfaces.ts` 不可改 async)、strip SenseVoice 标签/emoji、`recognizer` 可注入(默认 = execFileSync curl 调 OPC SenseVoiceSmall HTTP 服务)。`providerFactory.ts`(非冻结)加 `resolveAsrProvider()`,由双开关 `ASR_PROVIDER=sensevoice` + `JOI_SENSEVOICE_ASR_ENABLED=true` 激活,否则默认 `MockASRProvider`;env 键记录于 DEC-114/Doc 139/JSDoc(gate 禁 `.env.*` 改动,不写 `.env.example`)。新增 `tests/providers/senseVoiceAsrProvider.test.ts` + 扩 `providerFactory.test.ts`。dev smoke(SSH 隧道)端到端验证:Batch-01 WAV 经真实 provider 识别得「没关系。」(is_final、confidence 0.9、~0.6s)。OPC 服务 `/data/joi-voice-lab/services/sensevoice-asr-http/`(localhost-bound,不入 Git)。Frozen-path impact:**无**(`src/providers/` 非冻结,仅 `interfaces.ts` 永久冻结且未改;无需 frozen-exception ledger)。非声明:dev-only 单会话 smoke(同步阻塞、非生产);开关关闭时行为与今天一致;不改接口/`types.ts`/`orchestrator`/WebSocket/endpoint/routing/duplex;不实现 streaming ASR(留 S2+);不接 Unity;不开 roadshow 默认。下一步候选:S2(真实 VAD/barge-in)或正式 ASR benchmark。 |
+
+</details>
 
 ## 排队中 / Queued
 
@@ -37,6 +50,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-S3-RUNTIME-E2E-DEV-SMOKE（运行时端到端真实 ASR→LLM→TTS dev smoke，非 DEC）on baseline `e34e994`：在真实 `DuplexOrchestrator`(`resolveProviders("real")`)跑通一个完整 turn —— 真实 ASR(`SenseVoiceAsrProvider` 经隧道指 OPC SenseVoiceSmall)→真实 LLM(claude-sonnet-4.5 @ OpenRouter)→TTS(mock 与 real OpenRouter 两趟)。喂合成 WAV「没关系。」(20ms 帧 + ~800ms 尾静音触发 dev-preset VAD speech_end→flushFinal)。结果:深扫真实 ASR text_final=`["没关系。"]`;LLM assistantText=「嗯。\n\n你现在还好吗?」;两趟 turn_finished=completed;state_changed=7(闭合链);tts_chunk=3。证明 S1 接入在运行时成立、ASR→LLM→TTS 首次端到端跑通、闭环不依赖 TTS 厂商。记债:ASR flushFinal 同步阻塞、canonical CosyVoice TTS(18897)未常驻(走 OpenRouter probe)、VAD 为 RMS 基线、真实 TTS 字节未验真。新增 `Docs/140` + manifest + CHANGELOG。harness 临时 `/tmp` 不入 Git。非声明:非 DEC、不改 src/tests/接口/契约/runtime、不接 Unity、不开 roadshow 默认、不声明 barge-in/AEC/mixer/可听播放、不声明生产就绪。
 
 - 2026-06-07 WP-VOICE-S1-ASR-PROVIDER-INTEGRATION-DEC-AND-IMPLEMENT（DEC-114 真实 ASR 接入，最小 dev-only 实现）on baseline `564aa69`：接成真实管线里唯一 forced-mock 的核心原语(ASR)为 env-gated/dev-only/可回退 provider,Mock 仍默认。落 DEC-114 + `Docs/139` + manifest。新增非冻结 `src/providers/senseVoiceAsrProvider.ts`(实现既有未改的 `StreamingASRProvider`:整段缓冲 + flushFinal 同步阻塞识别 + tag strip + 可注入 recognizer,默认 execFileSync curl 调 OPC SenseVoiceSmall 服务);`providerFactory.ts` 加 `resolveAsrProvider()`(双开关 `ASR_PROVIDER=sensevoice`+`JOI_SENSEVOICE_ASR_ENABLED=true`,否则 Mock);env 键记录于 DEC-114/Doc 139/JSDoc(gate 禁 `.env.*`,不写 `.env.example`);新增 + 扩单测。dev smoke(SSH 隧道)端到端:Batch-01 WAV 经真实 provider 得「没关系。」(is_final/0.9/~0.6s)。OPC 服务 `/data/joi-voice-lab/services/sensevoice-asr-http/`(不入 Git)。Frozen-path impact 无(`src/providers/` 非冻结、`interfaces.ts` 未改、无需 ledger)。非声明:dev-only 同步阻塞非生产、开关关闭行为不变、不改接口/types/orchestrator/WebSocket/endpoint/duplex、不实现 streaming ASR(留 S2+)、不接 Unity、不开 roadshow 默认。
 

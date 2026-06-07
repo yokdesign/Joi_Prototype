@@ -326,7 +326,8 @@
     "Docs/136_JOI_Voice_Micro_Response_Batch01_Registry_Metadata_Landing_zh.md",
     "Docs/137_JOI_Voice_OPC06_ASR_SenseVoiceSmall_Benchmark_Smoke_Record_zh.md",
     "Docs/138_JOI_Voice_Runtime_Integration_Roadmap_Plan_zh.md",
-    "Docs/139_JOI_Voice_Real_ASR_Provider_Integration_DEC_zh.md"
+    "Docs/139_JOI_Voice_Real_ASR_Provider_Integration_DEC_zh.md",
+    "Docs/140_JOI_Voice_S3_Runtime_E2E_Real_ASR_LLM_TTS_Dev_Smoke_Record_zh.md"
   ],
   "historical_docs": [
     {
