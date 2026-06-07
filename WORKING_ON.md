@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT` |
-| 名称 / Name | OPC-06 ASR SenseVoiceSmall Benchmark Smoke |
-| 负责 worker / Owner | Opus -> HIMO -> OPC 4×4090（GPU1） |
-| 基线 commit / Baseline | `66459d3` |
+| ID | `WP-VOICE-RUNTIME-INTEGRATION-ROADMAP-PLAN-01` |
+| 名称 / Name | Voice Runtime Integration Roadmap Plan |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `38d45ac` |
 | 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **COMPLETED（首个 synthetic-only ASR smoke 通过）**：OPC 建隔离 ASR env `/data/joi-voice-lab/envs/voice-asr-py310`（clone base，torch/torchaudio 2.1.0 钉住，funasr 1.3.9 + modelscope 1.37.1；clone 损坏的 vendored pip 已用 conda 修复 pip 26.1.1）。在 GPU1 跑 `iic/SenseVoiceSmall` 识别 8 条已有 Batch 01 合成微回应 WAV（已知 GT 文本、纯合成、无真人语音）。结果：字符级 7/8 正确（严格匹配 6/8；`MRX-EMO-002` 文本对仅多情绪 emoji；唯一真实误差 `MRX-CON-001 慢慢说`→多"然后"），暖机后单条推理 ~36–41ms，RTF 中位 0.025（≈1/40 实时，首条 0.224 含 warmup）。后处理须注意 SenseVoice 会附带情绪/事件标签。新增 `Docs/137_..._ASR_SenseVoiceSmall_Benchmark_Smoke_Record_zh.md` + manifest 登记 + CHANGELOG。非声明：≠ ASR 接入 runtime（仍 `MockASRProvider`）/ ≠ 端到端环路（streaming/VAD/barge-in/AEC/duplex 未做）/ ≠ 正式 benchmark（8 条合成、无 CER/噪声/真人）。模型与音频留 OPC，不入 Git；不改 src/tests/public/runtime/provider；不触 TTS cosy envs/Walla WEM/Google Drive/roadshow/8891。下一步：正式 ASR benchmark（扩样+CER+流式延迟）+ ASR provider 接口 DEC（均需 Owner kickoff/DEC）。 |
+| 状态 / Status | **COMPLETED（docs-only 路线规划，非 DEC）**：把语音轨从"离线证据期"过渡到"受治理 runtime 集成期"。新增 `Docs/138_JOI_Voice_Runtime_Integration_Roadmap_Plan_zh.md` + manifest 登记 + CHANGELOG。核源码确认现状：real 模式下 LLM 已真、TTS 已真（CosyVoice3 + artifact route/DEC-080），**唯独 ASR 仍强制 `MockASRProvider`**（真实管线里唯一 mock 的核心原语）；micro-response 轨在 metadata/dev/可观测已深，但可听播放被 mixer/AEC/client 契约/safety 挡住（DEC-105）。结论：真实 ASR 接入 = 关键路径第一刀（候选 SenseVoiceSmall 已验证 Doc 137、依赖最少）。给出 7 阶段链 S1–S7（S1 ASR provider DEC+最小实现 → S2 真实 VAD/barge-in → S3 端到端 dev smoke → S4 mixer/ducking DEC → S5 AEC/no-self-trigger DEC → S6 client 可见契约+playback safety → S7 micro-response 可听 dev smoke），含前置/是否需 DEC/验收。非声明：非 DEC、不授权任何 src/契约/runtime 改动、不改既有 DEC 边界、不声明任何阶段已实现、不接 Unity、不开 roadshow 默认。下一步候选：S1 ASR provider 接入 DEC（待 Owner kickoff）。 |
 
 ## 排队中 / Queued
 
@@ -37,6 +37,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-RUNTIME-INTEGRATION-ROADMAP-PLAN-01（语音 runtime 集成路线规划，docs-only 非 DEC）on baseline `38d45ac`：核源码确认 real 模式下 LLM/TTS 已真、唯独 ASR 仍 `MockASRProvider`；micro-response 可听播放被 mixer/AEC/client 契约/safety 挡住。给出 7 阶段解锁链 S1–S7，定 S1（真实 ASR 接入 DEC）为关键路径第一刀。新增 `Docs/138_JOI_Voice_Runtime_Integration_Roadmap_Plan_zh.md` + manifest 登记 + CHANGELOG。非 DEC、不改 src/契约/runtime、不改既有 DEC 边界。
 
 - 2026-06-07 WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT（首个 synthetic-only ASR smoke：SenseVoiceSmall）on baseline `66459d3`：OPC 建隔离 ASR env `/data/joi-voice-lab/envs/voice-asr-py310`（clone base，torch/torchaudio 2.1.0 钉住，funasr 1.3.9 + modelscope 1.37.1；clone 损坏的 vendored pip 用 conda 修复 pip 26.1.1）。GPU1 跑 `iic/SenseVoiceSmall` 识别 8 条已有 Batch 01 合成微回应 WAV（已知 GT、纯合成、无真人语音）。结果：字符级 7/8 正确（`MRX-EMO-002` 文本对仅多情绪 emoji；唯一真实误差 `MRX-CON-001 慢慢说`→多"然后"），暖机后单条 ~36–41ms，RTF 中位 0.025。落 3 文件 = 新增 `Docs/137_..._ASR_SenseVoiceSmall_Benchmark_Smoke_Record_zh.md` + `Docs/DOC_MANIFEST.json` 登记 Doc 137 + `CHANGELOG.md`（+ 本 `WORKING_ON.md`）。非声明：≠ ASR 接入 runtime（仍 `MockASRProvider`）/ ≠ 端到端环路 / ≠ 正式 benchmark。模型/音频留 OPC，不入 Git；不改 src/tests/public/runtime/provider；不触 TTS cosy envs/Walla WEM/Google Drive/roadshow/8891。
 
