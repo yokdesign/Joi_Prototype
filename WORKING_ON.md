@@ -13,19 +13,19 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OPC-05B-BATCH-01-REROLL-AND-PRE001-SELECTION` |
-| 名称 / Name | OPC-05 Batch 01 Reroll + 我在 Selection（Final Listening DONE） |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（repo 记录）/ OPC 4×4090（reroll/选音） |
-| 基线 commit / Baseline | `c44900c` |
+| ID | `WP-VOICE-OPC-05C-BATCH-01-REGISTRY-METADATA-IMPLEMENT` |
+| 名称 / Name | Batch 01 Micro-response Registry Metadata Landing |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `701796b` |
 | 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **COMPLETED（Batch 01 听感闭环：23/23 `audio_accepted`）**：承接 Doc 134，处置 5 个 `audio_rejected`——4 条（`MRX-ACK-002`/`MRX-ACK-003`/`MRX-EMO-001`/`MRX-BND-001`）经 OPC CV3 A1 reroll（rms/时长/裁静音 QC，`好` 从 rms0.0018→0.0365）复听通过；`MRX-PRE-001 我在` A1 路线三轮失败（拖→平淡→机械），核源码定位根因 = A1 服务 `inference_zero_shot`+固定"helpful assistant"前缀+仅 speed（无 instruct/不可换参考音）对亲密在场语天然偏冷，改由 Owner 在 instruct-gentle 候选中选定 canonical 终版 `joi-canonical-v1-final20/joi_V1-002.wav`（文本「我在。」，sha 050b78c3…）。新增 `Docs/135_..._Reroll_And_PRE001_Selection_Final_Listening_Record_zh.md`（5 项定版 source+sha + 来源差异 + A1 路线结论）+ manifest 登记 + CHANGELOG。非声明：≠ registry accepted / ≠ runtime-ready（全 `runtime_ready=no`）/ ≠ 可播放；4 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 未合成；A1 路线结论为工程观察非 DEC。音频留 OPC，不入 Git。下一步：回收试听通道 → 23 条进 registry/asset identity（独立 WP，须登记 PRE-001 instruct-gentle 来源差异）→ 推进 06 ASR。 |
+| 状态 / Status | **COMPLETED**：在 DEC-081 §8 契约下落 metadata-only registry（无需新 DEC；`Docs/Voice_Assets/` 非冻结无需 frozen-exception）。新增 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json`（v1.0.0，23 entries）+ landing `Docs/136_..._Batch01_Registry_Metadata_Landing_zh.md` + manifest 登记 + CHANGELOG。23 条 = Doc134/135 全 `audio_accepted`，逐条带 DEC-081 §8 字段（含 audio_sha256 / OPC local_audio_path / provider / generation_route / tier / contexts / 等）。全部 `runtime_enabled=false` / `client_visible=false` / `runtime_status=not_authorized` / `runtime_ready=no` / `opc_local_only_no_git_binary`。如实登记 `MRX-PRE-001 我在。` 的 instruct-gentle final20 来源差异（float32 + 带句号 vs 其余 22 条 A1 zero-shot）；batch01↔v0 重叠文本（我在。/我听着/你说/好/嗯）去重推迟到未来 runtime-selection WP，以 registry_id 区分。非声明：≠ runtime-readable / ≠ runtime accepted / ≠ 可播放；4 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 不入 registry。不改 src/tests/public/runtime/冻结 Docs/DEC；不入 Git 音频；不触 OPC 变更/Walla WEM/Google Drive/roadshow/8891。下一步：`WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT`（Owner 已同意）。 |
 
 ## 排队中 / Queued
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
-- **WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT** — first synthetic-only TTS benchmark on OPC（依赖锁定见 Doc 132；合成输入文本集 = Doc 133 已 accepted_text 的 Batch 01 25 项；one ModelScope-first candidate = CosyVoice2-0.5B；需 Owner kickoff 安装 + 推理；outputs outside Git；summary only with Owner authorization）
-- **WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT** — first synthetic/consent-only ASR benchmark on OPC（one ModelScope-first candidate, likely SenseVoiceSmall after dependency lock；no real user voice）
+- ~~**WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT**~~ — DONE via 05/05B/05C（Batch 01 CV3 合成 + 听感闭环 23/23 + metadata registry 落地；见 Doc 134/135/136）。
+- **WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT**（NEXT，Owner 已同意） — first synthetic/consent-only ASR benchmark on OPC（one ModelScope-first candidate, likely SenseVoiceSmall after dependency lock；no real user voice）
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3 决策）
 - **Unity presence layer planning** — Unity 表现层规划候选（等待 voice benchmark evidence；不依赖 OPC runtime 接入；需独立 Owner kickoff）
@@ -37,6 +37,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-OPC-05C-BATCH-01-REGISTRY-METADATA-IMPLEMENT（Batch 01 metadata-only registry 落地）on baseline `701796b`：在 DEC-081 §8 契约下落 metadata-only registry（DEC-081 §15 明确 08E 类 implement 可落 text-only metadata，无需新 DEC；`Docs/Voice_Assets/` 非冻结，无需 frozen-exception）。落 4 文件 = 新增 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json`（v1.0.0，23 entries）+ 新增 landing `Docs/136_JOI_Voice_Micro_Response_Batch01_Registry_Metadata_Landing_zh.md` + `Docs/DOC_MANIFEST.json` 登记 Doc 136 + `CHANGELOG.md` + 本 `WORKING_ON.md`。23 条 = Doc134/135 全 `audio_accepted`，逐条带 DEC-081 §8 字段（registry_id/matrix_id/asset_id/text_label/category/duration_ms/sample_rate/channels/audio_format/audio_sha256/local_audio_path[OPC]/provider/generation_route/owner_listening_status/registry_status/registry_tier/runtime_status/runtime_ready/intimacy/self_echo/safety/allowed+suppression contexts/gain/ducking/storage/notes）。全部 `runtime_enabled=false`/`client_visible=false`/`runtime_status=not_authorized`/`runtime_ready=no`/`opc_local_only_no_git_binary`。如实登记 `MRX-PRE-001 我在。` instruct-gentle final20 来源差异（float32 + 带句号 vs 其余 22 条 A1 zero-shot）；batch01↔v0 重叠文本（我在。/我听着/你说/好/嗯）去重推迟到未来 runtime-selection WP（以 registry_id 区分，不静默文本合并，DEC-081 §13）。非声明：≠ runtime-readable（无 loader 消费）/ ≠ runtime accepted / ≠ 可播放；4 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 刻意不入 registry。不改 src/tests/public/endpoint/route/WebSocket/contract/provider/runtime/Unity/mixer/AEC；不入 Git 音频/模型/二进制；不改冻结 Docs/00-26 或已生效 DEC 语义；不触 `/data/joi-voice-lab/**` 变更/Walla WEM/Google Drive mirror/roadshow signal/8891 restart。下一步：`WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT`（Owner 已同意）。
 
 - 2026-06-07 WP-VOICE-OPC-05B-BATCH-01-REROLL-AND-PRE001-SELECTION（Batch 01 听感闭环 23/23 `audio_accepted`）on baseline `c44900c`：承接 Doc 134 处置 5 个 `audio_rejected`。落 3 文件 = 新增 `Docs/135_..._Reroll_And_PRE001_Selection_Final_Listening_Record_zh.md` + `Docs/DOC_MANIFEST.json` 登记 Doc 135 + `CHANGELOG.md` + 本 `WORKING_ON.md`。① 4 条（`MRX-ACK-002 嗯嗯`/`MRX-ACK-003 好`/`MRX-EMO-001 听起来有点难受`/`MRX-BND-001 我们先停一下`）经 OPC CV3 A1 reroll（多取样 + 裁静音 + rms/时长 QC，`好` rms0.0018→0.0365 客观回正）复听通过。② `MRX-PRE-001 我在` A1 路线三轮失败（2.28s 拖 → 0.51s 平淡 → 0.98s 机械）；核 `cosyvoice3_http_service.py` 源码定位根因 = `inference_zero_shot` + 固定前缀 `"You are a helpful assistant."` + 仅 `speed`（无 instruct / 不可换参考音），"助手"人设对亲密在场语天然偏冷；改由 Owner 在 7 个 instruct-gentle 候选中选定 canonical 终版 `canonical-synth-b/joi-canonical-v1-final20/joi_V1-002.wav`（V1-002，文本「我在。」带句号，sha 050b78c3…）。结果：Batch 01 全 23 条 `audio_accepted`。来源差异：PRE-001 = instruct-gentle「我在。」，其余 22 = A1 zero-shot「我在」，registry WP 须如实登记。非声明：≠ registry accepted / ≠ runtime-ready（全 `runtime_ready=no`）/ ≠ 可播放；4 通过 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes`；A1 路线结论为工程观察非 DEC。repo 记录 WP 不改 src/tests/public/endpoint/route/WebSocket/contract/provider/runtime/Unity；不向 Git 提交音频/模型/二进制；不触 Walla WEM/Google Drive mirror/roadshow signal/8891 restart。
 
