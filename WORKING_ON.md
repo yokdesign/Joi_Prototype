@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-S4-MIXER-DUCKING-SCHEDULING-DEC` |
+| 名称 / Name | Micro-response Scheduling Governance Boundary (DEC-116, roadmap S4) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only，不改 src/tests/public） |
+| 基线 commit / Baseline | `eccda33` |
+| 启动时间 / Started | 2026-06-07（UTC+8） |
+| 状态 / Status | **COMPLETED（DEC-116,docs-only,不实现代码）**:路线图 S4 micro-response「mixer/ducking DEC」。裁定 DEC-083 + `microResponseMixerPolicy.ts` 已覆盖**单次评估**的 overlap/gain/fade/duck_main/interruption/risk-suppression;S4 真正缺口=**跨机会/跨时间调度层**。本 DEC 仅**定义未来 inert 规格**(不写代码):queue(有界单槽/合并去重/优先级+recency/staleness 过期/drop-newest)、cooldown(全局 `min_gap_ms`/per-category/post-main-voice settle/post-interruption)、recent-turn suppression(turn/时间窗口扩展)、interruption flush + 固定抑制优先级(safety>资产有效性>cooldown>队列容量>overlap gating)。重申 DEC-105/Doc 118 红线:调度 decision≠playback、`duck_main`≠真实 gain、`allow`≠audio start;S5/S6/S7 前不做真实混音/overlap/runtime playback/client-visible 音频;`runtime_enabled_remains_false` 不变。按 DEC-083 先例**DEC 与实现分离**,实现留 `WP-VOICE-S4-MIXER-SCHEDULING-INERT-HELPER-IMPLEMENT`(Owner kickoff)。新增 `Docs/143` + DEC-116 + manifest + CHANGELOG。Frozen-path impact:无。下一步候选:S4 inert helper 实现 / S5(AEC/no-self-trigger DEC)/ ASR 异步化(S1 债)/ 把 canonical CosyVoice 设为 real 默认 TTS。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-S2-REAL-VAD-BARGE-IN</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-S2-REAL-VAD-BARGE-IN` |
 | 名称 / Name | Adaptive VAD + Barge-in Signal Quality (DEC-115, roadmap S2) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（src，仅非冻结 `src/audio/vad.ts` + `src/config/phase1.ts`） |
 | 基线 commit / Baseline | `0fcfabc` |
-| 启动时间 / Started | 2026-06-07（UTC+8） |
 | 状态 / Status | **COMPLETED（DEC-115,改 src 仅非冻结）**:路线图 S2「真实上行音频驱动 barge_in」。核源码确认 barge-in 判定链已就位(turnController isSpeechStart + speaking/backchannel → barge_in → InterruptionManager candidate → 150–300ms 自动 commit → barge_in_detected + abort),缺口在**驱动它的 VAD 信号**(固定阈值 RMSVAD 易误触/早断)。实现:在 `RMSVAD`(`src/audio/vad.ts` 非冻结)加**自适应+滞回能量 VAD**(无 ML 依赖):会话级 EMA 噪声地板(仅非语音帧更新,永不追逐语音)、起始阈值 `max(rmsThreshold, noiseFloor×2.5)`、滞回结束阈值 `start×0.6`;新增可选 `VADConfig` 字段默认 `adaptive=false`(逐字节等价旧行为);在 `phase1.ts`(非冻结)三 preset 启用,env kill-switch `JOI_VAD_ADAPTIVE=false` 可回退。**冻结影响:无** —— turnController(冻结)把 `preset.vad` 原样传入 `new RMSVAD(...)`,经此非冻结接缝生效,barge-in 判定逻辑/接口/types/schema 全不改,**无须 frozen-exception**。验真:新增 `tests/audio/vad.test.ts`(legacy 不变/噪声地板/滞回/onset 抗噪 6 测试);dev smoke(mock providers,临时 harness 已删)证明真实上行语音 burst 在 speaking 态驱动完整 barge-in 链(`interrupt_candidate`→`interrupt_commit`→`barge_in_detected`);全量 106 文件/2355 测试零回归;tsc 0 error。新增 `Docs/142` + DEC-115 + manifest + CHANGELOG。**并解决 canonical CosyVoice TTS「未常驻」问题**(见上一条 Recently Completed:实为端口误判,服务一直在 OPC 8897 常驻)。下一步候选:S4(mixer/ducking DEC)/ S5(AEC/no-self-trigger)/ ASR 异步化(S1 债)/ 把 canonical CosyVoice 设为 real 模式默认 TTS。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-S3-RUNTIME-E2E-DEV-SMOKE</summary>
 
