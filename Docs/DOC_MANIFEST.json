@@ -331,7 +331,8 @@
     "Docs/141_JOI_Voice_Canonical_CosyVoice_TTS_Resident_Verification_And_Port_Reconciliation_zh.md",
     "Docs/142_JOI_Voice_S2_Adaptive_VAD_Barge_In_DEC_And_Implement_zh.md",
     "Docs/143_JOI_Voice_S4_Micro_Response_Scheduling_Queue_Cooldown_Suppression_DEC_zh.md",
-    "Docs/144_JOI_Voice_S5_Self_Audio_Avoidance_Readiness_DEC_zh.md"
+    "Docs/144_JOI_Voice_S5_Self_Audio_Avoidance_Readiness_DEC_zh.md",
+    "Docs/145_JOI_Voice_ASR_NonBlocking_FlushFinal_DEC_zh.md"
   ],
   "historical_docs": [
     {
