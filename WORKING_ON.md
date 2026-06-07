@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-S2-REAL-VAD-BARGE-IN` |
+| 名称 / Name | Adaptive VAD + Barge-in Signal Quality (DEC-115, roadmap S2) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（src，仅非冻结 `src/audio/vad.ts` + `src/config/phase1.ts`） |
+| 基线 commit / Baseline | `0fcfabc` |
+| 启动时间 / Started | 2026-06-07（UTC+8） |
+| 状态 / Status | **COMPLETED（DEC-115,改 src 仅非冻结）**:路线图 S2「真实上行音频驱动 barge_in」。核源码确认 barge-in 判定链已就位(turnController isSpeechStart + speaking/backchannel → barge_in → InterruptionManager candidate → 150–300ms 自动 commit → barge_in_detected + abort),缺口在**驱动它的 VAD 信号**(固定阈值 RMSVAD 易误触/早断)。实现:在 `RMSVAD`(`src/audio/vad.ts` 非冻结)加**自适应+滞回能量 VAD**(无 ML 依赖):会话级 EMA 噪声地板(仅非语音帧更新,永不追逐语音)、起始阈值 `max(rmsThreshold, noiseFloor×2.5)`、滞回结束阈值 `start×0.6`;新增可选 `VADConfig` 字段默认 `adaptive=false`(逐字节等价旧行为);在 `phase1.ts`(非冻结)三 preset 启用,env kill-switch `JOI_VAD_ADAPTIVE=false` 可回退。**冻结影响:无** —— turnController(冻结)把 `preset.vad` 原样传入 `new RMSVAD(...)`,经此非冻结接缝生效,barge-in 判定逻辑/接口/types/schema 全不改,**无须 frozen-exception**。验真:新增 `tests/audio/vad.test.ts`(legacy 不变/噪声地板/滞回/onset 抗噪 6 测试);dev smoke(mock providers,临时 harness 已删)证明真实上行语音 burst 在 speaking 态驱动完整 barge-in 链(`interrupt_candidate`→`interrupt_commit`→`barge_in_detected`);全量 106 文件/2355 测试零回归;tsc 0 error。新增 `Docs/142` + DEC-115 + manifest + CHANGELOG。**并解决 canonical CosyVoice TTS「未常驻」问题**(见上一条 Recently Completed:实为端口误判,服务一直在 OPC 8897 常驻)。下一步候选:S4(mixer/ducking DEC)/ S5(AEC/no-self-trigger)/ ASR 异步化(S1 债)/ 把 canonical CosyVoice 设为 real 模式默认 TTS。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-S3-RUNTIME-E2E-DEV-SMOKE</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-S3-RUNTIME-E2E-DEV-SMOKE` |
 | 名称 / Name | Runtime End-to-End Real ASR→LLM→TTS Dev Smoke (roadmap S3) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（runtime）+ OPC（ASR 隧道）+ OpenRouter（LLM/TTS） |
 | 基线 commit / Baseline | `e34e994` |
-| 启动时间 / Started | 2026-06-07（UTC+8） |
 | 状态 / Status | **COMPLETED（运行时端到端 dev smoke，非 DEC，docs-only 记录）**：在真实 `DuplexOrchestrator`(`resolveProviders("real")`)跑通一个完整 turn —— 真实 ASR(`SenseVoiceAsrProvider`,经隧道指 OPC SenseVoiceSmall)→真实 LLM(`RealLLMProvider`,primary claude-sonnet-4.5 @ OpenRouter)→TTS(mock 与 real OpenRouter 两趟)。喂合成 WAV「没关系。」(20ms 帧 + ~800ms 尾静音触发 dev-preset VAD speech_end→flushFinal)。结果:深扫真实 ASR `text_final`=`["没关系。"]`(runtime 内识别正确);真实 LLM assistantText=「嗯。\n\n你现在还好吗?」;两趟 `turn_finished=completed`;`state_changed=7`(listening→thinking→speaking→listening 闭合);`tts_chunk=3`。S1 接入在运行时成立 —— 真实管线 ASR→LLM→TTS 首次端到端跑通,闭环不依赖 TTS 厂商。记债:ASR flushFinal 同步阻塞(~0.6s)、canonical CosyVoice TTS(OPC 18897)未常驻(真实 TTS 走 OpenRouter probe)、VAD 为 RMS 基线、真实 TTS 音频字节未逐字节验真。新增 `Docs/140` + manifest + CHANGELOG。harness 临时 `/tmp` 跑完即删不入 Git。非声明:非 DEC、不改 src/tests/接口/契约/endpoint/WebSocket/`DuplexOrchestrator`、不接 Unity、不开 roadshow 默认、不声明 barge-in/AEC/mixer/可听播放已实现、不声明生产就绪。下一步候选:S2(真实 VAD/barge-in)/ S4(mixer/ducking DEC)/ ASR 异步化(还 S1 债)/ 正式 ASR benchmark。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-S1-ASR-PROVIDER-INTEGRATION-DEC-AND-IMPLEMENT</summary>
 

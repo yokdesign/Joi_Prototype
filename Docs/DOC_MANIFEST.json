@@ -328,7 +328,8 @@
     "Docs/138_JOI_Voice_Runtime_Integration_Roadmap_Plan_zh.md",
     "Docs/139_JOI_Voice_Real_ASR_Provider_Integration_DEC_zh.md",
     "Docs/140_JOI_Voice_S3_Runtime_E2E_Real_ASR_LLM_TTS_Dev_Smoke_Record_zh.md",
-    "Docs/141_JOI_Voice_Canonical_CosyVoice_TTS_Resident_Verification_And_Port_Reconciliation_zh.md"
+    "Docs/141_JOI_Voice_Canonical_CosyVoice_TTS_Resident_Verification_And_Port_Reconciliation_zh.md",
+    "Docs/142_JOI_Voice_S2_Adaptive_VAD_Barge_In_DEC_And_Implement_zh.md"
   ],
   "historical_docs": [
     {

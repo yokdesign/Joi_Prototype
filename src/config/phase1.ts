@@ -16,6 +16,11 @@ export type Phase1Preset = {
     shortPauseMinMs: number;
     shortPauseMaxMs: number;
     longPauseMinMs: number;
+    // DEC-115 (roadmap S2): adaptive hysteretic VAD; see src/audio/vad.ts.
+    adaptive?: boolean;
+    noiseFloorAlpha?: number;
+    speechFactor?: number;
+    endHysteresis?: number;
   };
   duplex: {
     backchannelEnabled: boolean;
@@ -60,6 +65,20 @@ export const TECHNICAL_SELECTION: TechnicalProviderSelection = {
   deployment: "Node.js + WebSocket Dev/Pilot 原型，Unity 客户端后续接入相同契约"
 };
 
+/**
+ * DEC-115 (roadmap S2): adaptive hysteretic VAD is enabled by default for all
+ * Phase-1 presets. It is reversible via the env kill-switch JOI_VAD_ADAPTIVE=false
+ * (any other value, including unset, keeps it on). The numeric tuning fields are
+ * shared across presets and consumed by `RMSVAD` (src/audio/vad.ts).
+ */
+const VAD_ADAPTIVE = process.env.JOI_VAD_ADAPTIVE !== "false";
+const VAD_ADAPTIVE_TUNING = {
+  adaptive: VAD_ADAPTIVE,
+  noiseFloorAlpha: 0.05,
+  speechFactor: 2.5,
+  endHysteresis: 0.6
+} as const;
+
 export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
   dev: {
     mode: "dev",
@@ -69,7 +88,8 @@ export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
       silenceMsToEnd: 500,
       shortPauseMinMs: 250,
       shortPauseMaxMs: 700,
-      longPauseMinMs: 1200
+      longPauseMinMs: 1200,
+      ...VAD_ADAPTIVE_TUNING
     },
     duplex: {
       backchannelEnabled: true,
@@ -102,7 +122,8 @@ export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
       silenceMsToEnd: 550,
       shortPauseMinMs: 280,
       shortPauseMaxMs: 680,
-      longPauseMinMs: 1400
+      longPauseMinMs: 1400,
+      ...VAD_ADAPTIVE_TUNING
     },
     duplex: {
       backchannelEnabled: true,
@@ -135,7 +156,8 @@ export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
       silenceMsToEnd: 450,
       shortPauseMinMs: 220,
       shortPauseMaxMs: 720,
-      longPauseMinMs: 1100
+      longPauseMinMs: 1100,
+      ...VAD_ADAPTIVE_TUNING
     },
     duplex: {
       backchannelEnabled: true,
