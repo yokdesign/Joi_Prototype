@@ -29,7 +29,7 @@
  *   TTS_MAX_CHARS           (default: 500)
  *   TTS_TIMEOUT_MS          (default: 10000)
  *   JOI_COSYVOICE_TTS_ENABLED (required: true when TTS_PROVIDER=cosyvoice)
- *   COSYVOICE_TTS_BASE_URL    (default: http://127.0.0.1:18897)
+ *   COSYVOICE_TTS_BASE_URL    (default: http://127.0.0.1:8897 — canonical OPC service port; set explicitly for tunneled/remote)
  *   COSYVOICE_TTS_ENDPOINT_PATH (default: /synthesize)
  *   COSYVOICE_TTS_SPEED       (default: 1)
  *   COSYVOICE_TTS_MAX_CHARS   (default: 240)
@@ -112,9 +112,15 @@ export function resolveTtsProvider(): StreamingTTSProvider {
       );
       return new MockTTSProvider();
     }
+    // Doc 141 port reconciliation: default to the canonical OPC service port (8897);
+    // log the resolved target at construction so a misconfigured/unreachable URL is
+    // visible at boot rather than only as a per-call fallback warning.
+    const cosyBaseUrl = process.env.COSYVOICE_TTS_BASE_URL ?? "http://127.0.0.1:8897";
+    const cosyEndpointPath = process.env.COSYVOICE_TTS_ENDPOINT_PATH ?? "/synthesize";
+    console.log(`[provider] TTS=cosyvoice target=${cosyBaseUrl}${cosyEndpointPath}`);
     return new CosyVoiceTtsProvider({
-      baseUrl: process.env.COSYVOICE_TTS_BASE_URL,
-      endpointPath: process.env.COSYVOICE_TTS_ENDPOINT_PATH,
+      baseUrl: cosyBaseUrl,
+      endpointPath: cosyEndpointPath,
       speed: process.env.COSYVOICE_TTS_SPEED ? Number(process.env.COSYVOICE_TTS_SPEED) : undefined,
       maxCharsPerCall: process.env.COSYVOICE_TTS_MAX_CHARS ? Number(process.env.COSYVOICE_TTS_MAX_CHARS) : undefined,
       timeoutMs: process.env.COSYVOICE_TTS_TIMEOUT_MS ? Number(process.env.COSYVOICE_TTS_TIMEOUT_MS) : undefined,

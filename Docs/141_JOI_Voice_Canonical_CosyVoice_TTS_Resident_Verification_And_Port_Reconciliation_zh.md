@@ -44,6 +44,8 @@ Canonical source: HIMO-KL-JOI `/home/agent/Joi_Prototype`
 - canonical CosyVoice 服务端口 = **8897**;runtime 要命中它,须设 `COSYVOICE_TTS_BASE_URL` 指向 8897(直连或经隧道映射),不要依赖 provider 默认 18897。
 - `CosyVoiceTtsProvider` 默认 `18897` 与服务 `8897` 的差异是一个潜在 footgun;是否把 provider 默认改为 8897(非冻结、单文件改动)留作独立小 WP / 由 Owner 定,本 WP 不改 src。
 
+> **更新(`WP-VOICE-COSYVOICE-TTS-DEFAULT-PORT-RECONCILE`,非 DEC,Owner 已批):** 上述 footgun 已在跟进提交中修复——`src/providers/cosyVoiceTtsProvider.ts` 默认 `baseUrl` 改为 `http://127.0.0.1:8897`(对齐 canonical 服务端口);`providerFactory.ts` 在选用 cosyvoice 时于构造期打印解析后的 `target=<baseUrl><endpoint>`(boot 可见,误配不再仅以 per-call 回退 warn 暴露);新增单测断言默认端口=8897。env `COSYVOICE_TTS_BASE_URL` 仍优先,隧道/远端部署须显式设置。
+
 ## 5. 非声明 / Non-claims
 
 非 DEC;不改 `src/**` / `tests/**` / 接口 / 契约 / endpoint / WebSocket schema / `DuplexOrchestrator`;不接 Unity;不开 roadshow 默认;不向 Git 提交 harness / 音频 / 模型 / 二进制(artifact 落临时目录,跑完即删);不声明 micro-response 可听 / barge-in / AEC / mixer 已实现;不声明生产就绪;OPC 服务实体留 `/data/joi-voice-lab/**`;不触本地 18897 node 进程;隧道为临时通道。

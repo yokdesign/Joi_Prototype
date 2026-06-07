@@ -92,6 +92,17 @@ describe("CosyVoiceTtsProvider", () => {
     logSpy.mockRestore();
   });
 
+  it("defaults to the canonical OPC service port 8897 (Doc 141 port reconciliation)", async () => {
+    fetchSpy.mockResolvedValue(okWavResponse());
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({ audioRootDir: tmpRoot });
+
+    await provider.streamSpeak("s1", "t1", "hi", () => {});
+
+    expect(fetchSpy.mock.calls[0][0]).toBe("http://127.0.0.1:8897/synthesize");
+    logSpy.mockRestore();
+  });
+
   it("strips stage directions before sending text to OPC", async () => {
     fetchSpy.mockResolvedValue(okWavResponse());
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});

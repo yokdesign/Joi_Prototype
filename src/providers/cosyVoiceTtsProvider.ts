@@ -19,7 +19,12 @@ export interface CosyVoiceTtsProviderConfig {
 }
 
 const DEFAULTS = {
-  baseUrl: "http://127.0.0.1:18897",
+  // Doc 141 port reconciliation: the canonical OPC CosyVoice3 service binds 8897
+  // (run script JOI_COSYVOICE3_SERVICE_PORT default), so the provider default must
+  // match it. Operators reaching a tunneled/remote service should set
+  // COSYVOICE_TTS_BASE_URL explicitly. The previous 18897 default pointed at a port
+  // nothing listened on and silently fell back to text chunks.
+  baseUrl: "http://127.0.0.1:8897",
   endpointPath: "/synthesize",
   speed: 1,
   maxCharsPerCall: 240,
