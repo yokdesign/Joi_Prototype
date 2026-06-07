@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-CLIENT-VISIBLE-AUDIO-CONTRACT-DEC` |
+| 名称 / Name | Client-Visible Audio Contract Boundary (DEC-119, roadmap S6 / Stage 4) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（DEC-first / docs-only，不改 src/tests/public） |
+| 基线 commit / Baseline | `ce67956` |
+| 启动时间 / Started | 2026-06-07（UTC+8） |
+| 状态 / Status | **COMPLETED（DEC-119,DEC-first / docs-only,不实现代码）**:裁定音频如何对 browser/Debug Console/未来 Unity 可见而不破坏契约,供 Stage 5 micro-response 可听 smoke。约束:`ServerMessage`/`ClientMessage`/`tts_chunk` 在 `src/types.ts` = PERMANENT_FROZEN → WS schema 不可改、`tts_chunk`(text-only)不可携带音频、WS 仅 JSON 文本帧。决策(Option A):契约 = **复用已存在** HTTP artifact route `GET/HEAD /audio/tts-audio/<sessionId>/<filename>`(`src/websocket/audioRoute.ts` 非冻结,serves .wav/.mp3/.opus)+ Debug Console `<audio controls preload=none>`(**无 autoplay**),双 gate `JOI_MICRO_RESPONSE_DEV_ONLY_PLAYBACK_ENABLED` + `JOI_MICRO_RESPONSE_CLIENT_VISIBLE_AUDIO_ENABLED`(default off,字面 `"true"`)。拒绝 binary `tts_chunk`/新 WS 音频(B,永久冻结+DEC-080 deferral)、新 endpoint(C,既有 route 已覆盖 DEC-079 R-V7)、现在实现(D,安全非破坏路径已存在)。划分 client-visible(净化 `/audio/tts-audio/...` URL)vs server-internal(raw 路径/`audioRootDir`/OPC/`/data/joi-voice-lab`/registry 内部);dev-only 手动可听 ≠ 产品 runtime 播放(后者仍禁,reserved gate + 未来 runtime DEC + S5 AEC/DEC-117 + coverage/DEC-111)。roadshow 仍 metadata-only/default-off。**结论:安全非破坏路径已存在** → Stage 5 可在既有路径用 smoke-safe 资产、无新契约代码受控可听;无本地 smoke-safe 资产(不触 OPC/不入 Git 二进制)则报阻塞。新增 `Docs/146` + DEC-119 + manifest + CHANGELOG。Frozen-path impact:无。完成后不得自动实现。下一步:Stage 5 micro-response runtime audible smoke(评估 smoke-safe 资产可得性)。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-ASR-ASYNC-NON-BLOCKING-FLUSH-DEC</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-ASR-ASYNC-NON-BLOCKING-FLUSH-DEC` |
 | 名称 / Name | ASR Non-blocking flushFinal Boundary (DEC-118, roadmap S1 债 / Stage 3) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（DEC-first / docs-only，不改 src/tests/public） |
 | 基线 commit / Baseline | `68a2952` |
-| 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **COMPLETED（DEC-118,DEC-first / docs-only,不实现代码）**:消除 DEC-114 接入的 `senseVoiceAsrProvider.flushFinal` **同步阻塞** HTTP(`execFileSync`,Doc 140 实测 ~0.6s)的设计裁定。Problem:Node 单事件循环,阻塞 flushFinal 在识别期冻结整个进程(所有会话 + VAD/barge-in 计时器 + TTS/LLM 流式),伤 turn-taking/并发/barge-in 延迟。冻结事实裁定:`interfaces.ts` `StreamingASRProvider`(同步签名)属 **PERMANENT_FROZEN 永不可 allowlist** → 接口签名不可改 async,异步方案必须落在接口之外;`turnController`(冻结 src/orchestrator/,非永久,L187 同步消费 final)若改收异步 final 须独立 frozen-exception DEC(先例 DEC-101/110)。决策(采纳 docs-only Option A):**方向1(首选,最小冻结侵入)**=非冻结 `src/providers/` 内把识别移出事件循环(`worker_threads` 或异步 `fetch` 替 `execFileSync`,pushFrame 期间发起),flushFinal 非阻塞 best-effort 返回;**方向2(条件性)**=若不足再独立 frozen-exception DEC 让 turnController 经非接口 seam 收异步 final。mock 保持同步即时、默认 Mock;列实现前测试规格(非阻塞时间预算、注入 recognizer、错误回退、reset 清在途、现有测试全绿)。新增 `Docs/145` + DEC-118 + manifest + CHANGELOG。Frozen-path impact:无(docs-only)。完成后不得自动进入实现。下一步候选:S6 client-visible audio contract DEC(Stage 4)/ `WP-VOICE-ASR-NONBLOCKING-FLUSH-IMPLEMENT`(方向1,Owner kickoff)。 |
+| 状态 / Status | **COMPLETED（DEC-118,DEC-first / docs-only,不实现代码）**:消除 `senseVoiceAsrProvider.flushFinal` 同步阻塞 HTTP(`execFileSync`,Doc 140 实测 ~0.6s)冻结整个 Node 事件循环的设计裁定。冻结事实:`interfaces.ts` `StreamingASRProvider` 同步签名属 PERMANENT_FROZEN 永不可 allowlist → 接口不可改 async;`turnController`(冻结,L187 同步消费 final)改收异步 final 须独立 frozen-exception DEC。决策(docs-only):方向1(首选)非冻结 `src/providers/` 把识别移出事件循环(`worker_threads`/异步 `fetch` 替 `execFileSync`),flushFinal 非阻塞 best-effort 返回;方向2(条件性)独立 frozen-exception 让 turnController 经非接口 seam 收异步 final。mock 保持同步、默认 Mock;列实现前测试规格。新增 `Docs/145` + DEC-118 + manifest + CHANGELOG。Frozen-path impact:无。完成后不得自动实现。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-S4-MIXER-DUCKING-SCHEDULING-DEC</summary>
 
@@ -85,6 +96,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-CLIENT-VISIBLE-AUDIO-CONTRACT-DEC(DEC-119,DEC-first / docs-only)on baseline `ce67956`:裁定 client-visible 音频契约。约束:`ServerMessage`/`tts_chunk` 在 `src/types.ts` = PERMANENT_FROZEN → WS schema 不可改、`tts_chunk` text-only。决策(Option A):契约 = **复用已存在** HTTP artifact route `/audio/tts-audio/...`(`src/websocket/audioRoute.ts` 非冻结)+ Debug Console `<audio controls>`(无 autoplay),双 gate default-off。拒 binary `tts_chunk`(永久冻结+DEC-080)、新 endpoint(DEC-079 R-V7 既有 route 已覆盖)、现在实现(安全非破坏路径已存在)。划分 client-visible(净化 URL)vs server-internal(raw 路径/OPC/registry 内部);dev-only 手动 ≠ 产品 runtime 播放(仍禁)。roadshow metadata-only。结论:安全非破坏路径已存在,Stage 5 可在既有路径用 smoke-safe 资产无新代码可听,否则报阻塞。新增 `Docs/146` + DEC-119 + manifest + CHANGELOG。Frozen-path impact:无。
 
 - 2026-06-07 WP-VOICE-ASR-ASYNC-NON-BLOCKING-FLUSH-DEC(DEC-118,DEC-first / docs-only)on baseline `68a2952`:为 S1 技术债「ASR 异步化」立 DEC。问题:`senseVoiceAsrProvider.flushFinal` 同步阻塞 HTTP(`execFileSync`,Doc 140 实测 ~0.6s)在识别期冻结整个 Node 事件循环(所有会话 + VAD/barge-in 计时器 + TTS/LLM 流式)。冻结事实:`interfaces.ts` `StreamingASRProvider` 同步签名属 PERMANENT_FROZEN 永不可 allowlist → 接口不可改 async;`turnController`(冻结、L187 同步消费 final)改收异步 final 须独立 frozen-exception DEC。决策(docs-only):方向1(首选)非冻结 `src/providers/` 内把识别移出事件循环(`worker_threads`/异步 `fetch` 替 `execFileSync`),flushFinal 非阻塞 best-effort 返回;方向2(条件性)独立 frozen-exception 让 turnController 经非接口 seam 收异步 final。mock 保持同步、默认 Mock;列实现前测试规格。新增 `Docs/145` + DEC-118 + manifest + CHANGELOG。Frozen-path impact:无。完成后不得自动实现。
 
