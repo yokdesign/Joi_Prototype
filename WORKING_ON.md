@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT`（Batch 01 CV3 首轮合成 + Owner 听感验收） |
-| 名称 / Name | OPC-05 Batch 01 CV3 Synthesis + Owner Listening Result |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（repo 记录）/ OPC 4×4090（合成） |
-| 基线 commit / Baseline | `b03084a` |
+| ID | `WP-VOICE-OPC-05B-BATCH-01-REROLL-AND-PRE001-SELECTION` |
+| 名称 / Name | OPC-05 Batch 01 Reroll + 我在 Selection（Final Listening DONE） |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（repo 记录）/ OPC 4×4090（reroll/选音） |
+| 基线 commit / Baseline | `c44900c` |
 | 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **IN PROGRESS（听感记录已落 + reroll 进行中）**：在 OPC live `cosyvoice3-http` A1 service（引擎 `Fun-CosyVoice3-0.5B`，canonical CV3；Owner 授权按 CV3 推进，化解先前 CV2 指示落差）对 Doc133 已 `accepted_text` 的 23 条（25 − 2 silence 占位）首轮合成；音频留 OPC `/data/joi-voice-lab/outputs/micro-response-batch01/`，repo 不落 audio/binary。新增 `Docs/134_JOI_Voice_OPC05_Batch01_CV3_Synthesis_And_Owner_Listening_Result_Record_zh.md` 记录逐项客观指标（dur/peak/rms/size）+ Owner 听感裁定：**18 `audio_accepted` / 5 `audio_rejected`**——`MRX-PRE-001 我在`（「在」拖太长）、`MRX-ACK-002 嗯嗯`（音调重复不自然）、`MRX-ACK-003 好`（无声，客观 rms=0.0018≈中位 1/10 印证）、`MRX-EMO-001 听起来有点难受`（平淡未接情绪）、`MRX-BND-001 我们先停一下`（明显杂音）——均判 `reroll`。非声明：`audio_accepted` ≠ registry accepted / ≠ runtime-ready（全 `runtime_ready=no`）/ ≠ 可播放给用户；4 个通过的 anchors 仍 `partial_heard_reference`；2 个 silence 占位维持 `requires_audio_design=yes` 未合成。下一步：reroll 5 条 → 刷新试听页请 Owner 复听；18 条进入 registry / asset identity（独立 WP + Owner kickoff）。repo 记录 WP 不改 `src/**`/`tests/**`/`public/**`/endpoint/route/WebSocket/contract/provider/runtime/Unity/playback；不向 Git 提交音频/模型/二进制；不触 Walla WEM/Google Drive mirror/roadshow signal/8891 restart。 |
+| 状态 / Status | **COMPLETED（Batch 01 听感闭环：23/23 `audio_accepted`）**：承接 Doc 134，处置 5 个 `audio_rejected`——4 条（`MRX-ACK-002`/`MRX-ACK-003`/`MRX-EMO-001`/`MRX-BND-001`）经 OPC CV3 A1 reroll（rms/时长/裁静音 QC，`好` 从 rms0.0018→0.0365）复听通过；`MRX-PRE-001 我在` A1 路线三轮失败（拖→平淡→机械），核源码定位根因 = A1 服务 `inference_zero_shot`+固定"helpful assistant"前缀+仅 speed（无 instruct/不可换参考音）对亲密在场语天然偏冷，改由 Owner 在 instruct-gentle 候选中选定 canonical 终版 `joi-canonical-v1-final20/joi_V1-002.wav`（文本「我在。」，sha 050b78c3…）。新增 `Docs/135_..._Reroll_And_PRE001_Selection_Final_Listening_Record_zh.md`（5 项定版 source+sha + 来源差异 + A1 路线结论）+ manifest 登记 + CHANGELOG。非声明：≠ registry accepted / ≠ runtime-ready（全 `runtime_ready=no`）/ ≠ 可播放；4 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 未合成；A1 路线结论为工程观察非 DEC。音频留 OPC，不入 Git。下一步：回收试听通道 → 23 条进 registry/asset identity（独立 WP，须登记 PRE-001 instruct-gentle 来源差异）→ 推进 06 ASR。 |
 
 ## 排队中 / Queued
 
@@ -37,6 +37,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-OPC-05B-BATCH-01-REROLL-AND-PRE001-SELECTION（Batch 01 听感闭环 23/23 `audio_accepted`）on baseline `c44900c`：承接 Doc 134 处置 5 个 `audio_rejected`。落 3 文件 = 新增 `Docs/135_..._Reroll_And_PRE001_Selection_Final_Listening_Record_zh.md` + `Docs/DOC_MANIFEST.json` 登记 Doc 135 + `CHANGELOG.md` + 本 `WORKING_ON.md`。① 4 条（`MRX-ACK-002 嗯嗯`/`MRX-ACK-003 好`/`MRX-EMO-001 听起来有点难受`/`MRX-BND-001 我们先停一下`）经 OPC CV3 A1 reroll（多取样 + 裁静音 + rms/时长 QC，`好` rms0.0018→0.0365 客观回正）复听通过。② `MRX-PRE-001 我在` A1 路线三轮失败（2.28s 拖 → 0.51s 平淡 → 0.98s 机械）；核 `cosyvoice3_http_service.py` 源码定位根因 = `inference_zero_shot` + 固定前缀 `"You are a helpful assistant."` + 仅 `speed`（无 instruct / 不可换参考音），"助手"人设对亲密在场语天然偏冷；改由 Owner 在 7 个 instruct-gentle 候选中选定 canonical 终版 `canonical-synth-b/joi-canonical-v1-final20/joi_V1-002.wav`（V1-002，文本「我在。」带句号，sha 050b78c3…）。结果：Batch 01 全 23 条 `audio_accepted`。来源差异：PRE-001 = instruct-gentle「我在。」，其余 22 = A1 zero-shot「我在」，registry WP 须如实登记。非声明：≠ registry accepted / ≠ runtime-ready（全 `runtime_ready=no`）/ ≠ 可播放；4 通过 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes`；A1 路线结论为工程观察非 DEC。repo 记录 WP 不改 src/tests/public/endpoint/route/WebSocket/contract/provider/runtime/Unity；不向 Git 提交音频/模型/二进制；不触 Walla WEM/Google Drive mirror/roadshow signal/8891 restart。
 
 - 2026-06-07 WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT（Batch 01 CV3 首轮合成 + Owner 听感验收记录 DONE / reroll 续作进行）on baseline `b03084a`：在 OPC 4×4090 live `cosyvoice3-http` A1 service（引擎 `Fun-CosyVoice3-0.5B`，canonical CV3；化解先前 OPC「CV2 已部署」指示落差，Owner 授权按 CV3 推进）对 Doc133 `accepted_text` 的 23 条（25 − 2 silence 占位）首轮合成；音频留 OPC `/data/joi-voice-lab/outputs/micro-response-batch01/<matrix_id>.wav`，repo 不落 audio/binary。落 3 文件 = 新增 `Docs/134_..._CV3_Synthesis_And_Owner_Listening_Result_Record_zh.md`（逐项客观指标 dur/peak/rms/size + Owner 听感裁定表）+ `Docs/DOC_MANIFEST.json` operational_docs 登记 Doc 134 + `CHANGELOG.md` + 本 `WORKING_ON.md`。Owner 听感：18 `audio_accepted` / 5 `audio_rejected`（`MRX-PRE-001 我在` 拖音、`MRX-ACK-002 嗯嗯` 音调重复、`MRX-ACK-003 好` 无声[rms=0.0018 客观印证]、`MRX-EMO-001 听起来有点难受` 平淡、`MRX-BND-001 我们先停一下` 杂音）→ 全判 `reroll`。非声明：`audio_accepted` ≠ registry accepted / ≠ runtime-ready（全 `runtime_ready=no`）/ ≠ 可播放；4 个通过 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 未合成。repo 记录 WP 不改 src/tests/public/endpoint/route/WebSocket/contract/provider/runtime/Unity；不向 Git 提交音频/模型/二进制；不触 Walla WEM/Google Drive mirror/roadshow signal/8891 restart。续作：reroll 5 条复听 + 18 条 registry/asset identity（独立 WP）。
 
