@@ -13,19 +13,19 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OPC-05C-BATCH-01-REGISTRY-METADATA-IMPLEMENT` |
-| 名称 / Name | Batch 01 Micro-response Registry Metadata Landing |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `701796b` |
+| ID | `WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT` |
+| 名称 / Name | OPC-06 ASR SenseVoiceSmall Benchmark Smoke |
+| 负责 worker / Owner | Opus -> HIMO -> OPC 4×4090（GPU1） |
+| 基线 commit / Baseline | `66459d3` |
 | 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **COMPLETED**：在 DEC-081 §8 契约下落 metadata-only registry（无需新 DEC；`Docs/Voice_Assets/` 非冻结无需 frozen-exception）。新增 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json`（v1.0.0，23 entries）+ landing `Docs/136_..._Batch01_Registry_Metadata_Landing_zh.md` + manifest 登记 + CHANGELOG。23 条 = Doc134/135 全 `audio_accepted`，逐条带 DEC-081 §8 字段（含 audio_sha256 / OPC local_audio_path / provider / generation_route / tier / contexts / 等）。全部 `runtime_enabled=false` / `client_visible=false` / `runtime_status=not_authorized` / `runtime_ready=no` / `opc_local_only_no_git_binary`。如实登记 `MRX-PRE-001 我在。` 的 instruct-gentle final20 来源差异（float32 + 带句号 vs 其余 22 条 A1 zero-shot）；batch01↔v0 重叠文本（我在。/我听着/你说/好/嗯）去重推迟到未来 runtime-selection WP，以 registry_id 区分。非声明：≠ runtime-readable / ≠ runtime accepted / ≠ 可播放；4 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 不入 registry。不改 src/tests/public/runtime/冻结 Docs/DEC；不入 Git 音频；不触 OPC 变更/Walla WEM/Google Drive/roadshow/8891。下一步：`WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT`（Owner 已同意）。 |
+| 状态 / Status | **COMPLETED（首个 synthetic-only ASR smoke 通过）**：OPC 建隔离 ASR env `/data/joi-voice-lab/envs/voice-asr-py310`（clone base，torch/torchaudio 2.1.0 钉住，funasr 1.3.9 + modelscope 1.37.1；clone 损坏的 vendored pip 已用 conda 修复 pip 26.1.1）。在 GPU1 跑 `iic/SenseVoiceSmall` 识别 8 条已有 Batch 01 合成微回应 WAV（已知 GT 文本、纯合成、无真人语音）。结果：字符级 7/8 正确（严格匹配 6/8；`MRX-EMO-002` 文本对仅多情绪 emoji；唯一真实误差 `MRX-CON-001 慢慢说`→多"然后"），暖机后单条推理 ~36–41ms，RTF 中位 0.025（≈1/40 实时，首条 0.224 含 warmup）。后处理须注意 SenseVoice 会附带情绪/事件标签。新增 `Docs/137_..._ASR_SenseVoiceSmall_Benchmark_Smoke_Record_zh.md` + manifest 登记 + CHANGELOG。非声明：≠ ASR 接入 runtime（仍 `MockASRProvider`）/ ≠ 端到端环路（streaming/VAD/barge-in/AEC/duplex 未做）/ ≠ 正式 benchmark（8 条合成、无 CER/噪声/真人）。模型与音频留 OPC，不入 Git；不改 src/tests/public/runtime/provider；不触 TTS cosy envs/Walla WEM/Google Drive/roadshow/8891。下一步：正式 ASR benchmark（扩样+CER+流式延迟）+ ASR provider 接口 DEC（均需 Owner kickoff/DEC）。 |
 
 ## 排队中 / Queued
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
 - ~~**WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT**~~ — DONE via 05/05B/05C（Batch 01 CV3 合成 + 听感闭环 23/23 + metadata registry 落地；见 Doc 134/135/136）。
-- **WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT**（NEXT，Owner 已同意） — first synthetic/consent-only ASR benchmark on OPC（one ModelScope-first candidate, likely SenseVoiceSmall after dependency lock；no real user voice）
+- ~~**WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT**~~ — DONE（首个 synthetic-only smoke：SenseVoiceSmall 通过；见 Doc 137）。后续正式 ASR benchmark（扩样+CER+流式延迟）与 ASR provider 接口 DEC 另立 WP（需 Owner kickoff/DEC）。
 - **WP-A2** — GAP-07-A Real Vendor Shootout（需 Owner 提供 vendor API keys）
 - **WP-A3** — Vendor Selection + DEC-074 + Adapter Wiring（GAP-03-B 已先行落地分类器扩展；vendor selection 仍 pending Owner D-3 决策）
 - **Unity presence layer planning** — Unity 表现层规划候选（等待 voice benchmark evidence；不依赖 OPC runtime 接入；需独立 Owner kickoff）
@@ -37,6 +37,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT（首个 synthetic-only ASR smoke：SenseVoiceSmall）on baseline `66459d3`：OPC 建隔离 ASR env `/data/joi-voice-lab/envs/voice-asr-py310`（clone base，torch/torchaudio 2.1.0 钉住，funasr 1.3.9 + modelscope 1.37.1；clone 损坏的 vendored pip 用 conda 修复 pip 26.1.1）。GPU1 跑 `iic/SenseVoiceSmall` 识别 8 条已有 Batch 01 合成微回应 WAV（已知 GT、纯合成、无真人语音）。结果：字符级 7/8 正确（`MRX-EMO-002` 文本对仅多情绪 emoji；唯一真实误差 `MRX-CON-001 慢慢说`→多"然后"），暖机后单条 ~36–41ms，RTF 中位 0.025。落 3 文件 = 新增 `Docs/137_..._ASR_SenseVoiceSmall_Benchmark_Smoke_Record_zh.md` + `Docs/DOC_MANIFEST.json` 登记 Doc 137 + `CHANGELOG.md`（+ 本 `WORKING_ON.md`）。非声明：≠ ASR 接入 runtime（仍 `MockASRProvider`）/ ≠ 端到端环路 / ≠ 正式 benchmark。模型/音频留 OPC，不入 Git；不改 src/tests/public/runtime/provider；不触 TTS cosy envs/Walla WEM/Google Drive/roadshow/8891。
 
 - 2026-06-07 WP-VOICE-OPC-05C-BATCH-01-REGISTRY-METADATA-IMPLEMENT（Batch 01 metadata-only registry 落地）on baseline `701796b`：在 DEC-081 §8 契约下落 metadata-only registry（DEC-081 §15 明确 08E 类 implement 可落 text-only metadata，无需新 DEC；`Docs/Voice_Assets/` 非冻结，无需 frozen-exception）。落 4 文件 = 新增 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json`（v1.0.0，23 entries）+ 新增 landing `Docs/136_JOI_Voice_Micro_Response_Batch01_Registry_Metadata_Landing_zh.md` + `Docs/DOC_MANIFEST.json` 登记 Doc 136 + `CHANGELOG.md` + 本 `WORKING_ON.md`。23 条 = Doc134/135 全 `audio_accepted`，逐条带 DEC-081 §8 字段（registry_id/matrix_id/asset_id/text_label/category/duration_ms/sample_rate/channels/audio_format/audio_sha256/local_audio_path[OPC]/provider/generation_route/owner_listening_status/registry_status/registry_tier/runtime_status/runtime_ready/intimacy/self_echo/safety/allowed+suppression contexts/gain/ducking/storage/notes）。全部 `runtime_enabled=false`/`client_visible=false`/`runtime_status=not_authorized`/`runtime_ready=no`/`opc_local_only_no_git_binary`。如实登记 `MRX-PRE-001 我在。` instruct-gentle final20 来源差异（float32 + 带句号 vs 其余 22 条 A1 zero-shot）；batch01↔v0 重叠文本（我在。/我听着/你说/好/嗯）去重推迟到未来 runtime-selection WP（以 registry_id 区分，不静默文本合并，DEC-081 §13）。非声明：≠ runtime-readable（无 loader 消费）/ ≠ runtime accepted / ≠ 可播放；4 anchors 仍 `partial_heard_reference`；2 silence 占位 `requires_audio_design=yes` 刻意不入 registry。不改 src/tests/public/endpoint/route/WebSocket/contract/provider/runtime/Unity/mixer/AEC；不入 Git 音频/模型/二进制；不改冻结 Docs/00-26 或已生效 DEC 语义；不触 `/data/joi-voice-lab/**` 变更/Walla WEM/Google Drive mirror/roadshow signal/8891 restart。下一步：`WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT`（Owner 已同意）。
 
