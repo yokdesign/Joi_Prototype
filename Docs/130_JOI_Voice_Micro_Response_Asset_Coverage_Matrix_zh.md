@@ -193,6 +193,10 @@ Batch 01 建议包含 25 项，保持跨 category 平衡，并把五个已听 re
 
 Batch 01 is recommended to include 25 items, balanced across categories, with the five heard reference items used only as anchors. Batch 01 remains text/tone review preparation, not an audio generation batch.
 
+> 审阅结果同步 / Review-result sync：Owner 已于 2026-06-07（`WP-VOICE-DUPLEX-10R`）裁定 Batch 01 全部 25 项文本/语气 `accepted_text`，详见 `Docs/133_JOI_Voice_Micro_Response_Batch_01_Owner_Text_Review_Record_zh.md`。自此，下表 Batch 01 行的 `owner_review_state` 以 Doc 133 为准（全数 `accepted_text`；五个 anchors 维持 `partial_heard_reference` 语义、未升级为产品接受；两个 silence 占位维持 `requires_audio_design=yes`、不可播放）；全部仍 `runtime_ready=no`。下表行内字段为历史快照，未逐行改写。
+>
+> Review-result sync: On 2026-06-07 (`WP-VOICE-DUPLEX-10R`) the Owner ruled all 25 Batch 01 items `accepted_text` at the text/tone level; see `Docs/133_JOI_Voice_Micro_Response_Batch_01_Owner_Text_Review_Record_zh.md`. From now on the `owner_review_state` of the Batch 01 rows below is governed by Doc 133 (all `accepted_text`; the five anchors retain `partial_heard_reference` semantics and are not promoted to product acceptance; the two silence placeholders retain `requires_audio_design=yes` and remain non-playable); all stay `runtime_ready=no`. The in-row fields below are a historical snapshot and are not rewritten row by row.
+
 | matrix_id | category | intent | candidate_text | intensity | length_tier | interruptiveness | relationship_function | suggested_use_context | avoid_when | cooldown_family | similarity_family | first_batch_candidate | owner_review_state | runtime_ready | notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MRX-PRE-001 | presence / 在场确认 | 确认 Joi 仍在场 | 我在 | low | micro | very-low | presence | 用户停顿、迟疑、确认是否仍有人听 | 用户正在连续表达或需要完整沉默 | presence_core | presence_i_am_here | yes | partial_heard_reference | no | 10N 已听参考项；不等于完整产品接受 |
