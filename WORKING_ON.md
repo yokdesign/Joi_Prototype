@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-RUNTIME-INTEGRATION-ROADMAP-PLAN-01` |
-| 名称 / Name | Voice Runtime Integration Roadmap Plan |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `38d45ac` |
+| ID | `WP-VOICE-S1-ASR-PROVIDER-INTEGRATION-DEC-AND-IMPLEMENT` |
+| 名称 / Name | Real ASR Provider Integration (DEC-114, roadmap S1) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（src）+ OPC 4×4090（ASR 服务） |
+| 基线 commit / Baseline | `564aa69` |
 | 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only 路线规划，非 DEC）**：把语音轨从"离线证据期"过渡到"受治理 runtime 集成期"。新增 `Docs/138_JOI_Voice_Runtime_Integration_Roadmap_Plan_zh.md` + manifest 登记 + CHANGELOG。核源码确认现状：real 模式下 LLM 已真、TTS 已真（CosyVoice3 + artifact route/DEC-080），**唯独 ASR 仍强制 `MockASRProvider`**（真实管线里唯一 mock 的核心原语）；micro-response 轨在 metadata/dev/可观测已深，但可听播放被 mixer/AEC/client 契约/safety 挡住（DEC-105）。结论：真实 ASR 接入 = 关键路径第一刀（候选 SenseVoiceSmall 已验证 Doc 137、依赖最少）。给出 7 阶段链 S1–S7（S1 ASR provider DEC+最小实现 → S2 真实 VAD/barge-in → S3 端到端 dev smoke → S4 mixer/ducking DEC → S5 AEC/no-self-trigger DEC → S6 client 可见契约+playback safety → S7 micro-response 可听 dev smoke），含前置/是否需 DEC/验收。非声明：非 DEC、不授权任何 src/契约/runtime 改动、不改既有 DEC 边界、不声明任何阶段已实现、不接 Unity、不开 roadshow 默认。下一步候选：S1 ASR provider 接入 DEC（待 Owner kickoff）。 |
+| 状态 / Status | **COMPLETED（DEC-114 + 最小 dev-only 实现，不触任何冻结路径）**：把真实管线里唯一 forced-mock 的核心原语（ASR）接成 env-gated、dev-only、可回退的真实 provider，Mock 仍默认。落 DEC-114（`DECISION_LOG.md` + `Docs/139` + manifest 登记）。新增非冻结 `src/providers/senseVoiceAsrProvider.ts` 实现既有(永久冻结、未改)`StreamingASRProvider`：pushFrame 整段缓冲、flushFinal 内**同步阻塞**识别(因 `turnController.ingestAudio` 同步调 flushFinal、`interfaces.ts` 不可改 async)、strip SenseVoice 标签/emoji、`recognizer` 可注入(默认 = execFileSync curl 调 OPC SenseVoiceSmall HTTP 服务)。`providerFactory.ts`(非冻结)加 `resolveAsrProvider()`,由双开关 `ASR_PROVIDER=sensevoice` + `JOI_SENSEVOICE_ASR_ENABLED=true` 激活,否则默认 `MockASRProvider`;env 键记录于 DEC-114/Doc 139/JSDoc(gate 禁 `.env.*` 改动,不写 `.env.example`)。新增 `tests/providers/senseVoiceAsrProvider.test.ts` + 扩 `providerFactory.test.ts`。dev smoke(SSH 隧道)端到端验证:Batch-01 WAV 经真实 provider 识别得「没关系。」(is_final、confidence 0.9、~0.6s)。OPC 服务 `/data/joi-voice-lab/services/sensevoice-asr-http/`(localhost-bound,不入 Git)。Frozen-path impact:**无**(`src/providers/` 非冻结,仅 `interfaces.ts` 永久冻结且未改;无需 frozen-exception ledger)。非声明:dev-only 单会话 smoke(同步阻塞、非生产);开关关闭时行为与今天一致;不改接口/`types.ts`/`orchestrator`/WebSocket/endpoint/routing/duplex;不实现 streaming ASR(留 S2+);不接 Unity;不开 roadshow 默认。下一步候选:S2(真实 VAD/barge-in)或正式 ASR benchmark。 |
 
 ## 排队中 / Queued
 
@@ -37,6 +37,8 @@
 - **PLAN-02 follow-ups** — OPC 4×4090 readiness sub-WPs（PLAN-02-A..E，per Doc 47）
 
 ## 最近完成 / Recently Completed
+
+- 2026-06-07 WP-VOICE-S1-ASR-PROVIDER-INTEGRATION-DEC-AND-IMPLEMENT（DEC-114 真实 ASR 接入，最小 dev-only 实现）on baseline `564aa69`：接成真实管线里唯一 forced-mock 的核心原语(ASR)为 env-gated/dev-only/可回退 provider,Mock 仍默认。落 DEC-114 + `Docs/139` + manifest。新增非冻结 `src/providers/senseVoiceAsrProvider.ts`(实现既有未改的 `StreamingASRProvider`:整段缓冲 + flushFinal 同步阻塞识别 + tag strip + 可注入 recognizer,默认 execFileSync curl 调 OPC SenseVoiceSmall 服务);`providerFactory.ts` 加 `resolveAsrProvider()`(双开关 `ASR_PROVIDER=sensevoice`+`JOI_SENSEVOICE_ASR_ENABLED=true`,否则 Mock);env 键记录于 DEC-114/Doc 139/JSDoc(gate 禁 `.env.*`,不写 `.env.example`);新增 + 扩单测。dev smoke(SSH 隧道)端到端:Batch-01 WAV 经真实 provider 得「没关系。」(is_final/0.9/~0.6s)。OPC 服务 `/data/joi-voice-lab/services/sensevoice-asr-http/`(不入 Git)。Frozen-path impact 无(`src/providers/` 非冻结、`interfaces.ts` 未改、无需 ledger)。非声明:dev-only 同步阻塞非生产、开关关闭行为不变、不改接口/types/orchestrator/WebSocket/endpoint/duplex、不实现 streaming ASR(留 S2+)、不接 Unity、不开 roadshow 默认。
 
 - 2026-06-07 WP-VOICE-RUNTIME-INTEGRATION-ROADMAP-PLAN-01（语音 runtime 集成路线规划，docs-only 非 DEC）on baseline `38d45ac`：核源码确认 real 模式下 LLM/TTS 已真、唯独 ASR 仍 `MockASRProvider`；micro-response 可听播放被 mixer/AEC/client 契约/safety 挡住。给出 7 阶段解锁链 S1–S7，定 S1（真实 ASR 接入 DEC）为关键路径第一刀。新增 `Docs/138_JOI_Voice_Runtime_Integration_Roadmap_Plan_zh.md` + manifest 登记 + CHANGELOG。非 DEC、不改 src/契约/runtime、不改既有 DEC 边界。
 

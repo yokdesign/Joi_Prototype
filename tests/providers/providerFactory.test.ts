@@ -4,8 +4,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { resolveProviderMode, resolveProviders, resolveTtsProvider } from "../../src/providers/providerFactory.js";
+import { resolveAsrProvider, resolveProviderMode, resolveProviders, resolveTtsProvider } from "../../src/providers/providerFactory.js";
 import { MockASRProvider } from "../../src/providers/mockAsrProvider.js";
+import { SenseVoiceAsrProvider } from "../../src/providers/senseVoiceAsrProvider.js";
 import { MockLLMProvider } from "../../src/providers/mockLlmProvider.js";
 import { MockTTSProvider } from "../../src/providers/mockTtsProvider.js";
 import { CosyVoiceTtsProvider } from "../../src/providers/cosyVoiceTtsProvider.js";
@@ -62,6 +63,8 @@ describe("resolveProviders", () => {
     savedEnv.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
     savedEnv.JOI_COSYVOICE_TTS_ENABLED = process.env.JOI_COSYVOICE_TTS_ENABLED;
     savedEnv.COSYVOICE_TTS_BASE_URL = process.env.COSYVOICE_TTS_BASE_URL;
+    savedEnv.ASR_PROVIDER = process.env.ASR_PROVIDER;
+    savedEnv.JOI_SENSEVOICE_ASR_ENABLED = process.env.JOI_SENSEVOICE_ASR_ENABLED;
     delete process.env.OPENAI_API_KEY;
     delete process.env.LLM_PROVIDER;
     delete process.env.TTS_PROVIDER;
@@ -69,6 +72,8 @@ describe("resolveProviders", () => {
     delete process.env.OPENROUTER_API_KEY;
     delete process.env.JOI_COSYVOICE_TTS_ENABLED;
     delete process.env.COSYVOICE_TTS_BASE_URL;
+    delete process.env.ASR_PROVIDER;
+    delete process.env.JOI_SENSEVOICE_ASR_ENABLED;
   });
 
   afterEach(() => {
@@ -262,5 +267,49 @@ describe("resolveProviders — LLM and TTS independent control", () => {
     const set = resolveProviders("real");
     expect(set.llm).toBeInstanceOf(RealLLMProvider);
     expect(set.tts).toBeInstanceOf(OpenRouterTtsProbeProvider);
+  });
+});
+
+describe("resolveAsrProvider (DEC-114)", () => {
+  const savedEnv: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    savedEnv.ASR_PROVIDER = process.env.ASR_PROVIDER;
+    savedEnv.JOI_SENSEVOICE_ASR_ENABLED = process.env.JOI_SENSEVOICE_ASR_ENABLED;
+    delete process.env.ASR_PROVIDER;
+    delete process.env.JOI_SENSEVOICE_ASR_ENABLED;
+  });
+
+  afterEach(() => {
+    for (const [key, val] of Object.entries(savedEnv)) {
+      if (val !== undefined) process.env[key] = val;
+      else delete process.env[key];
+    }
+  });
+
+  it("returns MockASRProvider by default", () => {
+    expect(resolveAsrProvider()).toBeInstanceOf(MockASRProvider);
+  });
+
+  it("falls back to MockASRProvider when ASR_PROVIDER=sensevoice but the dev gate is disabled", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.ASR_PROVIDER = "sensevoice";
+    const provider = resolveAsrProvider();
+    expect(provider).toBeInstanceOf(MockASRProvider);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("JOI_SENSEVOICE_ASR_ENABLED=true"));
+    warnSpy.mockRestore();
+  });
+
+  it("returns SenseVoiceAsrProvider when ASR_PROVIDER=sensevoice and the dev gate is enabled", () => {
+    process.env.ASR_PROVIDER = "sensevoice";
+    process.env.JOI_SENSEVOICE_ASR_ENABLED = "true";
+    expect(resolveAsrProvider()).toBeInstanceOf(SenseVoiceAsrProvider);
+  });
+
+  it("mock mode set.asr becomes SenseVoiceAsrProvider when the dual switch is on", () => {
+    process.env.ASR_PROVIDER = "sensevoice";
+    process.env.JOI_SENSEVOICE_ASR_ENABLED = "true";
+    const set = resolveProviders("mock");
+    expect(set.asr).toBeInstanceOf(SenseVoiceAsrProvider);
   });
 });

@@ -37,9 +37,10 @@
  *   COSYVOICE_TTS_AUDIO_ROOT  (default: artifacts/tts-audio)
  */
 
-import type { ProviderSet, StreamingTTSProvider } from "./interfaces.js";
+import type { ProviderSet, StreamingASRProvider, StreamingTTSProvider } from "./interfaces.js";
 import { CosyVoiceTtsProvider } from "./cosyVoiceTtsProvider.js";
 import { MockASRProvider } from "./mockAsrProvider.js";
+import { SenseVoiceAsrProvider } from "./senseVoiceAsrProvider.js";
 import { MockLLMProvider } from "./mockLlmProvider.js";
 import { MockTTSProvider } from "./mockTtsProvider.js";
 import { OpenRouterTtsProbeProvider } from "./openRouterTtsProbeProvider.js";
@@ -73,6 +74,34 @@ function createRealLLM(envOverrides?: {
   process.env.LLM_MODEL = origModel;
 
   return provider;
+}
+
+/**
+ * DEC-114 (roadmap S1): resolve the ASR provider.
+ * Default is MockASRProvider. The real SenseVoiceSmall-backed provider is
+ * activated only with the dual switch ASR_PROVIDER=sensevoice AND
+ * JOI_SENSEVOICE_ASR_ENABLED=true; otherwise it falls back to mock.
+ */
+export function resolveAsrProvider(): StreamingASRProvider {
+  if (process.env.ASR_PROVIDER === "sensevoice") {
+    if (process.env.JOI_SENSEVOICE_ASR_ENABLED !== "true") {
+      console.warn(
+        "[provider] ASR_PROVIDER=sensevoice requires JOI_SENSEVOICE_ASR_ENABLED=true; falling back to mock ASR"
+      );
+      return new MockASRProvider();
+    }
+    return new SenseVoiceAsrProvider({
+      baseUrl: process.env.SENSEVOICE_ASR_BASE_URL,
+      endpointPath: process.env.SENSEVOICE_ASR_ENDPOINT_PATH,
+      sampleRate: process.env.SENSEVOICE_ASR_SAMPLE_RATE
+        ? Number(process.env.SENSEVOICE_ASR_SAMPLE_RATE)
+        : undefined,
+      timeoutMs: process.env.SENSEVOICE_ASR_TIMEOUT_MS
+        ? Number(process.env.SENSEVOICE_ASR_TIMEOUT_MS)
+        : undefined,
+    });
+  }
+  return new MockASRProvider();
 }
 
 export function resolveTtsProvider(): StreamingTTSProvider {
@@ -150,7 +179,7 @@ export function resolveProviders(mode: ProviderMode = "mock"): ProviderSet {
     });
 
     return {
-      asr: new MockASRProvider(),
+      asr: resolveAsrProvider(),
       llm: primaryLlm,
       escalationLlm,
       utilityLlm,
@@ -160,7 +189,7 @@ export function resolveProviders(mode: ProviderMode = "mock"): ProviderSet {
 
   const mockLlm = new MockLLMProvider();
   return {
-    asr: new MockASRProvider(),
+    asr: resolveAsrProvider(),
     llm: mockLlm,
     escalationLlm: mockLlm,
     utilityLlm: mockLlm,
