@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-COMPLETION-REVIEW`（Sub-WP 5 of `STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT`;docs-only 完结评审） |
+| 名称 / Name | Realtime Duplex Dev Loop v0 Completion Review (Doc 179) — STAGE COMPLETE (dev-only) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `7667381` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（阶段完结评审,docs-only)**:`STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT` 全部五个 sub-WP 完成。最终判定 **`DEV_LOOP_V0_COMPLETE_DEV_ONLY`**:dev-only 全回合实时双工环路 v0 已交付,真实 provider 端到端冒烟 5/5 通过(Doc 178)。提交范围 `8da1a17 → 7667381`(`2a4741e` DEC-127 / `9bb5dd3` 计划 / `5461aef` 核心实现 / `7667381` 冒烟,+ 本评审提交)。可用(dev-only):全回合 ASR→LLM→CosyVoice3→dev 播放、barge-in 经 `stop_playback` 停播/让出、结构性 no-self-trigger、5 回合长环路、TTS 文本回退、dev kill switch。仍 BLOCKED:生产/默认播放、现场麦克风端到端 + AEC、micro-response 播放、Unity 桥接。运行时播放严格 dev-only;production runtime 标志未提升;全阶段零冻结编辑;无 registry 变更;无 roadshow;未提交音频/模型/二进制(WAV 仍 git-ignored);Walla WEM 未触碰。新增 `Docs/179` + manifest + CHANGELOG + 本条。下一步:Owner 连续体验硬化 / runtime selector 硬化 / Unity 桥接 / product readiness DEC。Redlines:docs-only;不改 `src/**`/`tests/**`/`public/**`/registry/契约/冻结;不启用 production 播放;不设 production runtime 标志;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SMOKE-RECORD（Doc 178;5/5 PASS）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SMOKE-RECORD`（Sub-WP 4 of `STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT`;docs-only 冒烟记录） |
 | 名称 / Name | Realtime Duplex Dev Loop v0 Smoke Record (Doc 178) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `5461aef` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
 | 状态 / Status | **COMPLETED（冒烟记录,docs-only;5/5 PASS)**:在 HEAD `5461aef` 上用真实 `DuplexOrchestrator` + `resolveProviders("real")` 经 SSH 隧道对接 OPC SenseVoice ASR(`http://127.0.0.1:18900` → `iic/SenseVoiceSmall`,cuda:1)+ 规范 CosyVoice3 TTS(`http://127.0.0.1:18899` → `joi-cosyvoice3-opc-a1`/`Fun-CosyVoice3-0.5B`,24000Hz)+ 真实 LLM(`LLM_PROVIDER=real`;primary `anthropic/claude-sonnet-4.5` @ OpenRouter,utility `openai/gpt-4o-mini`),dev 旗标 `JOI_REALTIME_DUPLEX_DEV_LOOP_V0=true`,经非 Git `/tmp/joi_duplex_v0_smoke.mjs`(20ms `FramePump` 喂预合成真实语音 PCM16;用后删除)。结果 **5/5 PASS**:(S1) 正常回合 ASR `你好。`→LLM→CosyVoice3→turn completed,WAV 落 git-ignored `artifacts/tts-audio/smoke-normal/<turnId>.wav`;(S2) barge-in:speaking 窗口注入真实语音→`barge_in_detected`→`stop_playback(user_barge_in)`→`turn_finished(interrupted)`;(S3) no-self-trigger:首回合后只喂静音→无新回合(1→1,无递归),inert helper `blocked_runtime_playback`;(S4) 长环路 5/5 completed,精确 5 个 `turn_finished`(无失控);(S5) TTS 失败(死端口)→文本回退 turn completed,无崩溃。运行时播放仍 dev-only;production/默认播放仍 BLOCKED。本 WP docs-only;不改 src/tests/public;不改 registry/契约/端点/WS/provider/冻结;不启用 production 播放;不设 production runtime 标志;不声明产品/Unity 就绪;不声明 DEC-111 product gate 满足;未提交音频/模型/二进制(WAV 仍 git-ignored,`git check-ignore` 确认)。改:`Docs/178` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-COMPLETION-REVIEW`(Sub-WP 5)。Redlines:docs-only;不改 `src/**`/`tests/**`/`public/**`/registry/`Docs/Voice_Assets/**`/端点/WS schema/provider 接口/冻结;不启用 production/默认运行时播放;不设 production runtime 标志;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-CORE-IMPLEMENT（核心实现,零冻结编辑）</summary>
 
