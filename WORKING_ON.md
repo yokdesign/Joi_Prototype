@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SMOKE-RECORD`（Sub-WP 4 of `STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT`;docs-only 冒烟记录） |
+| 名称 / Name | Realtime Duplex Dev Loop v0 Smoke Record (Doc 178) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `5461aef` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（冒烟记录,docs-only;5/5 PASS)**:在 HEAD `5461aef` 上用真实 `DuplexOrchestrator` + `resolveProviders("real")` 经 SSH 隧道对接 OPC SenseVoice ASR(`http://127.0.0.1:18900` → `iic/SenseVoiceSmall`,cuda:1)+ 规范 CosyVoice3 TTS(`http://127.0.0.1:18899` → `joi-cosyvoice3-opc-a1`/`Fun-CosyVoice3-0.5B`,24000Hz)+ 真实 LLM(`LLM_PROVIDER=real`;primary `anthropic/claude-sonnet-4.5` @ OpenRouter,utility `openai/gpt-4o-mini`),dev 旗标 `JOI_REALTIME_DUPLEX_DEV_LOOP_V0=true`,经非 Git `/tmp/joi_duplex_v0_smoke.mjs`(20ms `FramePump` 喂预合成真实语音 PCM16;用后删除)。结果 **5/5 PASS**:(S1) 正常回合 ASR `你好。`→LLM→CosyVoice3→turn completed,WAV 落 git-ignored `artifacts/tts-audio/smoke-normal/<turnId>.wav`;(S2) barge-in:speaking 窗口注入真实语音→`barge_in_detected`→`stop_playback(user_barge_in)`→`turn_finished(interrupted)`;(S3) no-self-trigger:首回合后只喂静音→无新回合(1→1,无递归),inert helper `blocked_runtime_playback`;(S4) 长环路 5/5 completed,精确 5 个 `turn_finished`(无失控);(S5) TTS 失败(死端口)→文本回退 turn completed,无崩溃。运行时播放仍 dev-only;production/默认播放仍 BLOCKED。本 WP docs-only;不改 src/tests/public;不改 registry/契约/端点/WS/provider/冻结;不启用 production 播放;不设 production runtime 标志;不声明产品/Unity 就绪;不声明 DEC-111 product gate 满足;未提交音频/模型/二进制(WAV 仍 git-ignored,`git check-ignore` 确认)。改:`Docs/178` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-COMPLETION-REVIEW`(Sub-WP 5)。Redlines:docs-only;不改 `src/**`/`tests/**`/`public/**`/registry/`Docs/Voice_Assets/**`/端点/WS schema/provider 接口/冻结;不启用 production/默认运行时播放;不设 production runtime 标志;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-CORE-IMPLEMENT（核心实现,零冻结编辑）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-CORE-IMPLEMENT`（Sub-WP 3 of `STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT`;非冻结代码实现） |
 | 名称 / Name | Realtime Duplex Dev Loop v0 Core Implement (dev-only flag + playback/stop) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `9bb5dd3` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
 | 状态 / Status | **COMPLETED（核心实现,非冻结文件,零冻结编辑)**:依 DEC-127(Doc 176)+ Doc 177,在已就绪的服务端管线上补两块客户端能力 + dev-only kill switch。(1) 新 `src/voice/realtimeDuplexDevLoopFlag.ts`(纯旗标解析,默认 off,仅字面 "true",env gate `JOI_REALTIME_DUPLEX_DEV_LOOP_V0`,`productionPlaybackEnabled` 恒 false,本身 inert 不接冻结运行时);(2) 新 dev-only 浏览器模块 `public/debug-console-realtime-duplex-dev-loop.js`(`window.__joiRealtimeDuplexDevLoop__`:`isEnabled`(默认 off,仅 `?duplexDevLoopV0=1|true` 或 window gate "true" 开)、`arm/disarm/isArmed`(一次用户手势)、`maybeAutoplay`(仅 enabled+armed 才播 `#turnAudio`,catch 浏览器拦截降级手动)、`stopPlayback`(暂停+复位)、`onServerMessage`(仅消费服务端既有 `stop_playback`));音频走既有 HTTP `/audio/tts-audio`,不走 WS(DEC-119);no-self-trigger 结构性(模块绝不把播放回灌 audio_chunk);(3) `public/debug.html` 接线:加 `<script>`、WS handler 加 stop_playback 分发、`updateAudioWidget` 设 src 后加旗标门控 `maybeAutoplay`(旗标 off → 维持手动无 autoplay)、音频卡加「Arm dev loop (v0)」按钮 + 状态。新增 `tests/voice/realtimeDuplexDevLoopFlag.test.ts`(5)+ `tests/ui/debugConsoleRealtimeDuplexDevLoop.test.ts`(10)= 15/15 通过;`after:verify` 全绿(tsc 0 错;unit 2435 通过/2 skip,+15,零回归)。运行期 kill switch:旗标 off → 无 autoplay 回到现状,无需重启;改动加性可 revert;服务端 barge-in 路径未改。本 WP dev-only;不启用 production/默认运行时播放;不设 production runtime 标志;不改 registry;不加 micro-response 播放(deferred);**零冻结编辑**(未改 `src/orchestrator/**`/`src/duplex/**`/`src/types.ts`/`src/providers/interfaces.ts`,无需 frozen-exception);不声明产品/Unity 就绪;未提交音频/二进制。改:`src/voice/realtimeDuplexDevLoopFlag.ts` + `public/debug-console-realtime-duplex-dev-loop.js` + `public/debug.html` + 2 测试 + CHANGELOG + 本条。下一步:`WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SMOKE-RECORD`(可复现 dev-only smoke;Doc 178)。Redlines:仅非冻结实现;不改 registry/`Docs/Voice_Assets/**`/冻结核心/`package*.json`/`tsconfig*`/scripts/frozen ledger/WS schema/契约;不启用 production/默认运行时播放;不设 production runtime 标志;不加 micro-response 播放;不声明产品/Unity 就绪;不发 roadshow;不调 OPC/TTS;不生成音频;不访问 `/data/joi-voice-lab/**`;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC;不改 DEC-105/111/116/117/119/120/121/122/123/124/125/126/127 边界。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-IMPLEMENTATION-PLAN（Doc 177）</summary>
 
