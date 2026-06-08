@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-AUDIO-VERDICT-RECORD`（docs-only Owner 音频裁决记录,非 DEC） |
-| 名称 / Name | Micro-Response Batch 02 Owner Audio Verdict Record |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-PASS-ASSET-REGISTRY-PROMOTION-DEC`（DEC-124;docs-only / DEC-only） |
+| 名称 / Name | Micro-Response Batch 02 Pass-Asset Registry Promotion DEC |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `3ea4201` |
+| 基线 commit / Baseline | `585883e` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only 裁决记录）**:忠实记录 Owner 经 Batch 02 dev 审听 UI(Docs/164)导出的音频裁决,来源音频 Docs/163。汇总:count 17 — **pass 16 / reroll 1 / reject 0 / blocked 0 / pending 0**。唯一 reroll = `MRX-PRE-004 / 我没走开`(presence/low/short),tag `needs_warmer`,note 空,建议未来 WP 重做更温暖版本(reroll≠reject,文本已 accepted_text)。其余 16 条 pass = MRX-THK-003/004/005、TRN-003/004/005、BND-003/004/005、RPR-003/004/005、EMO-004、CON-004、REA-004、ACK-004。逐条表列全 17:asset_id/candidate_id/text/category/intensity/length_tier/verdict/tags/note + audio_status=generated、owner_audio_verdict(pass|reroll)、audition_pass_candidate(16 pass=yes / PRE-004=no)、reroll_required(PRE-004=yes / 余=no)、registry_status=not_promoted、runtime_ready=no。明确区分 Owner 音频裁决 vs 未来 registry 提升 vs 未来 reroll 生成 vs 未来覆盖门重算 vs 运行时播放就绪。这是仅 Batch 02 的 Owner 音频裁决;不改 registry;不创建 `audition_pass`;不启用运行时播放;本身不满足 DEC-111。覆盖:Batch01 现 23 `audition_pass`,若 16 pass 未来被提升可能为 39(仍 < ~40,且类别/族待重算;且 16 条尚未 registry-promoted,有效仍 23)。新增 `Docs/165` + manifest + CHANGELOG + 本条。下一步(首选):`WP-VOICE-MICRO-RESPONSE-BATCH02-PASS-ASSET-REGISTRY-PROMOTION-DEC`(再 REROLL-PLAN-DEC,再 COVERAGE-GATE-STATUS-RECALCULATION);运行时播放不是下一步。Redlines:docs-only;未生成/未 reroll 音频;未调 OPC/CosyVoice/TTS/推理;未访问 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/端点·路由·WebSocket schema/契约/`DuplexOrchestrator`/`turnController`/scripts/frozen ledger;未启用运行时播放;未提升 runtime_ready;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制(staged `.wav` 仍 Git-ignored);未编造 Owner 裁决;未触 Walla WEM/Google Drive;未建新 DEC。 |
+| 状态 / Status | **COMPLETED（DEC-124,docs-only）**:裁定 Docs/165 的 16 条 Batch 02 Owner-audio-pass 资产能否在未来 implement WP 提升为 registry 治理证据标签 `audition_pass`。**选 Option B**(套用 DEC-122 语义,允许未来对 16 条 pass 提升,排除 reroll 件 `MRX-PRE-004`,不改 runtime 标志,本 WP 不写 registry);Option A(不提升,仅证据不足时)未触发(证据充分);拒 C(直接升全 17 含 reroll)/D(升并标 runtime-ready)/E(升并声明 DEC-111 满足)。可提升 16 = THK-003/004/005、TRN-003/004/005、BND-003/004/005、RPR-003/004/005、EMO-004、CON-004、REA-004、ACK-004;排除 = `MRX-PRE-004 / 我没走开`(reroll,needs_warmer)。未来 implement 可:因 Batch 02 尚未进任何 registry(batch01 registry 仅 23 条),须先按 registry 风格为 16 条建条目(扩展 batch01 或新建 `micro_response_asset_registry.batch02.v1.json`)+ 写 `audition_pass`/`audition_status:AUDITION_PASS` + 引用 Docs/165 的 owner_audio_verdict 证据 + 引用 DEC-124 + 保留 Docs/163 sha256/bytes + runtime 标志不变;提升证据须绑 asset_id+candidate_id+text+Docs/165 verdict+Docs/163 sha/bytes。未来 implement 禁:升 `MRX-PRE-004`、置 runtime_ready/runtime_enabled/client_visible=true、改 runtime_status、标产品就绪、启用播放、动 16 条以外资产。Reroll:`MRX-PRE-004` 留独立 reroll plan/gen WP,不得获 `audition_pass`,未重做前不计覆盖门。覆盖:23 + 可能 16 = 39 < ~40,且类别/族待重算 → 不满足 DEC-111。docs-only DEC;不改 registry;本 WP 不创建 `audition_pass`;不升 `MRX-PRE-004`;不启用运行时播放;不设 runtime_ready/enabled/client_visible;不声明产品就绪;不声明 DEC-111 满足;Owner 音频 pass≠运行时就绪。新增 `Docs/166` + DEC-124(`DECISION_LOG.md`) + manifest + CHANGELOG + 本条。下一步(首选):`WP-VOICE-MICRO-RESPONSE-BATCH02-PASS-ASSET-REGISTRY-PROMOTION-IMPLEMENT`(再 REROLL-PLAN-DEC,再 COVERAGE-GATE-STATUS-RECALCULATION);运行时播放不是下一步。运维清理(非 DEC 语义,无文件改动):临时 dev 听审服务 `127.0.0.1:8896` 已停;未碰 HIMO 8891。Redlines:docs-only/DEC-only;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/scripts/frozen ledger;未生成/未 reroll 音频;未调 OPC/CosyVoice/TTS;未访问 `/data/joi-voice-lab/**`;未改 runtime 标志;未启用运行时播放;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制;未触 Walla WEM/Google Drive;未改 DEC-105/111/116/117/119/120/122/123 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-AUDIO-VERDICT-RECORD</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-AUDIO-VERDICT-RECORD`（docs-only Owner 音频裁决记录,非 DEC） |
+| 基线 commit / Baseline | `3ea4201` |
+| 状态 / Status | **COMPLETED（docs-only 裁决记录）**:忠实记录 Owner 经 Batch 02 dev 审听 UI(Docs/164)导出的音频裁决。汇总:count 17 — pass 16 / reroll 1 / reject 0 / blocked 0 / pending 0。唯一 reroll = `MRX-PRE-004 / 我没走开`(tag `needs_warmer`)。逐条表列全 17 + audio_status=generated/owner_audio_verdict/audition_pass_candidate/reroll_required/registry_status=not_promoted/runtime_ready=no。不改 registry;不创建 `audition_pass`;不启用运行时播放;本身不满足 DEC-111(若 16 升可能 39 < ~40)。详见 `Docs/165`(commit `585883e`)。本轮已转成提升治理 DEC-124 / Doc 166。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-REVIEW-UI</summary>
 
