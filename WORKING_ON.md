@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-COVERAGE-EXPANSION-PLAN`（docs / plan only） |
-| 名称 / Name | Micro-Response Batch 02 Coverage Expansion Plan |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/计划层,不生成音频,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `460592b` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-TEXT-REVIEW-PREP`（docs / metadata only） |
+| 名称 / Name | Micro-Response Batch 02 Text Review Prep |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/审阅准备包,不生成音频,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `40bd696` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（计划层）**:把 Doc 158 的 DEC-111 缺口转成 Batch 02 可执行补齐计划。目标:最小 **+7**(→≥30,9 核心类各 ≥3,首门);推荐 **+17**(→≈40,各核心类进入 4–6 带宽,运行时门)。映射(+17):thinking/soft_transition/gentle_boundary/repair 各 +3(→5,优先 4 欠类);emotional_holding/presence/continue/reassurance/acknowledgement 各 +1(→4);min +7 子集集中在 4 欠类(thinking+2/soft+2/gentle+2/repair+1→30)。给出每类候选语义方向 + review-pending 示例文本 + 「须避开既有」列。相似/冷却族降密规则:Batch 02 **不加「放慢/不急」语义**(CD-NO-RUSH 已 5 条/4 类);reassurance、ack 须离开 near-duplicate(不用急/不急、嗯/嗯嗯);presence 离开「我在」式;每条 family-tagged;偏好相异变体而非同义重复。warm-high 每类 ≤1、可单独 reject、列反模式(禁过度亲密/治疗化/客服化/讨好/承诺)。每条候选仍 text_candidate / review_pending / runtime_ready=no / audition_status=none。Owner 文本评审前置(按 DEC-111 §17 分批 20–30)= 音频生成前置门。新增 `Docs/159` + manifest + CHANGELOG + 本条。不进入音频生成;不进入 registry promotion;不启用运行时播放;不声明 DEC-111 满足;不声明产品就绪;未提交音频模型二进制。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-TEXT-REVIEW-PREP`(docs/metadata only)。Redlines:docs/plan only;未生成音频;未调 OPC/CosyVoice/TTS;未访问 `/data/joi-voice-lab/**`;未改 registry JSON(只读)/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未启用运行时播放;未改 staged artifacts(`*.wav` 仍 gitignored 未 track/stage);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122 边界。 |
+| 状态 / Status | **COMPLETED（审阅准备包）**:把 Doc 159 计划整理成 Owner 可逐项审阅的文本/语气 review packet,**17 条候选**(覆盖推荐 +17,并标最小 +7 子集)。每条绑定 candidate_id/category/candidate_text/intensity/length_tier/similarity_family/cooldown_family/use_context/avoid_when/owner_review_state=pending/runtime_ready=no/tier(min7 vs plus17)/notes + Owner 填写位(state/reason/rewrite)。候选(拟用 id 续 Batch 01 矩阵,未写 registry):THK-003 我在想怎么回应你 /-004 我捋一下 /-005 我很认真在想你说的;TRN-003 我们换个角度看看 /-004 要不先记下来 /-005 这段我陪你一起理;BND-003 今天先到这里好吗 /-004 这部分改天再说 /-005 我想替你留点力气;RPR-003 我刚刚理解偏了 /-004 我们重新来过 /-005 我很在意有没有真的懂你;EMO-004 我能想象;PRE-004 我没走开;CON-004 然后呢;REA-004 这不是你的错;ACK-004 好的。最小+7(THK/TRN/BND-003/004+RPR-003)→4 欠类升到 4/4/4/3(总 30,9 类 ≥3);推荐+17→各类进 4–6(总 40)。族纪律复核:**CD-NO-RUSH 零新增**(无放慢/不急语义);单补项离开既有 near-duplicate(嗯叠字/慢慢说/急/我在式)。4 条 warm-high(THK/TRN/BND/RPR-005,每类 ≤1、可单独 reject、带反模式提示);presence/reassurance/emo 的 warm-high 刻意 defer 以控亲密。含 review rubric(accepted_text/reroll_text/rejected_text/category_mismatch/tone_mismatch/too_repetitive/too_intimate_or_therapized + 5 维度)+ 族负载汇总。新增 `Docs/160` + manifest + CHANGELOG + 本条。每条仍 text_candidate/review_pending/runtime_ready=no;不进入音频生成;不进入 registry promotion;不启用运行时播放;不声明 DEC-111 满足;不声明产品就绪;未提交音频模型二进制。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-TEXT-REVIEW-RECORD`。Redlines:docs/metadata only;未生成音频;未调 OPC/CosyVoice/TTS;未访问 `/data/joi-voice-lab/**`;未改 registry JSON / `Docs/158`/`Docs/159` / `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未启用运行时播放;未改 staged artifacts(`*.wav` 仍 gitignored 未 track/stage);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-COVERAGE-EXPANSION-PLAN</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-COVERAGE-EXPANSION-PLAN`（docs / plan only） |
+| 基线 commit / Baseline | `460592b` |
+| 状态 / Status | **COMPLETED（计划层）**:把 Doc 158 缺口转成 Batch 02 计划。最小 +7(→≥30,9 类各 ≥3);推荐 +17(→≈40,各核心类 4–6)。4 欠类(thinking/soft_transition/gentle_boundary/repair)各 +3、其余 5 类各 +1;族降密(不加放慢族、离开 near-duplicate)、warm-high 反模式。详见 `Docs/159`(commit `40bd696`)。本轮已转成 17 条 Owner 审阅包。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION</summary>
 
