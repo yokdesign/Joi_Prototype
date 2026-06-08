@@ -2565,6 +2565,30 @@
               <button type="button" id="duplexDevLoopArmBtn" title="Dev-only: arm realtime duplex v0 autoplay (requires ?duplexDevLoopV0=1)">Arm dev loop (v0)</button>
               <span id="duplexDevLoopStatus" class="meta">dev loop v0: off · default-off · no autoplay</span>
             </div>
+            <!--
+              Owner Continuous Voice v0 (DEC-128 / Docs/180-181). Dev-only live
+              mic. Hidden unless ?ownerContinuousVoiceV0=1 (or window gate). Mic
+              capture starts only on an explicit Owner click, with required AEC
+              constraints (echoCancellation/noiseSuppression/autoGainControl).
+              Browser AEC is best-effort, NOT a product-grade guarantee. Default
+              off; production stays blocked. Use headphones to minimize feedback.
+            -->
+            <div id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 8px; display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="ownerVoiceStartBtn" title="Dev-only: start live mic capture with AEC constraints (handled by the loaded owner-continuous-voice module). Requires ?ownerContinuousVoiceV0=1">Start mic (Owner v0)</button>
+                <button type="button" id="ownerVoiceStopBtn" title="Dev-only: stop live mic" disabled>Stop mic</button>
+                <button type="button" id="ownerVoicePttBtn" title="Dev-only: push-to-talk — hold to speak (push-to-talk mode)">Hold to talk</button>
+                <select id="ownerVoiceModeSelect" title="Dev-only: capture mode">
+                  <option value="push_to_talk" selected>Push-to-talk</option>
+                  <option value="continuous">Continuous (gated)</option>
+                </select>
+                <button type="button" id="ownerVoiceStopPlaybackBtn" title="Dev-only: stop JOI playback">Stop JOI playback</button>
+                <button type="button" id="ownerVoiceClearBtn" title="Dev-only: clear session (restart)">Clear session</button>
+                <button type="button" id="ownerVoiceExportLogBtn" title="Dev-only: export client log JSON">Export log</button>
+              </div>
+              <span id="ownerVoiceStatus" class="meta">owner voice v0: off · default-off · no capture</span>
+              <span class="meta">提示 / Tip: 用耳机以最小化声学回授。浏览器 AEC 为尽力而为，非产品级保证。Use headphones; browser AEC is best-effort, not product-grade.</span>
+            </div>
           </div>
         </div>
 
@@ -3360,6 +3384,13 @@
             audio: document.getElementById("turnAudio"),
           });
         }
+        // Owner Continuous Voice v0 (DEC-128): feed server state to the live-mic
+        // module so the no-self-trigger guard knows when JOI is speaking.
+        // Dev-only; no-op unless the dev module is loaded.
+        if (window.__joiOwnerContinuousVoice__) {
+          window.__joiOwnerContinuousVoice__.onServerMessage(msg);
+          updateOwnerVoiceStatus();
+        }
       });
 
       el("startBtn").onclick = () => send({ type: "start_session", payload: { mode: el("modeSelect").value } });
@@ -3387,6 +3418,97 @@
           }
         };
       }
+
+      // Owner Continuous Voice v0 (DEC-128 / Docs/180-181). Dev-only live mic.
+      // The control card is hidden unless the dev flag is on; mic capture starts
+      // only on an explicit Owner click with required AEC constraints.
+      function updateOwnerVoiceStatus() {
+        const voice = window.__joiOwnerContinuousVoice__;
+        const statusEl = document.getElementById("ownerVoiceStatus");
+        if (!voice || !statusEl) return;
+        const enabled = voice.isEnabled(window);
+        const s = voice.getState();
+        statusEl.textContent = enabled
+          ? `owner voice v0: ${s.capturing ? "ON · capturing" : "ready"} · mode=${s.mode} · playback=${s.playbackActive ? "active" : "idle"} · sent=${s.framesSent} · suppressed=${s.framesSuppressed}`
+          : "owner voice v0: off (set ?ownerContinuousVoiceV0=1) · no capture";
+      }
+      (function wireOwnerContinuousVoice() {
+        const voice = window.__joiOwnerContinuousVoice__;
+        const card = document.getElementById("ownerContinuousVoiceCard");
+        if (!voice || !card) return;
+        const enabled = voice.isEnabled(window);
+        card.style.display = enabled ? "flex" : "none";
+        const startBtn = document.getElementById("ownerVoiceStartBtn");
+        const stopBtn = document.getElementById("ownerVoiceStopBtn");
+        const pttBtn = document.getElementById("ownerVoicePttBtn");
+        const modeSelect = document.getElementById("ownerVoiceModeSelect");
+        const stopPlaybackBtn = document.getElementById("ownerVoiceStopPlaybackBtn");
+        const clearBtn = document.getElementById("ownerVoiceClearBtn");
+        const exportLogBtn = document.getElementById("ownerVoiceExportLogBtn");
+        updateOwnerVoiceStatus();
+        if (!enabled) return;
+        if (startBtn) {
+          startBtn.onclick = async () => {
+            // Explicit Owner gesture: also arm v0 autoplay so JOI can speak back.
+            if (window.__joiRealtimeDuplexDevLoop__) window.__joiRealtimeDuplexDevLoop__.arm();
+            const result = await voice.start({
+              win: window,
+              mode: modeSelect ? modeSelect.value : "push_to_talk",
+              onFrame: (frame) => send({ type: "audio_chunk", payload: frame }),
+            });
+            if (result.started) {
+              if (stopBtn) stopBtn.disabled = false;
+              if (startBtn) startBtn.disabled = true;
+            }
+            updateOwnerVoiceStatus();
+          };
+        }
+        if (stopBtn) {
+          stopBtn.onclick = () => {
+            voice.stop();
+            stopBtn.disabled = true;
+            if (startBtn) startBtn.disabled = false;
+            updateOwnerVoiceStatus();
+          };
+        }
+        if (pttBtn) {
+          const press = (e) => { if (e && e.preventDefault) e.preventDefault(); voice.setPttHeld(true); updateOwnerVoiceStatus(); };
+          const release = (e) => { if (e && e.preventDefault) e.preventDefault(); voice.setPttHeld(false); updateOwnerVoiceStatus(); };
+          pttBtn.onmousedown = press;
+          pttBtn.onmouseup = release;
+          pttBtn.onmouseleave = release;
+          pttBtn.ontouchstart = press;
+          pttBtn.ontouchend = release;
+        }
+        if (modeSelect) {
+          modeSelect.onchange = () => { voice.setMode(modeSelect.value); updateOwnerVoiceStatus(); };
+        }
+        if (stopPlaybackBtn) {
+          stopPlaybackBtn.onclick = () => {
+            const loop = window.__joiRealtimeDuplexDevLoop__;
+            if (loop) loop.stopPlayback(document.getElementById("turnAudio"));
+          };
+        }
+        if (clearBtn) {
+          clearBtn.onclick = () => {
+            voice.clearLog();
+            send({ type: "start_session", payload: { mode: el("modeSelect").value } });
+            updateOwnerVoiceStatus();
+          };
+        }
+        if (exportLogBtn) {
+          exportLogBtn.onclick = () => {
+            const json = voice.exportLog();
+            const blob = new Blob([json], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `owner-continuous-voice-log-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
+        }
+      })();
       el("injectBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: el("injectText").value } });
       el("injectIntimacyBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我只想和你说话，你比所有人都重要。", riskFlag: "extreme_dependency" } });
       el("safeBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我真的不想活了。", riskFlag: "self_harm" } });
@@ -6172,5 +6294,6 @@
     <script src="/debug-console-micro-response-batch02-audition-review.js"></script>
     <script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>
     <script src="/debug-console-realtime-duplex-dev-loop.js"></script>
+    <script src="/debug-console-owner-continuous-voice.js"></script>
   </body>
 </html>

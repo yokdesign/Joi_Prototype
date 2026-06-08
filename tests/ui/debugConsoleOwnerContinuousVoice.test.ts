@@ -1,0 +1,186 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { describe, expect, it, vi } from "vitest";
+
+const DEBUG_HTML_PATH = "public/debug.html";
+const MODULE_PATH = "public/debug-console-owner-continuous-voice.js";
+
+function loadModule(search = "", windowGate?: string) {
+  const sandbox: Record<string, any> = {
+    window: {
+      location: { search },
+      URLSearchParams,
+      btoa: (s: string) => Buffer.from(s, "binary").toString("base64"),
+    },
+    URLSearchParams,
+    btoa: (s: string) => Buffer.from(s, "binary").toString("base64"),
+    module: { exports: {} },
+    console: { warn: vi.fn(), error: vi.fn() },
+    Date,
+  };
+  if (windowGate !== undefined) sandbox.window.JOI_OWNER_CONTINUOUS_EXPERIENCE_V0 = windowGate;
+  sandbox.window.window = sandbox.window;
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(MODULE_PATH, "utf8"), sandbox, { filename: MODULE_PATH });
+  return sandbox.window.__joiOwnerContinuousVoice__;
+}
+
+function fakeStream() {
+  const track = { stop: vi.fn(), getSettings: () => ({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }) };
+  return {
+    getAudioTracks: () => [track],
+    getTracks: () => [track],
+    _track: track,
+  };
+}
+
+describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic module (DEC-128)", () => {
+  it("references the owner voice script after the dev loop script in debug.html", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    const loopIndex = body.indexOf('<script src="/debug-console-realtime-duplex-dev-loop.js"></script>');
+    const voiceIndex = body.indexOf('<script src="/debug-console-owner-continuous-voice.js"></script>');
+    expect(loopIndex).toBeGreaterThan(-1);
+    expect(voiceIndex).toBeGreaterThan(loopIndex);
+  });
+
+  it("wires the dev-only owner voice controls and audio_chunk uplink in debug.html", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain('id="ownerContinuousVoiceCard"');
+    expect(body).toContain('id="ownerVoiceStartBtn"');
+    expect(body).toContain("window.__joiOwnerContinuousVoice__.onServerMessage(msg)");
+    expect(body).toContain('send({ type: "audio_chunk", payload: frame })');
+    // card hidden by default (display:none) until the flag flips it on
+    expect(body).toContain('id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 8px; display: none;');
+  });
+
+  it("exposes a stable api with the v0 version and safe defaults", () => {
+    const api = loadModule();
+    expect(api.version).toBe("owner-continuous-voice-v0-client-v1");
+    expect(api.envGate).toBe("JOI_OWNER_CONTINUOUS_EXPERIENCE_V0");
+    expect(api.targetSampleRate).toBe(24000);
+    expect(api.frameSamples).toBe(480);
+    expect(api.productionPlaybackEnabled).toBe(false);
+  });
+
+  it("is OFF by default and ON only via ?ownerContinuousVoiceV0=1|true", () => {
+    expect(loadModule("").isEnabled()).toBe(false);
+    expect(loadModule("?foo=bar").isEnabled()).toBe(false);
+    expect(loadModule("?ownerContinuousVoiceV0=0").isEnabled()).toBe(false);
+    expect(loadModule("?ownerContinuousVoiceV0=1").isEnabled()).toBe(true);
+    expect(loadModule("?ownerContinuousVoiceV0=true").isEnabled()).toBe(true);
+  });
+
+  it("is ON when the window gate is the literal \"true\"", () => {
+    expect(loadModule("", "true").isEnabled()).toBe(true);
+    expect(loadModule("", "1").isEnabled()).toBe(false);
+  });
+
+  it("always requests the AEC constraints mandated by DEC-128", () => {
+    const c = loadModule().getConstraints();
+    expect(c.audio.echoCancellation).toBe(true);
+    expect(c.audio.noiseSuppression).toBe(true);
+    expect(c.audio.autoGainControl).toBe(true);
+    expect(c.audio.channelCount).toBe(1);
+  });
+
+  it("does NOT capture when the flag is off (production-safe default)", async () => {
+    const api = loadModule("");
+    const getUserMedia = vi.fn(() => Promise.resolve(fakeStream()));
+    const result = await api.start({ win: { location: { search: "" }, URLSearchParams }, mediaDevices: { getUserMedia } });
+    expect(result.started).toBe(false);
+    expect(result.reason).toBe("flag_off");
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(api.isCapturing()).toBe(false);
+  });
+
+  it("start requires an explicit gesture + flag and calls getUserMedia with AEC constraints", async () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const stream = fakeStream();
+    const getUserMedia = vi.fn(() => Promise.resolve(stream));
+    const win = { location: { search: "?ownerContinuousVoiceV0=1" }, URLSearchParams };
+    const result = await api.start({ win, mediaDevices: { getUserMedia } });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    const constraints = getUserMedia.mock.calls[0][0];
+    expect(constraints.audio.echoCancellation).toBe(true);
+    expect(constraints.audio.noiseSuppression).toBe(true);
+    expect(constraints.audio.autoGainControl).toBe(true);
+    expect(result.started).toBe(true);
+    expect(api.isCapturing()).toBe(true);
+  });
+
+  it("stop releases the mic tracks and resets capture state", async () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const stream = fakeStream();
+    const getUserMedia = vi.fn(() => Promise.resolve(stream));
+    const win = { location: { search: "?ownerContinuousVoiceV0=1" }, URLSearchParams };
+    await api.start({ win, mediaDevices: { getUserMedia } });
+    api.stop();
+    expect(stream._track.stop).toHaveBeenCalledTimes(1);
+    expect(api.isCapturing()).toBe(false);
+  });
+
+  it("updates playback state from server messages (no-self-trigger guard)", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    api.onServerMessage({ type: "state_changed", payload: { to: "speaking" } });
+    expect(api.getState().playbackActive).toBe(true);
+    api.onServerMessage({ type: "stop_playback" });
+    expect(api.getState().playbackActive).toBe(false);
+  });
+
+  it("push-to-talk only emits frames while held; no frame without a gesture", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const frames: any[] = [];
+    // simulate a started capture by injecting onFrame via getState path:
+    // use handleSamples directly with a loud block at 24kHz
+    api.setMode("push_to_talk");
+    // wire onFrame through start with a no-op stream
+    return api
+      .start({
+        win: { location: { search: "?ownerContinuousVoiceV0=1" }, URLSearchParams },
+        mediaDevices: { getUserMedia: () => Promise.resolve(fakeStream()) },
+        onFrame: (f: any) => frames.push(f),
+      })
+      .then(() => {
+        const loud = new Float32Array(480);
+        loud.fill(0.8);
+        api.setPttHeld(false);
+        api.handleSamples(loud, 24000);
+        expect(frames.length).toBe(0); // released => suppressed
+        api.setPttHeld(true);
+        api.handleSamples(loud, 24000);
+        expect(frames.length).toBe(1); // held => emitted
+        expect(frames[0].sampleRate).toBe(24000);
+        expect(frames[0].channels).toBe(1);
+        expect(frames[0].frameMs).toBe(20);
+      });
+  });
+
+  it("continuous mode suppresses self-trigger during playback below threshold", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const frames: any[] = [];
+    return api
+      .start({
+        win: { location: { search: "?ownerContinuousVoiceV0=1" }, URLSearchParams },
+        mediaDevices: { getUserMedia: () => Promise.resolve(fakeStream()) },
+        onFrame: (f: any) => frames.push(f),
+      })
+      .then(() => {
+        api.setMode("continuous");
+        api.setPlaybackActive(true);
+        const quiet = new Float32Array(480);
+        quiet.fill(0.001);
+        api.handleSamples(quiet, 24000);
+        expect(frames.length).toBe(0);
+        expect(api.getState().framesSuppressed).toBeGreaterThan(0);
+      });
+  });
+
+  it("exports a JSON log", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    api.onServerMessage({ type: "stop_playback" });
+    const json = api.exportLog();
+    const parsed = JSON.parse(json);
+    expect(parsed.version).toBe("owner-continuous-voice-v0-client-v1");
+    expect(Array.isArray(parsed.logs)).toBe(true);
+  });
+});
