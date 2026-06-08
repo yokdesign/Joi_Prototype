@@ -32,14 +32,54 @@ export type TurnControllerAction =
   | { type: "short_pause"; turnId: string; timestamp: number }
   | { type: "long_pause"; turnId: string; timestamp: number };
 
+/**
+ * DEC-121: the non-interface async bridge optionally exposed by a real ASR
+ * provider (e.g. `SenseVoiceAsrProvider.awaitFinal`). The frozen
+ * `StreamingASRProvider` interface is NOT changed; this provider capability is
+ * detected by duck-typing so Mock/sync providers are entirely unaffected.
+ */
+type AsrDeferredFinalBridge = {
+  awaitFinal(sessionId: string, turnId: string, timeoutMs?: number): Promise<CurrentTurnTranscript>;
+};
+
+/** Per-session deferred-final wait record (DEC-121, bounded, non-blocking). */
+type PendingDeferredFinal = {
+  turnId: string;
+  pendingTranscript: CurrentTurnTranscript;
+  deadlineAt: number;
+  resolved?: CurrentTurnTranscript;
+  speechEndRms: number;
+  pauseDurationMs: number;
+  aborted: boolean;
+};
+
+const DEFAULT_ASR_DEFERRED_FINAL_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.JOI_ASR_DEFERRED_FINAL_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : 2000;
+})();
+
+function asrDeferredFinalBridge(asr: unknown): AsrDeferredFinalBridge | undefined {
+  const candidate = asr as Partial<AsrDeferredFinalBridge> | null;
+  return candidate && typeof candidate.awaitFinal === "function"
+    ? (candidate as AsrDeferredFinalBridge)
+    : undefined;
+}
+
 export class TurnController {
   private readonly vadBySession = new Map<string, RMSVAD>();
+  /** DEC-121: per-session in-flight deferred ASR final (async provider only). */
+  private readonly pendingFinalBySession = new Map<string, PendingDeferredFinal>();
+  private readonly deferredFinalTimeoutMs: number;
 
   constructor(
     private readonly sessions: SessionManager,
     private readonly stateMachine: DuplexStateMachine,
-    private readonly asr: StreamingASRProvider
-  ) {}
+    private readonly asr: StreamingASRProvider,
+    options: { deferredFinalTimeoutMs?: number } = {}
+  ) {
+    this.deferredFinalTimeoutMs =
+      options.deferredFinalTimeoutMs ?? DEFAULT_ASR_DEFERRED_FINAL_TIMEOUT_MS;
+  }
 
   ingestAudio(frame: AudioFrame): TurnControllerAction[] {
     const session = this.sessions.ensure(frame.sessionId);
@@ -50,6 +90,48 @@ export class TurnController {
     const duplexState = this.stateMachine.getState(frame.sessionId);
     let activeTurn = this.sessions.getActiveTurn(frame.sessionId);
     const now = Date.now();
+
+    // DEC-121: resolve a pending deferred ASR final for the active turn first.
+    // This realizes a bounded, NON-BLOCKING wait spread across frames: when an
+    // async provider returned a non-final best-effort at speech_end, the turn is
+    // not finalized until the real final resolves (via `awaitFinal`) or the
+    // bounded deadline passes. Sync/Mock providers never enter this path.
+    const pendingFinal = this.pendingFinalBySession.get(frame.sessionId);
+    if (pendingFinal) {
+      if (!activeTurn || activeTurn.turnId !== pendingFinal.turnId) {
+        // Turn invalidated / replaced (e.g. barge-in): discard the stale final so
+        // a late resolution can never contaminate the current or next turn.
+        pendingFinal.aborted = true;
+        this.pendingFinalBySession.delete(frame.sessionId);
+      } else if (detection.isSpeechStart || detection.state === "speech_active") {
+        // User resumed speaking within the wait window: abandon the deferred
+        // final and let the normal speech flow continue (a later speech_end
+        // re-flushes); fall through to the regular branches below.
+        pendingFinal.aborted = true;
+        this.pendingFinalBySession.delete(frame.sessionId);
+      } else if (pendingFinal.resolved || now >= pendingFinal.deadlineAt) {
+        // Real final arrived within the budget, or the bounded deadline elapsed:
+        // finalize with the real final, else the best-effort fallback.
+        const finalTranscript = pendingFinal.resolved ?? pendingFinal.pendingTranscript;
+        // Mark aborted so a still-in-flight awaitFinal resolution is ignored.
+        pendingFinal.aborted = true;
+        this.pendingFinalBySession.delete(frame.sessionId);
+        this.emitTurnFinalActions(
+          frame.sessionId,
+          activeTurn,
+          finalTranscript,
+          pendingFinal.speechEndRms,
+          pendingFinal.pauseDurationMs,
+          now,
+          session,
+          actions
+        );
+        return actions;
+      } else {
+        // Still waiting (non-blocking): emit no turn-advancing actions this frame.
+        return actions;
+      }
+    }
 
     if (detection.isSpeechStart) {
       if (activeTurn && (duplexState === "speaking" || duplexState === "backchannel")) {
@@ -185,51 +267,48 @@ export class TurnController {
     activeTurn = this.sessions.getActiveTurn(frame.sessionId);
     if (activeTurn && detection.isSpeechEnd) {
       const transcript = this.asr.flushFinal(frame.sessionId, activeTurn.turnId, now);
-      const userTurnState = this.sessions.updateUserTurnState(frame.sessionId, {
-        turn_id: activeTurn.turnId,
-        confidence: 0.9,
-        state: "turn_ended",
-        speech_energy: detection.rms,
-        pause_duration_ms: detection.pauseDurationMs,
-        speaking_rate: estimateSpeakingRate(activeTurn.startedAt, transcript.text_final),
-        is_user_likely_continuing: false
-      });
-      const userStateVector = buildUserStateVector({
-        sessionId: frame.sessionId,
-        turnId: activeTurn.turnId,
-        transcript,
-        userTurnState
-      });
-      const emotionHypothesis = buildEmotionHypothesis({
-        sessionId: frame.sessionId,
-        turnId: activeTurn.turnId,
-        transcript,
-        userStateVector
-      });
-      const sessionSummary = buildSessionSummary({
-        sessionId: frame.sessionId,
-        turnId: activeTurn.turnId,
-        transcript,
-        emotionHypothesis,
-        previousSummary: session.sessionSummary
-      });
-      this.sessions.updateTranscript(frame.sessionId, activeTurn.turnId, transcript);
-      actions.push({ type: "user_turn_state", snapshot: userTurnState });
-      actions.push({
-        type: "event",
-        eventName: "speech_ended",
-        turnId: activeTurn.turnId,
-        timestamp: now,
-        payload: { text_final: transcript.text_final }
-      });
-      actions.push({
-        type: "transcript_final",
-        turnId: activeTurn.turnId,
-        transcript,
-        userStateVector,
-        emotionHypothesis,
-        sessionSummary
-      });
+      const bridge = asrDeferredFinalBridge(this.asr);
+      if (transcript.is_final || !bridge) {
+        // Synchronous final (Mock / sync recognizer / no async bridge): finalize
+        // immediately — unchanged behavior.
+        this.emitTurnFinalActions(
+          frame.sessionId,
+          activeTurn,
+          transcript,
+          detection.rms,
+          detection.pauseDurationMs,
+          now,
+          session,
+          actions
+        );
+      } else {
+        // DEC-121: the async provider returned a non-final best-effort. Defer turn
+        // finalization and bounded-wait for the real final via `awaitFinal`. The
+        // wait is non-blocking; it is resolved on a subsequent frame.
+        const budget = this.deferredFinalTimeoutMs;
+        const turnId = activeTurn.turnId;
+        const record: PendingDeferredFinal = {
+          turnId,
+          pendingTranscript: transcript,
+          deadlineAt: now + budget + 250,
+          resolved: undefined,
+          speechEndRms: detection.rms,
+          pauseDurationMs: detection.pauseDurationMs,
+          aborted: false
+        };
+        this.pendingFinalBySession.set(frame.sessionId, record);
+        bridge
+          .awaitFinal(frame.sessionId, turnId, budget)
+          .then((resolved) => {
+            // Discard if reset/aborted or a turn-id mismatch (turn isolation).
+            if (!record.aborted && resolved && resolved.turn_id === turnId) {
+              record.resolved = resolved;
+            }
+          })
+          .catch(() => {
+            /* leave unresolved → deadline fallback to best-effort */
+          });
+      }
     }
 
     if (!this.sessions.getActiveTurn(frame.sessionId) && !detection.isSpeechStart && !detection.isSpeechEnd) {
@@ -246,6 +325,68 @@ export class TurnController {
     }
 
     return actions;
+  }
+
+  /**
+   * Emit the turn-final action set (user_turn_state turn_ended + speech_ended
+   * event + transcript_final). Shared by the synchronous speech_end path and the
+   * DEC-121 deferred-final resolution path so both produce identical actions.
+   */
+  private emitTurnFinalActions(
+    sessionId: string,
+    turn: { turnId: string; startedAt: number },
+    transcript: CurrentTurnTranscript,
+    speechEndRms: number,
+    pauseDurationMs: number,
+    now: number,
+    session: ReturnType<SessionManager["ensure"]>,
+    actions: TurnControllerAction[]
+  ): void {
+    const userTurnState = this.sessions.updateUserTurnState(sessionId, {
+      turn_id: turn.turnId,
+      confidence: 0.9,
+      state: "turn_ended",
+      speech_energy: speechEndRms,
+      pause_duration_ms: pauseDurationMs,
+      speaking_rate: estimateSpeakingRate(turn.startedAt, transcript.text_final),
+      is_user_likely_continuing: false
+    });
+    const userStateVector = buildUserStateVector({
+      sessionId,
+      turnId: turn.turnId,
+      transcript,
+      userTurnState
+    });
+    const emotionHypothesis = buildEmotionHypothesis({
+      sessionId,
+      turnId: turn.turnId,
+      transcript,
+      userStateVector
+    });
+    const sessionSummary = buildSessionSummary({
+      sessionId,
+      turnId: turn.turnId,
+      transcript,
+      emotionHypothesis,
+      previousSummary: session.sessionSummary
+    });
+    this.sessions.updateTranscript(sessionId, turn.turnId, transcript);
+    actions.push({ type: "user_turn_state", snapshot: userTurnState });
+    actions.push({
+      type: "event",
+      eventName: "speech_ended",
+      turnId: turn.turnId,
+      timestamp: now,
+      payload: { text_final: transcript.text_final }
+    });
+    actions.push({
+      type: "transcript_final",
+      turnId: turn.turnId,
+      transcript,
+      userStateVector,
+      emotionHypothesis,
+      sessionSummary
+    });
   }
 
   private getVad(sessionId: string, config: (typeof PHASE1_PRESETS)["pilot"]["vad"]): RMSVAD {

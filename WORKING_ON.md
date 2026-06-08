@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-ASR-DEFERRED-FINAL-TURNCONTROLLER-INTEGRATION-IMPLEMENT` |
+| 名称 / Name | ASR Deferred-Final turnController Integration Implementation (DEC-121 方向2 实现) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（DEC-121 frozen-exception,仅改 `src/orchestrator/turnController.ts`） |
+| 基线 commit / Baseline | `fc5859d` |
+| 启动时间 / Started | 2026-06-08（UTC+8） |
+| 状态 / Status | **COMPLETED（DEC-121 实现,frozen-exception 仅 `turnController.ts`)**:让活动 turn 消费真实异步 ASR 延迟 final。问题:`cd33ba1` 后异步 recognizer 下 `flushFinal` 立即返回 best-effort pending(`is_final=false`),真实 final 进 provider holder 经 `awaitFinal(sessionId,turnId,timeoutMs?)` 暴露,但 `turnController` 仍只同步消费 `flushFinal` 返回 → 真实 final 未入本回合。设计约束:`ingestAudio` 同步(返回 `TurnControllerAction[]`)且由禁改的 `duplexOrchestrator` 同步调用,故**不可**阻塞、不可改签名。方案:有界非阻塞**跨帧延迟终结**——speech_end 若 `flushFinal` 同步 final(Mock/同步 recognizer/无 `awaitFinal` 桥)→ 逐字保留原即时终结;若异步 pending 且 provider 暴露 `awaitFinal` → 起一个 per-session pending 记录、kick `awaitFinal(budget)`、本帧**不**终结;后续静音帧轮询:已 resolved 或越过有界 deadline(`now+budget+250ms`)→ 用真实 final(否则 best-effort fallback)终结本回合;`resolved.turn_id` 与当前 active turn 不符/barge-in 置换/用户在等待窗内复述 → 丢弃 pending 记录,迟到 final 经 `aborted` 标记忽略,不污染本回合或后续 turn。新增可选构造参 `{deferredFinalTimeoutMs}`(默认 `JOI_ASR_DEFERRED_FINAL_TIMEOUT_MS` 或 2000ms),`duplexOrchestrator` 3 参构造不变(向后兼容)。**未改** `interfaces.ts`/`types.ts`/`duplexOrchestrator.ts`/WS/endpoint/`senseVoiceAsrProvider.ts`(方向1 已落地)。新增 `tests/voice/asrDeferredFinalTurnControllerIntegration.test.ts`(8 测:Mock 不变 / 同步 final 即便有桥仍即时 / 超时前 final 入回合 / 超时有界 fallback 不挂起 / 迟到 final 不污染下一回合 / 跨 session turn 隔离 / 复述放弃延迟 / `ingestAudio` 仍同步返回数组)。验真:`build` 通过;`test:unit`=108 文件/2390 通过/2 跳过零回归;授权 `after:verify` 绿。下一步候选:S5 AEC 安全拼图 / client-visible 真实资产 audition(Owner+OPC)/ 真实异步 ASR 端到端 dev smoke。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-ASR-DEFERRED-FINAL-TURNCONTROLLER-FROZEN-EXCEPTION-DEC</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-ASR-DEFERRED-FINAL-TURNCONTROLLER-FROZEN-EXCEPTION-DEC` |
 | 名称 / Name | ASR Deferred-Final turnController Integration Authorization (DEC-121, DEC-118 方向2 授权) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（DEC + 授权 only,不改 `src/**`/`tests/**`/`public/**`） |
 | 基线 commit / Baseline | `cd33ba1` |
-| 启动时间 / Started | 2026-06-08（UTC+8） |
 | 状态 / Status | **COMPLETED（DEC-121,DEC + 授权 only,不实现集成)**:裁定 DEC-118 方向2——让活动 turn 消费真实异步 ASR 延迟 final。问题:`cd33ba1` 后 `awaitFinal` 可得但 `turnController.ingestAudio`(speech_end,~L187)同步消费 `flushFinal` 返回作权威 final 并推进 thinking→LLM,无人调 `awaitFinal` → 真实异步 provider 下本回合 `text_final` 是 best-effort 空。冻结事实:`src/orchestrator/turnController.ts` 命中 `FROZEN_PATTERNS` `src/orchestrator/`(冻结但非永久,`PERMANENT_FROZEN_PATHS` 仅 `types.ts`/`interfaces.ts`)→ 精确 exact-path ledger 可授权单文件改;`awaitFinal` 非接口方法,消费无需改 `StreamingASRProvider`;延迟 final 经现有 `SessionRecord`/`updateTranscript` 流转,无需改 WS/`types.ts`/endpoint。决策(Option B):未来 Owner-kickoff WP 在唯一冻结文件 `turnController.ts` 接入,有界非阻塞 await `awaitFinal`(超时退回 best-effort),保 turn 隔离/`reset` 丢弃迟到 final/Mock 时序不变/gate-off fallback。拒 A(source-only)/C(provider wrapper)/D(async 接口,永久冻结)/E(同步 final,重引阻塞)。新增 `Docs/148` + DEC-121 + manifest + CHANGELOG + **精确 ledger** `scripts/gate/frozen-exceptions/DEC-121_ASR_DEFERRED_FINAL_TURNCONTROLLER_INTEGRATION.txt`(仅授权 `src/orchestrator/turnController.ts`,default-off 须 `JOI_FROZEN_EXCEPTION=DEC-121_...`)。Frozen-path impact:无(仅新增非冻结 docs + ledger)。下一步:`WP-VOICE-ASR-DEFERRED-FINAL-TURNCONTROLLER-INTEGRATION-IMPLEMENT`(Owner kickoff)。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-ASR-NONBLOCKING-FLUSH-IMPLEMENT</summary>
 
