@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-REVIEW-UI`（dev-only 审听 UI + 暂存） |
-| 名称 / Name | Micro-Response Batch 02 Audio Audition Staging and Review UI |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-AUDIO-VERDICT-RECORD`（docs-only Owner 音频裁决记录,非 DEC） |
+| 名称 / Name | Micro-Response Batch 02 Owner Audio Verdict Record |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `27503fc` |
+| 基线 commit / Baseline | `3ea4201` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（dev-only 审听暂存 + UI）**:把 Docs/163 的 17 条 Batch 02 生成件从 Git-ignored `artifacts/tts-audio/micro_response_batch02_generated/` 暂存进受治理 dev 审听缓存 `artifacts/tts-audio/micro_response_dev/`(逐条 sha256 复制前后比对:源 sha 与生成记录一致、目的 sha 与源一致;17/17 暂存、0 mismatch、0 collision — 17 个 id 均为 dev 缓存新文件,Batch 01 `-001/-002/-003` 系列不动;dev 缓存现 40 个 `.wav`=23+17;`git check-ignore` 17/17 忽略,`git status` 不可见)。17 id = MRX-THK/TRN/BND/RPR-003..005 + EMO/PRE/CON/REA/ACK-004。复用既有 debug console extension slot + `public/debug.html` 加载链,沿用既有 manual review observer 的安全 URL 校验;新增自包含 dev-only 静态模块 `public/debug-console-micro-response-batch02-audition-review.js`(注册 `micro_response_batch02_audition_review`)+ `public/debug.html` 追加 1 行 `<script>`。UI 列 17 条,每卡含 id/text/category/intensity/length_tier、安全 URL `/audio/tts-audio/micro_response_dev/<id>.wav`、`<audio controls preload="none">`(无 autoplay/无编程播放/无隐藏播放)、verdict 选择器(pending 默认/pass/reject/reroll/blocked)、可选标签(too_robotic/too_flat/too_intimate/too_therapeutic/needs_shorter/needs_warmer)、备注(≤500)。安全 URL 必须以 `/audio/tts-audio/micro_response_dev/` 开头,含 `..`/`/data`/协议/反斜杠/`%2e/%2f/%5c/%00`/`data:`/盘符路径者拒渲染。评审状态写 `localStorage`(key `joi.microResponse.batch02.auditionVerdicts.v1`),无后端写入;Export/Copy JSON 覆盖 17 条(wp/source_generation_doc/scope/count/counts/exported_at_ms/assets[],归一化 verdict/tags/note),不含原始路径/绝对产物路径/`/data/joi-voice-lab/**`。HTTP 路由检查复用已在运行的 HIMO 8891(未重启):17/17 HEAD=200/GET=200/`audio/wav`、bytes 与 sha256 均与生成记录一致。新增 `tests/ui/debugConsoleMicroResponseBatch02AuditionReview.test.ts`(7 测试)。dev-only 手动审听 UI;不启用运行时播放;不声称 Owner 裁决(仍 pending);不改 registry;不满足 DEC-111(audition_pass 仍 23<30);所有 Batch 02 资产仍待 Owner 审听;未提交音频/模型/二进制。新增 `Docs/164` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-AUDIO-VERDICT-RECORD`。Redlines:无音频生成/无转码/无 OPC·CosyVoice·TTS/无 `/data/joi-voice-lab/**`;未改 registry JSON/`src/**`/端点·路由·WebSocket schema/契约/`DuplexOrchestrator`/`turnController`/`package*.json`/`tsconfig*`/scripts/frozen ledger;无服务端持久化;无 autoplay/编程播放;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未声称 Owner 裁决;未提交音频/模型/二进制(staged `.wav` 仍 Git-ignored);未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC 边界。 |
+| 状态 / Status | **COMPLETED（docs-only 裁决记录）**:忠实记录 Owner 经 Batch 02 dev 审听 UI(Docs/164)导出的音频裁决,来源音频 Docs/163。汇总:count 17 — **pass 16 / reroll 1 / reject 0 / blocked 0 / pending 0**。唯一 reroll = `MRX-PRE-004 / 我没走开`(presence/low/short),tag `needs_warmer`,note 空,建议未来 WP 重做更温暖版本(reroll≠reject,文本已 accepted_text)。其余 16 条 pass = MRX-THK-003/004/005、TRN-003/004/005、BND-003/004/005、RPR-003/004/005、EMO-004、CON-004、REA-004、ACK-004。逐条表列全 17:asset_id/candidate_id/text/category/intensity/length_tier/verdict/tags/note + audio_status=generated、owner_audio_verdict(pass|reroll)、audition_pass_candidate(16 pass=yes / PRE-004=no)、reroll_required(PRE-004=yes / 余=no)、registry_status=not_promoted、runtime_ready=no。明确区分 Owner 音频裁决 vs 未来 registry 提升 vs 未来 reroll 生成 vs 未来覆盖门重算 vs 运行时播放就绪。这是仅 Batch 02 的 Owner 音频裁决;不改 registry;不创建 `audition_pass`;不启用运行时播放;本身不满足 DEC-111。覆盖:Batch01 现 23 `audition_pass`,若 16 pass 未来被提升可能为 39(仍 < ~40,且类别/族待重算;且 16 条尚未 registry-promoted,有效仍 23)。新增 `Docs/165` + manifest + CHANGELOG + 本条。下一步(首选):`WP-VOICE-MICRO-RESPONSE-BATCH02-PASS-ASSET-REGISTRY-PROMOTION-DEC`(再 REROLL-PLAN-DEC,再 COVERAGE-GATE-STATUS-RECALCULATION);运行时播放不是下一步。Redlines:docs-only;未生成/未 reroll 音频;未调 OPC/CosyVoice/TTS/推理;未访问 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/端点·路由·WebSocket schema/契约/`DuplexOrchestrator`/`turnController`/scripts/frozen ledger;未启用运行时播放;未提升 runtime_ready;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制(staged `.wav` 仍 Git-ignored);未编造 Owner 裁决;未触 Walla WEM/Google Drive;未建新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-REVIEW-UI</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-REVIEW-UI`（dev-only 审听 UI + 暂存） |
+| 基线 commit / Baseline | `27503fc` |
+| 状态 / Status | **COMPLETED（dev-only 审听暂存 + UI）**:把 Docs/163 的 17 条 Batch 02 生成件暂存进 `artifacts/tts-audio/micro_response_dev/`(17/17,sha 一致,0 collision;dev 缓存现 40);新增自包含 dev-only 模块 `public/debug-console-micro-response-batch02-audition-review.js`(注册 `micro_response_batch02_audition_review`)+ debug.html 追加 1 行 script;UI 列 17 条,含 `<audio controls preload="none">`(无 autoplay/编程播放)、verdict(pending/pass/reject/reroll/blocked)、可选标签、备注、localStorage、JSON 导出;8891 路由 17/17 HEAD/GET 200 `audio/wav` bytes+sha 一致;新增 7 测试。详见 `Docs/164`(commit `3ea4201`)。本轮已转成 Owner 音频裁决记录 Doc 165。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT</summary>
 
