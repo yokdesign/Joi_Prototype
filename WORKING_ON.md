@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT`（dev-only 生成记录） |
-| 名称 / Name | Micro-Response Batch 02 Audio Generation |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（+ OPC CosyVoice 服务,经 SSH 隧道） |
-| 基线 commit / Baseline | `97cdaf2` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-REVIEW-UI`（dev-only 审听 UI + 暂存） |
+| 名称 / Name | Micro-Response Batch 02 Audio Audition Staging and Review UI |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `27503fc` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（dev-only 生成）**:依 DEC-123 经临时 SSH 隧道(`本地18899 → OPC8897`,OPC SSH 端口 `61268`)调 canonical CosyVoice3(`joi-cosyvoice3-opc-a1`/`Fun-CosyVoice3-0.5B`,参考音 `joi_canonical_ref_v1.wav`,`/health` ready,24000 Hz),逐条 `POST /synthesize{text,request_id,speed:1.0}->audio/wav`,**17/17 生成成功**(0 失败/0 跳过/无多余)。候选 = MRX-THK/TRN/BND/RPR-003..005 + EMO/PRE/CON/REA/ACK-004;planned asset ID 依 DEC-123 §10 = candidate_id `MRX-<CAT>-NNN`(planned only,未写 registry)。每条校验为有效 RIFF/WAVE、非零字节(74924–207404)、24000 Hz、duration 1.56–4.32s,逐文件 sha256 已记(完整 sha + audio_format/channels/bits/generated_at/storage_label/latency 记于非 Git 的 `/tmp/joi_b02_evidence.json`)。输出 24kHz mono `.wav`、canonical 源真值、不转码 PCM16(Option F defer)。17 个 `.wav` 存 Git-ignored `artifacts/tts-audio/micro_response_batch02_generated/`(`git check-ignore` 17/17,`git status` 不可见);隧道用毕即关,临时 harness/test/log 已清理。全部 audition_status=pending/registry_status=not_promoted/runtime_ready=no。在 Git 外生成音频;未改 registry;未创建 `audition_pass`;未启用运行时播放;未满足 DEC-111(audition_pass 仍 23 < 30);Batch 02 文本接受不是音频接受,生成成功也不是音频被接受;未提交音频/模型/二进制。(注:起初误按 SSH 22 探测读为不可达,纠正为 61268 后服务可达并完成生成。)新增 `Docs/163` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-UI`。Redlines:dev-only;在 Git 外生成音频;未自愈(未装依赖/未启停服务/未下模型);仅经 SSH 隧道用既有 `/synthesize`,未广泛浏览 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/scripts/frozen ledger;未重启 HIMO 8891;未发 roadshow;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制;未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC 边界。 |
+| 状态 / Status | **COMPLETED（dev-only 审听暂存 + UI）**:把 Docs/163 的 17 条 Batch 02 生成件从 Git-ignored `artifacts/tts-audio/micro_response_batch02_generated/` 暂存进受治理 dev 审听缓存 `artifacts/tts-audio/micro_response_dev/`(逐条 sha256 复制前后比对:源 sha 与生成记录一致、目的 sha 与源一致;17/17 暂存、0 mismatch、0 collision — 17 个 id 均为 dev 缓存新文件,Batch 01 `-001/-002/-003` 系列不动;dev 缓存现 40 个 `.wav`=23+17;`git check-ignore` 17/17 忽略,`git status` 不可见)。17 id = MRX-THK/TRN/BND/RPR-003..005 + EMO/PRE/CON/REA/ACK-004。复用既有 debug console extension slot + `public/debug.html` 加载链,沿用既有 manual review observer 的安全 URL 校验;新增自包含 dev-only 静态模块 `public/debug-console-micro-response-batch02-audition-review.js`(注册 `micro_response_batch02_audition_review`)+ `public/debug.html` 追加 1 行 `<script>`。UI 列 17 条,每卡含 id/text/category/intensity/length_tier、安全 URL `/audio/tts-audio/micro_response_dev/<id>.wav`、`<audio controls preload="none">`(无 autoplay/无编程播放/无隐藏播放)、verdict 选择器(pending 默认/pass/reject/reroll/blocked)、可选标签(too_robotic/too_flat/too_intimate/too_therapeutic/needs_shorter/needs_warmer)、备注(≤500)。安全 URL 必须以 `/audio/tts-audio/micro_response_dev/` 开头,含 `..`/`/data`/协议/反斜杠/`%2e/%2f/%5c/%00`/`data:`/盘符路径者拒渲染。评审状态写 `localStorage`(key `joi.microResponse.batch02.auditionVerdicts.v1`),无后端写入;Export/Copy JSON 覆盖 17 条(wp/source_generation_doc/scope/count/counts/exported_at_ms/assets[],归一化 verdict/tags/note),不含原始路径/绝对产物路径/`/data/joi-voice-lab/**`。HTTP 路由检查复用已在运行的 HIMO 8891(未重启):17/17 HEAD=200/GET=200/`audio/wav`、bytes 与 sha256 均与生成记录一致。新增 `tests/ui/debugConsoleMicroResponseBatch02AuditionReview.test.ts`(7 测试)。dev-only 手动审听 UI;不启用运行时播放;不声称 Owner 裁决(仍 pending);不改 registry;不满足 DEC-111(audition_pass 仍 23<30);所有 Batch 02 资产仍待 Owner 审听;未提交音频/模型/二进制。新增 `Docs/164` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-AUDIO-VERDICT-RECORD`。Redlines:无音频生成/无转码/无 OPC·CosyVoice·TTS/无 `/data/joi-voice-lab/**`;未改 registry JSON/`src/**`/端点·路由·WebSocket schema/契约/`DuplexOrchestrator`/`turnController`/`package*.json`/`tsconfig*`/scripts/frozen ledger;无服务端持久化;无 autoplay/编程播放;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未声称 Owner 裁决;未提交音频/模型/二进制(staged `.wav` 仍 Git-ignored);未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT`（dev-only 生成记录） |
+| 基线 commit / Baseline | `97cdaf2` |
+| 状态 / Status | **COMPLETED（dev-only 生成）**:依 DEC-123 经临时 SSH 隧道(`本地18899 → OPC8897`,OPC SSH 端口 `61268`)调 canonical CosyVoice3,逐条 `POST /synthesize->audio/wav`,**17/17 生成成功**。候选 = MRX-THK/TRN/BND/RPR-003..005 + EMO/PRE/CON/REA/ACK-004。每条为有效 RIFF/WAVE、24000 Hz、duration 1.56–4.32s,逐文件 sha256 记于非 Git `/tmp/joi_b02_evidence.json`。17 个 `.wav` 存 Git-ignored `artifacts/tts-audio/micro_response_batch02_generated/`。全部 audition_status=pending/registry_status=not_promoted/runtime_ready=no。详见 `Docs/163`(commit `27503fc`)。本轮已转成审听暂存 + 评审 UI Doc 164。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-PLAN-DEC</summary>
 
