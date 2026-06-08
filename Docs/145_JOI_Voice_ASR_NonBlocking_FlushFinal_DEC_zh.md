@@ -76,6 +76,28 @@ It changes no DEC-114 boundary or semantics; implements no async/worker/fetch ch
 DEC-118 + 本文档落地于 baseline `68a2952`;blocking 债、冻结事实、选项、所选方向、mock/real 保持、实现前测试规格均写清且 docs-only;红线与 DEC-114/DEC-105 一致;`docs:check-bilingual` 与 `after:verify` 全绿。
 DEC-118 and this document land on baseline `68a2952`; the blocking debt, frozen facts, options, chosen direction, mock/real preservation, and the pre-implementation test spec are written clearly and docs-only; redlines consistent with DEC-114/DEC-105; `docs:check-bilingual` and `after:verify` fully green.
 
+## 实现落地 / Implementation landed（WP-VOICE-ASR-NONBLOCKING-FLUSH-IMPLEMENT）
+
+方向 1 已实现于非冻结 `src/providers/senseVoiceAsrProvider.ts`,接口/`turnController` 均未改(方向 2 仍延后)。要点:
+1. 默认 recognizer 由 `execFileSync` curl 改为**非阻塞异步 `fetch`**(`AbortController` 超时;错误/超时/非 200 安全回退空文本)。
+2. `recognizer` 返回类型拓宽为 `Result | Promise<Result>`:**同步** recognizer 仍在 `flushFinal` 内联即返(legacy 行为逐字保留,因无 I/O 不阻塞);**异步** recognizer 下 `flushFinal` 立即返回**非阻塞 best-effort**(`is_final=false`、空文本),真实 final 在后台落入 per-turn holder。
+3. 新增**非接口异步桥** `awaitFinal(sessionId, turnId, timeoutMs?)` 暴露真实 final(超时回退、不挂起);`turnController` 不消费它——异步 final 入 turn 仍属方向 2(独立 DEC + frozen-exception)。
+4. `reset` 置 `aborted` 并删除 holder,使在途识别的迟到结果不再浮现;holder 以 FIFO 上限 64 防泄漏。
+5. `MockASRProvider` 与默认 Mock 行为不变;`providerVersion` 升为 `sensevoice-asr-provider-v2-nonblocking`。
+
+Direction 1 is implemented in the non-frozen `src/providers/senseVoiceAsrProvider.ts`; the interface and `turnController` are untouched (Direction 2 still deferred). Highlights:
+1. The default recognizer moves from `execFileSync` curl to a **non-blocking async `fetch`** (`AbortController` timeout; safe empty-text fallback on error/timeout/non-200).
+2. The `recognizer` return type widens to `Result | Promise<Result>`: a **synchronous** recognizer is still resolved inline inside `flushFinal` (legacy behavior preserved byte-for-byte, never blocking since it does no I/O); with an **asynchronous** recognizer `flushFinal` returns a **non-blocking best-effort** transcript immediately (`is_final=false`, empty text) and the true final lands in a per-turn holder in the background.
+3. A new **non-interface async bridge** `awaitFinal(sessionId, turnId, timeoutMs?)` exposes the true final (timeout fallback, never hangs); `turnController` does not consume it — delivering the async final into the turn remains Direction 2 (separate DEC + frozen-exception).
+4. `reset` sets `aborted` and drops the holder so a late in-flight result no longer surfaces; the holder is FIFO-bounded at 64 to prevent leaks.
+5. `MockASRProvider` and the default Mock behavior are unchanged; `providerVersion` is bumped to `sensevoice-asr-provider-v2-nonblocking`.
+
+测试 / Tests:`tests/providers/senseVoiceAsrProvider.test.ts` 新增异步覆盖(flush pending 非阻塞证明、`awaitFinal` 同步 recognizer 即返、超时不挂起、`reset` 中止在途、跨 turn 隔离、默认 `fetch` 解析真实响应、fetch 错误/非 200 回退);现有同步测试全部保留。`npm run build` 通过;`npm run test:unit` = 107 文件 / 2382 通过 / 2 跳过,无回归。
+Tests: `tests/providers/senseVoiceAsrProvider.test.ts` adds async coverage (flush-pending non-blocking proof, `awaitFinal` immediate for a sync recognizer, no-hang timeout, `reset` invalidates in-flight, cross-turn isolation, default `fetch` response parsing, fetch error/non-200 fallback); all existing synchronous tests retained. `npm run build` passes; `npm run test:unit` = 107 files / 2382 passed / 2 skipped, no regression.
+
+边界保持 / Boundaries held:未改 `interfaces.ts`/`types.ts`/WebSocket/endpoint/`public/**`/`DuplexOrchestrator`;未触 OPC/TTS/`/data/joi-voice-lab/**`;未提交音频/模型/二进制;无 runtime playback、无 roadshow 默认开启。
+Boundaries held: no change to `interfaces.ts`/`types.ts`/WebSocket/endpoint/`public/**`/`DuplexOrchestrator`; no OPC/TTS/`/data/joi-voice-lab/**` touched; no audio/model/binary committed; no runtime playback, no roadshow default-on.
+
 ## 参考 / References
 
 - `DECISION_LOG.md` DEC-118、DEC-114(S1 ASR)、DEC-105(playback 边界)

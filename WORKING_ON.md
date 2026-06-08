@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-ASR-NONBLOCKING-FLUSH-IMPLEMENT` |
+| 名称 / Name | Real-ASR Non-blocking flushFinal Implementation (DEC-118 Direction 1, roadmap S1 债) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（改 src 仅非冻结 `src/providers/`，接口/turnController 未改） |
+| 基线 commit / Baseline | `9498064` |
+| 启动时间 / Started | 2026-06-08（UTC+8） |
+| 状态 / Status | **COMPLETED（DEC-118 方向1,改 src 仅非冻结)**:消除真实 ASR `flushFinal` 同步阻塞事件循环(旧 `execFileSync` curl,Doc 140 实测 ~0.6s,停摆全部会话+VAD/barge-in 计时器+TTS/LLM 流)。改动全在非冻结 `src/providers/senseVoiceAsrProvider.ts`,**未改**永久冻结 `StreamingASRProvider`(`interfaces.ts`)与 `turnController.ts`。要点:(1) 默认 recognizer 由 `execFileSync` 改非阻塞异步 `fetch`(`AbortController` 超时 + 错误/超时/非200 安全回退空文本);(2) `SenseVoiceAsrRecognizer` 返回类型拓宽 `Result|Promise<Result>` —— **同步** recognizer 仍内联即返(legacy 逐字保留,无 I/O 不阻塞),**异步** recognizer 下 flushFinal 立即返回非阻塞 best-effort(`is_final=false`、空文本),真实 final 后台落入 per-turn holder;(3) 新增**非接口异步桥** `awaitFinal(sessionId,turnId,timeoutMs?)` 暴露真实 final(超时回退、不挂起),turnController 不消费它 → 异步 final 入 turn 仍属方向2(独立 DEC+frozen-exception,未做);(4) `reset` 置 aborted 并删 holder 使迟到结果不浮现,holder FIFO 上限 64 防泄漏。`MockASRProvider` 与默认 Mock 行为不变;`providerVersion` 升 `sensevoice-asr-provider-v2-nonblocking`。测试:`senseVoiceAsrProvider.test.ts` 新增异步覆盖(flush-pending 非阻塞证明、`awaitFinal` 同步即返、超时不挂起、`reset` 中止在途、跨 turn 隔离、默认 `fetch` 解析+请求形状、fetch 错误/非200 回退),保留全部同步测试;`providerFactory.test.ts`(默认 mock/gate-off/双开关)仍绿。验真:`npm run build` 通过;`npm run test:unit`=107 文件/2382 通过/2 跳过,零回归。更新 `Docs/145`(实现落地节)+ CHANGELOG。Frozen-path impact:无(仅非冻结 `src/providers/`)。下一步候选:方向2(deferred-final turnController frozen-exception DEC)/ S5 AEC 安全拼图 / client-visible audio 真实资产 audition(Owner+OPC)。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-RUNTIME-AUDIBLE-SMOKE-DEC-AND-CONTROLLED-IMPLEMENT</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-MICRO-RESPONSE-RUNTIME-AUDIBLE-SMOKE-DEC-AND-CONTROLLED-IMPLEMENT` |
 | 名称 / Name | Micro-Response Controlled Dev-Only Audible-Contract Smoke (DEC-120, roadmap S7 / Stage 5) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only + 受控 dev-only smoke，契约代码未改） |
 | 基线 commit / Baseline | `88a6dee` |
-| 启动时间 / Started | 2026-06-07（UTC+8） |
-| 状态 / Status | **PARTIAL（DEC-120;机制级 audible-contract smoke COMPLETED;真实已复审资产人耳 audition DEFERRED/blocker）**:Stages 1–4 已完成(DEC-116/117/118/119)。资产现状:真实已复审 Batch 01 micro-response 资产在 OPC(`/data/joi-voice-lab/**`,本 stage 未授权),DEC-111 称覆盖不足,`artifacts/` gitignore。故用本地 smoke-safe 参考资产(`artifacts/tts-audio/canned/joi_V1-002.wav`,合法 RIFF/WAVE)做机制级 smoke,标 smoke-only,**不**做真实资产人耳 audition。受控 smoke(临时 localhost harness、ephemeral 端口、跑完即删、不入 Git、契约代码未改)证明 DEC-119 契约(`handleAudioRequest` / `/audio/tts-audio/...` + Debug Console `<audio controls>`)正确服务 smoke-safe 资产(GET 200 audio/wav 36558B 与文件一致、合法 RIFF/WAVE;HEAD 200 空 body)并拒绝不安全路径(traversal 400 / 非音频 400 / 缺失 404);既有定向单测 66/66。证明边界:default-off(双 gate)、dev-only、gate-controlled、无 autoplay、无 roadshow default、无 Unity、无生产 runtime playback、无覆盖声明、无 OPC/TTS、无 `/data/joi-voice-lab`、无 Git 二进制、无 raw 路径、self-trigger-safe(DEC-117 AEC-free 包络)。Blocker:真正可听 = 真实已复审资产(OPC)+ 人耳 listener(Owner via 隧道),均需 Owner-kickoff + OPC 授权。新增 `Docs/147` + DEC-120 + manifest + CHANGELOG。下一步:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`(Owner kickoff)。 |
+| 状态 / Status | **PARTIAL（DEC-120;机制级 audible-contract smoke COMPLETED;真实已复审资产人耳 audition DEFERRED/blocker）**:Stages 1–4 已完成(DEC-116/117/118/119)。资产现状:真实已复审 Batch 01 micro-response 资产在 OPC(`/data/joi-voice-lab/**`,本 stage 未授权),DEC-111 称覆盖不足,`artifacts/` gitignore。故用本地 smoke-safe 参考资产(`artifacts/tts-audio/canned/joi_V1-002.wav`,合法 RIFF/WAVE)做机制级 smoke,标 smoke-only,**不**做真实资产人耳 audition。受控 smoke(临时 localhost harness、ephemeral 端口、跑完即删、不入 Git、契约代码未改)证明 DEC-119 契约(`handleAudioRequest` / `/audio/tts-audio/...` + Debug Console `<audio controls>`)正确服务 smoke-safe 资产(GET 200 audio/wav 36558B 与文件一致、合法 RIFF/WAVE;HEAD 200 空 body)并拒绝不安全路径(traversal 400 / 非音频 400 / 缺失 404);既有定向单测 66/66。Blocker:真正可听 = 真实已复审资产(OPC)+ 人耳 listener(Owner via 隧道),均需 Owner-kickoff + OPC 授权。新增 `Docs/147` + DEC-120 + manifest + CHANGELOG。下一步:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`(Owner kickoff)。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-CLIENT-VISIBLE-AUDIO-CONTRACT-DEC</summary>
 
