@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-S2-REAL-VAD-BARGE-IN-RUNTIME-SMOKE`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 1/4） |
-| 名称 / Name | S2 Real VAD / Barge-In Runtime Dev Smoke (Owner kickoff) |
+| ID | `WP-VOICE-ASR-DEFERRED-FINAL-LONG-UTTERANCE-AND-TIMEOUT-FALLBACK-SMOKE`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 2/4） |
+| 名称 / Name | ASR Deferred-Final Long-Utterance / Timeout Fallback Dev Smoke (Owner kickoff) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI（operational dev smoke,docs-only,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `d259345` |
+| 基线 commit / Baseline | `2e1dddf` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（operational dev smoke,docs-only,非 DEC)**:在 DEC-121 延迟-final 集成(基线 `d259345`)之上,证明自适应 VAD + 两阶段 barge-in 链(DEC-S2 / Doc 142)运行时仍正确且未被延迟-final 破坏。临时 `/tmp` harness 经真实 `DuplexOrchestrator`(`resolveProviders("real")`)跑一个受控 turn:ASR=`SenseVoiceAsrProvider`(经 SSH 隧道本地18900→OPC SenseVoiceSmall `cuda:1`);LLM=`RealLLMProvider`(`anthropic/claude-sonnet-4.5` @ OpenRouter);TTS=canonical CosyVoice3(隧道18899→OPC8897)。回合1:输入「没关系。」(CV3 现场合成至 `/tmp`,未读 `/data`)按 20ms 实时喂入,真实 SenseVoice 延迟-final 进活动 turn(`speech_ended.text_final="没关系。"`,延迟-final 完好)。barge-in:duplex 进入 `speaking`(真实 TTS ~2.5s 窗)后注入 ~500ms 合成高幅语音样 burst(200Hz 正弦 amp~6000;因该 WAV 含 ~850ms 前导静音,直接复用前段无法触发 VAD,改用合成 burst,VAD 为 RMS 基线)。完整链:`fallback→speaking` → burst → `interrupt_candidate`(`ttsVolumeMultiplier=0.5`) → `speaking→speaking_yielding` → `speech_started`(energy≈4242,远高于回合1的≈1254与自适应阈值) → `interrupt_commit`(候选维持≈198ms) → `barge_in_detected`(interrupted_turn_id=回合1) → `turn_finished.status=interrupted`;状态序列 `backchannel→listening→thinking→fallback→speaking→speaking_yielding→listening`;计数 `speech_started=2, interrupt_candidate=1, interrupt_commit=2, barge_in_detected=1`。新增 `Docs/150` + manifest + CHANGELOG + 本条。清理:临时 WAV/harness/log 删除,SSH 隧道终止,`dist/` gitignore。非声明:起始刺激为合成 burst(非真人语音),仅证机制连通 RMS-VAD→打断链,非真人检测质量/延迟调优/误触发率/并发/远场噪声/自音频自触发(S5)/运行时播放/生产或 roadshow 就绪;dev-only。Redlines:未重启 HIMO 8891 / 未发 roadshow / 未改生产服务 / 未装依赖 / 未下模型 / 未提交音频模型二进制 / 未改 `src/**`/`tests/**`/`public/**`/接口/契约/`DuplexOrchestrator`/`turnController` / 未广泛访问 `/data/joi-voice-lab/**` / 未触 Walla WEM / 未改 Google Drive mirror / 未启用运行时播放。下一步:`WP-VOICE-ASR-DEFERRED-FINAL-LONG-UTTERANCE-AND-TIMEOUT-FALLBACK-SMOKE`(sub-WP 2/4)。 |
+| 状态 / Status | **COMPLETED（operational dev smoke,docs-only,非 DEC)**:用真实 `SenseVoiceAsrProvider` 的 fetch + `awaitFinal` + `turnController` 延迟终结代码,运行时证明 DEC-121 有界非阻塞延迟-final 四不变量:(1) 预算内 final 被当前 turn 消费;(2) 超预算 → 安全空 best-effort 回退、不挂起;(3) 迟到 final 不污染下一 turn;(4) 无无界等待、无事件循环阻塞。因真实 OPC SenseVoice 暖识别 ~40ms 远低于 2000ms 预算、无法在不改代码减速服务下逼近超时(红线禁止伪造超时),Run A(预算内)用真实 OPC(隧道 18900),Run B(超时/迟到)把**同一份真实 provider fetch 代码**指向 `/tmp` harness 内进程内受控慢速 HTTP stub(实现 SenseVoice `/recognize` 契约,可调延迟),以**真实网络延迟**触发有界超时;Run B 用 Mock LLM/TTS 聚焦 ASR。观察:A(真实 OPC)预算内消费非空 final「我。」(长句多停顿被 VAD 提前分段,与延迟无关),`maxFrameGap=28ms`;B1(stub 3000ms>2000ms 预算)回退 `text_final=""`(非 stub 迟到文本、未等满 3000ms),`maxFrameGap=23ms`;B2(新 turn,stub 200ms)消费自身「没关系。」,且 B1 的 3000ms 迟到 final 到达后 B2 文本不变(无污染),`maxFrameGap=25ms`;三次 ~20ms 帧节奏成立 → 等待期间无同步阻塞。机制级佐证:`asrDeferredFinalTurnControllerIntegration` 8/8 + `senseVoiceAsrProvider` 17/17 + 全量 `test:unit` 2390 通过/2 跳过零回归。无代码改动(未发现真 bug)。新增 `Docs/151` + manifest + CHANGELOG + 本条。清理:临时 WAV/harness(含进程内 stub)/log 删除。Redlines:未重启 HIMO 8891 / 未发 roadshow / 未改生产服务 / 未装依赖 / 未下模型 / 未提交音频模型二进制 / 未伪造超时结果 / 未改 `src/**`/`tests/**`/`public/**`/接口/契约/`DuplexOrchestrator`/`turnController` / 未广泛访问 `/data/joi-voice-lab/**` / 未触 Walla WEM / 未改 Google Drive mirror / 未启用运行时播放。下一步:`WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT`(sub-WP 3/4)。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-S2-REAL-VAD-BARGE-IN-RUNTIME-SMOKE</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-S2-REAL-VAD-BARGE-IN-RUNTIME-SMOKE`（sub-WP 1/4） |
+| 基线 commit / Baseline | `d259345` |
+| 状态 / Status | **COMPLETED**:在 DEC-121 延迟-final 之上证明自适应 VAD + 两阶段 barge-in 链运行时仍正确且未被破坏(`speaking→speaking_yielding`,`interrupt_candidate→interrupt_commit→barge_in_detected→turn_finished=interrupted`),回合1 真实 ASR 延迟-final「没关系。」完好。详见 `Docs/150`(commit `2e1dddf`)。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-ASR-DEFERRED-FINAL-REAL-PROVIDER-E2E-DEV-SMOKE</summary>
 
