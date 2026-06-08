@@ -335,7 +335,8 @@
     "Docs/145_JOI_Voice_ASR_NonBlocking_FlushFinal_DEC_zh.md",
     "Docs/146_JOI_Voice_Client_Visible_Audio_Contract_DEC_zh.md",
     "Docs/147_JOI_Voice_Micro_Response_Controlled_Dev_Only_Audible_Smoke_DEC_zh.md",
-    "Docs/148_JOI_Voice_ASR_Deferred_Final_TurnController_Integration_DEC_zh.md"
+    "Docs/148_JOI_Voice_ASR_Deferred_Final_TurnController_Integration_DEC_zh.md",
+    "Docs/149_JOI_Voice_ASR_Deferred_Final_Real_Provider_E2E_Dev_Smoke_zh.md"
   ],
   "historical_docs": [
     {
