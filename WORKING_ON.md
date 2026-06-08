@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 3/4） |
-| 名称 / Name | S5 No-Self-Trigger Policy Helper (DEC-117 follow-up impl, Owner kickoff) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（pure/inert helper 实现 + 测试 + DEC-117 impl-landed 注记） |
-| 基线 commit / Baseline | `eb34b40` |
+| ID | `WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 4/4） |
+| 名称 / Name | Micro-Response Real-Asset Audible Audition Prep / Blocker (Owner kickoff) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only prep/blocker,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `49f9472` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（feat,纯函数 inert helper)**:DEC-117(Doc 144)§后续门已充分授权本 helper,无需新增/精化 DEC,直接落地。新增非冻结 `src/voice/noSelfTriggerPolicyHelper.ts`(`evaluateNoSelfTriggerWindow`,`no-self-trigger-policy-helper-v1`):纯函数、inert、metadata-only,判定 ASR/上行输入段相对 Joi 自身 playback window 是否属潜在自音频。输入显式 metadata(window 通道/source_kind/request_id/turn_id/start_ms/end_ms[null=active]、ASR 段起止时间、可选 pre/post-roll 余量、`runtime_playback_enabled`、`aec_trusted`),返回 DEC-117 五值:`allow | suppress_self_audio_window | uncertain | requires_aec | blocked_runtime_playback`。优先级:输入时间戳缺失→`uncertain`;运行时播放未启用(默认 false)→`blocked_runtime_playback`(inert 默认);窗口元数据全无效→`uncertain`;无重叠→`allow`;同 request/turn id→`suppress_self_audio_window`;可信 AEC→`allow`;命中核心窗口(active/closed)→`suppress_self_audio_window`;仅命中护带→`requires_aec`。每决策带 `should_drop_input:false`/`runtime_enabled_remains_false:true`/`processes_audio:false`/`side_effect:"none"`。无 I/O/timer/全局单例/随机/音频处理;未接 runtime(无 `DuplexOrchestrator`/provider 接口/endpoint/WebSocket/public UI);与既有 `noSelfTriggerPolicy.ts` 互补非替代。新增 `tests/voice/noSelfTriggerPolicyHelper.test.ts`(16 测)。Doc 144 追加 impl-landed 段。验真:`build` 通过、全量 `test:unit` 零回归、`after:verify` 绿。Redlines:未实现真实 AEC/DSP/声学指纹/loopback、未处理真实音频、未接麦克风、未启用运行时播放;未改 DEC-084/105/111/116/117 边界、未改 `types.ts`/provider 接口/`DuplexOrchestrator`/`turnController`/WS/`ClientMessage`/`ServerMessage`/endpoint/`public/**`;未提交音频模型二进制;未触 Walla WEM/Google Drive mirror。下一步:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE`(sub-WP 4/4)。 |
+| 状态 / Status | **PARTIAL（docs-only prep/blocker,非 DEC)**:audition **路径**已就绪(DEC-119 client-visible 音频契约 + Debug Console `<audio controls preload="none">`,双 gate default-off,机制经 DEC-120/Doc 147 证明),缺的不是契约而是 (a) 本地可得的真实已评审资产 与 (b) Owner 亲耳试听。关键诚实判定:registry 23 条已评审 Batch 01 资产均 OPC-only(`local_audio_path=/data/joi-voice-lab/...`,`runtime_ready=no`),本 stage 禁触 `/data`;本地 `artifacts/tts-audio/canned/joi_V1-002.wav`(sha `abac2614…`)与 registry 记录的已评审 MRX-PRE-001(sha `050b78c3…`,在 OPC)**不符**,故是同名 smoke-safe 参考(Doc 147 定性),**非**已评审资产,不冒充;`artifacts/` gitignore;DEC-111 称覆盖不足。人耳 audition = PENDING/BLOCKED(不伪造、不本 WP 合成)。记录未来授权 audition 流程(受治理 OPC staging→sha 核对→双 gate→手动点击,满足 DEC-117 AEC-free 包络)。新增 `Docs/152` + manifest + CHANGELOG + 本条。后续:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`(Owner kickoff + OPC staging 授权 + Owner 试听)。Redlines:未做 runtime-triggered/autoplay/programmatic/production-default-on 播放;未授权未做 OPC/TTS 合成;未浏览/拷贝 `/data/joi-voice-lab/**`;未提交音频模型二进制;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改 DEC-105/111/117/119/120 边界;未声明覆盖充分;未触 Walla WEM/Google Drive mirror。本 stage 4/4 sub-WP 完成(S2 smoke / ASR 超时 smoke / S5 helper 完成;真实资产 audition PARTIAL)。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT`（sub-WP 3/4） |
+| 基线 commit / Baseline | `eb34b40` |
+| 状态 / Status | **COMPLETED**:DEC-117 充分,直接落地纯函数 inert helper `src/voice/noSelfTriggerPolicyHelper.ts`(`evaluateNoSelfTriggerWindow`,五值 `allow/suppress_self_audio_window/uncertain/requires_aec/blocked_runtime_playback`,默认 `blocked_runtime_playback`),+ `tests/voice/noSelfTriggerPolicyHelper.test.ts` 16 测,Doc 144 impl-landed 段。详见 commit `49f9472`。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-ASR-DEFERRED-FINAL-LONG-UTTERANCE-AND-TIMEOUT-FALLBACK-SMOKE</summary>
 
