@@ -1,6 +1,6 @@
 {
   "registry_id": "joi_micro_response_asset_registry_batch02",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "status": "metadata_only_not_runtime_readable",
   "wp": "WP-VOICE-MICRO-RESPONSE-BATCH02-PASS-ASSET-REGISTRY-PROMOTION-IMPLEMENT",
   "governing_decision": "DEC-124",
@@ -20,11 +20,18 @@
       "category": "presence",
       "owner_audio_verdict": "reroll",
       "tag": "needs_warmer",
-      "reroll_required": true,
+      "reroll_required": false,
       "audition_status": "none",
       "registry_status": "not_promoted",
       "runtime_ready": "no",
-      "reason": "Owner audio verdict reroll (Doc 165); not promoted to audition_pass per DEC-124; deferred to a separate reroll plan/generation WP; does not count toward the coverage gate until rerolled, re-auditioned, and promoted."
+      "reason": "Owner audio verdict reroll (Doc 165); original 我没走开 audio not promoted to audition_pass. Reroll resolved by replacement asset RR-PRE-004-B_a1 (我没走，就在这儿), Owner audio pass in Doc 172, promoted under DEC-126 (see entries). The original MRX-PRE-004 audio is never promoted; only the reroll replacement carries audition_pass.",
+      "reroll_status": "resolved_by_reroll",
+      "resolved_by": "RR-PRE-004-B_a1",
+      "resolution_decision": "DEC-126",
+      "resolution_doc": [
+        "Docs/172_JOI_Voice_Micro_Response_Batch02_Reroll_Owner_Audio_Verdict_Record_zh.md",
+        "Docs/173_JOI_Voice_Micro_Response_Batch02_Reroll_Pass_Asset_Registry_Promotion_DEC_zh.md"
+      ]
     }
   ],
   "non_claims": [
@@ -33,7 +40,8 @@
     "Not playable-to-user; no playback / mixer / ducking / AEC / no-self-trigger / client-visible event authorized.",
     "audition_pass is governance evidence only; it is not runtime availability and not final product acceptance.",
     "MRX-PRE-004 is excluded (reroll); it receives no audition_pass and is not counted toward coverage.",
-    "This file does not satisfy DEC-111; the coverage gate recalculation remains a separate WP."
+    "This file does not satisfy DEC-111; the coverage gate recalculation remains a separate WP.",
+    "RR-PRE-004-B_a1 is the only reroll asset promoted (DEC-126); the original MRX-PRE-004 audio and rejected attempts a2/a3 are not promoted."
   ],
   "runtime_contract": {
     "runtime_registry_loader": "not_implemented",
@@ -949,6 +957,120 @@
         "audition_scope_only_no_product_acceptance": true
       },
       "notes": "Batch 02 expansion asset; text accepted in Doc 161, audio generated in Doc 163, Owner audio pass in Doc 165, promoted to audition_pass under DEC-124."
+    },
+    {
+      "registry_id": "RR-PRE-004-B_a1",
+      "asset_id": "RR-PRE-004-B_a1.wav",
+      "candidate_id": "RR-PRE-004-B",
+      "matrix_id": "RR-PRE-004-B",
+      "attempt": "a1",
+      "reroll_for": "MRX-PRE-004",
+      "source_wp": "WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-PASS-ASSET-REGISTRY-PROMOTION-IMPLEMENT",
+      "source_doc": [
+        "Docs/169_JOI_Voice_Micro_Response_Batch02_Reroll_Text_Options_Prep_zh.md",
+        "Docs/170_JOI_Voice_Micro_Response_Batch02_Reroll_Audio_Generation_Record_zh.md",
+        "Docs/172_JOI_Voice_Micro_Response_Batch02_Reroll_Owner_Audio_Verdict_Record_zh.md"
+      ],
+      "text_label": "我没走，就在这儿",
+      "language": "zh-CN",
+      "category": "presence",
+      "intensity": "medium-low",
+      "length_tier": "short-medium",
+      "duration_ms": 3440,
+      "sample_rate": 24000,
+      "channels": 1,
+      "audio_format": "wav_pcm16",
+      "audio_sha256": "91b96e0302ba62945d826709f18bbc1b0d7c80e2b737348ffef113b0bc453a42",
+      "audio_bytes": 165164,
+      "generation_speed": 1,
+      "provider": "OPC A1 CosyVoice3 localhost HTTP service / Fun-CosyVoice3-0.5B",
+      "generation_route": "canonical CosyVoice3 joi-cosyvoice3-opc-a1 (Fun-CosyVoice3-0.5B @ OPC 127.0.0.1:8897, canonical reference voice joi_canonical_ref_v1.wav, /synthesize), per DEC-123/DEC-125; outputs kept outside Git",
+      "audio_storage_policy": "git_ignored_artifact_no_git_binary",
+      "generated_artifact_label": "artifacts/tts-audio/micro_response_dev/RR-PRE-004-B_a1.wav (git-ignored, not committed)",
+      "owner_listening_status": "OWNER_AUDIO_ACCEPTED",
+      "registry_status": "registry_candidate",
+      "runtime_status": "not_authorized",
+      "runtime_ready": "no",
+      "runtime_enabled": false,
+      "client_visible": false,
+      "registry_dec": "DEC-081",
+      "coverage_dec": "DEC-111",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch02_reroll_audio_audition_only",
+        "verdict_doc": "Docs/172_JOI_Voice_Micro_Response_Batch02_Reroll_Owner_Audio_Verdict_Record_zh.md",
+        "decision_doc": "Docs/173_JOI_Voice_Micro_Response_Batch02_Reroll_Pass_Asset_Registry_Promotion_DEC_zh.md",
+        "generation_doc": "Docs/170_JOI_Voice_Micro_Response_Batch02_Reroll_Audio_Generation_Record_zh.md",
+        "decision": "DEC-126",
+        "sha256_evidence": "91b96e0302ba62945d826709f18bbc1b0d7c80e2b737348ffef113b0bc453a42",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      },
+      "notes": "Batch 02 reroll asset; replacement for MRX-PRE-004 (我没走开, needs_warmer). Text selected by Owner in Doc 169, audio generated in Doc 170 (3 attempts), Owner audio pass for attempt a1 in Doc 172, promoted to audition_pass under DEC-126. Rejected attempts a2/a3 and the original MRX-PRE-004 are not promoted."
     }
-  ]
+  ],
+  "rejected_reroll_attempts": [
+    {
+      "registry_id": "RR-PRE-004-B_a2",
+      "candidate_id": "RR-PRE-004-B",
+      "attempt": "a2",
+      "text_label": "我没走，就在这儿",
+      "generation_speed": 0.95,
+      "owner_audio_verdict": "reject",
+      "audition_status": "none",
+      "registry_status": "not_promoted",
+      "runtime_ready": "no",
+      "verdict_doc": "Docs/172_JOI_Voice_Micro_Response_Batch02_Reroll_Owner_Audio_Verdict_Record_zh.md",
+      "reason": "Owner audio verdict reject (Doc 172); not promoted to audition_pass per DEC-126."
+    },
+    {
+      "registry_id": "RR-PRE-004-B_a3",
+      "candidate_id": "RR-PRE-004-B",
+      "attempt": "a3",
+      "text_label": "我没走，就在这儿",
+      "generation_speed": 0.92,
+      "owner_audio_verdict": "reject",
+      "audition_status": "none",
+      "registry_status": "not_promoted",
+      "runtime_ready": "no",
+      "verdict_doc": "Docs/172_JOI_Voice_Micro_Response_Batch02_Reroll_Owner_Audio_Verdict_Record_zh.md",
+      "reason": "Owner audio verdict reject (Doc 172); not promoted to audition_pass per DEC-126."
+    }
+  ],
+  "reroll_audition_pass_promotion": {
+    "wp": "WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-PASS-ASSET-REGISTRY-PROMOTION-IMPLEMENT",
+    "decision": "DEC-126",
+    "decision_doc": "Docs/173_JOI_Voice_Micro_Response_Batch02_Reroll_Pass_Asset_Registry_Promotion_DEC_zh.md",
+    "verdict_doc": "Docs/172_JOI_Voice_Micro_Response_Batch02_Reroll_Owner_Audio_Verdict_Record_zh.md",
+    "generation_doc": "Docs/170_JOI_Voice_Micro_Response_Batch02_Reroll_Audio_Generation_Record_zh.md",
+    "label": "audition_pass",
+    "label_alias": "owner_audio_pass",
+    "promoted_count": 1,
+    "promoted_ids": [
+      "RR-PRE-004-B_a1"
+    ],
+    "excluded_ids": [
+      "RR-PRE-004-B_a2",
+      "RR-PRE-004-B_a3",
+      "MRX-PRE-004"
+    ],
+    "reroll_for": "MRX-PRE-004",
+    "resolves_excluded_asset": "MRX-PRE-004",
+    "scope": "batch02_reroll_audio_audition_only",
+    "baseline": "5f37a90",
+    "non_claims": [
+      "No runtime flag is changed by this promotion; every entry remains not_authorized and not playable.",
+      "audition_pass does not equal accepted, runtime availability, or product readiness.",
+      "Only RR-PRE-004-B_a1 is promoted; a2, a3, and the original MRX-PRE-004 audio are not promoted.",
+      "DEC-111 is not satisfied by this promotion; coverage recalculation remains a separate WP."
+    ]
+  },
+  "reroll_promotion_baseline": "5f37a90"
 }
