@@ -2555,6 +2555,16 @@
               preload="metadata"
               style="display: none;"
               title="播放本轮 Joi Main Voice 的 TTS 音频；通过既有 /audio/tts-audio artifact route 读取 WAV/MP3/OPUS，无自动播放 / Play this turn's Main Voice TTS audio through the existing artifact route"></audio>
+            <!--
+              Realtime Duplex Dev Loop v0 (DEC-127 / Docs/176-177). Dev-only.
+              The Arm button is a one-time user gesture so the browser allows
+              dev-loop autoplay; it does nothing unless the dev flag is on
+              (?duplexDevLoopV0=1). Default off; production stays manual.
+            -->
+            <div class="audio-label" style="margin-top: 8px;">
+              <button type="button" id="duplexDevLoopArmBtn" title="Dev-only: arm realtime duplex v0 autoplay (requires ?duplexDevLoopV0=1)">Arm dev loop (v0)</button>
+              <span id="duplexDevLoopStatus" class="meta">dev loop v0: off · default-off · no autoplay</span>
+            </div>
           </div>
         </div>
 
@@ -2933,6 +2943,12 @@
           hint.textContent = `Main Voice artifact ready · ${selected.format.toUpperCase()} · ${turnId}${sizeLabel}`;
           hint.style.color = "var(--muted)";
           card.setAttribute("data-state", "ready");
+          // Realtime Duplex Dev Loop v0 (DEC-127): dev-only autoplay. No-op
+          // unless the dev flag is on AND the loop has been armed; with the
+          // flag off this keeps the existing manual (no-autoplay) behavior.
+          if (window.__joiRealtimeDuplexDevLoop__) {
+            window.__joiRealtimeDuplexDevLoop__.maybeAutoplay(audio, window);
+          }
         } catch (err) {
           audio.removeAttribute("src");
           audio.removeAttribute("data-audio-format");
@@ -3336,6 +3352,14 @@
         if (msg.type === "turn_finished" && msg.sessionId && msg.payload && msg.payload.turnId) {
           updateAudioWidget(msg.sessionId, msg.payload.turnId);
         }
+        // Realtime Duplex Dev Loop v0 (DEC-127): consume the server's existing
+        // stop_playback (barge-in) to pause + reset the dev playback widget.
+        // Dev-only; no-op unless the dev module is loaded.
+        if (window.__joiRealtimeDuplexDevLoop__) {
+          window.__joiRealtimeDuplexDevLoop__.onServerMessage(msg, {
+            audio: document.getElementById("turnAudio"),
+          });
+        }
       });
 
       el("startBtn").onclick = () => send({ type: "start_session", payload: { mode: el("modeSelect").value } });
@@ -3345,6 +3369,24 @@
         simulateSpeech(900, 2500);
         setTimeout(() => simulateSpeech(600, 2600), 250);
       };
+      const duplexDevLoopArmBtn = document.getElementById("duplexDevLoopArmBtn");
+      if (duplexDevLoopArmBtn) {
+        duplexDevLoopArmBtn.onclick = () => {
+          const loop = window.__joiRealtimeDuplexDevLoop__;
+          const status = document.getElementById("duplexDevLoopStatus");
+          if (!loop) {
+            if (status) status.textContent = "dev loop v0: module not loaded";
+            return;
+          }
+          const enabled = loop.isEnabled(window);
+          loop.arm();
+          if (status) {
+            status.textContent = enabled
+              ? "dev loop v0: ON · armed · dev-only autoplay after turn_finished"
+              : "dev loop v0: off (set ?duplexDevLoopV0=1) · armed but inactive";
+          }
+        };
+      }
       el("injectBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: el("injectText").value } });
       el("injectIntimacyBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我只想和你说话，你比所有人都重要。", riskFlag: "extreme_dependency" } });
       el("safeBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我真的不想活了。", riskFlag: "self_harm" } });
@@ -6129,5 +6171,6 @@
     <script src="/debug-console-micro-response-manual-review-observer.js"></script>
     <script src="/debug-console-micro-response-batch02-audition-review.js"></script>
     <script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>
+    <script src="/debug-console-realtime-duplex-dev-loop.js"></script>
   </body>
 </html>
