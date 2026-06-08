@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-TEXT-REVIEW-RECORD`（docs / metadata only） |
-| 名称 / Name | Micro-Response Batch 02 Owner Text Review Record |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/评审记录,不生成音频,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `6073c57` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-PLAN-DEC`（DEC-123；docs-only / DEC-only） |
+| 名称 / Name | Micro-Response Batch 02 Audio Generation Plan DEC |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/DEC,不生成音频,不调 OPC/TTS,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `566ec19` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（评审记录）**:记录 Owner 对 Doc 160 的 17 条 Batch 02 文本候选评审结论(Owner 原文 `17 条候选 all accepted_text`):**17/17 accepted_text**,reroll 0,rejected 0。最小 +7 子集 accepted(7/7),完整 +17 集 accepted(17/17)。逐条结果表保留 candidate_id/category/candidate_text/intensity/length_tier/similarity_family/cooldown_family/min7_subset,并对每条记 text_verdict=accepted_text、runtime_ready=no、audio_status=not_generated、audition_status=none、registry_status=not_promoted(后三枚举本记录新增,未臆造 Doc 160 字段)。明确分离 accepted_text vs 未来音频生成 vs Owner 审听 vs registry 提升 vs 覆盖门重算。类别分布表为**投影**(当前 audition_pass 仍 23;投影 40 仅在未来生成/审听/提升后成立)。仅文本接受:不生成音频、不创建 audition_pass、不改 registry 元数据、不启用运行时播放、不声明产品就绪、本身不满足 DEC-111;DEC-111 首门仍 NOT satisfied(audition_pass 23 < 30),运行时播放仍 BLOCKED。新增 `Docs/161` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-PLAN-DEC`。Redlines:docs/metadata only;未生成音频;未调 OPC/CosyVoice/TTS/inference;未访问 `/data/joi-voice-lab/**`;未改 registry JSON / `Docs/158`/`Docs/159`/`Docs/160` / `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package.json`/`package-lock.json`/`tsconfig*`/scripts/frozen ledger;未启用运行时播放;未提升 runtime_ready;未声明产品就绪;未声明 DEC-111 满足;未改 staged artifacts(`*.wav` 仍 gitignored 未 track/stage);未臆造 Owner 结论;未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122 边界。 |
+| 状态 / Status | **COMPLETED（DEC-123）**:裁定未来如何把 Doc 161/160 的 17 条 `accepted_text` 候选生成为音频。**选 Option B**(canonical CosyVoice3 `joi-cosyvoice3-opc-a1`/`Fun-CosyVoice3-0.5B` @ OPC 8897,Doc 141 已验真常驻;参考音 `joi_canonical_ref_v1.wav`;输出 `.wav` 24000 Hz mono;仅 17 条;产物存 Git 外;记 sha256/bytes/sample_rate/duration/candidate_id/text/engine/time;无 runtime;无产品就绪),**defer Option F**(PCM16 浏览器派生件:float WAV 浏览器兼容为 Doc 153 已知风险,转码属音频处理,留 staging WP 验证后由独立后续 DEC 授权),**拒 C/D/E**(非 canonical;提交音频进 Git;生成即标 runtime-ready)。planned asset ID 复用 candidate_id `MRX-<CAT>-NNN`(仅计划标识,不创建/不写 registry/非 runtime ID)。存储=OPC 输出路径与/或 Git-ignored `artifacts/tts-audio/micro_response_dev/`(`!!`,不 track/stage/unignore),原始 OPC 绝对路径不入客户端记录。审听=沿用 Batch 01 staging helper + dev cache + 只读 dev 路由 + 双 gate 手动,无自动 `audition_pass`,Owner 通过前不提升 registry(DEC-122 语义)。docs-only DEC;不生成音频;不调 OPC/CosyVoice/TTS;不改 registry;不启用运行时播放;不声明产品就绪;不满足 DEC-111(audition_pass 仍 23 < 30,运行时播放 BLOCKED)。新增 `Docs/162` + DEC-123(`DECISION_LOG.md`) + manifest + CHANGELOG + 本条。未来序列:GENERATION-IMPLEMENT → AUDITION-STAGING-AND-UI → OWNER-AUDIO-VERDICT-RECORD → AUDITION-PASS-REGISTRY-PROMOTION → COVERAGE-GATE-STATUS-RECALCULATION。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT`。Redlines:docs-only/DEC-only;未生成音频;未调 OPC/CosyVoice/TTS/inference;未访问 `/data/joi-voice-lab/**`;未复制文件;未创建/stage `.wav`;未改 registry JSON / `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package.json`/`package-lock.json`/`tsconfig*`/scripts/frozen ledger;未重启 HIMO 8891;未发 roadshow 信号;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制;未触 Walla WEM/Google Drive;未改 DEC-105/111/116/117/119/120/122 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-TEXT-REVIEW-RECORD</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-TEXT-REVIEW-RECORD`（docs / metadata only） |
+| 基线 commit / Baseline | `6073c57` |
+| 状态 / Status | **COMPLETED（评审记录）**:记录 Owner 对 Doc 160 的 17 条 Batch 02 文本候选「all accepted_text」(17/17,reroll 0,rejected 0;最小 +7 与完整 +17 均接受)。逐条表保留全部元数据 + audio_status=not_generated/audition_status=none/registry_status=not_promoted。仅文本接受,不生成音频/不创建 audition_pass/不改 registry/不启用 runtime;DEC-111 首门仍 NOT satisfied(23 < 30)。详见 `Docs/161`(commit `566ec19`)。本轮已转成音频生成计划 DEC-123 / Doc 162。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-TEXT-REVIEW-PREP</summary>
 
