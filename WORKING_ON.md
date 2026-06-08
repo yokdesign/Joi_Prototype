@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-ASR-DEFERRED-FINAL-LONG-UTTERANCE-AND-TIMEOUT-FALLBACK-SMOKE`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 2/4） |
-| 名称 / Name | ASR Deferred-Final Long-Utterance / Timeout Fallback Dev Smoke (Owner kickoff) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（operational dev smoke,docs-only,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `2e1dddf` |
+| ID | `WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 3/4） |
+| 名称 / Name | S5 No-Self-Trigger Policy Helper (DEC-117 follow-up impl, Owner kickoff) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（pure/inert helper 实现 + 测试 + DEC-117 impl-landed 注记） |
+| 基线 commit / Baseline | `eb34b40` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（operational dev smoke,docs-only,非 DEC)**:用真实 `SenseVoiceAsrProvider` 的 fetch + `awaitFinal` + `turnController` 延迟终结代码,运行时证明 DEC-121 有界非阻塞延迟-final 四不变量:(1) 预算内 final 被当前 turn 消费;(2) 超预算 → 安全空 best-effort 回退、不挂起;(3) 迟到 final 不污染下一 turn;(4) 无无界等待、无事件循环阻塞。因真实 OPC SenseVoice 暖识别 ~40ms 远低于 2000ms 预算、无法在不改代码减速服务下逼近超时(红线禁止伪造超时),Run A(预算内)用真实 OPC(隧道 18900),Run B(超时/迟到)把**同一份真实 provider fetch 代码**指向 `/tmp` harness 内进程内受控慢速 HTTP stub(实现 SenseVoice `/recognize` 契约,可调延迟),以**真实网络延迟**触发有界超时;Run B 用 Mock LLM/TTS 聚焦 ASR。观察:A(真实 OPC)预算内消费非空 final「我。」(长句多停顿被 VAD 提前分段,与延迟无关),`maxFrameGap=28ms`;B1(stub 3000ms>2000ms 预算)回退 `text_final=""`(非 stub 迟到文本、未等满 3000ms),`maxFrameGap=23ms`;B2(新 turn,stub 200ms)消费自身「没关系。」,且 B1 的 3000ms 迟到 final 到达后 B2 文本不变(无污染),`maxFrameGap=25ms`;三次 ~20ms 帧节奏成立 → 等待期间无同步阻塞。机制级佐证:`asrDeferredFinalTurnControllerIntegration` 8/8 + `senseVoiceAsrProvider` 17/17 + 全量 `test:unit` 2390 通过/2 跳过零回归。无代码改动(未发现真 bug)。新增 `Docs/151` + manifest + CHANGELOG + 本条。清理:临时 WAV/harness(含进程内 stub)/log 删除。Redlines:未重启 HIMO 8891 / 未发 roadshow / 未改生产服务 / 未装依赖 / 未下模型 / 未提交音频模型二进制 / 未伪造超时结果 / 未改 `src/**`/`tests/**`/`public/**`/接口/契约/`DuplexOrchestrator`/`turnController` / 未广泛访问 `/data/joi-voice-lab/**` / 未触 Walla WEM / 未改 Google Drive mirror / 未启用运行时播放。下一步:`WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT`(sub-WP 3/4)。 |
+| 状态 / Status | **COMPLETED（feat,纯函数 inert helper)**:DEC-117(Doc 144)§后续门已充分授权本 helper,无需新增/精化 DEC,直接落地。新增非冻结 `src/voice/noSelfTriggerPolicyHelper.ts`(`evaluateNoSelfTriggerWindow`,`no-self-trigger-policy-helper-v1`):纯函数、inert、metadata-only,判定 ASR/上行输入段相对 Joi 自身 playback window 是否属潜在自音频。输入显式 metadata(window 通道/source_kind/request_id/turn_id/start_ms/end_ms[null=active]、ASR 段起止时间、可选 pre/post-roll 余量、`runtime_playback_enabled`、`aec_trusted`),返回 DEC-117 五值:`allow | suppress_self_audio_window | uncertain | requires_aec | blocked_runtime_playback`。优先级:输入时间戳缺失→`uncertain`;运行时播放未启用(默认 false)→`blocked_runtime_playback`(inert 默认);窗口元数据全无效→`uncertain`;无重叠→`allow`;同 request/turn id→`suppress_self_audio_window`;可信 AEC→`allow`;命中核心窗口(active/closed)→`suppress_self_audio_window`;仅命中护带→`requires_aec`。每决策带 `should_drop_input:false`/`runtime_enabled_remains_false:true`/`processes_audio:false`/`side_effect:"none"`。无 I/O/timer/全局单例/随机/音频处理;未接 runtime(无 `DuplexOrchestrator`/provider 接口/endpoint/WebSocket/public UI);与既有 `noSelfTriggerPolicy.ts` 互补非替代。新增 `tests/voice/noSelfTriggerPolicyHelper.test.ts`(16 测)。Doc 144 追加 impl-landed 段。验真:`build` 通过、全量 `test:unit` 零回归、`after:verify` 绿。Redlines:未实现真实 AEC/DSP/声学指纹/loopback、未处理真实音频、未接麦克风、未启用运行时播放;未改 DEC-084/105/111/116/117 边界、未改 `types.ts`/provider 接口/`DuplexOrchestrator`/`turnController`/WS/`ClientMessage`/`ServerMessage`/endpoint/`public/**`;未提交音频模型二进制;未触 Walla WEM/Google Drive mirror。下一步:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE`(sub-WP 4/4)。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-ASR-DEFERRED-FINAL-LONG-UTTERANCE-AND-TIMEOUT-FALLBACK-SMOKE</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-ASR-DEFERRED-FINAL-LONG-UTTERANCE-AND-TIMEOUT-FALLBACK-SMOKE`（sub-WP 2/4） |
+| 基线 commit / Baseline | `2e1dddf` |
+| 状态 / Status | **COMPLETED**:运行时证明 DEC-121 有界延迟-final 四不变量(预算内消费/超时安全空回退/迟到不污染下一 turn/无阻塞);真实 OPC 太快故超时用受控慢速 stub 真实延迟触发(非伪造);机制级单测 8/8+17/17 佐证。详见 `Docs/151`(commit `eb34b40`)。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-S2-REAL-VAD-BARGE-IN-RUNTIME-SMOKE</summary>
 
