@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT`（DEC-122 实现,registry 元数据+docs） |
-| 名称 / Name | Micro-Response Batch 01 `audition_pass` Registry Promotion Implement |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（仅改 registry 元数据+治理文档,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `a2e69f6` |
+| ID | `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`（docs / metadata analysis） |
+| 名称 / Name | Micro-Response Batch 01 DEC-111 Coverage Gate Status Calculation |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/元数据核算,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `234afa6` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（registry 元数据增量写入）**:执行 DEC-122 唯一授权迁移 `pass → audition_pass`。对 Doc 155 中 verdict=pass 的**恰好 23 条** Batch 01 资产(registry_id 与 sha256 前缀与 Doc 155 逐条核验一致;registry 仅含这 23 条,未提升其外资产、未臆造 ID、未提升纯文本候选)在 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json` 增量写入 `audition_status:"AUDITION_PASS"` + `governance_labels:["audition_pass"]` + `owner_audio_verdict` 证据对象(status pass·label audition_pass·别名 owner_audio_pass·scope batch01_audio_audition_only·verdict_doc Doc155·decision_doc Doc156·audition_result_doc Doc153·decision DEC-122·sha256_evidence+逐字节核验·audition_scope_only_no_runtime/no_product_acceptance);顶层加 `audition_pass_promotion`(promoted_count=23/scope/baseline/non_claims),version 1.0.0→1.1.0。**零 runtime 标志变更**:每条仍 `runtime_status=not_authorized`、`runtime_ready=no`、`runtime_enabled=false`、`client_visible=false`(脚本前后断言四标志 23/23 一致,violations=[];diff 运行时标志提升正则扫描 clean)。新增 `Docs/157`(18 段含必备措辞)+ manifest + CHANGELOG + 本条。未启用运行时播放;未声明产品就绪;未声明 DEC-111 gate 满足(23 audition_pass 不自动满足,需类别均衡+相似族,23<首批~30,核算留下一 WP);未提交音频/模型/二进制。下一步:`WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`(runtime playback 不得为下一步)。Redlines:仅改 registry 元数据+治理文档;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package*`/`tsconfig*`/scripts/frozen-exception ledger;未改任何 runtime 标志;未启用运行时播放;未声明产品就绪/DEC-111 满足;未提交音频模型二进制;被忽略的 `artifacts/tts-audio/micro_response_dev/*.wav` 仍未 track/stage;未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive mirror;未建新 DEC。 |
+| 状态 / Status | **COMPLETED（覆盖门核算）— 结论:first gate NOT satisfied / BLOCKED**。基于 registry v1.1.0 的 23 条 `audition_pass`,按 DEC-111(Doc129 §13/§14/§15/§16/§18)核算 count/category/similarity-family/cooldown-family。**数量**:23<首个门30(缺7)、<运行时门40(缺17)。**类别**:9 核心类中 5 类达 ≥3(presence/continue/reassurance/ack/emotional_holding),4 类未达(thinking/soft_transition/gentle_boundary/repair 各 2);silence 按 §18 可 defer。**相似族**:reassurance、ack 各含 1 对 near-duplicate(不用急/不急、嗯/嗯嗯),有效相异覆盖低于名义;跨类 CD-NO-RUSH「放慢」族 5 条横跨 4 类 → 名义类别计数高估真实覆盖,selector 须把相似/冷却族当 gate。**强度**:warm-high 整体缺失(全 low/medium_low)。运行时就绪门亦未满足。缺口:数量+7(首)/+17(运行时);4 欠类各+1(最少+4);reassurance/ack 需相异变体;各类补 warm-high;v0↔batch01 文本重叠去重 + silence 均 defer。建议 Batch02 净增 +7~17 相异 reviewed variants。新增 `Docs/158` + manifest + CHANGELOG + 本条。未改 registry runtime 状态(23 条仍 not_authorized/no/false/false);未启用运行时播放;未声明产品就绪;**未声明 DEC-111 满足(恰相反:not satisfied/blocked)**;未提交音频模型二进制。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-COVERAGE-EXPANSION-PLAN`(docs/计划层;runtime playback 不得为下一步)。Redlines:docs/元数据分析;未改 registry JSON(只读)/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改任何 runtime 标志;未改 staged artifacts(`artifacts/.../micro_response_dev/*.wav` 仍 gitignored 未 track/stage);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT（DEC-122 实现）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT`（DEC-122 实现） |
+| 基线 commit / Baseline | `a2e69f6` |
+| 状态 / Status | **COMPLETED（registry 元数据增量写入）**:执行 DEC-122 唯一授权迁移 `pass → audition_pass`,对 23 条 Batch 01(与 Doc 155 逐条核验)写 `audition_status:"AUDITION_PASS"`+`governance_labels`+`owner_audio_verdict` 证据;顶层 `audition_pass_promotion`,version 1.0.0→1.1.0。零 runtime 标志变更(23/23 not_authorized/no/false/false)。详见 `Docs/157`(commit `234afa6`)。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC（DEC-122）</summary>
 
