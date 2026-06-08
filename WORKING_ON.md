@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-PLAN-DEC`（DEC-123；docs-only / DEC-only） |
-| 名称 / Name | Micro-Response Batch 02 Audio Generation Plan DEC |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/DEC,不生成音频,不调 OPC/TTS,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `566ec19` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT`（dev-only 生成记录） |
+| 名称 / Name | Micro-Response Batch 02 Audio Generation |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（+ OPC CosyVoice 服务,经 SSH 隧道） |
+| 基线 commit / Baseline | `97cdaf2` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
+| 状态 / Status | **COMPLETED（dev-only 生成）**:依 DEC-123 经临时 SSH 隧道(`本地18899 → OPC8897`,OPC SSH 端口 `61268`)调 canonical CosyVoice3(`joi-cosyvoice3-opc-a1`/`Fun-CosyVoice3-0.5B`,参考音 `joi_canonical_ref_v1.wav`,`/health` ready,24000 Hz),逐条 `POST /synthesize{text,request_id,speed:1.0}->audio/wav`,**17/17 生成成功**(0 失败/0 跳过/无多余)。候选 = MRX-THK/TRN/BND/RPR-003..005 + EMO/PRE/CON/REA/ACK-004;planned asset ID 依 DEC-123 §10 = candidate_id `MRX-<CAT>-NNN`(planned only,未写 registry)。每条校验为有效 RIFF/WAVE、非零字节(74924–207404)、24000 Hz、duration 1.56–4.32s,逐文件 sha256 已记(完整 sha + audio_format/channels/bits/generated_at/storage_label/latency 记于非 Git 的 `/tmp/joi_b02_evidence.json`)。输出 24kHz mono `.wav`、canonical 源真值、不转码 PCM16(Option F defer)。17 个 `.wav` 存 Git-ignored `artifacts/tts-audio/micro_response_batch02_generated/`(`git check-ignore` 17/17,`git status` 不可见);隧道用毕即关,临时 harness/test/log 已清理。全部 audition_status=pending/registry_status=not_promoted/runtime_ready=no。在 Git 外生成音频;未改 registry;未创建 `audition_pass`;未启用运行时播放;未满足 DEC-111(audition_pass 仍 23 < 30);Batch 02 文本接受不是音频接受,生成成功也不是音频被接受;未提交音频/模型/二进制。(注:起初误按 SSH 22 探测读为不可达,纠正为 61268 后服务可达并完成生成。)新增 `Docs/163` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-UI`。Redlines:dev-only;在 Git 外生成音频;未自愈(未装依赖/未启停服务/未下模型);仅经 SSH 隧道用既有 `/synthesize`,未广泛浏览 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/scripts/frozen ledger;未重启 HIMO 8891;未发 roadshow;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制;未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-PLAN-DEC</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-PLAN-DEC`（DEC-123；docs-only / DEC-only） |
+| 基线 commit / Baseline | `566ec19` |
 | 状态 / Status | **COMPLETED（DEC-123）**:裁定未来如何把 Doc 161/160 的 17 条 `accepted_text` 候选生成为音频。**选 Option B**(canonical CosyVoice3 `joi-cosyvoice3-opc-a1`/`Fun-CosyVoice3-0.5B` @ OPC 8897,Doc 141 已验真常驻;参考音 `joi_canonical_ref_v1.wav`;输出 `.wav` 24000 Hz mono;仅 17 条;产物存 Git 外;记 sha256/bytes/sample_rate/duration/candidate_id/text/engine/time;无 runtime;无产品就绪),**defer Option F**(PCM16 浏览器派生件:float WAV 浏览器兼容为 Doc 153 已知风险,转码属音频处理,留 staging WP 验证后由独立后续 DEC 授权),**拒 C/D/E**(非 canonical;提交音频进 Git;生成即标 runtime-ready)。planned asset ID 复用 candidate_id `MRX-<CAT>-NNN`(仅计划标识,不创建/不写 registry/非 runtime ID)。存储=OPC 输出路径与/或 Git-ignored `artifacts/tts-audio/micro_response_dev/`(`!!`,不 track/stage/unignore),原始 OPC 绝对路径不入客户端记录。审听=沿用 Batch 01 staging helper + dev cache + 只读 dev 路由 + 双 gate 手动,无自动 `audition_pass`,Owner 通过前不提升 registry(DEC-122 语义)。docs-only DEC;不生成音频;不调 OPC/CosyVoice/TTS;不改 registry;不启用运行时播放;不声明产品就绪;不满足 DEC-111(audition_pass 仍 23 < 30,运行时播放 BLOCKED)。新增 `Docs/162` + DEC-123(`DECISION_LOG.md`) + manifest + CHANGELOG + 本条。未来序列:GENERATION-IMPLEMENT → AUDITION-STAGING-AND-UI → OWNER-AUDIO-VERDICT-RECORD → AUDITION-PASS-REGISTRY-PROMOTION → COVERAGE-GATE-STATUS-RECALCULATION。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-GENERATION-IMPLEMENT`。Redlines:docs-only/DEC-only;未生成音频;未调 OPC/CosyVoice/TTS/inference;未访问 `/data/joi-voice-lab/**`;未复制文件;未创建/stage `.wav`;未改 registry JSON / `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package.json`/`package-lock.json`/`tsconfig*`/scripts/frozen ledger;未重启 HIMO 8891;未发 roadshow 信号;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制;未触 Walla WEM/Google Drive;未改 DEC-105/111/116/117/119/120/122 边界。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-OWNER-TEXT-REVIEW-RECORD</summary>
 
