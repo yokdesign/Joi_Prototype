@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW`（Sub-WP 5 of `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0`;docs-only review;STAGE COMPLETE） |
+| 名称 / Name | Owner Continuous Experience Hardening Completion Review (Doc 183) — STAGE COMPLETE (PARTIAL) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `9a421f7` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（阶段完结评审,docs-only)**:`STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0` 全部五个 sub-WP 完成。最终判定 **`PARTIAL_BROWSER_MIC_READY_BARGE_IN_LIMITED`**:dev-only 浏览器现场麦克风 Owner 体验已实现并经自动结构冒烟 24/24 + 26 单测 + `after:verify` 全绿证明;AEC 约束已请求并记录;barge-in 与 no-self-trigger 结构层成立;短连续会话结构层无失控。唯一缺口:真实浏览器现场会话(真实权限 + 真实声学 AEC + 真实现场 barge-in)需 Owner 手动跑(Doc 182 §6);完成后可升级 `OWNER_CONTINUOUS_EXPERIENCE_V0_READY_DEV_ONLY`。提交序列 `5430fd6 → 955d0ff(DEC-128/Doc180)→ 93eefa0(Doc181)→ 0298b51(实现)→ 9a421f7(Doc182)→ 本评审`。全阶段零冻结编辑、无 WS schema 改动、无 registry 变更;运行时播放严格 dev-only/默认阻塞;未提交音频/二进制;Walla WEM 未触碰。新增 `Docs/183` + manifest + CHANGELOG + 本条。下一步:Owner 手动浏览器现场会话 → 升级判定;再 runtime selector/cooldown 硬化 / 自适应 VAD / 产品级 AEC frozen-exception DEC / Unity bridge / product readiness DEC。Redlines:docs-only review;不改 `src/**`/`tests/**`/`public/**`/registry/契约/冻结;不启用 production 播放;不设 production runtime 标志;不声明产品/Unity 就绪/产品级 AEC;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-SMOKE-RECORD（Doc 182;Layer A 24/24,PARTIAL）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-SMOKE-RECORD`（Sub-WP 4 of `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0`;docs-only record） |
 | 名称 / Name | Owner Continuous Experience Hardening Smoke Record (Doc 182) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `0298b51` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **COMPLETED（冒烟记录,docs-only;判定 PARTIAL)**:记录 dev-only 浏览器现场麦克风 Owner 体验两层冒烟。Layer A(自动结构冒烟):非 Git harness `/tmp/joi_owner_continuous_smoke.mjs` 加载真实模块以合成 PCM 驱动 capture→降采样→帧→门控→上行,**24/24 PASS**(S1 旗标门 / S2 AEC 约束 / S3 启动门控+getUserMedia / S4 push-to-talk / S5 no-self-trigger 抑制 / S6 上行载荷契约一致 24000·1·20ms·960B / S7 barge-in / S8 5 回合无失控);+ 26 单测全绿 + `after:verify` 全绿。Layer B(浏览器手动):可复现 Owner 流程(`/debug.html?duplexDevLoopV0=1&ownerContinuousVoiceV0=1` → Start mic → push-to-talk → barge-in → no-self-trigger → 短连续会话 → 回退 → Export log),**待 Owner 在真实浏览器执行**(无头远程环境无法授予真实麦克风/真实 AEC)。7 项必需场景已映射;如实记录限制(浏览器 AEC 尽力非产品级、建议耳机、固定能量阈值非自适应 VAD、micro-response 仍 off)。新增 `Docs/182` + manifest + CHANGELOG + 本条;不提交音频/二进制(harness 在 /tmp);不改冻结/registry/WS schema。下一步:`WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW`(Sub-WP 5)。Redlines:docs-only record;不改 `src/**`/`tests/**`/`public/**`/registry/`Docs/Voice_Assets/**`/WS schema/冻结;不启用 production/默认播放;不设 production runtime 标志;不声明产品/Unity 就绪/产品级 AEC;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+| 状态 / Status | **COMPLETED（冒烟记录,docs-only;判定 PARTIAL)**:Layer A 非 Git harness `/tmp/joi_owner_continuous_smoke.mjs` 24/24 PASS（S1 旗标门 / S2 AEC / S3 启动门控+getUserMedia / S4 push-to-talk / S5 no-self-trigger / S6 上行载荷契约一致 / S7 barge-in / S8 5 回合无失控）+ 26 单测 + `after:verify` 全绿;Layer B 浏览器手动流程待 Owner 执行。7 项必需场景映射 + 限制如实记录。新增 `Docs/182`。下一步:Sub-WP 5 评审。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT（dev-only live mic;commit 0298b51）</summary>
 
