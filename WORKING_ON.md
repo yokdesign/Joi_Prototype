@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-SMOKE-RECORD`（Sub-WP 4 of `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0`;docs-only record） |
+| 名称 / Name | Owner Continuous Experience Hardening Smoke Record (Doc 182) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `0298b51` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（冒烟记录,docs-only;判定 PARTIAL)**:记录 dev-only 浏览器现场麦克风 Owner 体验两层冒烟。Layer A(自动结构冒烟):非 Git harness `/tmp/joi_owner_continuous_smoke.mjs` 加载真实模块以合成 PCM 驱动 capture→降采样→帧→门控→上行,**24/24 PASS**(S1 旗标门 / S2 AEC 约束 / S3 启动门控+getUserMedia / S4 push-to-talk / S5 no-self-trigger 抑制 / S6 上行载荷契约一致 24000·1·20ms·960B / S7 barge-in / S8 5 回合无失控);+ 26 单测全绿 + `after:verify` 全绿。Layer B(浏览器手动):可复现 Owner 流程(`/debug.html?duplexDevLoopV0=1&ownerContinuousVoiceV0=1` → Start mic → push-to-talk → barge-in → no-self-trigger → 短连续会话 → 回退 → Export log),**待 Owner 在真实浏览器执行**(无头远程环境无法授予真实麦克风/真实 AEC)。7 项必需场景已映射;如实记录限制(浏览器 AEC 尽力非产品级、建议耳机、固定能量阈值非自适应 VAD、micro-response 仍 off)。新增 `Docs/182` + manifest + CHANGELOG + 本条;不提交音频/二进制(harness 在 /tmp);不改冻结/registry/WS schema。下一步:`WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW`(Sub-WP 5)。Redlines:docs-only record;不改 `src/**`/`tests/**`/`public/**`/registry/`Docs/Voice_Assets/**`/WS schema/冻结;不启用 production/默认播放;不设 production runtime 标志;不声明产品/Unity 就绪/产品级 AEC;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT（dev-only live mic;commit 0298b51）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT`（Sub-WP 3 of `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0`;code implement） |
 | 名称 / Name | Owner Continuous Experience Hardening Core Implement (dev-only live mic) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `93eefa0` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **COMPLETED（核心实现,dev-only,零冻结编辑)**:实现 DEC-128(Doc 180)+ Doc 181 计划的 dev-only 浏览器现场麦克风 Owner 体验。新增 `public/debug-console-owner-continuous-voice.js`(现场麦克风控制器,暴露 `window.__joiOwnerContinuousVoice__`)+ 纯 `src/voice/ownerContinuousVoiceFrameHelper.ts`(降采样/帧切分/no-self-trigger 门控数学,inert 不接冻结运行时)。接线 `public/debug.html`:加载新模块、旗标门控的「Owner Continuous Voice (v0)」控件区(Start/Stop mic、push-to-talk 长按、模式切换、Stop playback、Clear、Export log、状态/耳机提示,默认隐藏)、把服务端消息转给模块以跟踪 speaking 态。采集仅在 Owner 点击 **且** 旗标开(`?ownerContinuousVoiceV0=1` / `window.JOI_OWNER_CONTINUOUS_EXPERIENCE_V0==="true"`,默认 off)。**强制** AEC 约束(echoCancellation/noiseSuppression/autoGainControl/channelCount:1,+ `track.getSettings()` 回读;浏览器 AEC 尽力非产品级)。降采样到 24000Hz 单声道 20ms/480 帧,经**既有** `audio_chunk` 契约上行(**无 WS schema 改动**)。no-self-trigger:播放中抑制本地输入(除非持续现场语音,记录 suppress/accept)、绝不回灌;push-to-talk 默认安全、连续模式带能量门控防失控。播放 + barge-in 复用 v0 模块(`stop_playback`/autoplay,HTTP `/audio/tts-audio`)。新增聚焦测试 `tests/voice/ownerContinuousVoiceFrameHelper.test.ts`(13)+ `tests/ui/debugConsoleOwnerContinuousVoice.test.ts`(13)全绿。`public/debug.html` 保持无 `getUserMedia`/`MediaRecorder`/`sendBeacon` 字面量(能力在专用授权模块内),满足既有 DEC-064/DEC-078 anti-smuggling 守卫。`after:verify` 全绿(build + 2461 单测)。零冻结编辑;不改 registry/WS schema/冻结核心;不启用 production/默认播放;不启用 micro-response 播放;不声明产品/Unity 就绪/产品级 AEC;不提交音频/二进制;Walla WEM 未触碰。新增/改:`public/debug.html`、`public/debug-console-owner-continuous-voice.js`、`src/voice/ownerContinuousVoiceFrameHelper.ts`、两测试 + CHANGELOG + 本条。下一步:`WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-SMOKE-RECORD`(Sub-WP 4;可复现 Owner smoke;不提交音频)。Redlines:仅改授权非冻结文件;不改冻结核心/WS schema/registry/`Docs/Voice_Assets/**`;不启用 production/默认播放;不默认启用 micro-response;不设 production runtime 标志;不声明产品/Unity 就绪;不声明产品级 AEC;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+| 状态 / Status | **COMPLETED（核心实现,dev-only,零冻结编辑)**:实现 DEC-128(Doc 180)+ Doc 181 计划的 dev-only 浏览器现场麦克风 Owner 体验。新增 `public/debug-console-owner-continuous-voice.js`(暴露 `window.__joiOwnerContinuousVoice__`)+ 纯 `src/voice/ownerContinuousVoiceFrameHelper.ts`(降采样/帧/no-self-trigger 门控,inert)。接线 `public/debug.html`:加载新模块、旗标门控控件区、转发服务端消息跟踪 speaking 态。采集仅 Owner 点击 + 旗标开(`?ownerContinuousVoiceV0=1`,默认 off);强制 AEC 约束(+`track.getSettings()` 回读);降采样 24000Hz 单声道 20ms/480 帧经既有 `audio_chunk` 上行(无 WS schema 改动);no-self-trigger 播放中抑制本地输入、绝不回灌;push-to-talk 默认 + 连续门控防失控;播放/barge-in 复用 v0 模块。新增两测试全绿;debug.html 保持无 getUserMedia/MediaRecorder/sendBeacon 字面量满足 DEC-064/078 守卫;`after:verify` 全绿(2461 单测)。零冻结编辑。下一步:Sub-WP 4 smoke。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-IMPLEMENTATION-PLAN（Doc 181）</summary>
 
