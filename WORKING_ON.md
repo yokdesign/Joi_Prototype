@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-TEXT-OPTIONS-PREP`（docs-only Owner 评审准备包,非 DEC） |
-| 名称 / Name | Micro-Response Batch 02 Reroll Text Options Prep |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-GENERATION-PLAN-OR-KICKOFF`（dev-only 生成实现记录,非 DEC） |
+| 名称 / Name | Micro-Response Batch 02 Reroll Audio Generation (RR-PRE-004-B) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `aa7ae7b` |
+| 基线 commit / Baseline | `dacd9a9` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only 评审准备包；阶段停止点,待 Owner 选择）**:依 DEC-125(Option B 文本优先)为 reroll 件 `MRX-PRE-004 / 我没走开` 提出 5 条 presence 文本候选——1 条同文本暖呈现对比基线(`RR-PRE-004-A` 我没走开)+ 4 条更温暖措辞(`RR-PRE-004-B` 我没走，就在这儿 / `RR-PRE-004-C` 我还在这儿[边界,近 `我在` 族请 Owner 判] / `RR-PRE-004-D` 我在这儿陪你[最暖,独立可拒,不得滑向「一直陪着你」/治疗化] / `RR-PRE-004-E` 嗯，我没走[`嗯` 前缀近 `嗯，我在`,请 Owner 判])。全部 `text_candidate`/`owner_review_state=pending`/`audio_status=not_generated`/`audition_status=none`/`runtime_ready=no`,未写任何 registry(RR-* 仅评审标识)。暖度只能靠措辞(A1 契约 `{text,request_id,speed}` 无暖度旋钮)。已守约束:保 presence + 「未离开」角度;不坍缩 `我在` 族(SIM-PRESENCE-AFFIRM 已 3,Doc 158);不引放慢语义(CD-NO-RUSH 过载);不过度亲密/治疗/客服/承诺永恒;短/中短。含 Owner 评审字段 + 总选择(选 1 条 / 批准同文本暖重做 / 全拒要更多)。明确排除方向:永远在·一直陪着你·别急/慢慢来·我在听·别担心·甜腻黏人。docs-only;不生成音频;不调 OPC/TTS;不改 registry;不启用运行时播放;不提升 `MRX-PRE-004`;不声明 DEC-111 满足;不声明产品就绪。新增 `Docs/169` + manifest + CHANGELOG + 本条。**阶段停止条件已达**:未获 Owner 文本选定与显式 kickoff 前,不得进入音频生成;其后才是 `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-GENERATION-PLAN-OR-KICKOFF`。运行时播放不是下一步。Redlines:docs-only;不生成音频;不调 OPC/CosyVoice/TTS;不访问 `/data/joi-voice-lab/**`;不改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/scripts/frozen ledger;不启用运行时播放;不提升 runtime 标志;不提升 `MRX-PRE-004`;不声明产品就绪;不声明 DEC-111 满足;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC;不改 DEC-105/111/116/117/119/120/122/123/124/125 边界。 |
+| 状态 / Status | **COMPLETED（dev-only 生成,音频留 Git 外,待 Owner 再次审听）**:Owner 审阅 Doc 169 后选定 **Option B `RR-PRE-004-B` = `我没走，就在这儿`** 作为 `MRX-PRE-004 / 我没走开` 的 reroll 文本并显式 kickoff。经临时 SSH 隧道(`本地18899 → OPC8897`,端口 61268)调用常驻 canonical CosyVoice3 `joi-cosyvoice3-opc-a1`(`Fun-CosyVoice3-0.5B`,参考音 `joi_canonical_ref_v1.wav`,契约 `POST /synthesize {text,request_id,speed} -> audio/wav`),对**同一条文本**生成 3 个 attempt(DEC-125 ≤3 上限)——speed 1.00/0.95/0.92(speed 是 A1 唯一暖度相邻旋钮,不改字、不引放慢语义),给 Owner 暖度/节奏对比组。结果:3/3 成功、0 失败,全部有效 RIFF/WAVE、24000 Hz mono PCM16(`audio_format_code=1`,浏览器友好),bytes 153644–165164,duration 3.20–3.44 s,逐个记 sha256(a1 91b96e03…/a2 d559976e…/a3 d33b8b51…)。实测 speed 与时长非单调,印证 A1 韵律主要随机,三者为真实不同呈现。全部 `generation_status=generated`/`audition_status=pending`/`registry_status=not_promoted`/`runtime_ready=no`;3 个 `.wav` 写入 Git-ignored `artifacts/tts-audio/micro_response_batch02_reroll_generated/`(`git check-ignore` 命中,`git status` 不可见)。不改 registry(`MRX-PRE-004` 仍为 batch02 registry 的 `excluded_assets`/reroll);不创建 `audition_pass`;不启用运行时播放;不满足 DEC-111(`audition_pass` 仍 39,reroll 音频须 Owner pass + registry 提升后才计入)。reroll 音频仍待 Owner 审听:须从 3 个 attempt 择优 pass / 全拒 / 再 reroll(受 DEC-125 ≤3 预算)后方可进入 registry promotion / coverage 重算。未对本文本之外任何候选生成;未向 Git 提交音频/模型/二进制。清理:隧道用毕即关(health 确认),harness `/tmp/joi_reroll_generate.py` 与隧道日志已删,evidence `/tmp/joi_reroll_evidence.json`(非 Git)留作下一审听 WP。新增 `Docs/170` + manifest + CHANGELOG + 本条。下一推荐:`WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-AUDITION-AND-VERDICT`;运行时播放不是下一步。Redlines:dev-only 生成;在 Git 外生成音频;未自愈(未装依赖/未起停服务/未下载模型);仅经隧道用既有 `/synthesize`,未广泛浏览 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package*.json`/`tsconfig*`/scripts/frozen ledger;未重启 HIMO 8891;未发 roadshow 信号;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制(3 个 `.wav` 仍 gitignored);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122/123/124/125 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-TEXT-OPTIONS-PREP</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-TEXT-OPTIONS-PREP`（docs-only Owner 评审准备包,非 DEC） |
+| 基线 commit / Baseline | `aa7ae7b` |
+| 状态 / Status | **COMPLETED（docs-only 评审准备包）**:依 DEC-125(Option B 文本优先)为 reroll 件 `MRX-PRE-004 / 我没走开` 提出 5 条 presence 文本候选(`RR-PRE-004-A`..`E`)。Owner 已选 **B `我没走，就在这儿`** 并 kickoff 生成。详见 `Docs/169`(commit `dacd9a9`)。本轮已转成 reroll 音频生成 Doc 170。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-PLAN-DEC</summary>
 
