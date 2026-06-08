@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-AUTHORIZATION-DEC`（DEC-128;Sub-WP 1 of `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0`;docs-only / DEC-only） |
+| 名称 / Name | Owner Continuous Experience Hardening Authorization (DEC-128 / Doc 180) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `5430fd6` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（授权 DEC,docs-only)**:新阶段 `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0` 的 Sub-WP 1。授权从「v0 服务端 smoke」走向「浏览器现场连续 Owner 体验」的 dev-only 安全路径。采纳 Option B(拒 A/C/D/E),裁定 11 项:dev-only 现场麦克风(显式旗标 + Owner 手势,production/默认 BLOCKED)、`getUserMedia` 加在非冻结 `public/**`、**强制** AEC 约束(echoCancellation/noiseSuppression/autoGainControl,浏览器 AEC 尽力非产品级)、采集须 Owner 点击、push-to-talk 与门控连续采集均授权(防失控流式)、仅全回合 TTS 播放、micro-response 仍 deferred/默认 off、no-self-trigger 三重边界(playback-state 抑制 + 绝不回灌 audio_chunk + 可选耳机指引)、barge-in 复用服务端 `stop_playback`、仅触非冻结表面、ready 前须可复现 Owner smoke。只读扫描确证:`audio_chunk` schema(`src/websocket/protocol.ts`)已含 pcm16Base64/sampleRate/channels/frameMs → 现场麦克风**直接复用、无需改 WS schema**;SenseVoice 按配置采样率(默认 24000)→ 浏览器须降采样到 24000Hz 单声道;全回合播放 + `stop_playback` 已由 v0 模块落地(音频走 HTTP `/audio/tts-audio`,DEC-119)。新增 `Docs/180` + DEC-128(DECISION_LOG)+ manifest + CHANGELOG + 本条。本 WP 不实现代码。下一步:`WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-IMPLEMENTATION-PLAN`(Sub-WP 2;docs-only 计划)。Redlines:docs-only;不改 `src/**`/`tests/**`/`public/**`/registry/`Docs/Voice_Assets/**`/WS schema/冻结核心;不启用 production/默认播放;不默认启用 micro-response 播放;不设 production runtime 标志;不声明产品/Unity 就绪;不声明产品级 AEC;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建除 DEC-128 外新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-COMPLETION-REVIEW（Doc 179;STAGE COMPLETE）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-COMPLETION-REVIEW`（Sub-WP 5 of `STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT`;docs-only 完结评审） |
 | 名称 / Name | Realtime Duplex Dev Loop v0 Completion Review (Doc 179) — STAGE COMPLETE (dev-only) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `7667381` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
 | 状态 / Status | **COMPLETED（阶段完结评审,docs-only)**:`STAGE-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SPRINT` 全部五个 sub-WP 完成。最终判定 **`DEV_LOOP_V0_COMPLETE_DEV_ONLY`**:dev-only 全回合实时双工环路 v0 已交付,真实 provider 端到端冒烟 5/5 通过(Doc 178)。提交范围 `8da1a17 → 7667381`(`2a4741e` DEC-127 / `9bb5dd3` 计划 / `5461aef` 核心实现 / `7667381` 冒烟,+ 本评审提交)。可用(dev-only):全回合 ASR→LLM→CosyVoice3→dev 播放、barge-in 经 `stop_playback` 停播/让出、结构性 no-self-trigger、5 回合长环路、TTS 文本回退、dev kill switch。仍 BLOCKED:生产/默认播放、现场麦克风端到端 + AEC、micro-response 播放、Unity 桥接。运行时播放严格 dev-only;production runtime 标志未提升;全阶段零冻结编辑;无 registry 变更;无 roadshow;未提交音频/模型/二进制(WAV 仍 git-ignored);Walla WEM 未触碰。新增 `Docs/179` + manifest + CHANGELOG + 本条。下一步:Owner 连续体验硬化 / runtime selector 硬化 / Unity 桥接 / product readiness DEC。Redlines:docs-only;不改 `src/**`/`tests/**`/`public/**`/registry/契约/冻结;不启用 production 播放;不设 production runtime 标志;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-SMOKE-RECORD（Doc 178;5/5 PASS）</summary>
 
