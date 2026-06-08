@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE`（`STAGE-VOICE-REALTIME-INTERACTION-HARDENING-PACKAGE` sub-WP 4/4） |
-| 名称 / Name | Micro-Response Real-Asset Audible Audition Prep / Blocker (Owner kickoff) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only prep/blocker,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `49f9472` |
+| ID | `WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`（Owner kickoff） |
+| 名称 / Name | Micro-Response Real-Asset Audible Audition — mechanical (Owner kickoff) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI + 窄路径 OPC scp（docs-only 结果记录,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `684543d` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **PARTIAL（docs-only prep/blocker,非 DEC)**:audition **路径**已就绪(DEC-119 client-visible 音频契约 + Debug Console `<audio controls preload="none">`,双 gate default-off,机制经 DEC-120/Doc 147 证明),缺的不是契约而是 (a) 本地可得的真实已评审资产 与 (b) Owner 亲耳试听。关键诚实判定:registry 23 条已评审 Batch 01 资产均 OPC-only(`local_audio_path=/data/joi-voice-lab/...`,`runtime_ready=no`),本 stage 禁触 `/data`;本地 `artifacts/tts-audio/canned/joi_V1-002.wav`(sha `abac2614…`)与 registry 记录的已评审 MRX-PRE-001(sha `050b78c3…`,在 OPC)**不符**,故是同名 smoke-safe 参考(Doc 147 定性),**非**已评审资产,不冒充;`artifacts/` gitignore;DEC-111 称覆盖不足。人耳 audition = PENDING/BLOCKED(不伪造、不本 WP 合成)。记录未来授权 audition 流程(受治理 OPC staging→sha 核对→双 gate→手动点击,满足 DEC-117 AEC-free 包络)。新增 `Docs/152` + manifest + CHANGELOG + 本条。后续:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`(Owner kickoff + OPC staging 授权 + Owner 试听)。Redlines:未做 runtime-triggered/autoplay/programmatic/production-default-on 播放;未授权未做 OPC/TTS 合成;未浏览/拷贝 `/data/joi-voice-lab/**`;未提交音频模型二进制;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改 DEC-105/111/117/119/120 边界;未声明覆盖充分;未触 Walla WEM/Google Drive mirror。本 stage 4/4 sub-WP 完成(S2 smoke / ASR 超时 smoke / S5 helper 完成;真实资产 audition PARTIAL)。 |
+| 状态 / Status | **COMPLETED（机械部分）/ Owner 试听 PENDING**:把 Doc 152 已准备但被阻塞的真实资产 audition 机械链路跑通。定位唯一合格已评审资产 `MRX-PRE-001`(我在。,registry `OWNER_AUDIO_ACCEPTED` + 精确 sha `050b78c3…` + 精确 OPC 路径,属五条 Owner 已听参考短语之一)。经窄路径 SSH/scp 仅取回单个 `.wav` 至 `/tmp`,sha256 与 registry **逐字节一致**(73040 bytes,有效 RIFF/WAVE,IEEE-float 24kHz mono)——区别于 Doc 152 本地同名 canned(`abac2614…`)。经既有受治理两段链(`microResponseReviewAssetStaging`(净化元数据+allowlist→staged,audioRead=false)→`microResponseReviewAssetFileStaging`(helper 拒 `/data` 源故经 `/tmp` 中转,四 gate `"true"`+dev/manual/operatorConfirmed))`copyFile` 落入被 Git 忽略的 `artifacts/tts-audio/micro_response_dev/MRX-PRE-001.wav`(fileCopied=true,sourcePathExposed=false)。安全 URL `/audio/tts-audio/micro_response_dev/MRX-PRE-001.wav`。HTTP 路由检查(未重启 HIMO 8891):临时 `/tmp` harness 用既有 `handleAudioRequest`(未改)临时端口 → HEAD 200,GET `200 audio/wav` len 73040,字节与 sha 一致,RIFF/WAVE 有效。Debug Console 手动 review(DEC-119/120,`<audio controls preload="none">`,无 autoplay,双 gate)就绪 + Owner 手动试听指引(含 float-WAV 浏览器支持提醒,不转码)。新增 `Docs/153` + manifest + CHANGELOG + 本条。Owner 试听 = PENDING(输入无显式亲耳确认;registry `OWNER_AUDIO_ACCEPTED` 是 Doc 135 既往证据非本次验收)。后续:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-OWNER-LISTEN-VERDICT-RECORD`。Redlines:未重启 HIMO 8891;未发 roadshow;未装依赖/下模型/跑推理/生成音频/调 CosyVoice 合成;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改 DEC-105/111/117/119/120 边界;未提交音频模型二进制;未广泛浏览 `/data/joi-voice-lab/**`(仅单个精确 `.wav`);未暴露原始源路径;未触 Walla WEM/Google Drive mirror。这是 dev-only 手动 audition;不启用运行时播放;不声明产品就绪;不满足 DEC-111 覆盖 gate。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE`（sub-WP 4/4） |
+| 基线 commit / Baseline | `49f9472` |
+| 状态 / Status | **PARTIAL（docs-only prep/blocker)**:audition 路径就绪(DEC-119/120),但真实已评审资产本地不可得(OPC-only)+ 本地同名 canned sha 不符,人耳 audition PENDING/BLOCKED。详见 `Docs/152`(commit `684543d`)。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-S5-AEC-NO-SELF-TRIGGER-HELPER-DEC-AND-IMPLEMENT</summary>
 

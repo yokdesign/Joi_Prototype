@@ -339,7 +339,8 @@
     "Docs/149_JOI_Voice_ASR_Deferred_Final_Real_Provider_E2E_Dev_Smoke_zh.md",
     "Docs/150_JOI_Voice_S2_Real_VAD_Barge_In_Runtime_Smoke_zh.md",
     "Docs/151_JOI_Voice_ASR_Deferred_Final_Long_Utterance_Timeout_Fallback_Smoke_zh.md",
-    "Docs/152_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Record_zh.md"
+    "Docs/152_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Record_zh.md",
+    "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md"
   ],
   "historical_docs": [
     {
