@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`（docs / metadata analysis） |
-| 名称 / Name | Micro-Response Batch 01 DEC-111 Coverage Gate Status Calculation |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/元数据核算,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `234afa6` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-COVERAGE-EXPANSION-PLAN`（docs / plan only） |
+| 名称 / Name | Micro-Response Batch 02 Coverage Expansion Plan |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs/计划层,不生成音频,registry 只读,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `460592b` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（覆盖门核算）— 结论:first gate NOT satisfied / BLOCKED**。基于 registry v1.1.0 的 23 条 `audition_pass`,按 DEC-111(Doc129 §13/§14/§15/§16/§18)核算 count/category/similarity-family/cooldown-family。**数量**:23<首个门30(缺7)、<运行时门40(缺17)。**类别**:9 核心类中 5 类达 ≥3(presence/continue/reassurance/ack/emotional_holding),4 类未达(thinking/soft_transition/gentle_boundary/repair 各 2);silence 按 §18 可 defer。**相似族**:reassurance、ack 各含 1 对 near-duplicate(不用急/不急、嗯/嗯嗯),有效相异覆盖低于名义;跨类 CD-NO-RUSH「放慢」族 5 条横跨 4 类 → 名义类别计数高估真实覆盖,selector 须把相似/冷却族当 gate。**强度**:warm-high 整体缺失(全 low/medium_low)。运行时就绪门亦未满足。缺口:数量+7(首)/+17(运行时);4 欠类各+1(最少+4);reassurance/ack 需相异变体;各类补 warm-high;v0↔batch01 文本重叠去重 + silence 均 defer。建议 Batch02 净增 +7~17 相异 reviewed variants。新增 `Docs/158` + manifest + CHANGELOG + 本条。未改 registry runtime 状态(23 条仍 not_authorized/no/false/false);未启用运行时播放;未声明产品就绪;**未声明 DEC-111 满足(恰相反:not satisfied/blocked)**;未提交音频模型二进制。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-COVERAGE-EXPANSION-PLAN`(docs/计划层;runtime playback 不得为下一步)。Redlines:docs/元数据分析;未改 registry JSON(只读)/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改任何 runtime 标志;未改 staged artifacts(`artifacts/.../micro_response_dev/*.wav` 仍 gitignored 未 track/stage);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122 边界。 |
+| 状态 / Status | **COMPLETED（计划层）**:把 Doc 158 的 DEC-111 缺口转成 Batch 02 可执行补齐计划。目标:最小 **+7**(→≥30,9 核心类各 ≥3,首门);推荐 **+17**(→≈40,各核心类进入 4–6 带宽,运行时门)。映射(+17):thinking/soft_transition/gentle_boundary/repair 各 +3(→5,优先 4 欠类);emotional_holding/presence/continue/reassurance/acknowledgement 各 +1(→4);min +7 子集集中在 4 欠类(thinking+2/soft+2/gentle+2/repair+1→30)。给出每类候选语义方向 + review-pending 示例文本 + 「须避开既有」列。相似/冷却族降密规则:Batch 02 **不加「放慢/不急」语义**(CD-NO-RUSH 已 5 条/4 类);reassurance、ack 须离开 near-duplicate(不用急/不急、嗯/嗯嗯);presence 离开「我在」式;每条 family-tagged;偏好相异变体而非同义重复。warm-high 每类 ≤1、可单独 reject、列反模式(禁过度亲密/治疗化/客服化/讨好/承诺)。每条候选仍 text_candidate / review_pending / runtime_ready=no / audition_status=none。Owner 文本评审前置(按 DEC-111 §17 分批 20–30)= 音频生成前置门。新增 `Docs/159` + manifest + CHANGELOG + 本条。不进入音频生成;不进入 registry promotion;不启用运行时播放;不声明 DEC-111 满足;不声明产品就绪;未提交音频模型二进制。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-TEXT-REVIEW-PREP`(docs/metadata only)。Redlines:docs/plan only;未生成音频;未调 OPC/CosyVoice/TTS;未访问 `/data/joi-voice-lab/**`;未改 registry JSON(只读)/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未启用运行时播放;未改 staged artifacts(`*.wav` 仍 gitignored 未 track/stage);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`（docs / metadata analysis） |
+| 基线 commit / Baseline | `234afa6` |
+| 状态 / Status | **COMPLETED — first gate NOT satisfied / BLOCKED**:基于 registry v1.1.0 的 23 条 `audition_pass` 按 DEC-111 核算。数量 23<30(缺7)/<40(缺17);9 核心类 5 类达 ≥3、4 类(thinking/soft_transition/gentle_boundary/repair)各 2;相似/冷却族(near-dup 不用急/不急、嗯/嗯嗯;CD-NO-RUSH 5 条/4 类)使有效覆盖低于名义;warm-high 缺失。详见 `Docs/158`(commit `460592b`)。缺口已由本轮 Batch02 计划接续。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT（DEC-122 实现）</summary>
 
