@@ -1,6 +1,6 @@
 {
   "registry_id": "joi_micro_response_asset_registry_batch01",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "status": "metadata_only_not_runtime_readable",
   "wp": "WP-VOICE-OPC-05C-BATCH-01-REGISTRY-METADATA-IMPLEMENT",
   "governing_decision": "DEC-081",
@@ -84,7 +84,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "selected via instruct-gentle final20 after A1 route failed 3 rounds (drag/flat/mechanical); batch matrix text was 我在 (no period); canonical asset text 我在。; provenance differs from the other 22 (instruct-gentle vs A1 zero-shot)."
+      "notes": "selected via instruct-gentle final20 after A1 route failed 3 rounds (drag/flat/mechanical); batch matrix text was 我在 (no period); canonical asset text 我在。; provenance differs from the other 22 (instruct-gentle vs A1 zero-shot).",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "050b78c3f6a725e7e9f22e887d3d688c8082c9b87486c2045543ae026408ddc3",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-PRE-002",
@@ -136,7 +154,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": ""
+      "notes": "",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "a64fcb5ef5830926c993baf167b6c03f356d5c0590e498de7034064fb684909f",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-PRE-003",
@@ -188,7 +224,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": ""
+      "notes": "",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "2195c1b0d02b0644c899384980c23643b47b52648f3ac66a7e62a51ada472440",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-CON-001",
@@ -241,7 +295,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "partial_heard_reference anchor (Doc 128)."
+      "notes": "partial_heard_reference anchor (Doc 128).",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "6dcea0223a8bee9bac4fc4cba12f7e96fbd0b7a54cf69ef949eb3f582997f964",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-CON-002",
@@ -294,7 +366,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "partial_heard_reference anchor (Doc 128); text overlaps v0 legacy 我听着。"
+      "notes": "partial_heard_reference anchor (Doc 128); text overlaps v0 legacy 我听着。",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "502d1331aac45393ca1be682de70c0dd98db8bf81c6a925ccc899ecc35b67683",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-CON-003",
@@ -347,7 +437,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "text overlaps v0 legacy 你说。; slightly directive."
+      "notes": "text overlaps v0 legacy 你说。; slightly directive.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "fe6dff5c7b3606f365eb349c6a4f8204508eb962dd3030c5fa1e8e10d2671625",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-REA-001",
@@ -401,7 +509,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "partial_heard_reference anchor (Doc 128)."
+      "notes": "partial_heard_reference anchor (Doc 128).",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "98a7660f38bf6d0b86c4001eb2e6a98761dac11e90d7909b0939b1e8e257ece5",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-REA-002",
@@ -455,7 +581,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "partial_heard_reference anchor (Doc 128); longer."
+      "notes": "partial_heard_reference anchor (Doc 128); longer.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "628193c686e9dfe9c5276e4ae94ed76f4c36c609355afd3793360d4f1cd86460",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-REA-003",
@@ -509,7 +653,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "similarity_family with 不用急; cooldown needed."
+      "notes": "similarity_family with 不用急; cooldown needed.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "a00a08b241e380fcbc0f173650d3a6ea937a59aec110f1b208abebebcc7322e0",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-ACK-001",
@@ -560,7 +722,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "text overlaps v0 legacy 嗯。"
+      "notes": "text overlaps v0 legacy 嗯。",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "e3c219ef4404930560fc114909ceaa0b4436dd0cc83080d7628721c168466116",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-ACK-002",
@@ -611,7 +791,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "A1 reroll (sp1.05) after first version rejected for repeated/unnatural tone."
+      "notes": "A1 reroll (sp1.05) after first version rejected for repeated/unnatural tone.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "510852c0dd9c8ae8416ddb41fbec4c0bcab89e9a3c412d92795661f1c5478eb1",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-ACK-003",
@@ -662,7 +860,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "A1 reroll, rms-validated (0.0018->0.0365) after first version was silent; text overlaps v0 legacy 好。"
+      "notes": "A1 reroll, rms-validated (0.0018->0.0365) after first version was silent; text overlaps v0 legacy 好。",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "b79960482529f48c2b7e5887f63d58d40b82cc2a1431d13c12b30b37cc9237fb",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-EMO-001",
@@ -715,7 +931,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "A1 reroll (sp0.95) after flat first version; emotional expressiveness is an A1-route limitation; light observation only, avoid diagnosis; suppress in crisis."
+      "notes": "A1 reroll (sp0.95) after flat first version; emotional expressiveness is an A1-route limitation; light observation only, avoid diagnosis; suppress in crisis.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "c92190bf2b7ba42ae7553e913c1f032559e5ac9cff02d6aba2846d625eeacf4e",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-EMO-002",
@@ -768,7 +1002,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "longer; suppress in crisis."
+      "notes": "longer; suppress in crisis.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "3b9b0255dad08199dc48482054d9bc9a513f952c2c23e4307aeee33afe555faa",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-EMO-003",
@@ -821,7 +1073,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "warm; cooldown needed."
+      "notes": "warm; cooldown needed.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "71eff3709f41fd2d3c98b1681cbf6b0adeeffef567ac355059ee5e2c82db883c",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-THK-001",
@@ -873,7 +1143,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "does not imply completed reasoning."
+      "notes": "does not imply completed reasoning.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "7b00c8fbee8857abaa16421dca208fdb1938205a322c7be2fb708cd7e710cfec",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-THK-002",
@@ -925,7 +1213,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": ""
+      "notes": "",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "ef6108987e30357739ffd110d5f62e2a2e586e37e3567feb97b5d89d112f230c",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-TRN-001",
@@ -976,7 +1282,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "carries 'we' framing; avoid over-intimacy."
+      "notes": "carries 'we' framing; avoid over-intimacy.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "a97b038ba43bf00fe1f7357ae8fbba92e01c8dd3ff284bf0aeb03d85541135fc",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-TRN-002",
@@ -1027,7 +1351,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": ""
+      "notes": "",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "846bd93a60ba295d9660c88daf28881f533c09af6a350a744fdd05a50ff46420",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-BND-001",
@@ -1080,7 +1422,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "A1 reroll (sp1.05) after audible noise in first version; must be context-triggered, not random."
+      "notes": "A1 reroll (sp1.05) after audible noise in first version; must be context-triggered, not random.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "8b67a5b3031b08340e6e6ef4645d7fe3178b50b291d526bdc30623ac7ffd15c0",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-BND-002",
@@ -1133,7 +1493,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "similarity_family with reassurance; cooldown needed."
+      "notes": "similarity_family with reassurance; cooldown needed.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "69083bc2be7caa67e074b856187be893644a3bdfc32eb5d8f86f56689c573306",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-RPR-001",
@@ -1186,7 +1564,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "use only in genuine repair context."
+      "notes": "use only in genuine repair context.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "c86d0a58fa451b0e5c6905813fb0ca13d498e918c1f5dd6e08413aa1b56cddea",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     },
     {
       "registry_id": "MRX-RPR-002",
@@ -1239,7 +1635,25 @@
       "client_visible": false,
       "registry_dec": "DEC-081",
       "coverage_dec": "DEC-111",
-      "notes": "may add burden; trigger cautiously."
+      "notes": "may add burden; trigger cautiously.",
+      "audition_status": "AUDITION_PASS",
+      "governance_labels": [
+        "audition_pass"
+      ],
+      "owner_audio_verdict": {
+        "status": "pass",
+        "label": "audition_pass",
+        "label_alias": "owner_audio_pass",
+        "scope": "batch01_audio_audition_only",
+        "verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+        "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+        "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+        "decision": "DEC-122",
+        "sha256_evidence": "7a0e37640a783fef83764fae3b35597a361207c9fb73783d0b8f86273b0c8d7b",
+        "sha256_verified_byte_for_byte": true,
+        "audition_scope_only_no_runtime": true,
+        "audition_scope_only_no_product_acceptance": true
+      }
     }
   ],
   "governance_notes": [
@@ -1247,5 +1661,26 @@
     "All entries runtime_enabled=false, client_visible=false, runtime_status=not_authorized.",
     "MRX-PRE-001 我在。 has distinct instruct-gentle provenance and a float32 source; registry records it honestly rather than as same-batch A1.",
     "Promotion to runtime requires future provider / mixer / AEC / client-contract DECs (DEC-081 §15)."
-  ]
+  ],
+  "audition_pass_promotion": {
+    "wp": "WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT",
+    "decision": "DEC-122",
+    "decision_doc": "Docs/156_JOI_Voice_Micro_Response_Batch01_Accepted_Asset_Registry_Promotion_DEC_zh.md",
+    "owner_verdict_doc": "Docs/155_JOI_Voice_Micro_Response_Batch01_Owner_Listening_Verdict_Record_zh.md",
+    "audition_result_doc": "Docs/153_JOI_Voice_Micro_Response_Real_Asset_Audible_Audition_Result_zh.md",
+    "implementation_doc": "Docs/157_JOI_Voice_Micro_Response_Batch01_Audition_Pass_Registry_Promotion_Implementation_zh.md",
+    "label": "audition_pass",
+    "label_alias": "owner_audio_pass",
+    "field_written": "audition_status=AUDITION_PASS + governance_labels[audition_pass] + owner_audio_verdict",
+    "promoted_count": 23,
+    "scope": "batch01_audio_audition_only",
+    "repo_baseline_at_promotion": "a2e69f6",
+    "non_claims": [
+      "audition_pass is governance evidence only; it is not a runtime availability flag and not a final accepted state.",
+      "No runtime flag is changed by this promotion; every entry remains not_authorized and not playable.",
+      "This promotion enables no runtime playback.",
+      "This promotion does NOT satisfy the DEC-111 coverage gate.",
+      "audition_pass -> retained/accepted requires a future implement WP's explicit rules."
+    ]
+  }
 }

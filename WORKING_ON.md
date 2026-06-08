@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC`（DEC-122,docs-only DEC） |
-| 名称 / Name | Micro-Response Batch 01 Accepted-Asset Registry Promotion DEC |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only DEC,不写 registry,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `97275f6` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT`（DEC-122 实现,registry 元数据+docs） |
+| 名称 / Name | Micro-Response Batch 01 `audition_pass` Registry Promotion Implement |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（仅改 registry 元数据+治理文档,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `a2e69f6` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only DEC / DEC-122）**:裁定 Doc 155 Owner 音频 audition `pass`(23 条 Batch 01)未来如何提升为 registry 治理标签/状态,pass 不得静默改变 registry 运行时状态。确立三级阶梯:`Owner verdict = pass`(Doc 155 原始亲耳事实,audition-only)→ `audition_pass`(首选治理证据标签;别名/registry 命名参考 `owner_audio_pass`;表示「已通过 Owner 音频 audition」,本 DEC 仅定义语义+授权未来写入,**不**等于 runtime 可用、**不**等于最终 accepted)→ `retained`/`accepted`(更强提升状态,需未来 implement WP 显式规则)。选 `audition_pass` 而非 `owner_audio_pass` 为首选(前者清楚表达「审听通过」,后者易与既有 `OWNER_AUDIO_ACCEPTED` 混淆);实际字段/值(如 `audition_status: AUDITION_PASS`)由未来 implement WP 依 registry 风格定。提升策略:允许 `pass→audition_pass`(future implement WP 可写);`audition_pass→retained/accepted` 需未来显式规则;禁止改 `runtime_ready/runtime_enabled/client_visible/runtime_status/playback gate`(无资产因本 DEC 变 runtime-playable);提升证据须可审计(registry_id+sha256 字节匹配+Doc155 verdict 引用+Doc153 audition 路径,仅文件名匹配不足)。覆盖 gate:23 通过**不自动满足** DEC-111(还需类别均衡+相似族分布;须 promotion 后才计数;23<首批 ~30),核算留独立 WP。registry 路径 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json` 只读未改。新增 `Docs/156` + DEC-122 入 `DECISION_LOG.md` + manifest + CHANGELOG + 本条。固定后续顺序(runtime playback 不得为下一步):(1) `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT`(写 `audition_pass`,仍无 runtime playback);(2) `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`。Redlines:docs-only,未写 registry JSON;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改任何 runtime 标志;未启用运行时播放;未声明产品就绪;未声明 DEC-111 gate 满足;未提交音频模型二进制;未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive mirror;未改 DEC-105/111/117/119/120 边界。 |
+| 状态 / Status | **COMPLETED（registry 元数据增量写入）**:执行 DEC-122 唯一授权迁移 `pass → audition_pass`。对 Doc 155 中 verdict=pass 的**恰好 23 条** Batch 01 资产(registry_id 与 sha256 前缀与 Doc 155 逐条核验一致;registry 仅含这 23 条,未提升其外资产、未臆造 ID、未提升纯文本候选)在 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json` 增量写入 `audition_status:"AUDITION_PASS"` + `governance_labels:["audition_pass"]` + `owner_audio_verdict` 证据对象(status pass·label audition_pass·别名 owner_audio_pass·scope batch01_audio_audition_only·verdict_doc Doc155·decision_doc Doc156·audition_result_doc Doc153·decision DEC-122·sha256_evidence+逐字节核验·audition_scope_only_no_runtime/no_product_acceptance);顶层加 `audition_pass_promotion`(promoted_count=23/scope/baseline/non_claims),version 1.0.0→1.1.0。**零 runtime 标志变更**:每条仍 `runtime_status=not_authorized`、`runtime_ready=no`、`runtime_enabled=false`、`client_visible=false`(脚本前后断言四标志 23/23 一致,violations=[];diff 运行时标志提升正则扫描 clean)。新增 `Docs/157`(18 段含必备措辞)+ manifest + CHANGELOG + 本条。未启用运行时播放;未声明产品就绪;未声明 DEC-111 gate 满足(23 audition_pass 不自动满足,需类别均衡+相似族,23<首批~30,核算留下一 WP);未提交音频/模型/二进制。下一步:`WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`(runtime playback 不得为下一步)。Redlines:仅改 registry 元数据+治理文档;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package*`/`tsconfig*`/scripts/frozen-exception ledger;未改任何 runtime 标志;未启用运行时播放;未声明产品就绪/DEC-111 满足;未提交音频模型二进制;被忽略的 `artifacts/tts-audio/micro_response_dev/*.wav` 仍未 track/stage;未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive mirror;未建新 DEC。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC（DEC-122）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC`（DEC-122,docs-only DEC） |
+| 基线 commit / Baseline | `97275f6` |
+| 状态 / Status | **COMPLETED（docs-only DEC / DEC-122）**:裁定 Doc 155 Owner 音频 `pass` 未来如何提升为 registry 治理标签。三级阶梯 `pass → audition_pass(首选标签;别名 owner_audio_pass) → retained/accepted(需未来显式规则)`;禁止任何 runtime 标志变更;提升证据须可审计;23 通过不自动满足 DEC-111。详见 `Docs/156`(commit `a2e69f6`)。本轮 IMPLEMENT 已据此写入 `audition_pass`。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH01-OWNER-LISTEN-VERDICT-RECORD</summary>
 
