@@ -1,0 +1,60 @@
+# DEC-121 — ASR deferred-final turnController integration frozen exception allowlist
+# ---------------------------------------------------------------------------
+# Authorized by: DEC-121 and Doc 148.
+# WP: WP-VOICE-ASR-DEFERRED-FINAL-TURNCONTROLLER-FROZEN-EXCEPTION-DEC.
+# Baseline: cd33ba1.
+# Intended future implementation WP:
+#   WP-VOICE-ASR-DEFERRED-FINAL-TURNCONTROLLER-INTEGRATION-IMPLEMENT.
+#
+# Default-off semantics:
+#   This file has NO effect unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-121_ASR_DEFERRED_FINAL_TURNCONTROLLER_INTEGRATION
+#   when invoking scripts/joi-after-action-gate.sh or npm run after:verify.
+#
+# Authorized future work:
+#   A later Owner-kickoff-gated implementation WP may add the smallest change
+#   inside src/orchestrator/turnController.ts to consume the real ASR deferred
+#   final transcript (DEC-118 Direction 2). The change may, only when the
+#   provider is asynchronous and flushFinal returned a non-final (pending)
+#   result, await/poll the SenseVoice provider's non-interface bridge
+#   awaitFinal(sessionId, turnId, timeoutMs?) (or a narrow provider-side helper)
+#   within a bounded timeout, preserving turn isolation, discarding a late final
+#   after reset / turn mismatch, and falling back to best-effort on timeout.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard, no directory
+#     prefix, no glob, and no broad src/** or tests/** entry is permitted.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - The exception lifts only the frozen-file check for the exact path below.
+#     Any other modified frozen path must still fail the gate.
+#
+# Explicit non-allowlist:
+#   - No src/providers/interfaces.ts (provider interface, permanently frozen).
+#   - No src/types.ts (ClientMessage / ServerMessage / SessionRecord / tts_chunk,
+#     permanently frozen).
+#   - No src/orchestrator/duplexOrchestrator.ts or any other src/orchestrator/**
+#     file (this exception authorizes turnController.ts ONLY; any orchestrator
+#     change beyond turnController.ts needs its own DEC + ledger).
+#   - No endpoint or route files; no WebSocket schema/message contract files.
+#   - No provider interface, CosyVoiceTtsProvider, or artifact route files.
+#   - No Debug Console UI or public/** files.
+#   - No Unity-facing code, OPC scripts, /data/joi-voice-lab/**, package.json,
+#     or package-lock.json.
+#
+# Runtime redlines for the future WP:
+#   - No change to the StreamingASRProvider interface signature.
+#   - No WebSocket / endpoint / client-contract change; no new message/field.
+#   - No OPC call, no model inference, no /data/joi-voice-lab/** access.
+#   - No audio/model/binary committed to Git.
+#   - Must preserve default MockASRProvider behavior and gate-off fallback.
+#   - Must not reintroduce event-loop blocking (the await must be non-blocking).
+#
+# Mandatory future gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-121_ASR_DEFERRED_FINAL_TURNCONTROLLER_INTEGRATION npm run after:verify
+#
+# Intended one-WP use:
+#   This exception is intended only for the next deferred-final integration
+#   implementation attempt. If it lands or is rejected, Owner should decide
+#   whether to archive this file under scripts/gate/frozen-exceptions/_archive/.
+
+src/orchestrator/turnController.ts
