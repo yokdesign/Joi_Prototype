@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-OWNER-LISTEN-VERDICT-RECORD`（Owner verdict input） |
-| 名称 / Name | Micro-Response Batch 01 Owner Listening Verdict Record |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only 判定记录,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `bea13ab` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC`（DEC-122,docs-only DEC） |
+| 名称 / Name | Micro-Response Batch 01 Accepted-Asset Registry Promotion DEC |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only DEC,不写 registry,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `97275f6` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only 判定记录）**:Owner 在本地审听界面(`http://127.0.0.1:8896/`,无 autoplay,手动点击,复用既有只读路由)亲耳试听完整 Batch 01 真实资产 audition 列表后给出 `all pass`。23 条全部记为 Owner listened=yes / verdict=pass(pass 23·reject 0·reroll 0·blocked 0),闭合 Doc 153 中 MRX-PRE-001 的 PENDING,其余 22 条同级 pass。逐资产表保留 registry id/phrase/category/bytes/sha256(前24)/安全 URL,全部 runtime_ready=no、scope=Batch 01 audition only。验收措辞:Owner verdict pass(仅 23 条 Batch 01 audition);非产品级验收;非运行时播放就绪;未授权播放;未变更 registry 运行时状态。覆盖 gate:23 通过有意义但**不自动满足** DEC-111 首个运行时重审 gate(首批目标 ~30,23<30),需后续 WP 核算计数+类别分布。新增 `Docs/155` + manifest + CHANGELOG + 本条。后续(首选):`WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC`(由 DEC 决定 pass 如何提升 registry accepted/retained 状态,不静默变更运行时状态);或 `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`。Redlines:docs-only,未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未启用运行时播放;未声明产品就绪;未变更 registry 运行时状态;未提交音频模型二进制;未臆造判定(仅记录显式 `all pass`,限 23 条);未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive mirror。 |
+| 状态 / Status | **COMPLETED（docs-only DEC / DEC-122）**:裁定 Doc 155 Owner 音频 audition `pass`(23 条 Batch 01)未来如何提升为 registry 治理标签/状态,pass 不得静默改变 registry 运行时状态。确立三级阶梯:`Owner verdict = pass`(Doc 155 原始亲耳事实,audition-only)→ `audition_pass`(首选治理证据标签;别名/registry 命名参考 `owner_audio_pass`;表示「已通过 Owner 音频 audition」,本 DEC 仅定义语义+授权未来写入,**不**等于 runtime 可用、**不**等于最终 accepted)→ `retained`/`accepted`(更强提升状态,需未来 implement WP 显式规则)。选 `audition_pass` 而非 `owner_audio_pass` 为首选(前者清楚表达「审听通过」,后者易与既有 `OWNER_AUDIO_ACCEPTED` 混淆);实际字段/值(如 `audition_status: AUDITION_PASS`)由未来 implement WP 依 registry 风格定。提升策略:允许 `pass→audition_pass`(future implement WP 可写);`audition_pass→retained/accepted` 需未来显式规则;禁止改 `runtime_ready/runtime_enabled/client_visible/runtime_status/playback gate`(无资产因本 DEC 变 runtime-playable);提升证据须可审计(registry_id+sha256 字节匹配+Doc155 verdict 引用+Doc153 audition 路径,仅文件名匹配不足)。覆盖 gate:23 通过**不自动满足** DEC-111(还需类别均衡+相似族分布;须 promotion 后才计数;23<首批 ~30),核算留独立 WP。registry 路径 `Docs/Voice_Assets/micro_response_asset_registry.batch01.v1.json` 只读未改。新增 `Docs/156` + DEC-122 入 `DECISION_LOG.md` + manifest + CHANGELOG + 本条。固定后续顺序(runtime playback 不得为下一步):(1) `WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-IMPLEMENT`(写 `audition_pass`,仍无 runtime playback);(2) `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`。Redlines:docs-only,未写 registry JSON;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改任何 runtime 标志;未启用运行时播放;未声明产品就绪;未声明 DEC-111 gate 满足;未提交音频模型二进制;未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive mirror;未改 DEC-105/111/117/119/120 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH01-OWNER-LISTEN-VERDICT-RECORD</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-OWNER-LISTEN-VERDICT-RECORD`（Owner verdict input） |
+| 基线 commit / Baseline | `bea13ab` |
+| 状态 / Status | **COMPLETED（docs-only 判定记录）**:Owner 在本地审听界面(`http://127.0.0.1:8896/`,无 autoplay,手动点击)亲耳试听完整 Batch 01 真实资产后给出 `all pass`。23 条全部 verdict=pass(pass 23·reject 0·reroll 0·blocked 0),全部 runtime_ready=no、scope=Batch 01 audition only;覆盖 gate 23<30 未自动满足 DEC-111。详见 `Docs/155`(commit `97275f6`)。pass 如何提升 registry 由本轮 DEC-122 裁定。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION</summary>
 
