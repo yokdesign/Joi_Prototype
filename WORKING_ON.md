@@ -13,12 +13,30 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`（Owner kickoff） |
-| 名称 / Name | Micro-Response Real-Asset Audible Audition — mechanical (Owner kickoff) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI + 窄路径 OPC scp（docs-only 结果记录,不改 `src/**`/`tests/**`/`public/**`） |
-| 基线 commit / Baseline | `684543d` |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH01-OWNER-LISTEN-VERDICT-RECORD`（Owner verdict input） |
+| 名称 / Name | Micro-Response Batch 01 Owner Listening Verdict Record |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（docs-only 判定记录,不改 `src/**`/`tests/**`/`public/**`） |
+| 基线 commit / Baseline | `bea13ab` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only 判定记录）**:Owner 在本地审听界面(`http://127.0.0.1:8896/`,无 autoplay,手动点击,复用既有只读路由)亲耳试听完整 Batch 01 真实资产 audition 列表后给出 `all pass`。23 条全部记为 Owner listened=yes / verdict=pass(pass 23·reject 0·reroll 0·blocked 0),闭合 Doc 153 中 MRX-PRE-001 的 PENDING,其余 22 条同级 pass。逐资产表保留 registry id/phrase/category/bytes/sha256(前24)/安全 URL,全部 runtime_ready=no、scope=Batch 01 audition only。验收措辞:Owner verdict pass(仅 23 条 Batch 01 audition);非产品级验收;非运行时播放就绪;未授权播放;未变更 registry 运行时状态。覆盖 gate:23 通过有意义但**不自动满足** DEC-111 首个运行时重审 gate(首批目标 ~30,23<30),需后续 WP 核算计数+类别分布。新增 `Docs/155` + manifest + CHANGELOG + 本条。后续(首选):`WP-VOICE-MICRO-RESPONSE-BATCH01-ACCEPTED-ASSET-REGISTRY-PROMOTION-DEC`(由 DEC 决定 pass 如何提升 registry accepted/retained 状态,不静默变更运行时状态);或 `WP-VOICE-MICRO-RESPONSE-COVERAGE-GATE-STATUS-CALCULATION`。Redlines:docs-only,未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未启用运行时播放;未声明产品就绪;未变更 registry 运行时状态;未提交音频模型二进制;未臆造判定(仅记录显式 `all pass`,限 23 条);未重启 HIMO 8891;未发 roadshow;未触 Walla WEM/Google Drive mirror。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION`（Owner kickoff,机械部分） |
+| 基线 commit / Baseline | `684543d` |
+| 状态 / Status | **COMPLETED（机械部分）/ Owner 试听当时 PENDING**:把 MRX-PRE-001 真实资产 audition 机械链路跑通(精确 OPC 取回→sha 核验→受治理 staging→安全 URL→dev 路由 200 audio/wav)。详见 `Docs/153`(commit `bea13ab`)。Owner 试听结果已由后续 Doc 155 闭合为 pass。 |
+
+</details>
+
+<details><summary>归档(已完成机械记录):WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION（详情）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | 状态 / Status | **COMPLETED（机械部分）/ Owner 试听 PENDING**:把 Doc 152 已准备但被阻塞的真实资产 audition 机械链路跑通。定位唯一合格已评审资产 `MRX-PRE-001`(我在。,registry `OWNER_AUDIO_ACCEPTED` + 精确 sha `050b78c3…` + 精确 OPC 路径,属五条 Owner 已听参考短语之一)。经窄路径 SSH/scp 仅取回单个 `.wav` 至 `/tmp`,sha256 与 registry **逐字节一致**(73040 bytes,有效 RIFF/WAVE,IEEE-float 24kHz mono)——区别于 Doc 152 本地同名 canned(`abac2614…`)。经既有受治理两段链(`microResponseReviewAssetStaging`(净化元数据+allowlist→staged,audioRead=false)→`microResponseReviewAssetFileStaging`(helper 拒 `/data` 源故经 `/tmp` 中转,四 gate `"true"`+dev/manual/operatorConfirmed))`copyFile` 落入被 Git 忽略的 `artifacts/tts-audio/micro_response_dev/MRX-PRE-001.wav`(fileCopied=true,sourcePathExposed=false)。安全 URL `/audio/tts-audio/micro_response_dev/MRX-PRE-001.wav`。HTTP 路由检查(未重启 HIMO 8891):临时 `/tmp` harness 用既有 `handleAudioRequest`(未改)临时端口 → HEAD 200,GET `200 audio/wav` len 73040,字节与 sha 一致,RIFF/WAVE 有效。Debug Console 手动 review(DEC-119/120,`<audio controls preload="none">`,无 autoplay,双 gate)就绪 + Owner 手动试听指引(含 float-WAV 浏览器支持提醒,不转码)。新增 `Docs/153` + manifest + CHANGELOG + 本条。Owner 试听 = PENDING(输入无显式亲耳确认;registry `OWNER_AUDIO_ACCEPTED` 是 Doc 135 既往证据非本次验收)。后续:`WP-VOICE-MICRO-RESPONSE-REAL-ASSET-OWNER-LISTEN-VERDICT-RECORD`。Redlines:未重启 HIMO 8891;未发 roadshow;未装依赖/下模型/跑推理/生成音频/调 CosyVoice 合成;未改 `src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`;未改 DEC-105/111/117/119/120 边界;未提交音频模型二进制;未广泛浏览 `/data/joi-voice-lab/**`(仅单个精确 `.wav`);未暴露原始源路径;未触 Walla WEM/Google Drive mirror。这是 dev-only 手动 audition;不启用运行时播放;不声明产品就绪;不满足 DEC-111 覆盖 gate。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-REAL-ASSET-AUDIBLE-AUDITION-PREP-OR-SMOKE</summary>
 
