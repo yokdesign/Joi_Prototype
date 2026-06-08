@@ -13,12 +13,22 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-GENERATION-PLAN-OR-KICKOFF`（dev-only 生成实现记录,非 DEC） |
-| 名称 / Name | Micro-Response Batch 02 Reroll Audio Generation (RR-PRE-004-B) |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-AUDITION-AND-VERDICT`（dev-only 审听暂存 + UI 部分,非 DEC） |
+| 名称 / Name | Micro-Response Batch 02 Reroll Audio Audition Staging & UI (RR-PRE-004-B) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `dacd9a9` |
+| 基线 commit / Baseline | `6c3f347` |
 | 启动时间 / Started | 2026-06-08（UTC+8） |
+| 状态 / Status | **COMPLETED（dev-only 审听暂存 + UI;待 Owner 试听并导出裁决）**:把 Doc 170 的 3 个 reroll attempt `RR-PRE-004-B_a1/a2/a3`(`我没走，就在这儿`,24kHz mono PCM16,sha a1 91b96e03…/a2 d559976e…/a3 d33b8b51…)暂存进 Git-ignored dev 缓存 `artifacts/tts-audio/micro_response_dev/`(复制后 sha 3/3 一致,缓存 40→43)。新增自包含 dev-only 模块 `public/debug-console-micro-response-batch02-reroll-audition-review.js`(注册 `micro_response_batch02_reroll_audition_review`),经既有 debug-console 扩展槽渲染:3 张卡含 category/speed/intensity/length pill、安全 URL、`<audio controls preload="none">`(无 autoplay/loop/编程 play())、verdict 下拉(pending/pass/reject/reroll/blocked)、可选标签(warmer_ok/still_too_flat/too_robotic/too_intimate/too_therapeutic/needs_shorter/needs_warmer)、备注、JSON 导出(含 wp/candidate_id/reroll_for/guidance/counts);引导 Owner 至多择 1 个 pass 或全拒/再 reroll(DEC-125 ≤3 预算);verdict 仅 localStorage,playback URL 强校验。debug.html 追加 1 行 script。新增测试 `tests/ui/debugConsoleMicroResponseBatch02RerollAuditionReview.test.ts`(7/7;既有 batch02 审听测试仍 7/7,合计 14/14)。经临时只读本机服务器 `127.0.0.1:8896`(仅 GET/HEAD,no-store,遍历/不安全名拒)验证:debug.html 200 / 模块 200 / 3 音频 200 audio/wav(165164/153644/156524 B)/ 遍历 404;Cursor 内嵌浏览器打开,CDP 探测确认 reroll 区渲染(audios=3/selects=3/heading 正确/3 src 在 dev 路由)。3 个 attempt 均 audition_status=pending/registry_status=not_promoted/runtime_ready=no。不改 registry(`MRX-PRE-004` 仍 batch02 `excluded_assets`/reroll);不创建 `audition_pass`;不启用运行时播放;不记录 Owner 裁决(of record);不满足 DEC-111(`audition_pass` 仍 39);未提交音频/模型/二进制。新增 `Docs/171` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-OWNER-AUDIO-VERDICT-RECORD`;运行时播放不是下一步。Redlines:dev-only 审听暂存 + UI;在 Git 外暂存音频;未调 OPC/CosyVoice/TTS;未访问 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`;仅改 `public/**` dev-only UI + `tests/**`(未改 `src/**`/契约/`DuplexOrchestrator`/`turnController`/`package*.json`/`tsconfig*`/scripts/frozen ledger);未重启 HIMO 8891;未发 roadshow 信号;未启用运行时播放;未提升 runtime 标志;未记录 Owner 裁决;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制(dev 缓存 `.wav` 仍 gitignored);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122/123/124/125 边界。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-GENERATION-PLAN-OR-KICKOFF</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-GENERATION-PLAN-OR-KICKOFF`（dev-only 生成实现记录,非 DEC） |
+| 基线 commit / Baseline | `dacd9a9` |
 | 状态 / Status | **COMPLETED（dev-only 生成,音频留 Git 外,待 Owner 再次审听）**:Owner 审阅 Doc 169 后选定 **Option B `RR-PRE-004-B` = `我没走，就在这儿`** 作为 `MRX-PRE-004 / 我没走开` 的 reroll 文本并显式 kickoff。经临时 SSH 隧道(`本地18899 → OPC8897`,端口 61268)调用常驻 canonical CosyVoice3 `joi-cosyvoice3-opc-a1`(`Fun-CosyVoice3-0.5B`,参考音 `joi_canonical_ref_v1.wav`,契约 `POST /synthesize {text,request_id,speed} -> audio/wav`),对**同一条文本**生成 3 个 attempt(DEC-125 ≤3 上限)——speed 1.00/0.95/0.92(speed 是 A1 唯一暖度相邻旋钮,不改字、不引放慢语义),给 Owner 暖度/节奏对比组。结果:3/3 成功、0 失败,全部有效 RIFF/WAVE、24000 Hz mono PCM16(`audio_format_code=1`,浏览器友好),bytes 153644–165164,duration 3.20–3.44 s,逐个记 sha256(a1 91b96e03…/a2 d559976e…/a3 d33b8b51…)。实测 speed 与时长非单调,印证 A1 韵律主要随机,三者为真实不同呈现。全部 `generation_status=generated`/`audition_status=pending`/`registry_status=not_promoted`/`runtime_ready=no`;3 个 `.wav` 写入 Git-ignored `artifacts/tts-audio/micro_response_batch02_reroll_generated/`(`git check-ignore` 命中,`git status` 不可见)。不改 registry(`MRX-PRE-004` 仍为 batch02 registry 的 `excluded_assets`/reroll);不创建 `audition_pass`;不启用运行时播放;不满足 DEC-111(`audition_pass` 仍 39,reroll 音频须 Owner pass + registry 提升后才计入)。reroll 音频仍待 Owner 审听:须从 3 个 attempt 择优 pass / 全拒 / 再 reroll(受 DEC-125 ≤3 预算)后方可进入 registry promotion / coverage 重算。未对本文本之外任何候选生成;未向 Git 提交音频/模型/二进制。清理:隧道用毕即关(health 确认),harness `/tmp/joi_reroll_generate.py` 与隧道日志已删,evidence `/tmp/joi_reroll_evidence.json`(非 Git)留作下一审听 WP。新增 `Docs/170` + manifest + CHANGELOG + 本条。下一推荐:`WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-AUDITION-AND-VERDICT`;运行时播放不是下一步。Redlines:dev-only 生成;在 Git 外生成音频;未自愈(未装依赖/未起停服务/未下载模型);仅经隧道用既有 `/synthesize`,未广泛浏览 `/data/joi-voice-lab/**`;未改 registry/`Docs/Voice_Assets/**`/`src/**`/`tests/**`/`public/**`/契约/`DuplexOrchestrator`/`turnController`/`package*.json`/`tsconfig*`/scripts/frozen ledger;未重启 HIMO 8891;未发 roadshow 信号;未启用运行时播放;未提升 runtime 标志;未声明产品就绪;未声明 DEC-111 满足;未提交音频/模型/二进制(3 个 `.wav` 仍 gitignored);未触 Walla WEM/Google Drive;未建新 DEC;未改 DEC-105/111/116/117/119/120/122/123/124/125 边界。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-TEXT-OPTIONS-PREP</summary>
 
