@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-PLAN`（Sub-WP 1 of `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`;docs-only 计划） |
-| 名称 / Name | Owner Continuous Live Barge-in Fix Plan (Doc 186) |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT`（Sub-WP 2 of `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`;dev-only 实现） |
+| 名称 / Name | Owner Continuous Live Barge-in Fix Implement (dev-only) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d26843a` |
+| 基线 commit / Baseline | `181cd09` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **进行中（阶段 `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`）**：Sub-WP 1 写 barge-in 修复计划 `Docs/186`。根因:JOI 真实浏览器回放是 `turn_finished` 后客户端 `<audio>` 自动播放,而 `playbackActive` 仅由服务端 `state_changed→speaking` 驱动(此时早已离开 speaking),致真实回放期不识别 Owner 语音、且无机制停止本地 `<audio>` → 半双工。修复(客户端):播放期保持采集 + 用 `<audio>` play/ended 驱动 `playbackActive` + 纯 `evaluateLiveBargeIn`(去抖候选/提交)+ commit 停止本地 `<audio>`(原因 `owner_live_barge_in`)。全部落 DEC-128 非冻结面,避开 WS schema/冻结/provider 契约。下一步:Sub-WP 2 实现 → Sub-WP 3 冒烟 `Docs/187` → Sub-WP 4 流式 TTS 评估 DEC `Docs/188` → Sub-WP 5 评审 `Docs/189`。Redlines:不实现流式/句级 TTS;不启用 production 播放;不设 runtime 标志;不开 micro-response 播放;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+| 状态 / Status | **进行中（阶段 `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`）**：Sub-WP1 计划 `Docs/186`(`181cd09`)。Sub-WP2 实现 dev-only 现场 barge-in 修复:纯 `evaluateLiveBargeIn`(去抖 3 帧≈60ms,播放期不静音麦克风、只压静音/回授)+ 模块镜像(`setPlaybackActive(true)` arming、`handleSamples` 用原始能量检测、commit 记 `playback_stop{owner_live_barge_in}` 并回调 `onBargeIn`、新增 `playback_active`/`barge_in_armed`/`barge_in_candidate`/`chunks_sent_after_barge_in` 日志)+ `debug.html` 用 `<audio>` play/ended 驱动 `playbackActive`(核心时序修复)、`onBargeIn`→`stopPlayback(#turnAudio)`。新增/扩展 helper+UI 测试,全量 2499 通过。保 AEC、micro-response 关、dev gate 门控、production 阻塞;零冻结编辑、无 WS schema/endpoint/provider/registry 变更。下一步:Sub-WP 3 冒烟 `Docs/187` → Sub-WP 4 流式 TTS 评估 DEC `Docs/188` → Sub-WP 5 评审 `Docs/189`。Redlines:不实现流式/句级 TTS;不启用 production 播放;不设 runtime 标志;不开 micro-response 播放;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
 
 <details><summary>上一条 Active(已完成):STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION（Doc 185;裁定 MIXED_LATENCY_AND_BARGE_IN_FIX_NEXT;commit d26843a）</summary>
 

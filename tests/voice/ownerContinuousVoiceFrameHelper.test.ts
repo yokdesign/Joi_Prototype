@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  OWNER_CONTINUOUS_VOICE_BARGE_IN_REQUIRED_FRAMES,
   OWNER_CONTINUOUS_VOICE_FRAME_HELPER_VERSION,
   OWNER_CONTINUOUS_VOICE_FRAME_SAMPLES,
   OWNER_CONTINUOUS_VOICE_TARGET_SAMPLE_RATE,
   downsampleTo24kMonoPcm16,
   evaluateCaptureGate,
+  evaluateLiveBargeIn,
   frameEnergy,
   ownerContinuousVoiceAudioConstraints,
   shouldSuppressInput,
@@ -92,6 +94,69 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT frame he
       const d = evaluateCaptureGate({ mode: "continuous", pttHeld: false, energy: 100, threshold: 600, playbackActive: true });
       expect(d.send).toBe(false);
       expect(d.reason).toBe("self_trigger_suppressed");
+    });
+  });
+
+  describe("evaluateLiveBargeIn (live barge-in fix, Sub-WP 2)", () => {
+    it("exposes a small debounce window", () => {
+      expect(OWNER_CONTINUOUS_VOICE_BARGE_IN_REQUIRED_FRAMES).toBe(3);
+    });
+
+    it("is idle (no barge-in) when playback is inactive", () => {
+      const d = evaluateLiveBargeIn({ playbackActive: false, energy: 9999, threshold: 600, consecutiveAbove: 5 });
+      expect(d.state).toBe("idle");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(0);
+    });
+
+    it("does NOT fully disable detection during playback (sustained speech commits)", () => {
+      // playback active + strong speech across the debounce window -> commit
+      let run = 0;
+      let committed = false;
+      for (let i = 0; i < 3; i++) {
+        const d = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: run });
+        run = d.consecutiveAbove;
+        if (d.commit) committed = true;
+      }
+      expect(committed).toBe(true);
+    });
+
+    it("suppresses silence / low-energy bleed during playback (no fake turn)", () => {
+      const d = evaluateLiveBargeIn({ playbackActive: true, energy: 100, threshold: 600, consecutiveAbove: 2 });
+      expect(d.state).toBe("suppressed");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(0); // run reset
+    });
+
+    it("first above-threshold frame during playback is a candidate, not a commit", () => {
+      const d = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: 0 });
+      expect(d.state).toBe("candidate");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(1);
+    });
+
+    it("commits exactly when consecutive frames reach the required count", () => {
+      const d2 = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: 1 });
+      expect(d2.commit).toBe(false); // -> 2
+      const d3 = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: 2 });
+      expect(d3.commit).toBe(true); // -> 3 == required
+      expect(d3.state).toBe("commit");
+    });
+
+    it("a single transient bleed frame between silence does not commit", () => {
+      // one loud frame, then silence resets the run -> never reaches required
+      let run = 0;
+      const a = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: run });
+      run = a.consecutiveAbove; // 1
+      const b = evaluateLiveBargeIn({ playbackActive: true, energy: 50, threshold: 600, consecutiveAbove: run });
+      run = b.consecutiveAbove; // reset 0
+      const c = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: run });
+      expect(c.commit).toBe(false); // only 1 again
+    });
+
+    it("respects a custom required-consecutive count", () => {
+      const d = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: 0, requiredConsecutive: 1 });
+      expect(d.commit).toBe(true);
     });
   });
 });

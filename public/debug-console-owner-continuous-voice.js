@@ -44,6 +44,9 @@
   // Default continuous-mode energy gate (mean abs amplitude, 0..32768). Tuned
   // conservatively so silence does not stream; push-to-talk is the default mode.
   var DEFAULT_ENERGY_THRESHOLD = 600;
+  // Consecutive above-threshold frames (~60ms) required before a live barge-in
+  // commits, to debounce transient playback bleed surviving browser AEC.
+  var BARGE_IN_REQUIRED_FRAMES = 3;
 
   function readQueryEnabled(win) {
     try {
@@ -315,8 +318,13 @@
     node: null,
     source: null,
     onFrame: null,
+    onBargeIn: null,
     remainder: new Int16Array(0),
     effectiveConstraints: null,
+    // live barge-in state (during JOI playback)
+    bargeInConsecutive: 0,
+    bargeInCommitted: false,
+    chunksAfterBargeIn: 0,
   };
 
   var logs = [];
@@ -386,8 +394,37 @@
     if (typeof value === "number" && value >= 0) state.energyThreshold = value;
     return state.energyThreshold;
   }
+  function setOnBargeIn(fn) {
+    state.onBargeIn = typeof fn === "function" ? fn : null;
+    return state.onBargeIn;
+  }
+  // Pure mirror of src/voice/ownerContinuousVoiceFrameHelper.ts evaluateLiveBargeIn.
+  function evaluateLiveBargeIn(playbackActive, energy, threshold, consecutiveAbove, required) {
+    var req = typeof required === "number" ? required : BARGE_IN_REQUIRED_FRAMES;
+    if (!playbackActive) return { state: "idle", consecutiveAbove: 0, commit: false };
+    var above = energy >= threshold;
+    if (!above) return { state: "suppressed", consecutiveAbove: 0, commit: false };
+    var next = consecutiveAbove + 1;
+    if (next >= req) return { state: "commit", consecutiveAbove: next, commit: true };
+    return { state: "candidate", consecutiveAbove: next, commit: false };
+  }
   function setPlaybackActive(active) {
+    var was = state.playbackActive;
     state.playbackActive = !!active;
+    // Entering playback ARMS live barge-in: capture stays alive; the no-self-
+    // trigger guard only suppresses silence/bleed, never sustained Owner speech.
+    if (state.playbackActive && !was) {
+      state.bargeInConsecutive = 0;
+      state.bargeInCommitted = false;
+      state.chunksAfterBargeIn = 0;
+      log("playback_active", null);
+      // Detection window opens with playback (capture is already running in a
+      // real session); never mutes the mic — only suppresses silence/bleed.
+      log("barge_in_armed", { capturing: state.capturing });
+    }
+    if (!state.playbackActive && was) {
+      state.bargeInConsecutive = 0;
+    }
     return state.playbackActive;
   }
   function isCapturing() {
@@ -402,6 +439,8 @@
       energyThreshold: state.energyThreshold,
       framesSent: state.framesSent,
       framesSuppressed: state.framesSuppressed,
+      bargeInCommitted: state.bargeInCommitted,
+      chunksAfterBargeIn: state.chunksAfterBargeIn,
       effectiveConstraints: state.effectiveConstraints,
     };
   }
@@ -479,12 +518,39 @@
     for (; off + FRAME_SAMPLES <= merged.length; off += FRAME_SAMPLES) {
       var frame = merged.subarray(off, off + FRAME_SAMPLES);
       var energy = frameEnergy(frame);
+      // Live barge-in detection runs on RAW energy regardless of the send gate
+      // or capture mode, so Owner speech is detected even while JOI is playing.
+      // Capture is NEVER muted during playback; only silence/bleed is ignored.
+      if (state.playbackActive) {
+        var bi = evaluateLiveBargeIn(true, energy, state.energyThreshold, state.bargeInConsecutive, BARGE_IN_REQUIRED_FRAMES);
+        state.bargeInConsecutive = bi.consecutiveAbove;
+        if (bi.state === "candidate" && bi.consecutiveAbove === 1) {
+          log("barge_in_candidate", { energy: Math.round(energy) });
+          latencyMark("barge_in_candidate");
+        }
+        if (bi.commit && !state.bargeInCommitted) {
+          state.bargeInCommitted = true;
+          log("barge_in_commit", { energy: Math.round(energy) });
+          latencyMark("barge_in_commit");
+          log("playback_stop", { reason: "owner_live_barge_in" });
+          setPlaybackActive(false);
+          if (typeof state.onBargeIn === "function") {
+            try { state.onBargeIn({ reason: "owner_live_barge_in" }); } catch (_e) { /* defensive */ }
+          }
+        }
+      }
       var gate = evaluateGate(energy);
       if (gate.send) {
         if (gate.reason === "live_speech_barge_in_accept") {
           // First sustained live-speech frame during JOI playback: a barge-in
           // candidate (the server decides whether it commits to stop_playback).
           latencyMark("barge_in_candidate");
+        }
+        if (state.bargeInCommitted) {
+          state.chunksAfterBargeIn++;
+          if (state.chunksAfterBargeIn % 25 === 1) {
+            log("chunks_sent_after_barge_in", { count: state.chunksAfterBargeIn });
+          }
         }
         state.framesSent++;
         emitted++;
@@ -533,6 +599,7 @@
     }
     if (opts.mode) setMode(opts.mode);
     if (typeof opts.onFrame === "function") state.onFrame = opts.onFrame;
+    if (typeof opts.onBargeIn === "function") state.onBargeIn = opts.onBargeIn;
     var constraints = getConstraints();
     log("mic_start_request", { constraints: constraints });
     return Promise.resolve(mediaDevices.getUserMedia(constraints)).then(function (stream) {
@@ -637,9 +704,12 @@
     setPttHeld: setPttHeld,
     setEnergyThreshold: setEnergyThreshold,
     setPlaybackActive: setPlaybackActive,
+    setOnBargeIn: setOnBargeIn,
     onServerMessage: onServerMessage,
     handleSamples: handleSamples,
     evaluateGate: evaluateGate,
+    evaluateLiveBargeIn: evaluateLiveBargeIn,
+    bargeInRequiredFrames: BARGE_IN_REQUIRED_FRAMES,
     isCapturing: isCapturing,
     getState: getState,
     exportLog: exportLog,

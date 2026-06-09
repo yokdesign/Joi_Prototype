@@ -175,6 +175,58 @@ export function evaluateCaptureGate(args: {
     : { send: false, reason: "continuous_below_threshold" };
 }
 
+/**
+ * Required consecutive above-threshold frames before a live barge-in commits.
+ * A short debounce (~3 frames @ 20ms ≈ 60ms) avoids committing on transient
+ * playback bleed that survives browser AEC.
+ */
+export const OWNER_CONTINUOUS_VOICE_BARGE_IN_REQUIRED_FRAMES = 3 as const;
+
+export interface LiveBargeInDecision {
+  readonly state: "idle" | "armed" | "candidate" | "commit" | "suppressed";
+  /** Running count of consecutive above-threshold frames after this frame. */
+  readonly consecutiveAbove: number;
+  /** True only on the frame that crosses the debounce threshold. */
+  readonly commit: boolean;
+}
+
+/**
+ * Live barge-in decision for a single frame WHILE JOI playback is active.
+ *
+ * Critical invariant (the whole point of the fix): no-self-trigger must NOT
+ * mean "mute all mic input during playback". Capture keeps running; this
+ * function decides whether the current frame is silence/bleed (suppressed) or
+ * sustained Owner speech (candidate → commit). When playback is inactive it is
+ * idle (no barge-in), and the caller's normal capture gate applies instead.
+ *
+ * `consecutiveAbove` is the running count BEFORE this frame; the returned
+ * `consecutiveAbove` is the updated count the caller should carry forward.
+ */
+export function evaluateLiveBargeIn(args: {
+  playbackActive: boolean;
+  energy: number;
+  threshold: number;
+  consecutiveAbove: number;
+  requiredConsecutive?: number;
+}): LiveBargeInDecision {
+  const required =
+    args.requiredConsecutive ?? OWNER_CONTINUOUS_VOICE_BARGE_IN_REQUIRED_FRAMES;
+  if (!args.playbackActive) {
+    return { state: "idle", consecutiveAbove: 0, commit: false };
+  }
+  const above = args.energy >= args.threshold;
+  if (!above) {
+    // Silence / low-energy (incl. residual playback bleed) during playback is
+    // suppressed and resets the run — it never starts a fake user turn.
+    return { state: "suppressed", consecutiveAbove: 0, commit: false };
+  }
+  const next = args.consecutiveAbove + 1;
+  if (next >= required) {
+    return { state: "commit", consecutiveAbove: next, commit: true };
+  }
+  return { state: "candidate", consecutiveAbove: next, commit: false };
+}
+
 /** The dev-only getUserMedia AEC constraints required by DEC-128. */
 export function ownerContinuousVoiceAudioConstraints(): {
   audio: {

@@ -188,3 +188,101 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(Array.isArray(parsed.logs)).toBe(true);
   });
 });
+
+describe("WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT (Sub-WP 2)", () => {
+  function loudBlock(frames: number) {
+    const a = new Float32Array(480 * frames);
+    a.fill(0.4); // ~13107 Int16 -> energy >> threshold
+    return a;
+  }
+
+  it("setPlaybackActive(true) arms barge-in and logs playback_active", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    api.setPlaybackActive(true);
+    const log = JSON.parse(api.exportLog());
+    const events = log.logs.map((e: any) => e.event);
+    expect(events).toContain("playback_active");
+    expect(api.getState().playbackActive).toBe(true);
+  });
+
+  it("commits live barge-in on sustained Owner speech during playback and stops local playback", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const stops: any[] = [];
+    api.setOnBargeIn((info: any) => stops.push(info));
+    api.setMode("continuous");
+    api.setPlaybackActive(true);
+    api.handleSamples(loudBlock(3), 24000); // 3 frames >= debounce
+    expect(stops.length).toBe(1);
+    expect(stops[0].reason).toBe("owner_live_barge_in");
+    const s = api.getState();
+    expect(s.bargeInCommitted).toBe(true);
+    expect(s.playbackActive).toBe(false); // commit stops playback
+    const events = JSON.parse(api.exportLog()).logs.map((e: any) => e.event);
+    expect(events).toContain("barge_in_armed");
+    expect(events).toContain("barge_in_candidate");
+    expect(events).toContain("barge_in_commit");
+    expect(events).toContain("playback_stop");
+  });
+
+  it("does NOT mute all mic input during playback — silence is suppressed but no fake turn / no barge-in", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const stops: any[] = [];
+    api.setOnBargeIn((info: any) => stops.push(info));
+    api.setMode("continuous");
+    api.setPlaybackActive(true);
+    const quiet = new Float32Array(480 * 5);
+    quiet.fill(0.001);
+    api.handleSamples(quiet, 24000);
+    expect(stops.length).toBe(0);
+    expect(api.getState().bargeInCommitted).toBe(false);
+    expect(api.getState().playbackActive).toBe(true); // still playing, no barge-in
+  });
+
+  it("does not barge-in when playback is inactive even with loud input", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const stops: any[] = [];
+    api.setOnBargeIn((info: any) => stops.push(info));
+    api.setMode("continuous");
+    // playbackActive defaults false
+    api.handleSamples(loudBlock(5), 24000);
+    expect(stops.length).toBe(0);
+    expect(api.getState().bargeInCommitted).toBe(false);
+  });
+
+  it("accepts mic chunks as the next turn after a committed barge-in", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    const frames: any[] = [];
+    return api
+      .start({
+        win: { location: { search: "?ownerContinuousVoiceV0=1" }, URLSearchParams },
+        mediaDevices: { getUserMedia: () => Promise.resolve(fakeStream()) },
+        onFrame: (f: any) => frames.push(f),
+        onBargeIn: () => { /* stop playback */ },
+      })
+      .then(() => {
+        api.setMode("continuous");
+        api.setPlaybackActive(true);
+        api.handleSamples(loudBlock(6), 24000);
+        // playback stopped, and frames continue flowing as the next turn
+        expect(api.getState().bargeInCommitted).toBe(true);
+        expect(frames.length).toBeGreaterThan(0);
+        expect(api.getState().chunksAfterBargeIn).toBeGreaterThan(0);
+      });
+  });
+
+  it("exposes the pure evaluateLiveBargeIn mirror with the same debounce", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    expect(api.bargeInRequiredFrames).toBe(3);
+    expect(api.evaluateLiveBargeIn(false, 9999, 600, 9).commit).toBe(false);
+    expect(api.evaluateLiveBargeIn(true, 5000, 600, 2).commit).toBe(true);
+    expect(api.evaluateLiveBargeIn(true, 50, 600, 2).state).toBe("suppressed");
+  });
+
+  it("wires the live barge-in fix in debug.html (audio play -> setPlaybackActive, onBargeIn -> stopPlayback)", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain("voice.setPlaybackActive(true)");
+    expect(body).toContain("voice.setPlaybackActive(false)");
+    expect(body).toContain("onBargeIn:");
+    expect(body).toContain('loop.stopPlayback(document.getElementById("turnAudio"))');
+  });
+});

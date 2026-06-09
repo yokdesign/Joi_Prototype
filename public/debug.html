@@ -3456,7 +3456,7 @@
         const enabled = voice.isEnabled(window);
         const s = voice.getState();
         statusEl.textContent = enabled
-          ? `owner voice v0: ${s.capturing ? "ON · capturing" : "ready"} · mode=${s.mode} · playback=${s.playbackActive ? "active" : "idle"} · sent=${s.framesSent} · suppressed=${s.framesSuppressed}`
+          ? `owner voice v0: ${s.capturing ? "ON · capturing" : "ready"} · mode=${s.mode} · playback=${s.playbackActive ? "active(barge-in armed)" : "idle"} · sent=${s.framesSent} · suppressed=${s.framesSuppressed}${s.bargeInCommitted ? ` · barge-in✓ next-turn=${s.chunksAfterBargeIn}` : ""}`
           : "owner voice v0: off (set ?ownerContinuousVoiceV0=1) · no capture";
       }
       // Register dev-only playback latency markers on the Main Voice <audio>
@@ -3470,10 +3470,17 @@
         audio.addEventListener("play", () => {
           const L = window.__joiRealtimeLatency__;
           if (L) L.mark("playback_start", window);
+          // Drive live barge-in arming from the ACTUAL client <audio> playback
+          // window (which happens after turn_finished), not the server speaking
+          // state — this is the core of the live barge-in fix.
+          const voice = window.__joiOwnerContinuousVoice__;
+          if (voice) { voice.setPlaybackActive(true); updateOwnerVoiceStatus(); }
         });
         const onEnd = () => {
           const L = window.__joiRealtimeLatency__;
           if (L) L.mark("playback_end", window);
+          const voice = window.__joiOwnerContinuousVoice__;
+          if (voice) { voice.setPlaybackActive(false); updateOwnerVoiceStatus(); }
         };
         audio.addEventListener("ended", onEnd);
         audio.addEventListener("pause", onEnd);
@@ -3505,6 +3512,15 @@
             const result = await voice.start({
               win: window,
               mode: modeSelect ? modeSelect.value : "push_to_talk",
+              // Live barge-in commit: stop the locally-playing JOI <audio> so the
+              // Owner can interrupt mid-playback (dev loop's pause+reset). No
+              // server contract / WS schema change; new mic chunks form the next
+              // turn normally.
+              onBargeIn: () => {
+                const loop = window.__joiRealtimeDuplexDevLoop__;
+                if (loop) loop.stopPlayback(document.getElementById("turnAudio"));
+                updateOwnerVoiceStatus();
+              },
               onFrame: (frame) => {
                 // Dev-only latency markers (no-op unless ?realtimeLatencyV0=1).
                 // Records ONLY send timestamps — the audio frame is unchanged.
