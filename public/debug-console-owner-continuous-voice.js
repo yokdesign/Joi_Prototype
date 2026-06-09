@@ -304,6 +304,58 @@
   // promise resolves and the turn would never finalize).
   var PTT_RELEASE_SILENCE_FRAMES = 120;
 
+  // ---- pure mirrors of the active-turn / generation playback guard and the
+  //      minimum-content gate (src/voice/ownerContinuousVoiceFrameHelper.ts) ----
+
+  // Pure: decide whether a delayed playback action (carrying the generation it
+  // was scheduled under) may set the audio src, and whether it supersedes an
+  // older still-playing generation. candidate < active => stale (discard).
+  function evaluatePlaybackTurnGuardPure(candidateGeneration, activeGeneration, playingGeneration) {
+    if (candidateGeneration < activeGeneration) {
+      return { allow: false, reason: "stale_turn_discarded", supersededGeneration: null };
+    }
+    var superseded = (typeof playingGeneration === "number" && playingGeneration < candidateGeneration)
+      ? playingGeneration
+      : null;
+    return { allow: true, reason: "active_turn_accept", supersededGeneration: superseded };
+  }
+
+  // Non-lexical fillers that, ALONE, must not drive a full spoken reply. Kept
+  // intentionally tiny so real short commands (在吗/等一下/继续/讲故事) and
+  // meaningful single words are never suppressed.
+  var MIN_CONTENT_FILLERS = ["嗯", "呃", "唔", "额", "uh", "um", "erm", "hmm", "mm", "mhm"];
+
+  function minContentCore(text) {
+    return String(text)
+      .replace(/\s+/g, "")
+      .replace(/[!-\/:-@\[-`{-~\u3000-\u303f\uff00-\uffef]/g, "");
+  }
+
+  // Pure: classify a transcript string as empty / punctuation-only / a single
+  // filler (suppress) vs accept. Mirrors evaluateMinContentGate.
+  function evaluateMinContentGatePure(rawText) {
+    var normalized = (typeof rawText === "string" ? rawText : "").trim();
+    var core = minContentCore(normalized);
+    if (normalized.length === 0) {
+      return { suppress: true, reason: "empty", normalized: normalized, core: core };
+    }
+    if (core.length === 0) {
+      return { suppress: true, reason: "punctuation_only", normalized: normalized, core: core };
+    }
+    var lower = core.toLowerCase();
+    for (var i = 0; i < MIN_CONTENT_FILLERS.length; i++) {
+      if (MIN_CONTENT_FILLERS[i].toLowerCase() === lower) {
+        return { suppress: true, reason: "filler_only", normalized: normalized, core: core };
+      }
+    }
+    return { suppress: false, reason: "accept", normalized: normalized, core: core };
+  }
+
+  // Once a committed post-barge utterance has streamed this many frames without
+  // producing a new turn (~30s @ 20ms), the post-barge window auto-closes so
+  // `chunksAfterBargeIn` cannot grow unbounded.
+  var POST_BARGE_MAX_FRAMES = 1500;
+
   // ---- module state ----
   var state = {
     capturing: false,
@@ -325,7 +377,20 @@
     bargeInConsecutive: 0,
     bargeInCommitted: false,
     chunksAfterBargeIn: 0,
+    // active voice-turn / generation playback guard state
+    activeTurnId: null,
+    activeGeneration: 0,
+    generationCounter: 0,
+    playingGeneration: null,
+    playingTurnId: null,
+    currentRecord: null,
   };
+
+  // Observable playback records (dev-only). Each carries the per-turn fields the
+  // Owner asked to see when "assistantText is complete but only half plays":
+  // assistantText / ttsRequestText / audioUri / playbackStartTurnId /
+  // playbackEndReason. Exported alongside the event log.
+  var playbackRecords = [];
 
   var logs = [];
   function log(event, data) {
@@ -336,10 +401,15 @@
     return entry;
   }
   function exportLog() {
-    return JSON.stringify({ version: VERSION, logs: logs }, null, 2);
+    return JSON.stringify({
+      version: VERSION,
+      logs: logs,
+      playbackRecords: playbackRecords.slice(),
+    }, null, 2);
   }
   function clearLog() {
     logs.length = 0;
+    playbackRecords.length = 0;
   }
 
   function setMode(mode) {
@@ -430,6 +500,129 @@
   function isCapturing() {
     return state.capturing;
   }
+
+  // ---- active voice-turn / generation playback guard (DEC-128/130) ----
+
+  /**
+   * Register the latest active voice turn. Bumps the monotonic generation so a
+   * delayed OLDER turn's playback/UI update can be discarded as stale. Also
+   * closes any open post-barge window (the post-barge utterance produced a
+   * turn), so chunksAfterBargeIn stops growing.
+   */
+  function registerVoiceTurn(turnId) {
+    state.generationCounter += 1;
+    state.activeGeneration = state.generationCounter;
+    state.activeTurnId = (typeof turnId === "string" && turnId) ? turnId : null;
+    if (state.bargeInCommitted || state.chunksAfterBargeIn > 0) {
+      state.bargeInCommitted = false;
+      state.chunksAfterBargeIn = 0;
+      log("post_barge_window_closed", { reason: "turn_registered" });
+    }
+    log("active_voice_turn_set", { turnId: state.activeTurnId, generation: state.activeGeneration });
+    log("active_generation_set", { generation: state.activeGeneration });
+    return { turnId: state.activeTurnId, generation: state.activeGeneration };
+  }
+
+  /** Module-level guard using current active + playing generations. */
+  function evaluatePlaybackTurnGuard(candidateGeneration) {
+    return evaluatePlaybackTurnGuardPure(
+      candidateGeneration,
+      state.activeGeneration,
+      state.playingGeneration,
+    );
+  }
+
+  /**
+   * Record (and log) that a delayed OLD-turn artifact was discarded by the
+   * active-turn guard before it could set src / autoplay. Never touches audio.
+   */
+  function recordPlaybackStale(info) {
+    var turnId = info && info.turnId ? info.turnId : null;
+    var generation = info && typeof info.generation === "number" ? info.generation : null;
+    log("stale_turn_discarded", { turnId: turnId, generation: generation, activeGeneration: state.activeGeneration });
+    log("playback_stop", { reason: "stale_turn_discarded" });
+    var rec = {
+      turnId: turnId,
+      generation: generation,
+      audioUri: info && info.audioUri ? info.audioUri : null,
+      assistantText: info && typeof info.assistantText === "string" ? info.assistantText : "",
+      ttsRequestText: info && typeof info.ttsRequestText === "string" ? info.ttsRequestText : "",
+      playbackStartTurnId: null,
+      playbackEndReason: "stale_turn_discarded",
+      played: false,
+      at: Date.now(),
+    };
+    playbackRecords.push(rec);
+    if (playbackRecords.length > 500) playbackRecords.shift();
+    return { discarded: true };
+  }
+
+  /**
+   * Record (and log) the start of playback for the active turn. Captures the
+   * observable fields (assistantText / ttsRequestText / audioUri /
+   * playbackStartTurnId) so a "complete text, half-played audio" symptom is
+   * inspectable.
+   */
+  function recordPlaybackStart(info) {
+    var generation = info && typeof info.generation === "number" ? info.generation : state.activeGeneration;
+    var turnId = info && info.turnId ? info.turnId : state.activeTurnId;
+    state.playingGeneration = generation;
+    state.playingTurnId = turnId;
+    state.currentRecord = {
+      turnId: turnId,
+      generation: generation,
+      audioUri: info && info.audioUri ? info.audioUri : null,
+      assistantText: info && typeof info.assistantText === "string" ? info.assistantText : "",
+      ttsRequestText: info && typeof info.ttsRequestText === "string" ? info.ttsRequestText : "",
+      playbackStartTurnId: turnId,
+      playbackEndReason: null,
+      played: true,
+      startedAt: Date.now(),
+    };
+    log("playback_record_start", {
+      turnId: turnId,
+      generation: generation,
+      audioUri: state.currentRecord.audioUri,
+      assistantTextLength: state.currentRecord.assistantText.length,
+    });
+    return { turnId: turnId, generation: generation };
+  }
+
+  /**
+   * Record (and log) the END of the current playback with an explicit reason.
+   * Idempotent: only the FIRST terminator for a given playback is recorded, so
+   * a barge-in stop followed by the browser `pause` event records once. `reason`
+   * is one of "natural" | "owner_live_barge_in" | "newer_turn_superseded".
+   */
+  function recordPlaybackEnd(reason) {
+    if (state.playingGeneration === null) return { recorded: false };
+    var endReason = reason === "natural" ? "playback_end_natural" : reason;
+    if (reason === "natural") {
+      log("playback_end_natural", { turnId: state.playingTurnId, generation: state.playingGeneration });
+    } else {
+      log("playback_stop", { reason: endReason });
+    }
+    if (state.currentRecord) {
+      state.currentRecord.playbackEndReason = endReason;
+      state.currentRecord.endedAt = Date.now();
+      playbackRecords.push(state.currentRecord);
+      if (playbackRecords.length > 500) playbackRecords.shift();
+      state.currentRecord = null;
+    }
+    state.playingGeneration = null;
+    state.playingTurnId = null;
+    return { recorded: true, reason: endReason };
+  }
+
+  /** Min-content gate: classify + log suppression for a transcript string. */
+  function evaluateMinContent(text) {
+    var d = evaluateMinContentGatePure(text);
+    if (d.suppress) {
+      log("min_content_suppressed", { reason: d.reason, length: d.normalized.length });
+    }
+    return d;
+  }
+
   function getState() {
     return {
       capturing: state.capturing,
@@ -441,6 +634,10 @@
       framesSuppressed: state.framesSuppressed,
       bargeInCommitted: state.bargeInCommitted,
       chunksAfterBargeIn: state.chunksAfterBargeIn,
+      activeTurnId: state.activeTurnId,
+      activeGeneration: state.activeGeneration,
+      playingTurnId: state.playingTurnId,
+      playingGeneration: state.playingGeneration,
       effectiveConstraints: state.effectiveConstraints,
     };
   }
@@ -550,6 +747,13 @@
           state.chunksAfterBargeIn++;
           if (state.chunksAfterBargeIn % 25 === 1) {
             log("chunks_sent_after_barge_in", { count: state.chunksAfterBargeIn });
+          }
+          // Post-barge hygiene: never let the post-barge counter grow unbounded.
+          // If no new turn was registered within the window, close it.
+          if (state.chunksAfterBargeIn >= POST_BARGE_MAX_FRAMES) {
+            state.bargeInCommitted = false;
+            state.chunksAfterBargeIn = 0;
+            log("post_barge_window_closed", { reason: "max_frames" });
           }
         }
         state.framesSent++;
@@ -712,6 +916,14 @@
     bargeInRequiredFrames: BARGE_IN_REQUIRED_FRAMES,
     isCapturing: isCapturing,
     getState: getState,
+    // active voice-turn / generation playback guard + min-content gate (B+C)
+    registerVoiceTurn: registerVoiceTurn,
+    evaluatePlaybackTurnGuard: evaluatePlaybackTurnGuard,
+    recordPlaybackStale: recordPlaybackStale,
+    recordPlaybackStart: recordPlaybackStart,
+    recordPlaybackEnd: recordPlaybackEnd,
+    evaluateMinContent: evaluateMinContent,
+    getPlaybackRecords: function () { return playbackRecords.slice(); },
     exportLog: exportLog,
     clearLog: clearLog,
     // dev-only latency instrumentation (default-off; see latencyApi)

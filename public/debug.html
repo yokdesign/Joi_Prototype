@@ -2778,7 +2778,12 @@
       // Dev-only Owner-continuous-voice turn tracking for latency markers.
       // Holds only timestamps/flags (no audio). Used by the realtime latency
       // recorder (window.__joiRealtimeLatency__), itself default-off.
-      const ownerVoiceTurn = { firstSent: false, lastSentT: null };
+      // `generation` + `assistantText` carry the active voice-turn guard context
+      // (DEC-128/130 dev-client surface) so an async artifact lookup can be
+      // discarded if a newer turn arrives, and so playback records are
+      // observable. `assistantText` is the server's full turn text (also the TTS
+      // request text) used to diagnose "complete text, half-played audio".
+      const ownerVoiceTurn = { firstSent: false, lastSentT: null, generation: null, assistantText: "" };
       let ownerVoicePlaybackWired = false;
       const artifactState = {
         runs: [],
@@ -2946,6 +2951,15 @@
         const hint = document.getElementById("audioHint");
         const audio = document.getElementById("turnAudio");
         if (!card || !audio || !hint) return;
+        // Active voice-turn guard context (DEC-128/130): capture the generation
+        // + full assistant text at call time so a slow OLD-turn lookup that
+        // resolves after a newer turn can be discarded (no stale playback) and
+        // playback records stay observable.
+        const voice = window.__joiOwnerContinuousVoice__;
+        const capturedGeneration = (voice && typeof ownerVoiceTurn.generation === "number")
+          ? ownerVoiceTurn.generation
+          : null;
+        const capturedAssistantText = ownerVoiceTurn.assistantText || "";
         // Dev-only latency markers (no-op unless ?realtimeLatencyV0=1).
         const L = window.__joiRealtimeLatency__;
         if (L) L.mark("audio_download_start", window);
@@ -2969,6 +2983,29 @@
             }
           }
           if (!selected) throw lastError || new Error("audio artifact missing");
+          // Active voice-turn guard: a delayed artifact for a STALE (older) turn
+          // must not set src / autoplay over a newer turn. If a newer active
+          // turn arrived during the async probe, discard this one.
+          if (voice && capturedGeneration != null && typeof voice.evaluatePlaybackTurnGuard === "function") {
+            const guard = voice.evaluatePlaybackTurnGuard(capturedGeneration);
+            if (!guard.allow) {
+              voice.recordPlaybackStale({
+                turnId,
+                generation: capturedGeneration,
+                audioUri: selected.url,
+                assistantText: capturedAssistantText,
+                ttsRequestText: capturedAssistantText,
+              });
+              return;
+            }
+            // Playback completion guard: if an OLDER turn is still playing, stop
+            // it OBSERVABLY (newer_turn_superseded) — never silently preempt.
+            if (guard.supersededGeneration != null) {
+              voice.recordPlaybackEnd("newer_turn_superseded");
+              try { audio.pause(); } catch (_e) { /* defensive */ }
+              try { audio.currentTime = 0; } catch (_e) { /* defensive */ }
+            }
+          }
           if (L) {
             L.mark("tts_audio_uri_received", window);
             L.mark("audio_download_ready", window);
@@ -2980,6 +3017,18 @@
           hint.textContent = `Main Voice artifact ready · ${selected.format.toUpperCase()} · ${turnId}${sizeLabel}`;
           hint.style.color = "var(--muted)";
           card.setAttribute("data-state", "ready");
+          // Record the observable playback start (assistantText / ttsRequestText
+          // / audioUri / playbackStartTurnId) BEFORE autoplay so a barge-in /
+          // supersede that ends it has a record to finalize.
+          if (voice && capturedGeneration != null && typeof voice.recordPlaybackStart === "function") {
+            voice.recordPlaybackStart({
+              turnId,
+              generation: capturedGeneration,
+              audioUri: selected.url,
+              assistantText: capturedAssistantText,
+              ttsRequestText: capturedAssistantText,
+            });
+          }
           // Realtime Duplex Dev Loop v0 (DEC-127): dev-only autoplay. No-op
           // unless the dev flag is on AND the loop has been armed; with the
           // flag off this keeps the existing manual (no-autoplay) behavior.
@@ -3387,6 +3436,17 @@
           scheduleArtifactRefresh();
         }
         if (msg.type === "turn_finished" && msg.sessionId && msg.payload && msg.payload.turnId) {
+          // Active voice-turn guard (DEC-128/130): register this as the latest
+          // active turn (bumps the generation) and stash the full assistant text
+          // for the playback record, BEFORE the async artifact lookup.
+          const voiceMod = window.__joiOwnerContinuousVoice__;
+          if (voiceMod && typeof voiceMod.registerVoiceTurn === "function") {
+            const reg = voiceMod.registerVoiceTurn(msg.payload.turnId);
+            ownerVoiceTurn.generation = reg.generation;
+            ownerVoiceTurn.assistantText = (msg.payload && typeof msg.payload.assistantText === "string")
+              ? msg.payload.assistantText
+              : "";
+          }
           // Dev-only latency markers (no-op unless ?realtimeLatencyV0=1). The
           // browser path only sees one post-turn signal, so ASR-final / LLM-text
           // are coalesced here; the fine ASR/LLM/TTS split is measured from
@@ -3401,7 +3461,22 @@
             L.mark("llm_text_received", window);
             ownerVoiceTurn.firstSent = false;
           }
-          updateAudioWidget(msg.sessionId, msg.payload.turnId);
+          // Minimum-content gate (DEC-128/130 dev-client surface): a trivial user
+          // input — empty / pure-punctuation (。) / single filler (嗯。) — must not
+          // produce a spoken reply. Suppress playback (skip the artifact lookup +
+          // autoplay) and record min_content_suppressed. Real short commands
+          // (在吗/等一下/继续/讲故事) are NOT suppressed. Client-only: this does
+          // not touch the frozen server VAD / turn lifecycle.
+          let minContentSuppressed = false;
+          if (voiceMod && typeof voiceMod.evaluateMinContent === "function") {
+            const userFinal = (msg.payload && msg.payload.transcript && typeof msg.payload.transcript.text_final === "string")
+              ? msg.payload.transcript.text_final
+              : "";
+            minContentSuppressed = voiceMod.evaluateMinContent(userFinal).suppress;
+          }
+          if (!minContentSuppressed) {
+            updateAudioWidget(msg.sessionId, msg.payload.turnId);
+          }
         }
         // Realtime Duplex Dev Loop v0 (DEC-127): consume the server's existing
         // stop_playback (barge-in) to pause + reset the dev playback widget.
@@ -3476,14 +3551,23 @@
           const voice = window.__joiOwnerContinuousVoice__;
           if (voice) { voice.setPlaybackActive(true); updateOwnerVoiceStatus(); }
         });
-        const onEnd = () => {
+        // Distinguish a NATURAL end (the <audio> finished on its own → only the
+        // "ended" event fires) from an interrupted stop (barge-in / manual stop /
+        // src swap → "pause" fires). recordPlaybackEnd is idempotent, so the
+        // first terminator wins and a supersede that already recorded its reason
+        // is not double-counted by the follow-up pause.
+        const onPlaybackEnd = (reason) => {
           const L = window.__joiRealtimeLatency__;
           if (L) L.mark("playback_end", window);
           const voice = window.__joiOwnerContinuousVoice__;
-          if (voice) { voice.setPlaybackActive(false); updateOwnerVoiceStatus(); }
+          if (voice) {
+            if (typeof voice.recordPlaybackEnd === "function") voice.recordPlaybackEnd(reason);
+            voice.setPlaybackActive(false);
+            updateOwnerVoiceStatus();
+          }
         };
-        audio.addEventListener("ended", onEnd);
-        audio.addEventListener("pause", onEnd);
+        audio.addEventListener("ended", () => onPlaybackEnd("natural"));
+        audio.addEventListener("pause", () => onPlaybackEnd("owner_live_barge_in"));
       }
       function wireOwnerContinuousVoice() {
         const voice = window.__joiOwnerContinuousVoice__;

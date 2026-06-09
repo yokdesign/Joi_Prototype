@@ -286,3 +286,205 @@ describe("WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT (Sub-WP 2)", () 
     expect(body).toContain('loop.stopPlayback(document.getElementById("turnAudio"))');
   });
 });
+
+describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)", () => {
+  function events(api: any): string[] {
+    return JSON.parse(api.exportLog()).logs.map((e: any) => e.event);
+  }
+
+  describe("active voice-turn / generation guard (B)", () => {
+    it("registerVoiceTurn bumps the generation and logs active turn + generation", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const r1 = api.registerVoiceTurn("turn-1");
+      const r2 = api.registerVoiceTurn("turn-2");
+      expect(r1.generation).toBe(1);
+      expect(r2.generation).toBe(2);
+      expect(api.getState().activeTurnId).toBe("turn-2");
+      expect(api.getState().activeGeneration).toBe(2);
+      const ev = events(api);
+      expect(ev).toContain("active_voice_turn_set");
+      expect(ev).toContain("active_generation_set");
+    });
+
+    it("a stale OLDER turn cannot set audio src (guard discards it)", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1"); // gen 1
+      api.registerVoiceTurn("turn-2"); // gen 2 (newer arrived)
+      const guard = api.evaluatePlaybackTurnGuard(1); // old gen 1's delayed artifact
+      expect(guard.allow).toBe(false);
+      expect(guard.reason).toBe("stale_turn_discarded");
+    });
+
+    it("the newer active turn CAN set audio src", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.registerVoiceTurn("turn-2");
+      const guard = api.evaluatePlaybackTurnGuard(2);
+      expect(guard.allow).toBe(true);
+      expect(guard.reason).toBe("active_turn_accept");
+    });
+
+    it("recordPlaybackStale logs stale_turn_discarded and a playback_stop reason, never marks played", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.registerVoiceTurn("turn-2");
+      api.recordPlaybackStale({ turnId: "turn-1", generation: 1, assistantText: "旧轮回复" });
+      const ev = events(api);
+      expect(ev).toContain("stale_turn_discarded");
+      expect(ev).toContain("playback_stop");
+      const recs = api.getPlaybackRecords();
+      const stale = recs.find((r: any) => r.playbackEndReason === "stale_turn_discarded");
+      expect(stale).toBeTruthy();
+      expect(stale.played).toBe(false);
+    });
+
+    it("a current playing turn is NOT silently replaced by a stale turn", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.recordPlaybackStart({ turnId: "turn-1", generation: 1, audioUri: "/audio/a.wav", assistantText: "回复一" });
+      // a newer turn registers; the OLD turn's delayed artifact must be discarded
+      api.registerVoiceTurn("turn-2");
+      const guard = api.evaluatePlaybackTurnGuard(1);
+      expect(guard.allow).toBe(false);
+      // the currently-playing (gen 1) record is untouched until it ends
+      expect(api.getState().playingGeneration).toBe(1);
+    });
+
+    it("a newer turn supersedes an older playing turn (observable, not silent)", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.recordPlaybackStart({ turnId: "turn-1", generation: 1, audioUri: "/audio/a.wav", assistantText: "回复一" });
+      api.registerVoiceTurn("turn-2");
+      const guard = api.evaluatePlaybackTurnGuard(2);
+      expect(guard.allow).toBe(true);
+      expect(guard.supersededGeneration).toBe(1);
+      api.recordPlaybackEnd("newer_turn_superseded");
+      const recs = api.getPlaybackRecords();
+      const superseded = recs.find((r: any) => r.playbackEndReason === "newer_turn_superseded");
+      expect(superseded).toBeTruthy();
+      expect(superseded.turnId).toBe("turn-1");
+      expect(events(api)).toContain("playback_stop");
+    });
+  });
+
+  describe("playback completion guard + observable records (B+C)", () => {
+    it("records a natural playback end with the observable fields", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.recordPlaybackStart({
+        turnId: "turn-1",
+        generation: 1,
+        audioUri: "/audio/tts-audio/s/turn-1.wav",
+        assistantText: "当然可以。你喜欢什么样的故事呢？温暖、冒险还是奇幻的？",
+        ttsRequestText: "当然可以。你喜欢什么样的故事呢？温暖、冒险还是奇幻的？",
+      });
+      const ended = api.recordPlaybackEnd("natural");
+      expect(ended.recorded).toBe(true);
+      expect(events(api)).toContain("playback_end_natural");
+      const rec = api.getPlaybackRecords()[0];
+      expect(rec.playbackEndReason).toBe("playback_end_natural");
+      expect(rec.playbackStartTurnId).toBe("turn-1");
+      expect(rec.audioUri).toBe("/audio/tts-audio/s/turn-1.wav");
+      expect(rec.assistantText.length).toBeGreaterThan(0);
+      expect(rec.ttsRequestText).toBe(rec.assistantText);
+    });
+
+    it("records a barge-in stop reason and is idempotent (only first terminator wins)", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.recordPlaybackStart({ turnId: "turn-1", generation: 1, audioUri: "/a.wav", assistantText: "x" });
+      const first = api.recordPlaybackEnd("owner_live_barge_in");
+      const second = api.recordPlaybackEnd("natural"); // late pause event
+      expect(first.recorded).toBe(true);
+      expect(second.recorded).toBe(false);
+      const recs = api.getPlaybackRecords();
+      expect(recs).toHaveLength(1);
+      expect(recs[0].playbackEndReason).toBe("owner_live_barge_in");
+    });
+
+    it("recordPlaybackEnd is a no-op when nothing is playing", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      expect(api.recordPlaybackEnd("natural").recorded).toBe(false);
+    });
+
+    it("exported log carries playbackRecords and NO audio payload", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.recordPlaybackStart({ turnId: "turn-1", generation: 1, audioUri: "/a.wav", assistantText: "回复" });
+      api.recordPlaybackEnd("natural");
+      const json = api.exportLog();
+      const parsed = JSON.parse(json);
+      expect(Array.isArray(parsed.playbackRecords)).toBe(true);
+      expect(parsed.playbackRecords.length).toBe(1);
+      expect(json).not.toContain("pcm16Base64");
+    });
+  });
+
+  describe("minimum content gate (C)", () => {
+    it("suppresses pure punctuation / empty / single-filler and logs min_content_suppressed", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      expect(api.evaluateMinContent("。").suppress).toBe(true);
+      expect(api.evaluateMinContent("").suppress).toBe(true);
+      expect(api.evaluateMinContent("嗯。").suppress).toBe(true);
+      expect(events(api).filter((e) => e === "min_content_suppressed").length).toBeGreaterThanOrEqual(3);
+    });
+
+    it("does NOT suppress normal short commands", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      for (const phrase of ["在吗", "等一下", "继续", "讲故事"]) {
+        expect(api.evaluateMinContent(phrase).suppress, phrase).toBe(false);
+      }
+      expect(events(api)).not.toContain("min_content_suppressed");
+    });
+  });
+
+  describe("post-barge state hygiene", () => {
+    it("registering a new turn closes the post-barge window (chunks counter reset)", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.setMode("continuous");
+      api.setPlaybackActive(true);
+      const loud = new Float32Array(480 * 4);
+      loud.fill(0.4);
+      api.handleSamples(loud, 24000); // commit barge-in + stream post-barge frames
+      expect(api.getState().chunksAfterBargeIn).toBeGreaterThan(0);
+      api.registerVoiceTurn("turn-next");
+      expect(api.getState().bargeInCommitted).toBe(false);
+      expect(api.getState().chunksAfterBargeIn).toBe(0);
+      expect(events(api)).toContain("post_barge_window_closed");
+    });
+  });
+
+  describe("governance: production / micro-response stay blocked, no audio export", () => {
+    it("production default playback remains blocked and micro-response stays off", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      expect(api.productionPlaybackEnabled).toBe(false);
+      // module exposes no micro-response playback enablement
+      expect((api as any).enableMicroResponsePlayback).toBeUndefined();
+      expect((api as any).microResponsePlaybackEnabled).toBeUndefined();
+    });
+  });
+
+  describe("debug.html wiring (B+C)", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    it("registers the active voice turn and applies the min-content gate on turn_finished", () => {
+      expect(body).toContain("voiceMod.registerVoiceTurn(msg.payload.turnId)");
+      expect(body).toContain("voiceMod.evaluateMinContent(userFinal)");
+      // playback still happens through the SAME guarded call site
+      expect(body).toContain("updateAudioWidget(msg.sessionId, msg.payload.turnId);");
+    });
+    it("guards updateAudioWidget with the active-turn / supersede logic and records playback", () => {
+      expect(body).toContain("voice.evaluatePlaybackTurnGuard(capturedGeneration)");
+      expect(body).toContain("voice.recordPlaybackStale(");
+      expect(body).toContain('voice.recordPlaybackEnd("newer_turn_superseded")');
+      expect(body).toContain("voice.recordPlaybackStart(");
+    });
+    it("records distinct playback-end reasons for natural end vs interrupt", () => {
+      expect(body).toContain('onPlaybackEnd("natural")');
+      expect(body).toContain('onPlaybackEnd("owner_live_barge_in")');
+    });
+    it("does not smuggle a forbidden audio url literal", () => {
+      expect(body).not.toContain("audioUrl");
+      expect(body).not.toContain("audio_url");
+    });
+  });
+});

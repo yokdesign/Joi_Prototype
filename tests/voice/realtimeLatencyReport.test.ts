@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   REALTIME_LATENCY_MARKERS,
   REALTIME_LATENCY_REPORT_VERSION,
+  REALTIME_PLAYBACK_END_REASONS,
   type RealtimeLatencyMark,
   deriveRealtimeLatencyReport,
+  isRealtimePlaybackEndReason,
   realtimeLatencyMarksAreMonotonic,
   summariseLatencySamples,
 } from "../../src/voice/realtimeLatencyReport";
@@ -21,6 +23,20 @@ describe("realtimeLatencyReport (Sub-WP 2 dev-only latency derivation)", () => {
     expect(REALTIME_LATENCY_MARKERS).toContain("playback_start");
     expect(REALTIME_LATENCY_MARKERS).toContain("barge_in_commit");
     expect(REALTIME_LATENCY_MARKERS.length).toBe(15);
+  });
+
+  it("exposes the canonical playback-end reasons (B+C observability)", () => {
+    expect(REALTIME_PLAYBACK_END_REASONS).toEqual([
+      "playback_end_natural",
+      "owner_live_barge_in",
+      "newer_turn_superseded",
+      "stale_turn_discarded",
+    ]);
+    for (const reason of REALTIME_PLAYBACK_END_REASONS) {
+      expect(isRealtimePlaybackEndReason(reason)).toBe(true);
+    }
+    expect(isRealtimePlaybackEndReason("nope")).toBe(false);
+    expect(isRealtimePlaybackEndReason(undefined)).toBe(false);
   });
 
   it("derives all duration segments from an ordered set of marks", () => {

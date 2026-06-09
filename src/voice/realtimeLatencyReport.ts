@@ -148,6 +148,41 @@ export function deriveRealtimeLatencyReport(
   };
 }
 
+/**
+ * Canonical dev-only playback-end reasons (DEC-128/130 dev-client surface).
+ *
+ * Used by the Owner Continuous Voice console to make EVERY playback termination
+ * observable instead of silent. These are enum labels only — never a text /
+ * audio payload — so they stay within this module's "durations + names only"
+ * governance:
+ * - `playback_end_natural`     — the `<audio>` reached its end on its own.
+ * - `owner_live_barge_in`      — the Owner interrupted (live barge-in / server
+ *                                `stop_playback` / manual stop).
+ * - `newer_turn_superseded`    — a newer active turn replaced an older,
+ *                                still-playing turn (no silent preemption).
+ * - `stale_turn_discarded`     — a delayed OLD-turn artifact was dropped by the
+ *                                active-turn guard before it could play.
+ */
+export const REALTIME_PLAYBACK_END_REASONS = [
+  "playback_end_natural",
+  "owner_live_barge_in",
+  "newer_turn_superseded",
+  "stale_turn_discarded",
+] as const;
+
+export type RealtimePlaybackEndReason =
+  (typeof REALTIME_PLAYBACK_END_REASONS)[number];
+
+/** Type guard: is `value` a recognised playback-end reason label? */
+export function isRealtimePlaybackEndReason(
+  value: unknown,
+): value is RealtimePlaybackEndReason {
+  return (
+    typeof value === "string" &&
+    (REALTIME_PLAYBACK_END_REASONS as readonly string[]).includes(value)
+  );
+}
+
 /** True if marks are non-decreasing in `t` (monotonic clock sanity check). */
 export function realtimeLatencyMarksAreMonotonic(
   marks: readonly RealtimeLatencyMark[],

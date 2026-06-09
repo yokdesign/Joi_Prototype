@@ -7,6 +7,8 @@ import {
   downsampleTo24kMonoPcm16,
   evaluateCaptureGate,
   evaluateLiveBargeIn,
+  evaluateMinContentGate,
+  evaluatePlaybackTurnGuard,
   frameEnergy,
   ownerContinuousVoiceAudioConstraints,
   shouldSuppressInput,
@@ -157,6 +159,85 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT frame he
     it("respects a custom required-consecutive count", () => {
       const d = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: 0, requiredConsecutive: 1 });
       expect(d.commit).toBe(true);
+    });
+  });
+
+  describe("evaluatePlaybackTurnGuard (active voice-turn / generation guard, B)", () => {
+    it("discards a stale OLDER turn (candidate generation < active)", () => {
+      const d = evaluatePlaybackTurnGuard({ candidateGeneration: 1, activeGeneration: 3, playingGeneration: null });
+      expect(d.allow).toBe(false);
+      expect(d.reason).toBe("stale_turn_discarded");
+      expect(d.supersededGeneration).toBeNull();
+    });
+
+    it("accepts the current active turn", () => {
+      const d = evaluatePlaybackTurnGuard({ candidateGeneration: 3, activeGeneration: 3, playingGeneration: null });
+      expect(d.allow).toBe(true);
+      expect(d.reason).toBe("active_turn_accept");
+      expect(d.supersededGeneration).toBeNull();
+    });
+
+    it("supersedes an OLDER still-playing generation (never silent preemption)", () => {
+      const d = evaluatePlaybackTurnGuard({ candidateGeneration: 4, activeGeneration: 4, playingGeneration: 3 });
+      expect(d.allow).toBe(true);
+      expect(d.reason).toBe("active_turn_accept");
+      expect(d.supersededGeneration).toBe(3);
+    });
+
+    it("does not supersede when the same generation is already playing", () => {
+      const d = evaluatePlaybackTurnGuard({ candidateGeneration: 3, activeGeneration: 3, playingGeneration: 3 });
+      expect(d.allow).toBe(true);
+      expect(d.supersededGeneration).toBeNull();
+    });
+
+    it("a stale turn is discarded even if something older is playing (no supersede)", () => {
+      const d = evaluatePlaybackTurnGuard({ candidateGeneration: 2, activeGeneration: 5, playingGeneration: 1 });
+      expect(d.allow).toBe(false);
+      expect(d.supersededGeneration).toBeNull();
+    });
+  });
+
+  describe("evaluateMinContentGate (minimum content gate, C)", () => {
+    it("suppresses empty / whitespace-only input", () => {
+      expect(evaluateMinContentGate("").reason).toBe("empty");
+      expect(evaluateMinContentGate("   ").reason).toBe("empty");
+      expect(evaluateMinContentGate("").suppress).toBe(true);
+    });
+
+    it("suppresses pure punctuation (。, fullwidth, ascii)", () => {
+      expect(evaluateMinContentGate("。").reason).toBe("punctuation_only");
+      expect(evaluateMinContentGate("，。！？").suppress).toBe(true);
+      expect(evaluateMinContentGate("...").suppress).toBe(true);
+      expect(evaluateMinContentGate("、").suppress).toBe(true);
+    });
+
+    it("suppresses a single non-lexical filler (嗯。 -> 嗯)", () => {
+      expect(evaluateMinContentGate("嗯。").reason).toBe("filler_only");
+      expect(evaluateMinContentGate("嗯").suppress).toBe(true);
+      expect(evaluateMinContentGate(" 呃 ").suppress).toBe(true);
+      expect(evaluateMinContentGate("um").suppress).toBe(true);
+      expect(evaluateMinContentGate("Hmm.").suppress).toBe(true);
+    });
+
+    it("does NOT suppress real short commands", () => {
+      for (const phrase of ["在吗", "等一下", "继续", "讲故事", "你好", "在吗？"]) {
+        const d = evaluateMinContentGate(phrase);
+        expect(d.suppress, `should accept "${phrase}"`).toBe(false);
+        expect(d.reason).toBe("accept");
+      }
+    });
+
+    it("does NOT suppress meaningful single words or repeated fillers", () => {
+      expect(evaluateMinContentGate("好").suppress).toBe(false);
+      expect(evaluateMinContentGate("停").suppress).toBe(false);
+      expect(evaluateMinContentGate("对").suppress).toBe(false);
+      // two-char acknowledgement is not in the single-filler set
+      expect(evaluateMinContentGate("嗯嗯").suppress).toBe(false);
+    });
+
+    it("tolerates non-string input", () => {
+      expect(evaluateMinContentGate(undefined as unknown as string).suppress).toBe(true);
+      expect(evaluateMinContentGate(null as unknown as string).reason).toBe("empty");
     });
   });
 });

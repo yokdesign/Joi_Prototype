@@ -227,6 +227,126 @@ export function evaluateLiveBargeIn(args: {
   return { state: "candidate", consecutiveAbove: next, commit: false };
 }
 
+/**
+ * Active voice-turn / generation playback guard (DEC-128/130 dev-client surface).
+ *
+ * The Owner Continuous Voice dev console plays each turn's TTS artifact in the
+ * shared `#turnAudio` element after `turn_finished`. Artifact lookup is async
+ * (an HTTP HEAD probe), so a slow OLD-turn download can resolve AFTER a newer
+ * turn has already started — silently setting `audio.src` over the newer turn
+ * (stale playback) or letting a brand-new turn preempt a still-playing older
+ * turn with no observable record. This PURE guard decides, for a delayed
+ * playback action carrying the generation it was scheduled under, whether it may
+ * proceed and whether it supersedes an older still-playing generation.
+ *
+ * Generations are a monotonic client-side counter: each new `turn_finished`
+ * bumps the active generation. `candidateGeneration < activeGeneration` means a
+ * newer turn has arrived → the candidate is stale and must be discarded.
+ */
+export interface PlaybackTurnGuardDecision {
+  readonly allow: boolean;
+  readonly reason: "active_turn_accept" | "stale_turn_discarded";
+  /**
+   * When `allow` is true and an OLDER generation is still playing, this is that
+   * older generation — the caller must stop it OBSERVABLY (reason
+   * `newer_turn_superseded`) before setting the new src (never silently). Null
+   * when nothing older is playing.
+   */
+  readonly supersededGeneration: number | null;
+}
+
+export function evaluatePlaybackTurnGuard(args: {
+  candidateGeneration: number;
+  activeGeneration: number;
+  playingGeneration: number | null;
+}): PlaybackTurnGuardDecision {
+  if (args.candidateGeneration < args.activeGeneration) {
+    return {
+      allow: false,
+      reason: "stale_turn_discarded",
+      supersededGeneration: null,
+    };
+  }
+  const superseded =
+    typeof args.playingGeneration === "number" &&
+    args.playingGeneration < args.candidateGeneration
+      ? args.playingGeneration
+      : null;
+  return {
+    allow: true,
+    reason: "active_turn_accept",
+    supersededGeneration: superseded,
+  };
+}
+
+/**
+ * Minimum-content gate (DEC-128/130 dev-client surface).
+ *
+ * Pure, transcript-text classifier used to stop trivial inputs — empty,
+ * pure-punctuation (`。`), or a single non-lexical filler (`嗯。` → `嗯`) — from
+ * driving a full spoken reply on the dev console. It deliberately does NOT
+ * suppress real short commands (`在吗` / `等一下` / `继续` / `讲故事`) or short
+ * meaningful single words, so the filler set is intentionally tiny.
+ *
+ * Governance: this gate is the CLIENT-side equivalent only. A true uplink gate
+ * that prevents the server turn entirely would touch the frozen VAD / turn
+ * lifecycle (→ a separate server DEC); within DEC-128/130 the dev client gates
+ * the spoken reply (and records `min_content_suppressed`) instead.
+ */
+export const OWNER_CONTINUOUS_VOICE_MIN_CONTENT_FILLERS: readonly string[] = [
+  "嗯",
+  "呃",
+  "唔",
+  "额",
+  "uh",
+  "um",
+  "erm",
+  "hmm",
+  "mm",
+  "mhm",
+];
+
+export interface MinContentGateDecision {
+  readonly suppress: boolean;
+  readonly reason: "empty" | "punctuation_only" | "filler_only" | "accept";
+  /** The trimmed input. */
+  readonly normalized: string;
+  /** The input with all whitespace + punctuation removed (the "semantic core"). */
+  readonly core: string;
+}
+
+/**
+ * Strip whitespace and common CJK + ASCII punctuation, leaving only the
+ * semantic core. Letters (CJK + Latin) and digits survive.
+ */
+function minContentCore(text: string): string {
+  return text
+    .replace(/\s+/g, "")
+    .replace(
+      // ASCII punctuation + the common CJK punctuation block + fullwidth forms.
+      /[!-\/:-@\[-`{-~\u3000-\u303f\uff00-\uffef]/g,
+      "",
+    );
+}
+
+export function evaluateMinContentGate(rawText: unknown): MinContentGateDecision {
+  const normalized = typeof rawText === "string" ? rawText.trim() : "";
+  const core = minContentCore(normalized);
+  if (normalized.length === 0) {
+    return { suppress: true, reason: "empty", normalized, core };
+  }
+  if (core.length === 0) {
+    return { suppress: true, reason: "punctuation_only", normalized, core };
+  }
+  const fillerSet = new Set(
+    OWNER_CONTINUOUS_VOICE_MIN_CONTENT_FILLERS.map((f) => f.toLowerCase()),
+  );
+  if (fillerSet.has(core.toLowerCase())) {
+    return { suppress: true, reason: "filler_only", normalized, core };
+  }
+  return { suppress: false, reason: "accept", normalized, core };
+}
+
 /** The dev-only getUserMedia AEC constraints required by DEC-128. */
 export function ownerContinuousVoiceAudioConstraints(): {
   audio: {
