@@ -13,12 +13,24 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OWNER-LIVE-BARGE-IN-AND-TTS-EVAL-COMPLETION-REVIEW`（Sub-WP 5 of `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`;docs-only 评审;STAGE COMPLETE） |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-RATIFICATION-DEC`（DEC-130;docs-only 追认） |
+| 名称 / Name | Owner Continuous Live Barge-in Fix Ratification DEC-130 (Doc 190) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `0517b82` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only 追认）**：对已落地的现场 barge-in 修复 `0b4e35d` 做事后治理追认。只读审查确认其落在 DEC-128 的 dev-only / no-self-trigger / runtime-blocked 边界内:仅改非冻结 dev 面(纯 `evaluateLiveBargeIn` + `debug-console-owner-continuous-voice.js` + `debug.html` + tests)、保留 AEC、播放期不静音仅抑制静音/回授、去抖 3 帧 commit、无自环、零冻结/WS/provider/registry/runtime 改动、production 播放阻塞、2499 单测过。最终裁定 **`RATIFIED_WITHIN_DEC_128_BOUNDARY_OWNER_LIVE_VERIFY_PENDING`**。正式澄清:no-self-trigger ≠ 播放期完全静音(DEC-128(8));客户端 `<audio>` 驱动停止属 DEC-128(9) 兜底。新增 `Docs/190` + DECISION_LOG DEC-130 + manifest + CHANGELOG + 本条。未决:Owner 现场声学验证(就绪项,非合规)。后续更激进策略(降默认门限/流式 TTS)须另起 DEC。Redlines:docs-only;不回滚实现;不改运行时播放授权;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL（Doc 189;裁定 LIVE_BARGE_IN_STRUCTURAL_PASS_OWNER_VERIFY_PENDING;commit 0517b82）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-OWNER-LIVE-BARGE-IN-AND-TTS-EVAL-COMPLETION-REVIEW`（Sub-WP 5;STAGE COMPLETE） |
 | 名称 / Name | Owner Live Barge-in Fix & TTS Eval Completion Review (Doc 189) — STAGE COMPLETE |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `6a31dc3` |
-| 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **COMPLETED（阶段 `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`）**：Sub-WP1 计划 `Docs/186`(`181cd09`)+ Sub-WP2 实现(`0b4e35d`)+ Sub-WP3 冒烟 `Docs/187`(`91e0005`,7/7)+ Sub-WP4 流式 TTS 评估 DEC-129+`Docs/188`(`6a31dc3`,Option G 门 + 推荐 B,不授权实现)+ Sub-WP5 评审 `Docs/189`(本提交)。最终裁定 **`LIVE_BARGE_IN_STRUCTURAL_PASS_OWNER_VERIFY_PENDING`**:现场 barge-in 结构修复(客户端 `<audio>` 驱动 playbackActive + 去抖 `evaluateLiveBargeIn` + commit 停本地播放 owner_live_barge_in + 接受下一轮 + 无自环),7/7 冒烟 + 2499 单测;真实声学打断待 Owner 现场验证(URL `?duplexDevLoopV0=1&ownerContinuousVoiceV0=1&realtimeLatencyV0=1`,戴耳机,播放中打断)。TTS ~69% 仍主导,流式 TTS 仅评估(Option B,TTFA≤2s,未授权实现)。零冻结编辑、无 WS schema/provider/registry 变更;production 播放阻塞、runtime 标志未提升、micro-response 关、未提交音频/二进制、Walla WEM 未触。下一推荐 WP:Owner 现场验证 → 若授权则 `WP-VOICE-REALTIME-DUPLEX-SEGMENTED-TTS-IMPLEMENTATION-PLAN`。 |
+| 状态 / Status | **COMPLETED**:`STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL` 五 sub-WP 完成(计划 `181cd09`/实现 `0b4e35d`/冒烟 `91e0005`/TTS 评估 DEC-129 `6a31dc3`/评审 `Docs/189`),裁定 `LIVE_BARGE_IN_STRUCTURAL_PASS_OWNER_VERIFY_PENDING`。现场 barge-in 结构修复 7/7 冒烟 + 2499 单测;TTS ~69% 仍主导,流式 TTS 仅评估(Option G 门 + 推荐 B,未授权实现)。其后 DEC-130(`Docs/190`)追认 `0b4e35d` 符合 DEC-128 边界。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION（Doc 185;裁定 MIXED_LATENCY_AND_BARGE_IN_FIX_NEXT;commit d26843a）</summary>
 
