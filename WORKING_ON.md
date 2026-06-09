@@ -13,12 +13,24 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW`（Sub-WP 5 of `STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0`;docs-only review;STAGE COMPLETE） |
+| ID | `WP-VOICE-OWNER-LIVE-SESSION-LATENCY-AND-BARGE-IN-VERDICT-RECORD`（Sub-WP 1 of `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`;docs-only 现场判定记录） |
+| 名称 / Name | Owner Live Session Latency & Barge-in Verdict Record (Doc 184) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `0bca136` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **进行中（阶段 `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`）**：Sub-WP 0 跳过(现场热修 `666b0e2`/`7fad8d1`/`f996912`/`0bca136` 已提交;模型 gpt-4o-mini + max_tokens=140 为运行时 env)。Sub-WP 1 记录 Owner 现场判定 **`PARTIAL_ASR_PROMPT_FIXED_LIVE_BARGE_IN_FAILED_LATENCY_HIGH`**:ASR 音质 pass、打字幻觉 pass、延迟仍高 fail、JOI 说话时 Owner 语音未被识别 fail、现场 barge-in fail。新增 `Docs/184`。下一步:Sub-WP 2 dev-only 延迟埋点 → Sub-WP 3 探针 → Sub-WP 4 Doc 185 分解与瓶颈裁定。Redlines:docs-only;不改运行时播放授权;不声明产品就绪;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW（Doc 183;STAGE COMPLETE PARTIAL;含现场热修 666b0e2/7fad8d1/f996912/0bca136）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW`（Sub-WP 5;STAGE COMPLETE） |
 | 名称 / Name | Owner Continuous Experience Hardening Completion Review (Doc 183) — STAGE COMPLETE (PARTIAL) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `9a421f7` |
-| 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **COMPLETED（阶段完结评审,docs-only)**:`STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0` 全部五个 sub-WP 完成。最终判定 **`PARTIAL_BROWSER_MIC_READY_BARGE_IN_LIMITED`**:dev-only 浏览器现场麦克风 Owner 体验已实现并经自动结构冒烟 24/24 + 26 单测 + `after:verify` 全绿证明;AEC 约束已请求并记录;barge-in 与 no-self-trigger 结构层成立;短连续会话结构层无失控。唯一缺口:真实浏览器现场会话(真实权限 + 真实声学 AEC + 真实现场 barge-in)需 Owner 手动跑(Doc 182 §6);完成后可升级 `OWNER_CONTINUOUS_EXPERIENCE_V0_READY_DEV_ONLY`。提交序列 `5430fd6 → 955d0ff(DEC-128/Doc180)→ 93eefa0(Doc181)→ 0298b51(实现)→ 9a421f7(Doc182)→ 本评审`。全阶段零冻结编辑、无 WS schema 改动、无 registry 变更;运行时播放严格 dev-only/默认阻塞;未提交音频/二进制;Walla WEM 未触碰。新增 `Docs/183` + manifest + CHANGELOG + 本条。下一步:Owner 手动浏览器现场会话 → 升级判定;再 runtime selector/cooldown 硬化 / 自适应 VAD / 产品级 AEC frozen-exception DEC / Unity bridge / product readiness DEC。Redlines:docs-only review;不改 `src/**`/`tests/**`/`public/**`/registry/契约/冻结;不启用 production 播放;不设 production runtime 标志;不声明产品/Unity 就绪/产品级 AEC;不发 roadshow;不提交音频/模型/二进制;不触 Walla WEM/Google Drive;不建新 DEC。 |
+| 状态 / Status | **COMPLETED**:`STAGE-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-V0` 五 sub-WP 完成,判定 `PARTIAL_BROWSER_MIC_READY_BARGE_IN_LIMITED`。其后现场热修(`666b0e2` 静态路由 / `7fad8d1` 接线延迟到 load / `f996912` 实时节奏发帧使轮次 finalize / `0bca136` 24kHz AudioContext + 语音来源提示词)使浏览器现场链路真正打通,真实栈端到端(SenseVoice→LLM→CosyVoice3)验证出声。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-SMOKE-RECORD（Doc 182;Layer A 24/24,PARTIAL）</summary>
 
