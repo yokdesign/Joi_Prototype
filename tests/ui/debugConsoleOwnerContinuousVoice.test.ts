@@ -51,6 +51,10 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(body).toContain('send({ type: "audio_chunk", payload: frame })');
     // card hidden by default (display:none) until the flag flips it on
     expect(body).toContain('id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 8px; display: none;');
+    // the module <script> loads at end of <body> (after this inline block), so
+    // the wiring MUST be deferred to window "load"; running it inline would
+    // early-return (module not yet loaded) and the card would never appear.
+    expect(body).toContain('window.addEventListener("load", wireOwnerContinuousVoice)');
   });
 
   it("exposes a stable api with the v0 version and safe defaults", () => {

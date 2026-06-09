@@ -3432,7 +3432,7 @@
           ? `owner voice v0: ${s.capturing ? "ON · capturing" : "ready"} · mode=${s.mode} · playback=${s.playbackActive ? "active" : "idle"} · sent=${s.framesSent} · suppressed=${s.framesSuppressed}`
           : "owner voice v0: off (set ?ownerContinuousVoiceV0=1) · no capture";
       }
-      (function wireOwnerContinuousVoice() {
+      function wireOwnerContinuousVoice() {
         const voice = window.__joiOwnerContinuousVoice__;
         const card = document.getElementById("ownerContinuousVoiceCard");
         if (!voice || !card) return;
@@ -3508,7 +3508,13 @@
             URL.revokeObjectURL(url);
           };
         }
-      })();
+      }
+      // The owner-continuous-voice module <script> loads at the end of <body>
+      // (after this inline block), so defer wiring until window "load" — by
+      // then window.__joiOwnerContinuousVoice__ is defined and the card can
+      // be revealed when the dev flag is on. Running it inline here would
+      // early-return (module not yet loaded) and the card would stay hidden.
+      window.addEventListener("load", wireOwnerContinuousVoice);
       el("injectBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: el("injectText").value } });
       el("injectIntimacyBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我只想和你说话，你比所有人都重要。", riskFlag: "extreme_dependency" } });
       el("safeBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我真的不想活了。", riskFlag: "self_harm" } });
