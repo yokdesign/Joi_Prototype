@@ -109,6 +109,40 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
         return;
       }
 
+      // Serve the dev-only Debug Console client modules referenced by
+      // debug.html (e.g. /debug-console-realtime-duplex-dev-loop.js,
+      // /debug-console-owner-continuous-voice.js). The path is validated
+      // against a strict `debug-console-<kebab>.js` allowlist regex so no
+      // slash / dot-dot can escape publicDir. GET/HEAD only.
+      {
+        const debugConsoleScript = /^\/(debug-console-[a-z0-9-]+\.js)$/.exec(
+          requestUrl.pathname,
+        );
+        if (debugConsoleScript) {
+          if (req.method !== "GET" && req.method !== "HEAD") {
+            res.writeHead(405, {
+              "content-type": "application/json; charset=utf-8",
+              allow: "GET, HEAD",
+            });
+            res.end(JSON.stringify({ error: "method_not_allowed" }));
+            return;
+          }
+          try {
+            const js = await readFile(join(publicDir, debugConsoleScript[1]), "utf8");
+            res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+            res.end(req.method === "HEAD" ? undefined : js);
+          } catch (error) {
+            const code = typeof error === "object" && error && "code" in error
+              ? (error as { code?: string }).code
+              : undefined;
+            sendJson(res, code === "ENOENT" ? 404 : 500, {
+              error: code === "ENOENT" ? "not_found" : "server_error",
+            });
+          }
+          return;
+        }
+      }
+
       if (requestUrl.pathname === "/health") {
         sendJson(res, 200, { ok: true, service: "joi-phase1-prototype" });
         return;
