@@ -17,6 +17,8 @@ Owner 导出的两份 dev-only 日志（`realtime-latency-report` + `owner-conti
 
 The two Owner dev-only logs confirm the stall is **entirely before `asr_final_received`**, i.e. the **server VAD endpoint (`isSpeechEnd`) fails to fire for tens of seconds**; once finalized, the whole LLM→TTS→download→playback pipeline is `888ms` (<1s). Client frames stream **continuously throughout every gap** (refuting H-A); the defect lives on the **frozen server path (VAD/turnController)** → **a DEC is required first**. See §16.
 
+**§17 追加(raw `debug_snapshot`)/ added from the raw `debug_snapshot`**:问题拆为三类——**A** 服务端 endpointing 停滞(§16,冻结→DEC);**B** 客户端无 active-turn/generation-id 护栏 → 陈旧/抢断播放风险(client-only);**C** TTS 文本与 wav **完整**,T4 尾句截断发生在**客户端播放抢断/打断**(client-only),另含 `。`/`嗯。` 等最小输入触发完整轮的 min-content gate 缺失。B/C 必须与 A 一并纳入下一批 WP。 Three classes: **A** server endpointing stall (frozen→DEC); **B** missing client latest-turn guard → stale/preempted playback (client-only); **C** TTS text+wav are complete, the T4 tail-sentence loss is client playback preemption (client-only) + missing min-content gate. B/C must be carried into the next WP batch alongside A.
+
 ---
 
 ## 2. 当前 HEAD / 工作树 / Current HEAD & working tree
@@ -177,7 +179,7 @@ Also export the owner-continuous-voice `Export log` and check `playback_active`/
 
 ## 14. 红线遵守 / Redlines
 
-- 只读分析(含只读读取 Owner 在 `/tmp/` 的两份 dev-only JSON 日志,无音频载荷,未提交);未改 `src/**`/`public/**`/`tests/**`;未动 frozen runtime / `turnController` / `DuplexOrchestrator` / WS schema / provider 接口 / registry / runtime 标志;未启用 production / micro-response 播放;未实现流式 TTS;未提交音频/模型/二进制;未触 Walla WEM;未改 Google Drive 镜像;未 reset/stash/checkout/clean。
+- 只读分析(含只读读取 Owner 在 `/tmp/` 的两份 dev-only JSON 日志 + Owner 在对话中提供的 raw `debug_snapshot`,均无音频载荷,未提交);未改 `src/**`/`public/**`/`tests/**`;未动 frozen runtime / `turnController` / `DuplexOrchestrator` / WS schema / provider 接口 / registry / runtime 标志;未启用 production / micro-response 播放;未实现流式 TTS;未提交音频/模型/二进制;未触 Walla WEM;未改 Google Drive 镜像;未 reset/stash/checkout/clean。
 - Read-only analysis; no change to `src/**`/`public/**`/`tests/**`; no frozen runtime / `turnController` / `DuplexOrchestrator` / WS schema / provider-interface / registry / runtime-flag change; no production / micro-response playback; no streaming TTS; no audio/model/binary committed; Walla WEM untouched; Google Drive mirror not edited; no reset/stash/checkout/clean.
 
 ---
@@ -260,3 +262,71 @@ playbackDurationMs:           6143
 
 > 本次 §16 仍为 **docs-only**;未实现任何修复(服务端候选在冻结面须 DEC;客户端候选虽在授权面但与 no-self-trigger 相邻,留待 Owner 决策)。
 > §16 remains **docs-only**; no fix implemented (server candidates are frozen → DEC; the client candidate, though on the authorized surface, is no-self-trigger-adjacent and left for the Owner to decide).
+
+---
+
+## 17. Debug snapshot 证据与三类问题拆分 / Debug-snapshot evidence & A/B/C split
+
+Owner 追加提供同一会话(`debug-5fdtpm`, **mode=pilot**)的 raw `debug_snapshot`(seq 6350, 截取于 wall `1781007845374`, 含前 6 个 server turn 与完整 event log)。纳入分析后,把问题拆为 A/B/C 三类(不止 A)。
+
+Owner additionally supplied the raw `debug_snapshot` for the same session (`debug-5fdtpm`, **mode=pilot**, captured at wall `1781007845374`, first 6 server turns + full event log). It splits the problem into three classes (not just A).
+
+### 17.1 逐轮事实 / Per-turn facts
+
+| # | turnId(short) | trace | status | startedAt | finishedAt | userText | assistantText | segs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | f0c7713b | :2 | completed | 702580 | 710565 | `。` | 你好，我在这里。有什么想说的或者分享的呢？ | 2 |
+| 2 | a717ac25 | :7 | completed | 730837 | 738905 | 能不能给我讲个什么什么？ | 听起来你想听个故事或分享一些东西。你有没有特别想要的主题或者类型呢？ | 2 |
+| 3 | 98cdba63 | :12 | completed | 766152 | 770830 | `嗯。` | 你好。听起来你在思考些什么？ | 2 |
+| 4 | f8a861f6 | :17 | completed | 775406 | 785071 | 是啊，你给我讲个故事。 | 当然可以。你喜欢什么样的故事呢？温暖、冒险还是奇幻的？ | **3** |
+| 5 | 856d8945 | :22 | completed | 811792 | 817753 | 还在吗？jory。 | 我在的。你有什么想说的呢？ | 2 |
+| 6 | 67f8f108 | :27 | completed | 834259 | 843130 | 说请你给我讲个故事，你听得清楚吗？ | 我听得清楚。你想听个什么样的故事呢？ | 2 |
+
+### 17.2 Q1 turn 顺序 / Turn ordering — 服务端干净 / server clean
+
+`startedAt` 严格递增;`finishedAt[i] < startedAt[i+1]` 对所有 i 成立;trace seq 2/7/12/17/22/27(每轮 5 事件)连续无交错。每轮 `turn_started → speech_started → speech_ended → thinking → fallback(cloud_delay) → speaking_started → speaking_stopped → turn_finished → listening` 完整闭合,无「旧 turn 后完成/后播放」。**服务端 turn 生命周期无 stale。** 注:每轮都进 `thinking → fallback → speaking`(LLM 慢于 500ms fallback 阈值后 recover),属预期。
+
+Server-side ordering is strictly monotonic with no overlap and no late-completing old turn. (Every turn passes through a `cloud_delay` fallback before speaking — expected given LLM > 500ms.)
+
+### 17.3 Q2 userText↔assistantText 对齐 / Alignment
+
+- 每个 `assistantText` 都对应**同轮**的 `userText`,无「前几轮的问题后几轮才回答」的服务端错位。
+- **但**:`空/标点/最小输入也会触发完整 turn+LLM+TTS`:T1 `userText="。"`、T3 `userText="嗯。"` 都生成了完整回复(且多为问候/非续接:T1→"你好，我在这里"、T3→"你好。听起来…"),打断了故事话题线。这正是 Owner 担心的「空 userText / 标点 userText / ASR 噪声也触发 assistantText」——**已确认**。无最小内容门(min-content gate)。
+- Owner 感知的「答非所问/答得晚」主要来自:(a) 最小输入轮插入的问候/非续接;(b) A 类巨大间隔让回复迟到;(c) B 类客户端无最新轮护栏的潜在串轨。**不是**服务端把旧问题排到后面回答。
+
+Each `assistantText` matches its own turn's `userText` (no server-side cross-turn displacement). BUT empty/punctuation/minimal inputs (`。`, `嗯。`) still trigger full LLM+TTS turns (mostly greetings/non-sequiturs that break the topic thread) — the "empty/punctuation/noise triggers a reply" concern is **confirmed**; there is no min-content gate.
+
+### 17.4 Q3 late response / stale turn — 服务端无,客户端有潜在风险 / server none, client latent risk
+
+- 服务端:见 §17.2,无 stale。
+- 客户端:**关键缺陷——无 active-turn / generation-id 护栏**。`public/debug.html`:每个 `turn_finished` 都无条件 `updateAudioWidget(turnId)` → `audio.src = url` → `maybeAutoplay`(`public/debug-console-realtime-duplex-dev-loop.js` 第 83-104 行,仅 `audio.play()`,不判 turnId)。
+- 且 `updateAudioWidget` 是 **async**(HEAD 探测 + 下载),**无顺序护栏**:若旧轮下载慢、新轮下载快,旧轮的 `audio.src=` 可能**最后**生效 → 播放陈旧音频;反之新 `turn_finished` 会用新 src **抢断**正在播放的旧轮音频。
+- 服务端 `speaking_stopped`(如 T1 `710565`,生成结束)远早于客户端 `<audio>` 实际播放结束(latency report T1 `playback_end 722993`,约 +12s)→ **服务端 speaking 窗口 ≠ 客户端播放窗口**,客户端播放滞后,放大串轨/抢断窗口。
+- 结论:**需要 client-side active voice turn id / generation id,只允许「最新 active turn」驱动 `<audio>` src 与播放**;旧轮的 `turn_finished`/迟到下载不得覆盖或抢断更新轮。本会话 turn 间隔较宽,B 未剧烈显现,但属**结构性必需护栏**。
+
+Client has **no active-turn/generation-id guard**: every `turn_finished` unconditionally swaps `audio.src` and autoplays (turnId-agnostic), and `updateAudioWidget` is async with no ordering guard → a slow old-turn download can win the src race (stale playback) while a new `turn_finished` preempts in-flight playback. Server `speaking_stopped` precedes client `<audio>` end by ~12s, widening the window. A client-side latest-turn guard is structurally required.
+
+### 17.5 Q4 TTS 完整性 / TTS completeness — 文本与 wav 完整,截断在客户端播放 / text & wav complete, cut at client playback
+
+现象:`assistantText="当然可以。你喜欢什么样的故事呢？温暖、冒险还是奇幻的？"`(T4),实际只播到 `…你喜欢什么样的故事呢？`,丢第 3 句枚举 `温暖、冒险还是奇幻的？`。
+
+- snapshot `assistantText` **完整**;`responsePayload.text` **完整**;`responsePayload.sentence_segments` 完整列出 3 句。
+- TTS 合成:`duplexOrchestrator` 第 1008 行 `streamSpeak(sessionId, turnId, tts_finalPayload.text, …)`(DEC-072 单轮单次合成)传**整段文本**;`cosyVoiceTtsProvider.streamSpeak` 对**整段**一次性 `trySynthesize`,写**单个** `{turn}.wav`;`maxCharsPerCall=240`(T4 ~25 字,远未触发)→ **无 first-sentence / 句子截断 / 多问号顿号枚举导致的服务端截断**;`sentence_segments` 仅用于文本 chunk 回显,不分多次 TTS。
+- 故 **wav 是完整的**。截断只能在客户端播放被提前结束:(a) `barge_in_commit` → `onBargeIn` → `stopPlayback(#turnAudio)`(`debug.html` 第 3519-3521;`pause()`+`currentTime=0`);或 (b) 后续 `turn_finished`(可能由噪声/最小输入触发的新轮)→ `updateAudioWidget` **替换 src 抢断**正在播放的 T4。两者都在 §17.4 的「无最新轮护栏 + 无播放完成保证」之下。
+- 本会话伴随大量 barge-in(latency report 4 次 commit + 多次 candidate)与最小输入轮(T1/T3),二者都能切掉 T4 尾句。**结论:C 是客户端播放完成/抢断问题,非 TTS 合成 bug。**
+
+The snapshot `assistantText`, `responsePayload.text`, and the synthesized single wav are all **complete**: TTS gets the whole text (one `streamSpeak` per turn, whole-text `trySynthesize`, one `{turn}.wav`, `maxCharsPerCall=240` not hit, `sentence_segments` not used for separate TTS calls). The dropped 3rd sentence is a **client playback preemption** (barge-in `stopPlayback`, or a later `turn_finished` swapping `audio.src`), i.e. no playback-completion guarantee — not a synthesis truncation.
+
+### 17.6 三类结论与下一 WP / A/B/C conclusions & next WP
+
+- **A — post-barge / continuous endpointing 停滞**(§16):服务端 VAD endpointing 在 AGC 放大的 always-on 流下迟迟不收尾 → 19-96s 停滞。**冻结路径 → DEC**(`WP-VOICE-REALTIME-DUPLEX-MULTITURN-TURN-LIFECYCLE-FIX-DEC`:最大语句强制收尾 + 收紧 continuous endpointing)。并行可选 dev-client 缓解(关 AGC + 自判静音上行真零 PCM)。
+- **B — stale turn / late-response playback guard**(§17.4):客户端无 active-turn/generation-id 护栏,async `updateAudioWidget` 无顺序护栏 → 陈旧播放/抢断风险。**修复落客户端已授权非冻结面**(`public/debug.html` + `public/debug-console-realtime-duplex-dev-loop.js`):引入 client-side `activeVoiceTurnId`/`generationId`,仅最新轮可 set src+autoplay,旧轮 `turn_finished`/迟到下载忽略;**client-only,无需新 DEC**(但建议与 A 同批规划)。
+- **C — TTS text completeness / playback completion**(§17.5):wav 完整,客户端提前抢断/打断。**修复落客户端**:播放完成保证 + 仅最新轮可被 barge-in 切;区分「真 barge-in 切断」与「被新轮 src 替换切断」并记录 stop reason。**client-only**(与 B 同一面,可合并为一个客户端 WP)。另需 min-content gate 抑制 `。`/`嗯。`/纯标点触发完整轮(turn-admission;若放服务端则冻结→DEC,若放客户端 uplink gate 则非冻结)。
+
+- **A** server endpointing stall → frozen → DEC (+ optional dev-client AGC/zero-PCM mitigation).
+- **B** client stale/late playback → add a client `activeVoiceTurnId`/`generationId` guard so only the latest turn drives `<audio>` src/autoplay → **client-only, no DEC**.
+- **C** client playback-completion/preemption (wav is complete) → guarantee completion + only the latest turn is barge-in-cut + record stop reason → **client-only** (same surface as B). Plus a min-content gate for `。`/`嗯。`/punctuation-only turns (turn-admission; client uplink-gate = non-frozen, server-side = frozen→DEC).
+
+下一步建议:A 起服务端 DEC;B+C(含 min-content 的客户端部分)合并为一个客户端 WP `WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT`(落 `public/debug.html` + dev-loop 模块 + tests,DEC-128/130 已授权面)。
+
+Next: A → server DEC; B+C (plus the client part of the min-content gate) → one client WP `WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT` on the DEC-128/130-authorized client surface.
