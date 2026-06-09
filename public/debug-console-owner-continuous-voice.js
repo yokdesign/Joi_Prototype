@@ -394,7 +394,21 @@
         || (globalScope && (globalScope.AudioContext || globalScope.webkitAudioContext));
       if (ctxFactory) {
         try {
-          var ctx = typeof ctxFactory === "function" ? new ctxFactory() : ctxFactory;
+          // Request the AudioContext at the ASR target rate so the browser's
+          // high-quality resampler produces 24kHz directly (the downsampler
+          // then passes through). Falls back to the default rate if the browser
+          // rejects the option; the naive 2:1 path would otherwise alias and
+          // degrade ASR accuracy.
+          var ctx;
+          if (typeof ctxFactory === "function") {
+            try {
+              ctx = new ctxFactory({ sampleRate: TARGET_SAMPLE_RATE });
+            } catch (_rateErr) {
+              ctx = new ctxFactory();
+            }
+          } else {
+            ctx = ctxFactory;
+          }
           state.context = ctx;
           state.source = ctx.createMediaStreamSource(stream);
           state.node = ctx.createScriptProcessor
