@@ -59,6 +59,19 @@ export interface RealtimeLatencyMark {
   readonly t: number;
   /** Optional wall-clock timestamp (Date.now), for human-readable correlation. */
   readonly wall?: number;
+  /**
+   * Per-exchange cycle id (one user-utterance → JOI-reply round). Marks are
+   * grouped by `cycle` so a derived report NEVER mixes one turn's
+   * `audio_chunk_last_sent` with another turn's `asr_final_received` — the
+   * cross-turn reuse bug this WP fixes. A new cycle begins at the first sent
+   * frame of a fresh utterance.
+   */
+  readonly cycle?: number;
+  /**
+   * Active turn-guard generation observed when the mark was recorded (for
+   * cross-reference with the playback turn guard). Never used for grouping.
+   */
+  readonly generation?: number | null;
 }
 
 export interface RealtimeLatencyDerived {
@@ -146,6 +159,54 @@ export function deriveRealtimeLatencyReport(
     totalSpeechEndToPlaybackStartMs,
     playbackDurationMs: diff(marks, "playback_start", "playback_end"),
   };
+}
+
+/** All marks belonging to one exchange cycle, in original order. */
+export function marksForCycle(
+  marks: readonly RealtimeLatencyMark[],
+  cycle: number,
+): RealtimeLatencyMark[] {
+  return marks.filter((m) => m && m.cycle === cycle);
+}
+
+export interface RealtimeLatencyCycleReport {
+  /** The exchange cycle id, or null for marks recorded before any cycle. */
+  readonly cycle: number | null;
+  /** Turn-guard generation seen on this cycle's marks (last defined), if any. */
+  readonly generation: number | null;
+  readonly derived: RealtimeLatencyDerived;
+}
+
+/**
+ * Derive a SEPARATE latency report per exchange cycle. Each cycle's durations
+ * are computed strictly from that cycle's own marks, so a turn that never
+ * recorded `audio_chunk_last_sent` yields `speechEndToAsrFinalMs: null` instead
+ * of silently reusing the previous turn's last-sent timestamp.
+ */
+export function deriveRealtimeLatencyReportByCycle(
+  marks: readonly RealtimeLatencyMark[],
+): RealtimeLatencyCycleReport[] {
+  const order: (number | null)[] = [];
+  const groups = new Map<number | null, RealtimeLatencyMark[]>();
+  for (const m of marks) {
+    if (!m) continue;
+    const key = typeof m.cycle === "number" ? m.cycle : null;
+    let bucket = groups.get(key);
+    if (!bucket) {
+      bucket = [];
+      groups.set(key, bucket);
+      order.push(key);
+    }
+    bucket.push(m);
+  }
+  return order.map((key) => {
+    const bucket = groups.get(key) ?? [];
+    let generation: number | null = null;
+    for (const m of bucket) {
+      if (typeof m.generation === "number") generation = m.generation;
+    }
+    return { cycle: key, generation, derived: deriveRealtimeLatencyReport(bucket) };
+  });
 }
 
 /**

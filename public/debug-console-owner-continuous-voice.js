@@ -47,6 +47,16 @@
   // Consecutive above-threshold frames (~60ms) required before a live barge-in
   // commits, to debounce transient playback bleed surviving browser AEC.
   var BARGE_IN_REQUIRED_FRAMES = 3;
+  // Echo-aware barge-in guards (WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-
+  // LATENCY-MARKER-FIX, "D"). Mirror of src/voice/ownerContinuousVoiceFrameHelper.
+  // grace: no commit for the first 1000ms of playback (bleed is strongest at
+  // onset); frames-to-commit: 6 sustained frames (~120ms) so a single spike
+  // cannot commit; multiplier: playback commit threshold = base * 2 (echo
+  // ordinarily survives below this); cooldown: 800ms re-commit lockout.
+  var PLAYBACK_BARGE_IN_GRACE_MS = 1000;
+  var PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT = 6;
+  var PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER = 2;
+  var BARGE_IN_COOLDOWN_MS = 800;
 
   function readQueryEnabled(win) {
     try {
@@ -152,11 +162,22 @@
   }
 
   var latencyMarks = [];
+  // Per-exchange cycle id (one user-utterance → JOI-reply round). Tagged onto
+  // every mark so a derived report never mixes one turn's audio_chunk_last_sent
+  // with another turn's asr_final_received (the cross-turn reuse bug). A new
+  // cycle begins at the first sent frame of a fresh utterance (bumpCycle()).
+  var latencyCycleId = 0;
+
+  function latencyBumpCycle() {
+    latencyCycleId += 1;
+    return latencyCycleId;
+  }
 
   /**
    * Record a dev-only latency marker. No-ops unless the latency dev gate is on.
-   * Stores ONLY name + timestamps (never any audio/text payload). `tOverride`
-   * lets the caller backdate to a previously captured monotonic timestamp.
+   * Stores ONLY name + timestamps + the current cycle/generation tags (never any
+   * audio/text payload). `tOverride` lets the caller backdate to a previously
+   * captured monotonic timestamp.
    */
   function latencyMark(name, win, tOverride) {
     if (!isLatencyEnabled(win || globalScope)) return null;
@@ -166,7 +187,10 @@
     var t = typeof tOverride === "number" && isFinite(tOverride)
       ? tOverride
       : latencyNowMs();
-    var entry = { name: name, t: t, wall: Date.now() };
+    var gen = (typeof state !== "undefined" && state && typeof state.activeGeneration === "number")
+      ? state.activeGeneration
+      : null;
+    var entry = { name: name, t: t, wall: Date.now(), cycle: latencyCycleId, generation: gen };
     latencyMarks.push(entry);
     if (latencyMarks.length > 2000) latencyMarks.shift();
     return entry;
@@ -212,13 +236,77 @@
     };
   }
 
+  /**
+   * Mirror of deriveRealtimeLatencyReportByCycle: a SEPARATE derived report per
+   * exchange cycle, computed strictly from that cycle's own marks. A turn that
+   * never recorded audio_chunk_last_sent yields speechEndToAsrFinalMs: null
+   * instead of reusing the previous turn's last-sent timestamp.
+   */
+  function latencyDeriveByCycle() {
+    var order = [];
+    var groups = {};
+    for (var i = 0; i < latencyMarks.length; i++) {
+      var m = latencyMarks[i];
+      if (!m) continue;
+      var key = typeof m.cycle === "number" ? m.cycle : "null";
+      if (!groups[key]) { groups[key] = []; order.push(key); }
+      groups[key].push(m);
+    }
+    var out = [];
+    for (var j = 0; j < order.length; j++) {
+      var bucket = groups[order[j]];
+      var gen = null;
+      for (var k = 0; k < bucket.length; k++) {
+        if (typeof bucket[k].generation === "number") gen = bucket[k].generation;
+      }
+      out.push({
+        cycle: order[j] === "null" ? null : Number(order[j]),
+        generation: gen,
+        derived: latencyDeriveForMarks(bucket),
+      });
+    }
+    return out;
+  }
+
+  // Derive durations from an explicit subset of marks (used per-cycle). Mirrors
+  // latencyDerive but scoped to the provided marks (no cross-cycle fallback).
+  function latencyDeriveForMarks(marks) {
+    function last(name) {
+      for (var i = marks.length - 1; i >= 0; i--) {
+        if (marks[i] && marks[i].name === name) return marks[i];
+      }
+      return null;
+    }
+    function d(aName, bName) {
+      var a = last(aName); var b = last(bName);
+      if (!a || !b) return null;
+      var v = b.t - a.t; return isFinite(v) ? v : null;
+    }
+    var speechEnd = last("audio_chunk_last_sent") || last("owner_speech_candidate_end");
+    var asrFinal = last("asr_final_received");
+    var playbackStart = last("playback_start");
+    var speechEndToAsr = (speechEnd && asrFinal && isFinite(asrFinal.t - speechEnd.t)) ? asrFinal.t - speechEnd.t : null;
+    var total = (speechEnd && playbackStart && isFinite(playbackStart.t - speechEnd.t)) ? playbackStart.t - speechEnd.t : null;
+    return {
+      speechEndToAsrFinalMs: speechEndToAsr,
+      asrFinalToLlmMs: d("asr_final_received", "llm_text_received"),
+      llmToTtsReadyMs: d("llm_text_received", "tts_audio_uri_received"),
+      ttsReadyToPlaybackStartMs: d("tts_audio_uri_received", "playback_start"),
+      audioDownloadMs: d("audio_download_start", "audio_download_ready"),
+      totalSpeechEndToPlaybackStartMs: total,
+      playbackDurationMs: d("playback_start", "playback_end"),
+    };
+  }
+
   function latencyReset() {
     latencyMarks.length = 0;
+    latencyCycleId = 0;
   }
 
   /**
    * Export the dev-only latency report as JSON. Includes raw marks (name +
-   * timestamps) and derived durations. Contains NO audio payload by construction.
+   * timestamps + cycle/generation tags), the global derived durations, and a
+   * per-cycle breakdown. Contains NO audio payload by construction.
    */
   function latencyExport() {
     return JSON.stringify({
@@ -226,6 +314,7 @@
       enabled: isLatencyEnabled(globalScope),
       marks: latencyMarks.slice(),
       derived: latencyDerive(),
+      byCycle: latencyDeriveByCycle(),
     }, null, 2);
   }
 
@@ -235,6 +324,9 @@
     isEnabled: isLatencyEnabled,
     mark: latencyMark,
     derive: latencyDerive,
+    deriveByCycle: latencyDeriveByCycle,
+    bumpCycle: latencyBumpCycle,
+    getCycle: function () { return latencyCycleId; },
     reset: latencyReset,
     "export": latencyExport,
     getMarks: function () { return latencyMarks.slice(); },
@@ -377,6 +469,14 @@
     bargeInConsecutive: 0,
     bargeInCommitted: false,
     chunksAfterBargeIn: 0,
+    // echo-aware barge-in timing (D): when playback started + when the last
+    // barge-in committed, so grace + cooldown can be evaluated. Null = unset.
+    playbackStartedAtMs: null,
+    lastBargeCommitAtMs: null,
+    // Optional explicit playback-period barge-in threshold override. When null,
+    // the echo-aware threshold = energyThreshold * PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER.
+    playbackBargeInThreshold: null,
+    falseBargeSuppressedCount: 0,
     // active voice-turn / generation playback guard state
     activeTurnId: null,
     activeGeneration: 0,
@@ -478,7 +578,41 @@
     if (next >= req) return { state: "commit", consecutiveAbove: next, commit: true };
     return { state: "candidate", consecutiveAbove: next, commit: false };
   }
-  function setPlaybackActive(active) {
+  // Pure mirror of src/voice/ownerContinuousVoiceFrameHelper.ts
+  // evaluateEchoAwareBargeIn (D). The caller passes elapsed-time deltas; this
+  // function reads no clock. See the TS source for the four-guard rationale.
+  function evaluateEchoAwareBargeInPure(opts) {
+    var graceMs = typeof opts.graceMs === "number" ? opts.graceMs : PLAYBACK_BARGE_IN_GRACE_MS;
+    var cooldownMs = typeof opts.cooldownMs === "number" ? opts.cooldownMs : BARGE_IN_COOLDOWN_MS;
+    var framesToCommit = typeof opts.framesToCommit === "number" ? opts.framesToCommit : PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT;
+    var multiplier = typeof opts.energyMultiplier === "number" ? opts.energyMultiplier : PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER;
+    var effectiveThreshold = (typeof opts.playbackThresholdOverride === "number" && opts.playbackThresholdOverride > 0)
+      ? opts.playbackThresholdOverride
+      : opts.baseThreshold * multiplier;
+    if (!opts.playbackActive) {
+      return { state: "idle", commit: false, consecutiveAbove: 0, effectiveThreshold: effectiveThreshold, reason: "playback_inactive", suppressedFalseBarge: false };
+    }
+    var aboveBase = opts.energy >= opts.baseThreshold;
+    if (typeof opts.msSincePlaybackStart === "number" && opts.msSincePlaybackStart < graceMs) {
+      return { state: "grace", commit: false, consecutiveAbove: 0, effectiveThreshold: effectiveThreshold, reason: "grace_period", suppressedFalseBarge: aboveBase };
+    }
+    if (typeof opts.msSinceLastCommit === "number" && opts.msSinceLastCommit < cooldownMs) {
+      return { state: "cooldown", commit: false, consecutiveAbove: 0, effectiveThreshold: effectiveThreshold, reason: "cooldown", suppressedFalseBarge: aboveBase };
+    }
+    if (opts.energy < effectiveThreshold) {
+      return { state: "below_playback_threshold", commit: false, consecutiveAbove: 0, effectiveThreshold: effectiveThreshold, reason: "below_playback_threshold", suppressedFalseBarge: aboveBase };
+    }
+    var next = opts.consecutiveAbove + 1;
+    if (next >= framesToCommit) {
+      return { state: "commit", commit: true, consecutiveAbove: next, effectiveThreshold: effectiveThreshold, reason: "commit", suppressedFalseBarge: false };
+    }
+    return { state: "candidate", commit: false, consecutiveAbove: next, effectiveThreshold: effectiveThreshold, reason: "accumulating", suppressedFalseBarge: false };
+  }
+  function setPlaybackBargeInThreshold(value) {
+    state.playbackBargeInThreshold = (typeof value === "number" && value > 0) ? value : null;
+    return state.playbackBargeInThreshold;
+  }
+  function setPlaybackActive(active, nowMsOverride) {
     var was = state.playbackActive;
     state.playbackActive = !!active;
     // Entering playback ARMS live barge-in: capture stays alive; the no-self-
@@ -487,6 +621,10 @@
       state.bargeInConsecutive = 0;
       state.bargeInCommitted = false;
       state.chunksAfterBargeIn = 0;
+      // Start the grace clock + clear any prior commit time so the echo-aware
+      // guard suppresses onset bleed for PLAYBACK_BARGE_IN_GRACE_MS.
+      state.playbackStartedAtMs = (typeof nowMsOverride === "number") ? nowMsOverride : latencyNowMs();
+      state.lastBargeCommitAtMs = null;
       log("playback_active", null);
       // Detection window opens with playback (capture is already running in a
       // real session); never mutes the mic — only suppresses silence/bleed.
@@ -494,6 +632,7 @@
     }
     if (!state.playbackActive && was) {
       state.bargeInConsecutive = 0;
+      state.playbackStartedAtMs = null;
     }
     return state.playbackActive;
   }
@@ -634,6 +773,10 @@
       framesSuppressed: state.framesSuppressed,
       bargeInCommitted: state.bargeInCommitted,
       chunksAfterBargeIn: state.chunksAfterBargeIn,
+      playbackStartedAtMs: state.playbackStartedAtMs,
+      lastBargeCommitAtMs: state.lastBargeCommitAtMs,
+      playbackBargeInThreshold: state.playbackBargeInThreshold,
+      falseBargeSuppressedCount: state.falseBargeSuppressedCount,
       activeTurnId: state.activeTurnId,
       activeGeneration: state.activeGeneration,
       playingTurnId: state.playingTurnId,
@@ -698,8 +841,9 @@
    * Process a block of Float32 mic samples: downsample, frame, gate, and emit.
    * Exposed (also used by tests) so capture does not require a real AudioContext.
    */
-  function handleSamples(float32, inputSampleRate) {
+  function handleSamples(float32, inputSampleRate, nowMsOverride) {
     if (!state.capturing && !this) { /* allow direct test calls */ }
+    var nowMs = (typeof nowMsOverride === "number") ? nowMsOverride : latencyNowMs();
     var down = downsampleTo24kMonoPcm16(float32, inputSampleRate);
     // carry remainder across calls
     var merged;
@@ -719,15 +863,43 @@
       // or capture mode, so Owner speech is detected even while JOI is playing.
       // Capture is NEVER muted during playback; only silence/bleed is ignored.
       if (state.playbackActive) {
-        var bi = evaluateLiveBargeIn(true, energy, state.energyThreshold, state.bargeInConsecutive, BARGE_IN_REQUIRED_FRAMES);
+        // Echo-aware barge-in (D): grace period at onset, higher playback
+        // threshold, sustained frames-to-commit, post-commit cooldown. Real
+        // sustained Owner speech still commits; residual playback bleed does not.
+        var msSinceStart = (typeof state.playbackStartedAtMs === "number") ? (nowMs - state.playbackStartedAtMs) : null;
+        var msSinceCommit = (typeof state.lastBargeCommitAtMs === "number") ? (nowMs - state.lastBargeCommitAtMs) : null;
+        var bi = evaluateEchoAwareBargeInPure({
+          playbackActive: true,
+          energy: energy,
+          baseThreshold: state.energyThreshold,
+          consecutiveAbove: state.bargeInConsecutive,
+          msSincePlaybackStart: msSinceStart,
+          msSinceLastCommit: msSinceCommit,
+          playbackThresholdOverride: state.playbackBargeInThreshold,
+        });
         state.bargeInConsecutive = bi.consecutiveAbove;
         if (bi.state === "candidate" && bi.consecutiveAbove === 1) {
-          log("barge_in_candidate", { energy: Math.round(energy) });
+          log("barge_in_candidate", { energy: Math.round(energy), threshold: Math.round(bi.effectiveThreshold) });
           latencyMark("barge_in_candidate");
+        }
+        // Observable "false barge-in suppressed": a frame above the BASE speech
+        // threshold the guard declined to commit (grace / cooldown / below the
+        // higher playback threshold). Sampled to avoid flooding the log.
+        if (bi.suppressedFalseBarge && !state.bargeInCommitted) {
+          state.falseBargeSuppressedCount++;
+          if (state.falseBargeSuppressedCount % 25 === 1) {
+            log("false_barge_in_suppressed", {
+              reason: bi.reason,
+              energy: Math.round(energy),
+              threshold: Math.round(bi.effectiveThreshold),
+              count: state.falseBargeSuppressedCount,
+            });
+          }
         }
         if (bi.commit && !state.bargeInCommitted) {
           state.bargeInCommitted = true;
-          log("barge_in_commit", { energy: Math.round(energy) });
+          state.lastBargeCommitAtMs = nowMs;
+          log("barge_in_commit", { energy: Math.round(energy), threshold: Math.round(bi.effectiveThreshold) });
           latencyMark("barge_in_commit");
           log("playback_stop", { reason: "owner_live_barge_in" });
           setPlaybackActive(false);
@@ -908,12 +1080,18 @@
     setPttHeld: setPttHeld,
     setEnergyThreshold: setEnergyThreshold,
     setPlaybackActive: setPlaybackActive,
+    setPlaybackBargeInThreshold: setPlaybackBargeInThreshold,
     setOnBargeIn: setOnBargeIn,
     onServerMessage: onServerMessage,
     handleSamples: handleSamples,
     evaluateGate: evaluateGate,
     evaluateLiveBargeIn: evaluateLiveBargeIn,
+    evaluateEchoAwareBargeIn: evaluateEchoAwareBargeInPure,
     bargeInRequiredFrames: BARGE_IN_REQUIRED_FRAMES,
+    playbackBargeInGraceMs: PLAYBACK_BARGE_IN_GRACE_MS,
+    playbackBargeInFramesToCommit: PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT,
+    playbackBargeInEnergyMultiplier: PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER,
+    bargeInCooldownMs: BARGE_IN_COOLDOWN_MS,
     isCapturing: isCapturing,
     getState: getState,
     // active voice-turn / generation playback guard + min-content gate (B+C)

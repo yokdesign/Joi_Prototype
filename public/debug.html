@@ -3460,6 +3460,11 @@
             L.mark("asr_final_received", window);
             L.mark("llm_text_received", window);
             ownerVoiceTurn.firstSent = false;
+            // Per-turn reset (latency marker fix): never let the NEXT turn reuse
+            // this turn's last-sent timestamp. If the next turn sends no fresh
+            // frames, its audio_chunk_last_sent mark is omitted (speechEnd→ASR
+            // becomes null — honest) instead of inheriting a stale value.
+            ownerVoiceTurn.lastSentT = null;
           }
           // Minimum-content gate (DEC-128/130 dev-client surface): a trivial user
           // input — empty / pure-punctuation (。) / single filler (嗯。) — must not
@@ -3611,6 +3616,9 @@
                 const LL = window.__joiRealtimeLatency__;
                 if (LL) {
                   if (!ownerVoiceTurn.firstSent) {
+                    // New user utterance → start a fresh latency cycle so this
+                    // exchange's marks never group with the previous turn's.
+                    if (typeof LL.bumpCycle === "function") LL.bumpCycle();
                     LL.mark("audio_chunk_first_sent", window);
                     ownerVoiceTurn.firstSent = true;
                   }

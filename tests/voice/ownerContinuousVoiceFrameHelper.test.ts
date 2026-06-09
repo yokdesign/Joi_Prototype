@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  OWNER_CONTINUOUS_VOICE_BARGE_IN_COOLDOWN_MS,
   OWNER_CONTINUOUS_VOICE_BARGE_IN_REQUIRED_FRAMES,
   OWNER_CONTINUOUS_VOICE_FRAME_HELPER_VERSION,
   OWNER_CONTINUOUS_VOICE_FRAME_SAMPLES,
+  OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER,
+  OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT,
+  OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_GRACE_MS,
   OWNER_CONTINUOUS_VOICE_TARGET_SAMPLE_RATE,
   downsampleTo24kMonoPcm16,
   evaluateCaptureGate,
+  evaluateEchoAwareBargeIn,
   evaluateLiveBargeIn,
   evaluateMinContentGate,
   evaluatePlaybackTurnGuard,
@@ -159,6 +164,127 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT frame he
     it("respects a custom required-consecutive count", () => {
       const d = evaluateLiveBargeIn({ playbackActive: true, energy: 5000, threshold: 600, consecutiveAbove: 0, requiredConsecutive: 1 });
       expect(d.commit).toBe(true);
+    });
+  });
+
+  describe("evaluateEchoAwareBargeIn (false barge-in fix, D)", () => {
+    const base = {
+      baseThreshold: 600,
+      msSincePlaybackStart: 2000, // past grace by default
+      msSinceLastCommit: null as number | null,
+    };
+
+    it("exposes the echo-aware guard constants", () => {
+      expect(OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_GRACE_MS).toBe(1000);
+      expect(OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT).toBe(6);
+      expect(OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER).toBe(2);
+      expect(OWNER_CONTINUOUS_VOICE_BARGE_IN_COOLDOWN_MS).toBe(800);
+    });
+
+    it("is idle when playback is inactive", () => {
+      const d = evaluateEchoAwareBargeIn({
+        ...base,
+        playbackActive: false,
+        energy: 9999,
+        consecutiveAbove: 5,
+      });
+      expect(d.state).toBe("idle");
+      expect(d.commit).toBe(false);
+    });
+
+    it("suppresses any barge-in during the grace window at playback onset", () => {
+      const d = evaluateEchoAwareBargeIn({
+        ...base,
+        playbackActive: true,
+        energy: 9000, // loud, but within grace
+        consecutiveAbove: 5,
+        msSincePlaybackStart: 300,
+      });
+      expect(d.state).toBe("grace");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(0);
+      expect(d.suppressedFalseBarge).toBe(true); // above base => observable
+    });
+
+    it("uses an echo-aware threshold = base * multiplier; bleed above base but below it never commits", () => {
+      let run = 0;
+      let committed = false;
+      for (let i = 0; i < 20; i++) {
+        const d = evaluateEchoAwareBargeIn({
+          ...base,
+          playbackActive: true,
+          energy: 900, // > base 600, < 1200 (echo-aware threshold)
+          consecutiveAbove: run,
+        });
+        run = d.consecutiveAbove;
+        if (d.commit) committed = true;
+        expect(d.effectiveThreshold).toBe(1200);
+        expect(d.reason).toBe("below_playback_threshold");
+        expect(d.suppressedFalseBarge).toBe(true);
+      }
+      expect(committed).toBe(false);
+    });
+
+    it("a single spike does not commit (frames-to-commit not reached)", () => {
+      const d = evaluateEchoAwareBargeIn({
+        ...base,
+        playbackActive: true,
+        energy: 9000,
+        consecutiveAbove: 0,
+      });
+      expect(d.state).toBe("candidate");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(1);
+    });
+
+    it("sustained loud Owner speech commits at the frames-to-commit count", () => {
+      let run = 0;
+      let committed = false;
+      for (let i = 0; i < 6; i++) {
+        const d = evaluateEchoAwareBargeIn({
+          ...base,
+          playbackActive: true,
+          energy: 9000,
+          consecutiveAbove: run,
+        });
+        run = d.consecutiveAbove;
+        if (d.commit) committed = true;
+      }
+      expect(committed).toBe(true);
+    });
+
+    it("blocks a re-commit during the post-commit cooldown", () => {
+      const d = evaluateEchoAwareBargeIn({
+        ...base,
+        playbackActive: true,
+        energy: 9000,
+        consecutiveAbove: 5,
+        msSinceLastCommit: 200, // < 800ms cooldown
+      });
+      expect(d.state).toBe("cooldown");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(0);
+    });
+
+    it("honors a custom playback threshold override and custom frames-to-commit", () => {
+      const below = evaluateEchoAwareBargeIn({
+        ...base,
+        playbackActive: true,
+        energy: 4000,
+        consecutiveAbove: 0,
+        playbackThresholdOverride: 8000,
+      });
+      expect(below.effectiveThreshold).toBe(8000);
+      expect(below.reason).toBe("below_playback_threshold");
+
+      const commit = evaluateEchoAwareBargeIn({
+        ...base,
+        playbackActive: true,
+        energy: 9000,
+        consecutiveAbove: 0,
+        framesToCommit: 1,
+      });
+      expect(commit.commit).toBe(true);
     });
   });
 

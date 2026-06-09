@@ -6,7 +6,9 @@ import {
   REALTIME_PLAYBACK_END_REASONS,
   type RealtimeLatencyMark,
   deriveRealtimeLatencyReport,
+  deriveRealtimeLatencyReportByCycle,
   isRealtimePlaybackEndReason,
+  marksForCycle,
   realtimeLatencyMarksAreMonotonic,
   summariseLatencySamples,
 } from "../../src/voice/realtimeLatencyReport";
@@ -120,5 +122,61 @@ describe("realtimeLatencyReport (Sub-WP 2 dev-only latency derivation)", () => {
     expect(s.count).toBe(0);
     expect(s.medianMs).toBeNull();
     expect(s.p95Ms).toBeNull();
+  });
+});
+
+describe("per-cycle latency derivation (WP false-barge-in-and-latency-marker-fix)", () => {
+  function cmark(name: string, t: number, cycle: number): RealtimeLatencyMark {
+    return { name, t, wall: 1_000 + t, cycle };
+  }
+
+  it("groups marks by cycle and selects them with marksForCycle", () => {
+    const marks: RealtimeLatencyMark[] = [
+      cmark("audio_chunk_last_sent", 100, 1),
+      cmark("asr_final_received", 300, 1),
+      cmark("audio_chunk_last_sent", 1_000, 2),
+      cmark("asr_final_received", 1_400, 2),
+    ];
+    expect(marksForCycle(marks, 1)).toHaveLength(2);
+    expect(marksForCycle(marks, 2)).toHaveLength(2);
+    expect(marksForCycle(marks, 3)).toHaveLength(0);
+  });
+
+  it("derives a SEPARATE report per cycle (no cross-turn last_sent reuse)", () => {
+    const marks: RealtimeLatencyMark[] = [
+      cmark("audio_chunk_last_sent", 100, 1),
+      cmark("asr_final_received", 300, 1),
+      // cycle 2 sends NO fresh frames → no audio_chunk_last_sent of its own
+      cmark("asr_final_received", 1_000, 2),
+    ];
+    const byCycle = deriveRealtimeLatencyReportByCycle(marks);
+    const c1 = byCycle.find((c) => c.cycle === 1);
+    const c2 = byCycle.find((c) => c.cycle === 2);
+    expect(c1?.derived.speechEndToAsrFinalMs).toBe(200);
+    // The bug was: the global derive reuses cycle 1's last_sent (100) for cycle
+    // 2 → 900. Per-cycle, cycle 2 honestly reports null.
+    expect(c2?.derived.speechEndToAsrFinalMs).toBeNull();
+    // ...whereas the (legacy) global derive is the polluted cross-cycle value:
+    expect(deriveRealtimeLatencyReport(marks).speechEndToAsrFinalMs).toBe(900);
+  });
+
+  it("carries a per-cycle generation cross-reference when present", () => {
+    const marks: RealtimeLatencyMark[] = [
+      { name: "audio_chunk_last_sent", t: 100, cycle: 5, generation: 3 },
+      { name: "asr_final_received", t: 250, cycle: 5, generation: 3 },
+    ];
+    const byCycle = deriveRealtimeLatencyReportByCycle(marks);
+    expect(byCycle[0].cycle).toBe(5);
+    expect(byCycle[0].generation).toBe(3);
+    expect(byCycle[0].derived.speechEndToAsrFinalMs).toBe(150);
+  });
+
+  it("buckets untagged marks under a null cycle", () => {
+    const byCycle = deriveRealtimeLatencyReportByCycle([
+      mark("owner_mic_start", 0),
+      mark("asr_final_received", 100),
+    ]);
+    expect(byCycle).toHaveLength(1);
+    expect(byCycle[0].cycle).toBeNull();
   });
 });

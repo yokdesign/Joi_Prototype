@@ -228,6 +228,175 @@ export function evaluateLiveBargeIn(args: {
 }
 
 /**
+ * Echo-aware live barge-in (DEC-128/130 dev-client surface,
+ * WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX, "D").
+ *
+ * The plain `evaluateLiveBargeIn` above commits a barge-in on `requiredFrames`
+ * (3 @ 20ms ≈ 60ms) above the SAME energy threshold used for normal speech.
+ * Real-session evidence (owner log, all 3 playbacks ending `owner_live_barge_in`
+ * with `barge_in_candidate` energy 600–1267 while playback was active) showed
+ * residual playback bleed surviving browser AEC repeatedly crossed that low bar,
+ * so JOI interrupted ITSELF and never finished a sentence.
+ *
+ * This stricter, echo-aware variant adds four guards while PRESERVING a genuine
+ * Owner barge-in (sustained loud speech still commits):
+ *  1. grace period — for `graceMs` after playback starts (bleed is strongest at
+ *     onset) no commit is allowed;
+ *  2. echo-aware threshold — during playback the commit threshold is the higher
+ *     of `playbackThresholdOverride` or `baseThreshold * energyMultiplier`, so
+ *     ordinary bleed below it never accumulates;
+ *  3. frames-to-commit — `framesToCommit` (6 @ 20ms ≈ 120ms) sustained frames are
+ *     required, so a single spike cannot commit;
+ *  4. cooldown — for `cooldownMs` after the last commit, re-commit is blocked.
+ *
+ * PURE: the caller passes elapsed-time deltas (this module never reads a clock).
+ * `suppressedFalseBarge` is true when a frame WAS above the base speech threshold
+ * but the guard deliberately declined to commit — the observable "false barge-in
+ * suppressed" signal the caller logs.
+ */
+export const OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_GRACE_MS = 1000 as const;
+export const OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT =
+  6 as const;
+export const OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER =
+  2 as const;
+export const OWNER_CONTINUOUS_VOICE_BARGE_IN_COOLDOWN_MS = 800 as const;
+
+export interface EchoAwareBargeInDecision {
+  readonly state:
+    | "idle"
+    | "grace"
+    | "cooldown"
+    | "below_playback_threshold"
+    | "candidate"
+    | "commit";
+  readonly commit: boolean;
+  /** Running count of consecutive above-(playback)-threshold frames. */
+  readonly consecutiveAbove: number;
+  /** The effective (echo-aware) threshold used for this decision. */
+  readonly effectiveThreshold: number;
+  readonly reason:
+    | "playback_inactive"
+    | "grace_period"
+    | "cooldown"
+    | "below_playback_threshold"
+    | "accumulating"
+    | "commit";
+  /**
+   * True when the frame was above the BASE speech threshold but the guard chose
+   * not to commit (grace / cooldown / below the higher playback threshold). The
+   * caller records this as `false_barge_in_suppressed` for observability.
+   */
+  readonly suppressedFalseBarge: boolean;
+}
+
+export function evaluateEchoAwareBargeIn(args: {
+  playbackActive: boolean;
+  energy: number;
+  baseThreshold: number;
+  consecutiveAbove: number;
+  msSincePlaybackStart: number | null;
+  msSinceLastCommit: number | null;
+  graceMs?: number;
+  cooldownMs?: number;
+  framesToCommit?: number;
+  energyMultiplier?: number;
+  playbackThresholdOverride?: number;
+}): EchoAwareBargeInDecision {
+  const graceMs =
+    args.graceMs ?? OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_GRACE_MS;
+  const cooldownMs =
+    args.cooldownMs ?? OWNER_CONTINUOUS_VOICE_BARGE_IN_COOLDOWN_MS;
+  const framesToCommit =
+    args.framesToCommit ??
+    OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_FRAMES_TO_COMMIT;
+  const multiplier =
+    args.energyMultiplier ??
+    OWNER_CONTINUOUS_VOICE_PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER;
+  const effectiveThreshold =
+    typeof args.playbackThresholdOverride === "number" &&
+    args.playbackThresholdOverride > 0
+      ? args.playbackThresholdOverride
+      : args.baseThreshold * multiplier;
+
+  if (!args.playbackActive) {
+    return {
+      state: "idle",
+      commit: false,
+      consecutiveAbove: 0,
+      effectiveThreshold,
+      reason: "playback_inactive",
+      suppressedFalseBarge: false,
+    };
+  }
+
+  const aboveBase = args.energy >= args.baseThreshold;
+
+  // 1. Grace period right after playback onset — bleed is strongest here.
+  if (
+    typeof args.msSincePlaybackStart === "number" &&
+    args.msSincePlaybackStart < graceMs
+  ) {
+    return {
+      state: "grace",
+      commit: false,
+      consecutiveAbove: 0,
+      effectiveThreshold,
+      reason: "grace_period",
+      suppressedFalseBarge: aboveBase,
+    };
+  }
+
+  // 4. Cooldown after a recent commit — avoid repeated re-triggers.
+  if (
+    typeof args.msSinceLastCommit === "number" &&
+    args.msSinceLastCommit < cooldownMs
+  ) {
+    return {
+      state: "cooldown",
+      commit: false,
+      consecutiveAbove: 0,
+      effectiveThreshold,
+      reason: "cooldown",
+      suppressedFalseBarge: aboveBase,
+    };
+  }
+
+  // 2. Echo-aware threshold — below the higher bar resets the run; if it was
+  //    above the base speech threshold it is a suppressed false-barge candidate.
+  if (args.energy < effectiveThreshold) {
+    return {
+      state: "below_playback_threshold",
+      commit: false,
+      consecutiveAbove: 0,
+      effectiveThreshold,
+      reason: "below_playback_threshold",
+      suppressedFalseBarge: aboveBase,
+    };
+  }
+
+  // 3. Frames-to-commit — sustained evidence required; a single spike cannot.
+  const next = args.consecutiveAbove + 1;
+  if (next >= framesToCommit) {
+    return {
+      state: "commit",
+      commit: true,
+      consecutiveAbove: next,
+      effectiveThreshold,
+      reason: "commit",
+      suppressedFalseBarge: false,
+    };
+  }
+  return {
+    state: "candidate",
+    commit: false,
+    consecutiveAbove: next,
+    effectiveThreshold,
+    reason: "accumulating",
+    suppressedFalseBarge: false,
+  };
+}
+
+/**
  * Active voice-turn / generation playback guard (DEC-128/130 dev-client surface).
  *
  * The Owner Continuous Voice dev console plays each turn's TTS artifact in the

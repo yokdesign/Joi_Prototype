@@ -111,7 +111,14 @@ describe("WP-VOICE-REALTIME-DUPLEX-LATENCY-INSTRUMENTATION-IMPLEMENT (Sub-WP 2)"
     expect(json).not.toContain("pcm16Base64");
     expect(json).not.toContain("audio_chunk\"");
     for (const m of parsed.marks) {
-      expect(Object.keys(m).sort()).toEqual(["name", "t", "wall"]);
+      // marks carry name + timestamps + per-cycle/generation tags (no payload)
+      expect(Object.keys(m).sort()).toEqual([
+        "cycle",
+        "generation",
+        "name",
+        "t",
+        "wall",
+      ]);
     }
   });
 

@@ -210,8 +210,10 @@ describe("WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT (Sub-WP 2)", () 
     const stops: any[] = [];
     api.setOnBargeIn((info: any) => stops.push(info));
     api.setMode("continuous");
-    api.setPlaybackActive(true);
-    api.handleSamples(loudBlock(3), 24000); // 3 frames >= debounce
+    // Echo-aware: start the grace clock at t=0, then evaluate frames AFTER the
+    // grace window with the higher frames-to-commit count (6 sustained frames).
+    api.setPlaybackActive(true, 0);
+    api.handleSamples(loudBlock(6), 24000, 2000); // past grace + >= frames-to-commit
     expect(stops.length).toBe(1);
     expect(stops[0].reason).toBe("owner_live_barge_in");
     const s = api.getState();
@@ -261,8 +263,8 @@ describe("WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT (Sub-WP 2)", () 
       })
       .then(() => {
         api.setMode("continuous");
-        api.setPlaybackActive(true);
-        api.handleSamples(loudBlock(6), 24000);
+        api.setPlaybackActive(true, 0);
+        api.handleSamples(loudBlock(7), 24000, 2000); // past grace + commit + 1 post-barge frame
         // playback stopped, and frames continue flowing as the next turn
         expect(api.getState().bargeInCommitted).toBe(true);
         expect(frames.length).toBeGreaterThan(0);
@@ -442,10 +444,10 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
     it("registering a new turn closes the post-barge window (chunks counter reset)", () => {
       const api = loadModule("?ownerContinuousVoiceV0=1");
       api.setMode("continuous");
-      api.setPlaybackActive(true);
-      const loud = new Float32Array(480 * 4);
+      api.setPlaybackActive(true, 0);
+      const loud = new Float32Array(480 * 7);
       loud.fill(0.4);
-      api.handleSamples(loud, 24000); // commit barge-in + stream post-barge frames
+      api.handleSamples(loud, 24000, 2000); // past grace: commit barge-in + stream post-barge frames
       expect(api.getState().chunksAfterBargeIn).toBeGreaterThan(0);
       api.registerVoiceTurn("turn-next");
       expect(api.getState().bargeInCommitted).toBe(false);
@@ -485,6 +487,228 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
     it("does not smuggle a forbidden audio url literal", () => {
       expect(body).not.toContain("audioUrl");
       expect(body).not.toContain("audio_url");
+    });
+  });
+});
+
+describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + latency)", () => {
+  function loudBlock(frames: number, fill = 0.4) {
+    const a = new Float32Array(480 * frames);
+    a.fill(fill);
+    return a;
+  }
+  function events(api: any): string[] {
+    return JSON.parse(api.exportLog()).logs.map((e: any) => e.event);
+  }
+
+  describe("echo-aware barge-in guards (D)", () => {
+    it("exposes the echo-aware constants", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      expect(api.playbackBargeInGraceMs).toBe(1000);
+      expect(api.playbackBargeInFramesToCommit).toBe(6);
+      expect(api.playbackBargeInEnergyMultiplier).toBe(2);
+      expect(api.bargeInCooldownMs).toBe(800);
+    });
+
+    it("grace period suppresses an immediate echo barge-in at playback onset", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const stops: any[] = [];
+      api.setOnBargeIn((info: any) => stops.push(info));
+      api.setMode("continuous");
+      api.setPlaybackActive(true, 0);
+      // Loud frames WITHIN the grace window (now=300 < 1000) must NOT commit.
+      api.handleSamples(loudBlock(8), 24000, 300);
+      expect(stops.length).toBe(0);
+      expect(api.getState().bargeInCommitted).toBe(false);
+      expect(api.getState().playbackActive).toBe(true);
+      // ...and the suppression is observable.
+      expect(events(api)).toContain("false_barge_in_suppressed");
+    });
+
+    it("a sustained Owner barge-in still commits AFTER the grace window", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const stops: any[] = [];
+      api.setOnBargeIn((info: any) => stops.push(info));
+      api.setMode("continuous");
+      api.setPlaybackActive(true, 0);
+      api.handleSamples(loudBlock(6), 24000, 1500); // past grace, >= frames-to-commit
+      expect(stops.length).toBe(1);
+      expect(api.getState().bargeInCommitted).toBe(true);
+      expect(api.getState().playbackActive).toBe(false);
+    });
+
+    it("pure: a single spike does not commit (frames-to-commit not reached)", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const d = api.evaluateEchoAwareBargeIn({
+        playbackActive: true,
+        energy: 9000,
+        baseThreshold: 600,
+        consecutiveAbove: 0,
+        msSincePlaybackStart: 2000,
+        msSinceLastCommit: null,
+      });
+      expect(d.commit).toBe(false);
+      expect(d.state).toBe("candidate");
+      expect(d.consecutiveAbove).toBe(1);
+    });
+
+    it("pure: sustained frames reach the commit threshold", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      let run = 0;
+      let committed = false;
+      for (let i = 0; i < 6; i++) {
+        const d = api.evaluateEchoAwareBargeIn({
+          playbackActive: true,
+          energy: 9000,
+          baseThreshold: 600,
+          consecutiveAbove: run,
+          msSincePlaybackStart: 2000,
+          msSinceLastCommit: null,
+        });
+        run = d.consecutiveAbove;
+        if (d.commit) committed = true;
+      }
+      expect(committed).toBe(true);
+    });
+
+    it("pure: echo above base but below the higher playback threshold never commits", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      let run = 0;
+      let committed = false;
+      for (let i = 0; i < 20; i++) {
+        const d = api.evaluateEchoAwareBargeIn({
+          playbackActive: true,
+          energy: 900, // > base 600 but < playback threshold 1200
+          baseThreshold: 600,
+          consecutiveAbove: run,
+          msSincePlaybackStart: 2000,
+          msSinceLastCommit: null,
+        });
+        run = d.consecutiveAbove;
+        if (d.commit) committed = true;
+        expect(d.reason).toBe("below_playback_threshold");
+        expect(d.suppressedFalseBarge).toBe(true); // above base => observable
+      }
+      expect(committed).toBe(false);
+    });
+
+    it("pure: cooldown after a recent commit blocks a re-commit", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const d = api.evaluateEchoAwareBargeIn({
+        playbackActive: true,
+        energy: 9000,
+        baseThreshold: 600,
+        consecutiveAbove: 5,
+        msSincePlaybackStart: 5000,
+        msSinceLastCommit: 200, // < cooldown 800
+      });
+      expect(d.state).toBe("cooldown");
+      expect(d.commit).toBe(false);
+      expect(d.consecutiveAbove).toBe(0); // run reset under cooldown
+    });
+
+    it("pure: a custom playback threshold override is honored", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const d = api.evaluateEchoAwareBargeIn({
+        playbackActive: true,
+        energy: 4000,
+        baseThreshold: 600,
+        consecutiveAbove: 0,
+        msSincePlaybackStart: 2000,
+        msSinceLastCommit: null,
+        playbackThresholdOverride: 8000, // 4000 < 8000 => below
+      });
+      expect(d.effectiveThreshold).toBe(8000);
+      expect(d.reason).toBe("below_playback_threshold");
+    });
+
+    it("natural playback completion remains observable (playback_end_natural)", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-1");
+      api.recordPlaybackStart({ turnId: "turn-1", generation: 1, audioUri: "/a.wav", assistantText: "完整回复" });
+      const ended = api.recordPlaybackEnd("natural");
+      expect(ended.recorded).toBe(true);
+      expect(events(api)).toContain("playback_end_natural");
+    });
+  });
+
+  describe("latency markers per-cycle reset", () => {
+    function withLatency() {
+      return loadModule("?ownerContinuousVoiceV0=1&realtimeLatencyV0=1");
+    }
+
+    it("tags marks with the current cycle and bumps cycles", () => {
+      const api = withLatency();
+      const L = api.latency;
+      expect(L.getCycle()).toBe(0);
+      expect(L.bumpCycle()).toBe(1);
+      L.mark("audio_chunk_first_sent", undefined, 10);
+      expect(L.getMarks().slice(-1)[0].cycle).toBe(1);
+      expect(L.bumpCycle()).toBe(2);
+      L.mark("audio_chunk_first_sent", undefined, 20);
+      expect(L.getMarks().slice(-1)[0].cycle).toBe(2);
+    });
+
+    it("does NOT reuse a previous cycle's audio_chunk_last_sent (per-cycle null)", () => {
+      const api = withLatency();
+      const L = api.latency;
+      L.bumpCycle(); // cycle 1
+      L.mark("audio_chunk_last_sent", undefined, 100);
+      L.mark("asr_final_received", undefined, 300);
+      L.bumpCycle(); // cycle 2 — sends NO fresh frames (no last_sent)
+      L.mark("asr_final_received", undefined, 1000);
+      const byCycle = L.deriveByCycle();
+      const c1 = byCycle.find((c: any) => c.cycle === 1);
+      const c2 = byCycle.find((c: any) => c.cycle === 2);
+      expect(c1.derived.speechEndToAsrFinalMs).toBe(200);
+      // cycle 2 has no last_sent of its own → null, NOT cycle 1's 100 reused.
+      expect(c2.derived.speechEndToAsrFinalMs).toBeNull();
+    });
+
+    it("export carries a byCycle breakdown and no audio payload", () => {
+      const api = withLatency();
+      const L = api.latency;
+      L.bumpCycle();
+      L.mark("audio_chunk_last_sent", undefined, 100);
+      L.mark("asr_final_received", undefined, 300);
+      const json = L["export"]();
+      const parsed = JSON.parse(json);
+      expect(Array.isArray(parsed.byCycle)).toBe(true);
+      expect(parsed.byCycle.length).toBeGreaterThanOrEqual(1);
+      expect(json).not.toContain("pcm16Base64");
+    });
+
+    it("reset clears marks and the cycle counter", () => {
+      const api = withLatency();
+      const L = api.latency;
+      L.bumpCycle();
+      L.mark("asr_final_received", undefined, 5);
+      L.reset();
+      expect(L.getCycle()).toBe(0);
+      expect(L.getMarks().length).toBe(0);
+    });
+  });
+
+  describe("debug.html wiring (D + latency)", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    it("starts a fresh latency cycle on the first frame of a new utterance", () => {
+      expect(body).toContain("LL.bumpCycle()");
+    });
+    it("resets the per-turn last-sent timestamp after consuming it", () => {
+      expect(body).toContain("ownerVoiceTurn.lastSentT = null;");
+    });
+    it("keeps natural vs interrupt playback-end reasons wired", () => {
+      expect(body).toContain('onPlaybackEnd("natural")');
+      expect(body).toContain('onPlaybackEnd("owner_live_barge_in")');
+    });
+  });
+
+  describe("governance (D): production / micro-response stay blocked", () => {
+    it("does not enable production or micro-response playback", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      expect(api.productionPlaybackEnabled).toBe(false);
+      expect((api as any).enableMicroResponsePlayback).toBeUndefined();
+      expect((api as any).microResponsePlaybackEnabled).toBeUndefined();
     });
   });
 });

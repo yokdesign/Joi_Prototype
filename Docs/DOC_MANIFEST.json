@@ -378,7 +378,8 @@
     "Docs/189_JOI_Voice_Owner_Live_Barge_In_And_TTS_Eval_Completion_Review_zh.md",
     "Docs/190_JOI_Voice_Owner_Continuous_Live_Barge_In_Fix_Ratification_DEC_zh.md",
     "Docs/191_JOI_Voice_Owner_Continuous_Multiturn_Stall_Root_Cause_Analysis_zh.md",
-    "Docs/192_JOI_Voice_Owner_Continuous_Client_Playback_Turn_Guard_Implementation_zh.md"
+    "Docs/192_JOI_Voice_Owner_Continuous_Client_Playback_Turn_Guard_Implementation_zh.md",
+    "Docs/193_JOI_Voice_Owner_Continuous_False_Barge_In_And_Latency_Marker_Fix_zh.md"
   ],
   "historical_docs": [
     {
