@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-MULTITURN-STALL-ROOT-CAUSE-ANALYSIS`（docs-only;分析优先） |
+| 名称 / Name | Owner Continuous Multi-turn Stall Root-cause Analysis (Doc 191) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `cf0a479` |
+| 启动时间 / Started | 2026-06-09（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only 分析;判定 `NEEDS_OWNER_LOG`）**：根因分析为何第 2/3 轮起 JOI 停回复/极长延迟。只读检查 `turnController`/`vad`/`duplexOrchestrator`/`sessionManager`/客户端模块。结构性根因:服务端两套收尾(VAD `isSpeechEnd` + DEC-121 deferred-final)**均逐帧驱动**,而客户端 no-self-trigger 门在 `playbackActive=true` 时**停发静音帧**;「从第 N 轮起卡住」提示累积锁死态:H-A 客户端 `playbackActive` 卡 true(client-only,已授权)/ H-B deferred-final 卡死(冻结→DEC)/ H-C VAD `inSpeech` 卡死(冻结→DEC)/ H-D 纯延迟(仅解释延迟)。已排除陈旧 active turn(`finishTurn` 在 completed 时清空 activeTurnId;服务端 speaking 窗口≠客户端 `<audio>` 播放窗口)。缺失失败轮逐轮证据(服务端 stdout 仅 boot + 非致命 root-属主 `artifacts/memory` EACCES)→ 须 Owner 导出 latency 报告 + owner-voice 日志(≥3 轮含 barge-in 与失败轮,无音频载荷),按「最后成功标记」决策树定位。新增 `Docs/191` + manifest + CHANGELOG + 本条。下一步:`WP-VOICE-OWNER-CONTINUOUS-MULTITURN-LIVE-TRACE-CAPTURE` → 据结果走 client-only 修复或服务端冻结 DEC。Redlines:只读分析;不改 src/public/tests;不动冻结/WS/provider/registry/runtime;不提交音频/二进制;不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-RATIFICATION-DEC（DEC-130;Doc 190;裁定 RATIFIED_WITHIN_DEC_128_BOUNDARY_OWNER_LIVE_VERIFY_PENDING;commit cf0a479）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-RATIFICATION-DEC`（DEC-130;docs-only 追认） |
 | 名称 / Name | Owner Continuous Live Barge-in Fix Ratification DEC-130 (Doc 190) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `0517b82` |
-| 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only 追认）**：对已落地的现场 barge-in 修复 `0b4e35d` 做事后治理追认。只读审查确认其落在 DEC-128 的 dev-only / no-self-trigger / runtime-blocked 边界内:仅改非冻结 dev 面(纯 `evaluateLiveBargeIn` + `debug-console-owner-continuous-voice.js` + `debug.html` + tests)、保留 AEC、播放期不静音仅抑制静音/回授、去抖 3 帧 commit、无自环、零冻结/WS/provider/registry/runtime 改动、production 播放阻塞、2499 单测过。最终裁定 **`RATIFIED_WITHIN_DEC_128_BOUNDARY_OWNER_LIVE_VERIFY_PENDING`**。正式澄清:no-self-trigger ≠ 播放期完全静音(DEC-128(8));客户端 `<audio>` 驱动停止属 DEC-128(9) 兜底。新增 `Docs/190` + DECISION_LOG DEC-130 + manifest + CHANGELOG + 本条。未决:Owner 现场声学验证(就绪项,非合规)。后续更激进策略(降默认门限/流式 TTS)须另起 DEC。Redlines:docs-only;不回滚实现;不改运行时播放授权;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+| 状态 / Status | **COMPLETED**:追认 `0b4e35d` 落在 DEC-128 dev-only/no-self-trigger/runtime-blocked 边界内,裁定 `RATIFIED_WITHIN_DEC_128_BOUNDARY_OWNER_LIVE_VERIFY_PENDING`;澄清 no-self-trigger ≠ 播放期完全静音、客户端 `<audio>` 停止属 DEC-128(9) 兜底;新增 `Docs/190` + DEC-130。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL（Doc 189;裁定 LIVE_BARGE_IN_STRUCTURAL_PASS_OWNER_VERIFY_PENDING;commit 0517b82）</summary>
 
