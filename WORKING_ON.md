@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-SMOKE-RECORD`（Sub-WP 3 of `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`;docs-only 冒烟记录） |
-| 名称 / Name | Owner Continuous Live Barge-in Fix Smoke Record (Doc 187) |
+| ID | `WP-VOICE-REALTIME-DUPLEX-LATENCY-STREAMING-TTS-EVALUATION-DEC`（Sub-WP 4 of `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`;docs-only 评估 DEC-129） |
+| 名称 / Name | Streaming/Segmented TTS Latency Evaluation DEC-129 (Doc 188) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `0b4e35d` |
+| 基线 commit / Baseline | `91e0005` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **进行中（阶段 `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`）**：Sub-WP1 计划 `Docs/186`(`181cd09`)+ Sub-WP2 实现(`0b4e35d`,纯 `evaluateLiveBargeIn` 去抖 + `<audio>` 驱动 playbackActive + commit 停本地播放 owner_live_barge_in)。Sub-WP3 结构冒烟 `/tmp/joi_bargein_smoke.mjs` 7/7 PASS、单测 2499、`after:verify` 全绿,新增 `Docs/187`,判定 **`LIVE_BARGE_IN_STRUCTURAL_PASS_OWNER_VERIFY_PENDING`**(Layer B 真实声学打断待 Owner 手动)。下一步:Sub-WP 4 流式 TTS 评估 DEC `Docs/188` → Sub-WP 5 评审 `Docs/189`。Redlines:不实现流式/句级 TTS;不启用 production 播放;不设 runtime 标志;不开 micro-response 播放;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+| 状态 / Status | **进行中（阶段 `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`）**：Sub-WP1 计划 `Docs/186`(`181cd09`)+ Sub-WP2 实现(`0b4e35d`)+ Sub-WP3 冒烟 `Docs/187`(`91e0005`,7/7,`LIVE_BARGE_IN_STRUCTURAL_PASS_OWNER_VERIFY_PENDING`)。Sub-WP4 流式/分段 TTS 评估 DEC-129 + `Docs/188`:评估 A–G,采纳前置门 **Option G**(等 Owner 现场验证 barge-in)+ 推荐未来 **Option B**(首句/短句分段 TTS,TTFA≤2s),**不授权实现**;实现须 Owner 现场验证 + 显式授权 + 计划 WP;尽量不改冻结/WS schema/provider;需 dev-only 播放队列 + barge-in 清队列。下一步:Sub-WP 5 评审 `Docs/189`。Redlines:不实现流式/句级 TTS;不启用 production 播放;不设 runtime 标志;不开 micro-response 播放;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
 
 <details><summary>上一条 Active(已完成):STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION（Doc 185;裁定 MIXED_LATENCY_AND_BARGE_IN_FIX_NEXT;commit d26843a）</summary>
 
