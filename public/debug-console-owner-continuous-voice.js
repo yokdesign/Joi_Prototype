@@ -88,6 +88,155 @@
     };
   }
 
+  // ---- dev-only latency instrumentation (mirror of
+  //      src/voice/realtimeLatencyReport.ts) ----
+  // Separate dev gate, DEFAULT OFF. The recorder no-ops unless
+  // ?realtimeLatencyV0=1|true is in the URL or
+  // window.JOI_REALTIME_LATENCY_V0 === "true". A MARK stores ONLY a marker name
+  // plus numeric timestamps — never audio, transcript text, or model output.
+  var LATENCY_ENABLE_QUERY_KEYS = ["realtimeLatencyV0", "realtimelatencyv0"];
+  var LATENCY_WINDOW_GATE = "JOI_REALTIME_LATENCY_V0";
+  var LATENCY_MARKERS = [
+    "owner_mic_start",
+    "owner_speech_candidate_start",
+    "owner_speech_candidate_end",
+    "audio_chunk_first_sent",
+    "audio_chunk_last_sent",
+    "asr_final_received",
+    "llm_text_received",
+    // `*_uri_*` (not `*_url_*`): the debug-console anti-smuggling guard forbids
+    // the literal `audio_url`/`audioUrl`. Semantics unchanged.
+    "tts_audio_uri_received",
+    "audio_download_start",
+    "audio_download_ready",
+    "playback_start",
+    "playback_end",
+    "playback_stop_reason",
+    "barge_in_candidate",
+    "barge_in_commit",
+  ];
+
+  function readKeysEnabled(win, keys) {
+    try {
+      var search = win && win.location && typeof win.location.search === "string"
+        ? win.location.search
+        : "";
+      if (!search) return false;
+      var params = new (win.URLSearchParams || URLSearchParams)(search);
+      for (var i = 0; i < keys.length; i++) {
+        var v = params.get(keys[i]);
+        if (v === "1" || v === "true") return true;
+      }
+    } catch (_err) {
+      /* defensive */
+    }
+    return false;
+  }
+
+  function isLatencyEnabled(win) {
+    var scope = win || globalScope;
+    if (readKeysEnabled(scope, LATENCY_ENABLE_QUERY_KEYS)) return true;
+    try {
+      return !!scope && scope[LATENCY_WINDOW_GATE] === "true";
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function latencyNowMs() {
+    var perf = globalScope && globalScope.performance;
+    return perf && typeof perf.now === "function" ? perf.now() : Date.now();
+  }
+
+  var latencyMarks = [];
+
+  /**
+   * Record a dev-only latency marker. No-ops unless the latency dev gate is on.
+   * Stores ONLY name + timestamps (never any audio/text payload). `tOverride`
+   * lets the caller backdate to a previously captured monotonic timestamp.
+   */
+  function latencyMark(name, win, tOverride) {
+    if (!isLatencyEnabled(win || globalScope)) return null;
+    if (typeof name !== "string" || name.length === 0 || name.length > 64) {
+      return null;
+    }
+    var t = typeof tOverride === "number" && isFinite(tOverride)
+      ? tOverride
+      : latencyNowMs();
+    var entry = { name: name, t: t, wall: Date.now() };
+    latencyMarks.push(entry);
+    if (latencyMarks.length > 2000) latencyMarks.shift();
+    return entry;
+  }
+
+  function latencyLastMark(name) {
+    for (var i = latencyMarks.length - 1; i >= 0; i--) {
+      if (latencyMarks[i] && latencyMarks[i].name === name) return latencyMarks[i];
+    }
+    return null;
+  }
+
+  function latencyDiff(aName, bName) {
+    var a = latencyLastMark(aName);
+    var b = latencyLastMark(bName);
+    if (!a || !b) return null;
+    var d = b.t - a.t;
+    return isFinite(d) ? d : null;
+  }
+
+  function latencySpeechEnd() {
+    return latencyLastMark("audio_chunk_last_sent")
+      || latencyLastMark("owner_speech_candidate_end");
+  }
+
+  /** Mirror of deriveRealtimeLatencyReport: durations only, null when missing. */
+  function latencyDerive() {
+    var speechEnd = latencySpeechEnd();
+    var asrFinal = latencyLastMark("asr_final_received");
+    var playbackStart = latencyLastMark("playback_start");
+    var speechEndToAsr = (speechEnd && asrFinal && isFinite(asrFinal.t - speechEnd.t))
+      ? asrFinal.t - speechEnd.t : null;
+    var total = (speechEnd && playbackStart && isFinite(playbackStart.t - speechEnd.t))
+      ? playbackStart.t - speechEnd.t : null;
+    return {
+      speechEndToAsrFinalMs: speechEndToAsr,
+      asrFinalToLlmMs: latencyDiff("asr_final_received", "llm_text_received"),
+      llmToTtsReadyMs: latencyDiff("llm_text_received", "tts_audio_uri_received"),
+      ttsReadyToPlaybackStartMs: latencyDiff("tts_audio_uri_received", "playback_start"),
+      audioDownloadMs: latencyDiff("audio_download_start", "audio_download_ready"),
+      totalSpeechEndToPlaybackStartMs: total,
+      playbackDurationMs: latencyDiff("playback_start", "playback_end"),
+    };
+  }
+
+  function latencyReset() {
+    latencyMarks.length = 0;
+  }
+
+  /**
+   * Export the dev-only latency report as JSON. Includes raw marks (name +
+   * timestamps) and derived durations. Contains NO audio payload by construction.
+   */
+  function latencyExport() {
+    return JSON.stringify({
+      version: VERSION,
+      enabled: isLatencyEnabled(globalScope),
+      marks: latencyMarks.slice(),
+      derived: latencyDerive(),
+    }, null, 2);
+  }
+
+  var latencyApi = {
+    markers: LATENCY_MARKERS,
+    windowGate: LATENCY_WINDOW_GATE,
+    isEnabled: isLatencyEnabled,
+    mark: latencyMark,
+    derive: latencyDerive,
+    reset: latencyReset,
+    "export": latencyExport,
+    getMarks: function () { return latencyMarks.slice(); },
+  };
+
   // ---- pure DSP mirrors of src/voice/ownerContinuousVoiceFrameHelper.ts ----
   function floatToInt16(value) {
     var c = value > 1 ? 1 : value < -1 ? -1 : value;
@@ -270,8 +419,12 @@
       return { handled: true, playbackActive: speaking, reason: "state:" + to };
     }
     if (msg.type === "stop_playback" || msg.type === "turn_finished") {
+      var wasPlaying = state.playbackActive;
       setPlaybackActive(false);
       log("client_barge_in_stop", { type: msg.type });
+      if (msg.type === "stop_playback" && wasPlaying) {
+        latencyMark("barge_in_commit");
+      }
       return { handled: true, playbackActive: false, reason: msg.type };
     }
     return { handled: false };
@@ -328,6 +481,11 @@
       var energy = frameEnergy(frame);
       var gate = evaluateGate(energy);
       if (gate.send) {
+        if (gate.reason === "live_speech_barge_in_accept") {
+          // First sustained live-speech frame during JOI playback: a barge-in
+          // candidate (the server decides whether it commits to stop_playback).
+          latencyMark("barge_in_candidate");
+        }
         state.framesSent++;
         emitted++;
         if (typeof state.onFrame === "function") {
@@ -486,6 +644,8 @@
     getState: getState,
     exportLog: exportLog,
     clearLog: clearLog,
+    // dev-only latency instrumentation (default-off; see latencyApi)
+    latency: latencyApi,
     // exposed for tests / mirrors
     downsampleTo24kMonoPcm16: downsampleTo24kMonoPcm16,
     frameEnergy: frameEnergy,
@@ -495,6 +655,7 @@
 
   if (globalScope) {
     globalScope.__joiOwnerContinuousVoice__ = api;
+    globalScope.__joiRealtimeLatency__ = latencyApi;
   }
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

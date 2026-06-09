@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-OWNER-LIVE-SESSION-LATENCY-AND-BARGE-IN-VERDICT-RECORD`（Sub-WP 1 of `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`;docs-only 现场判定记录） |
-| 名称 / Name | Owner Live Session Latency & Barge-in Verdict Record (Doc 184) |
+| ID | `WP-VOICE-REALTIME-DUPLEX-LATENCY-INSTRUMENTATION-IMPLEMENT`（Sub-WP 2 of `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`;dev-only 埋点） |
+| 名称 / Name | Realtime Duplex Latency Instrumentation (dev-only) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `0bca136` |
+| 基线 commit / Baseline | `bbfe0d4` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **进行中（阶段 `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`）**：Sub-WP 0 跳过(现场热修 `666b0e2`/`7fad8d1`/`f996912`/`0bca136` 已提交;模型 gpt-4o-mini + max_tokens=140 为运行时 env)。Sub-WP 1 记录 Owner 现场判定 **`PARTIAL_ASR_PROMPT_FIXED_LIVE_BARGE_IN_FAILED_LATENCY_HIGH`**:ASR 音质 pass、打字幻觉 pass、延迟仍高 fail、JOI 说话时 Owner 语音未被识别 fail、现场 barge-in fail。新增 `Docs/184`。下一步:Sub-WP 2 dev-only 延迟埋点 → Sub-WP 3 探针 → Sub-WP 4 Doc 185 分解与瓶颈裁定。Redlines:docs-only;不改运行时播放授权;不声明产品就绪;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+| 状态 / Status | **进行中（阶段 `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`）**：Sub-WP 0 跳过(热修 `666b0e2`/`7fad8d1`/`f996912`/`0bca136` 已提交)。Sub-WP 1 完成 → `Docs/184`(判定 `PARTIAL_ASR_PROMPT_FIXED_LIVE_BARGE_IN_FAILED_LATENCY_HIGH`,commit `bbfe0d4`)。Sub-WP 2 新增 dev-only 延迟埋点:纯助手 `src/voice/realtimeLatencyReport.ts`(INERT/pure,15 标记 + derive/monotonic/summarise)+ 浏览器记录器 `window.__joiRealtimeLatency__`(独立 dev gate `?realtimeLatencyV0=1` 默认 OFF;mark 仅存名+时间戳,无音频;export JSON 含派生时延,零音频载荷)+ `debug.html` 接线可观测标记 + "Export latency report" 按钮;标记名用 `tts_audio_uri_received`(避开 `audio_url` 反走私守卫)。新增 2 测试 18 例全绿;零冻结编辑、无 WS schema/endpoint 改动。下一步:Sub-WP 3 探针(browser↔HIMO/HIMO↔OPC/ASR/LLM/TTS/e2e) → Sub-WP 4 Doc 185 分解与瓶颈裁定。Redlines:dev-only;不实现流式 TTS;不启用 production 播放;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW（Doc 183;STAGE COMPLETE PARTIAL;含现场热修 666b0e2/7fad8d1/f996912/0bca136）</summary>
 

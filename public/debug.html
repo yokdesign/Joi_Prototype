@@ -2585,6 +2585,7 @@
                 <button type="button" id="ownerVoiceStopPlaybackBtn" title="Dev-only: stop JOI playback">Stop JOI playback</button>
                 <button type="button" id="ownerVoiceClearBtn" title="Dev-only: clear session (restart)">Clear session</button>
                 <button type="button" id="ownerVoiceExportLogBtn" title="Dev-only: export client log JSON">Export log</button>
+                <button type="button" id="ownerVoiceExportLatencyBtn" title="Dev-only: export realtime latency report JSON (timestamps + derived durations, no audio). Requires ?realtimeLatencyV0=1">Export latency report</button>
               </div>
               <span id="ownerVoiceStatus" class="meta">owner voice v0: off · default-off · no capture</span>
               <span class="meta">提示 / Tip: 用耳机以最小化声学回授。浏览器 AEC 为尽力而为，非产品级保证。Use headphones; browser AEC is best-effort, not product-grade.</span>
@@ -2774,6 +2775,11 @@
       let speechTimer = null;
       let lastSnapshot = null;
       let artifactRefreshTimer = null;
+      // Dev-only Owner-continuous-voice turn tracking for latency markers.
+      // Holds only timestamps/flags (no audio). Used by the realtime latency
+      // recorder (window.__joiRealtimeLatency__), itself default-off.
+      const ownerVoiceTurn = { firstSent: false, lastSentT: null };
+      let ownerVoicePlaybackWired = false;
       const artifactState = {
         runs: [],
         selectedRunId: "",
@@ -2940,6 +2946,9 @@
         const hint = document.getElementById("audioHint");
         const audio = document.getElementById("turnAudio");
         if (!card || !audio || !hint) return;
+        // Dev-only latency markers (no-op unless ?realtimeLatencyV0=1).
+        const L = window.__joiRealtimeLatency__;
+        if (L) L.mark("audio_download_start", window);
         try {
           let selected = null;
           let lastError = null;
@@ -2960,6 +2969,10 @@
             }
           }
           if (!selected) throw lastError || new Error("audio artifact missing");
+          if (L) {
+            L.mark("tts_audio_uri_received", window);
+            L.mark("audio_download_ready", window);
+          }
           audio.src = selected.url;
           audio.dataset.audioFormat = selected.format;
           audio.style.display = "";
@@ -3374,6 +3387,20 @@
           scheduleArtifactRefresh();
         }
         if (msg.type === "turn_finished" && msg.sessionId && msg.payload && msg.payload.turnId) {
+          // Dev-only latency markers (no-op unless ?realtimeLatencyV0=1). The
+          // browser path only sees one post-turn signal, so ASR-final / LLM-text
+          // are coalesced here; the fine ASR/LLM/TTS split is measured from
+          // server logs (see Doc 185). audio_chunk_last_sent is backdated to the
+          // last actually-sent frame timestamp captured in the onFrame wrapper.
+          const L = window.__joiRealtimeLatency__;
+          if (L) {
+            if (typeof ownerVoiceTurn.lastSentT === "number") {
+              L.mark("audio_chunk_last_sent", window, ownerVoiceTurn.lastSentT);
+            }
+            L.mark("asr_final_received", window);
+            L.mark("llm_text_received", window);
+            ownerVoiceTurn.firstSent = false;
+          }
           updateAudioWidget(msg.sessionId, msg.payload.turnId);
         }
         // Realtime Duplex Dev Loop v0 (DEC-127): consume the server's existing
@@ -3432,6 +3459,25 @@
           ? `owner voice v0: ${s.capturing ? "ON · capturing" : "ready"} · mode=${s.mode} · playback=${s.playbackActive ? "active" : "idle"} · sent=${s.framesSent} · suppressed=${s.framesSuppressed}`
           : "owner voice v0: off (set ?ownerContinuousVoiceV0=1) · no capture";
       }
+      // Register dev-only playback latency markers on the Main Voice <audio>
+      // widget exactly once. The recorder no-ops unless ?realtimeLatencyV0=1, so
+      // these listeners are inert when the latency dev gate is off.
+      function wireOwnerVoicePlaybackLatency() {
+        if (ownerVoicePlaybackWired) return;
+        const audio = document.getElementById("turnAudio");
+        if (!audio) return;
+        ownerVoicePlaybackWired = true;
+        audio.addEventListener("play", () => {
+          const L = window.__joiRealtimeLatency__;
+          if (L) L.mark("playback_start", window);
+        });
+        const onEnd = () => {
+          const L = window.__joiRealtimeLatency__;
+          if (L) L.mark("playback_end", window);
+        };
+        audio.addEventListener("ended", onEnd);
+        audio.addEventListener("pause", onEnd);
+      }
       function wireOwnerContinuousVoice() {
         const voice = window.__joiOwnerContinuousVoice__;
         const card = document.getElementById("ownerContinuousVoiceCard");
@@ -3445,16 +3491,36 @@
         const stopPlaybackBtn = document.getElementById("ownerVoiceStopPlaybackBtn");
         const clearBtn = document.getElementById("ownerVoiceClearBtn");
         const exportLogBtn = document.getElementById("ownerVoiceExportLogBtn");
+        const exportLatencyBtn = document.getElementById("ownerVoiceExportLatencyBtn");
         updateOwnerVoiceStatus();
+        wireOwnerVoicePlaybackLatency();
         if (!enabled) return;
         if (startBtn) {
           startBtn.onclick = async () => {
             // Explicit Owner gesture: also arm v0 autoplay so JOI can speak back.
             if (window.__joiRealtimeDuplexDevLoop__) window.__joiRealtimeDuplexDevLoop__.arm();
+            const L = window.__joiRealtimeLatency__;
+            if (L) L.mark("owner_mic_start", window);
+            wireOwnerVoicePlaybackLatency();
             const result = await voice.start({
               win: window,
               mode: modeSelect ? modeSelect.value : "push_to_talk",
-              onFrame: (frame) => send({ type: "audio_chunk", payload: frame }),
+              onFrame: (frame) => {
+                // Dev-only latency markers (no-op unless ?realtimeLatencyV0=1).
+                // Records ONLY send timestamps — the audio frame is unchanged.
+                const LL = window.__joiRealtimeLatency__;
+                if (LL) {
+                  if (!ownerVoiceTurn.firstSent) {
+                    LL.mark("audio_chunk_first_sent", window);
+                    ownerVoiceTurn.firstSent = true;
+                  }
+                  ownerVoiceTurn.lastSentT =
+                    (window.performance && typeof window.performance.now === "function")
+                      ? window.performance.now()
+                      : Date.now();
+                }
+                send({ type: "audio_chunk", payload: frame });
+              },
             });
             if (result.started) {
               if (stopBtn) stopBtn.disabled = false;
@@ -3504,6 +3570,19 @@
             const a = document.createElement("a");
             a.href = url;
             a.download = `owner-continuous-voice-log-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
+        }
+        if (exportLatencyBtn) {
+          exportLatencyBtn.onclick = () => {
+            const L = window.__joiRealtimeLatency__;
+            const json = L ? L["export"]() : JSON.stringify({ error: "latency_module_not_loaded" });
+            const blob = new Blob([json], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `realtime-latency-report-${Date.now()}.json`;
             a.click();
             URL.revokeObjectURL(url);
           };
