@@ -135,6 +135,23 @@
     return (globalScope && globalScope.btoa ? globalScope.btoa : btoa)(binary);
   }
 
+  // A precomputed silent 20ms frame (480 zero PCM16 samples), used to flush a
+  // trailing-silence tail after a push-to-talk release so the server's
+  // frame-driven VAD can detect end-of-speech.
+  var SILENT_FRAME_BASE64 = null;
+  function silentFrameBase64() {
+    if (SILENT_FRAME_BASE64 === null) {
+      SILENT_FRAME_BASE64 = int16ToBase64(new Int16Array(FRAME_SAMPLES));
+    }
+    return SILENT_FRAME_BASE64;
+  }
+  // 120 frames * 20ms = 2.4s. Must comfortably exceed silenceMsToEnd (~550ms)
+  // AND give the async (deferred-final) ASR time to resolve: the server polls
+  // the pending final on SUBSEQUENT frames arriving over wall-clock time, so the
+  // tail must be PACED (a synchronous burst would be consumed before the ASR
+  // promise resolves and the turn would never finalize).
+  var PTT_RELEASE_SILENCE_FRAMES = 120;
+
   // ---- module state ----
   var state = {
     capturing: false,
@@ -175,8 +192,45 @@
     }
     return state.mode;
   }
+  var releaseFlushTimer = null;
+  function flushReleaseSilence() {
+    if (typeof state.onFrame !== "function") return 0;
+    var setI = (globalScope && globalScope.setInterval ? globalScope.setInterval.bind(globalScope) : setInterval);
+    var clearI = (globalScope && globalScope.clearInterval ? globalScope.clearInterval.bind(globalScope) : clearInterval);
+    if (releaseFlushTimer) { clearI(releaseFlushTimer); releaseFlushTimer = null; }
+    var b64 = silentFrameBase64();
+    var remaining = PTT_RELEASE_SILENCE_FRAMES;
+    log("ptt_release_silence_flush_start", { frames: remaining });
+    // Pace the silence tail at real-time frame cadence so the server's async
+    // deferred-final ASR is polled on subsequent frames and the turn finalizes.
+    releaseFlushTimer = setI(function tick() {
+      if (!state.capturing || state.pttHeld || remaining <= 0) {
+        clearI(releaseFlushTimer);
+        releaseFlushTimer = null;
+        return;
+      }
+      state.onFrame({
+        pcm16Base64: b64,
+        sampleRate: TARGET_SAMPLE_RATE,
+        channels: 1,
+        frameMs: FRAME_MS,
+      });
+      state.framesSent++;
+      remaining--;
+    }, FRAME_MS);
+    return PTT_RELEASE_SILENCE_FRAMES;
+  }
   function setPttHeld(held) {
+    var prev = state.pttHeld;
     state.pttHeld = !!held;
+    // On a genuine release (held -> not held) while capturing in push-to-talk,
+    // flush a short tail of silence frames so the server's frame-driven VAD
+    // reaches silenceMsToEnd and finalizes the turn. Without this, after the
+    // last spoken frame no further frames arrive, silenceMs never accumulates,
+    // the turn stays open and ASR never finalizes (no response).
+    if (prev && !state.pttHeld && state.capturing && state.mode === "push_to_talk") {
+      flushReleaseSilence();
+    }
     return state.pttHeld;
   }
   function setEnergyThreshold(value) {
@@ -234,15 +288,21 @@
         : { send: false, reason: "push_to_talk_released" };
     }
     var above = energy >= state.energyThreshold;
+    // No-self-trigger guard: while JOI is speaking, only sustained live speech
+    // (above threshold) is forwarded; ambient/playback bleed is suppressed.
     if (state.playbackActive && !above) {
       return { send: false, reason: "self_trigger_suppressed" };
     }
     if (state.playbackActive && above) {
       return { send: true, reason: "live_speech_barge_in_accept" };
     }
+    // When JOI is NOT speaking, stream every frame (including silence) so the
+    // server's frame-driven VAD (silenceMsToEnd) can detect end-of-speech and
+    // finalize the turn. Gating silence off here would leave the turn open and
+    // ASR would never finalize (no response).
     return above
       ? { send: true, reason: "continuous_above_threshold" }
-      : { send: false, reason: "continuous_below_threshold" };
+      : { send: true, reason: "continuous_stream_silence" };
   }
 
   /**
