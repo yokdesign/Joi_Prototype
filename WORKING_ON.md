@@ -13,12 +13,23 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION-RECORD`（Sub-WP 4 of `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`;docs-only 分解记录;STAGE COMPLETE） |
-| 名称 / Name | Realtime Duplex Latency Path Decomposition (Doc 185) — STAGE COMPLETE |
+| ID | `WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-PLAN`（Sub-WP 1 of `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`;docs-only 计划） |
+| 名称 / Name | Owner Continuous Live Barge-in Fix Plan (Doc 186) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d4dc45a` |
+| 基线 commit / Baseline | `d26843a` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
-| 状态 / Status | **COMPLETED（阶段 `STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION`）**：Sub-WP0 跳过(热修已提交)。Sub-WP1 `Docs/184`(`bbfe0d4`)。Sub-WP2 dev-only 延迟埋点(`d4dc45a`,纯助手 + `window.__joiRealtimeLatency__` 默认 OFF + Export latency report + 18 测试)。Sub-WP3 真实 provider 探针(`/tmp/joi_latency_probe.mjs`):ASR median ~320ms、LLM(gpt-4o-mini@140) median ~1017ms、TTS(CosyVoice3) median 1778/2999/3583ms(短/中/长)、服务端 e2e median ~5065ms。Sub-WP4 `Docs/185` 分解+裁定 **`MIXED_LATENCY_AND_BARGE_IN_FIX_NEXT`**:TTS 占服务端时延 ~69%(>50%)→ 流式 TTS 评估;现场 barge-in 仍 fail → barge-in 修复并行。瓶颈排名 TTS>LLM>ASR;浏览器↔HIMO/VAD 等待/下载/回放为 Owner 侧未测。推荐下一步:`WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT` + `WP-VOICE-REALTIME-DUPLEX-LATENCY-STREAMING-TTS-EVALUATION-DEC`。全阶段零冻结编辑、无 WS schema/endpoint/provider 接口/registry 变更;未提交音频/二进制;Walla WEM 未触碰。Redlines:仅测量;不实现流式/句级 TTS;不启用 production 播放;不设 runtime 标志;不声明产品就绪。 |
+| 状态 / Status | **进行中（阶段 `STAGE-VOICE-OWNER-LIVE-BARGE-IN-FIX-AND-STREAMING-TTS-EVAL`）**：Sub-WP 1 写 barge-in 修复计划 `Docs/186`。根因:JOI 真实浏览器回放是 `turn_finished` 后客户端 `<audio>` 自动播放,而 `playbackActive` 仅由服务端 `state_changed→speaking` 驱动(此时早已离开 speaking),致真实回放期不识别 Owner 语音、且无机制停止本地 `<audio>` → 半双工。修复(客户端):播放期保持采集 + 用 `<audio>` play/ended 驱动 `playbackActive` + 纯 `evaluateLiveBargeIn`(去抖候选/提交)+ commit 停止本地 `<audio>`(原因 `owner_live_barge_in`)。全部落 DEC-128 非冻结面,避开 WS schema/冻结/provider 契约。下一步:Sub-WP 2 实现 → Sub-WP 3 冒烟 `Docs/187` → Sub-WP 4 流式 TTS 评估 DEC `Docs/188` → Sub-WP 5 评审 `Docs/189`。Redlines:不实现流式/句级 TTS;不启用 production 播放;不设 runtime 标志;不开 micro-response 播放;不动 registry;不提交音频/二进制;不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):STAGE-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION（Doc 185;裁定 MIXED_LATENCY_AND_BARGE_IN_FIX_NEXT;commit d26843a）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
+| ID | `WP-VOICE-REALTIME-DUPLEX-LATENCY-PATH-DECOMPOSITION-RECORD`（Sub-WP 4;STAGE COMPLETE） |
+| 名称 / Name | Realtime Duplex Latency Path Decomposition (Doc 185) |
+| 基线 commit / Baseline | `d4dc45a` |
+| 状态 / Status | **COMPLETED**:Sub-WP1 `Docs/184`(`bbfe0d4`)+ Sub-WP2 延迟埋点(`d4dc45a`)+ Sub-WP3 探针 + Sub-WP4 `Docs/185`(`d26843a`)。裁定 `MIXED_LATENCY_AND_BARGE_IN_FIX_NEXT`:TTS ~69% > LLM ~19% > ASR ~7%,服务端 e2e ~5065ms;现场 barge-in 仍 fail。推荐 barge-in 修复 + 流式 TTS 评估。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-COMPLETION-REVIEW（Doc 183;STAGE COMPLETE PARTIAL;含现场热修 666b0e2/7fad8d1/f996912/0bca136）</summary>
 
