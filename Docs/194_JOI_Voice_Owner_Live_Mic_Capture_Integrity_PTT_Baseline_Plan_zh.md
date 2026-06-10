@@ -175,7 +175,15 @@ The report must clearly flag (never silently suppress): repeated-character run (
 
 ---
 
-## 13. Redlines / 红线
+## 13. OSS Reference / Comparison Hooks / 开源参考与对照锚点
+
+本基线的报告字段（`chunksPerSec`/`duplicateFrameSuspect`/`seqMonotonic`/`audioContextSampleRate`/`micTrackSampleRate`/`degenerateFlags`）同时作为后续与开源 VAD 对照的 **JOI 基准数据**。开源参考登记与 spike 计划见：`Docs/196_JOI_Voice_OSS_VAD_And_Voice_Client_Reference_Register_zh.md`（登记册）与 `Docs/197_JOI_Voice_OSS_VAD_And_Client_Spike_Plan_zh.md`（spike 计划）。其中 P0 候选 `ricky0123/vad`（`@ricky0123/vad-web`,ISC 代码 + MIT Silero ONNX 模型）可在**未来获授权的 dev-only spike** 中与本基线的自研能量阈值逻辑对照;**本阶段不安装依赖、不引模型/二进制、不改客户端行为**。
+
+This baseline's report fields double as the **JOI baseline numbers** for a later comparison against an OSS VAD. The OSS reference register + spike plan live in `Docs/196_*` (register) and `Docs/197_*` (spike plan). The P0 candidate `ricky0123/vad` (`@ricky0123/vad-web`; ISC code + MIT Silero ONNX model) may, in a **future authorized dev-only spike**, be compared against this baseline's in-house energy-threshold logic; **this stage installs no deps, adds no model/binary, and changes no client behavior**.
+
+---
+
+## 14. Redlines / 红线
 
 本 stage 仅 dev-only;不触 Walla WEM / Google Drive mirror;不改 registry;不启用 production/默认 playback;不提升 `runtime_ready/runtime_enabled/client_visible`;不启用 micro-response playback;不实现 streaming TTS;不改 `turnController`/`DuplexOrchestrator`/WS schema/provider 接口;不提交音频/模型/二进制。若 ASR-only 诊断需要 frozen 服务端路径或新协议契约 → HARD STOP 并请 DEC。本计划为 docs-only,未实现任何代码。
 

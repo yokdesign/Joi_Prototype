@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OSS-VAD-VOICE-CLIENT-REFERENCE-REGISTER-AND-SPIKE-PLAN`（docs-only;OSS 参考登记 + spike 计划） |
+| 名称 / Name | OSS VAD & Voice-Client Reference Register + Spike Plan (Doc 196 + 197) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `8d882b8`（= push 时 `origin/main`;Doc 195 之后） |
+| 启动时间 / Started | 2026-06-10（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only;零源码/运行/依赖改动）**：登记 6 个开源参考作为 JOI 现网实时语音问题的对照目标 / 未来 spike 候选,并接入下一阶段调试。**Doc 196 登记册**：`ricky0123/vad`（vad-web,P0,ISC 代码 + MIT Silero ONNX 模型）、`snakers4/silero-vad`（P0/P1,MIT,8k/16k→24kHz 需重采样）、`Open-LLM-VTuber`（P1,后端 MIT/前端 `Open-LLM-VTuber License 1.0` 有商用限制 + Live2D 独立 license）、`Pipecat`（P2,BSD-2-Clause）、`LiveKit Agents`（P2,Apache-2.0）、`LiveKit Unity SDK`（P3,Apache-2.0,Dev Preview）;含 license 摘要 / 可复用 / 不可复用 / 风险 / 优先级。**Doc 197 spike 计划**：先做完 Doc 194/195 PTT 现场手测→决策树定位→仅当定位到 VAD/段检测质量问题且 Owner 授权后才另起受控 dev-only VAD 对照 spike（含 license 复核 + 重采样 + 独立 gate + 不触冻结面）。**Doc 194** 新增「OSS Reference / Comparison Hooks」小节指向 196/197。**暂不实现**：不装 `@ricky0123/vad-web`、不加 ONNX/模型/CDN/二进制、不改 Debug Console、不实现 WebRTC/Unity、不迁移 Pipecat/LiveKit、不用 Open-LLM-VTuber 前端/Live2D。**下一步**：`STAGE-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE`（Owner 现场验证）。Redlines：docs-only;未加依赖/模型/音频/二进制;不改 `src/**`/`tests/**`/`public/**`/`Docs/Voice_Assets/**`/冻结面;不触 Walla WEM;未新建 DEC。 |
+
+<details><summary>上一条 Active(已完成):STAGE-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE（Doc 194 Plan / Doc 195 Smoke;裁定 PTT_CAPTURE_INTEGRITY_STRUCTURAL_PASS_OWNER_LIVE_VERIFY_PENDING;commit 8d882b8）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `STAGE-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE`（Sub-WP 1 Plan / Sub-WP 2 Implement / Sub-WP 3 Smoke 全部完成） |
 | 名称 / Name | Owner Live-Mic PTT Capture-Integrity Baseline (Doc 194 Plan / Doc 195 Smoke) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `ead8690`（= push 时 `origin/main`;已 push 上一 WP Doc 193） |
 | 启动时间 / Started | 2026-06-10（UTC+8） |
 | 状态 / Status | **STAGE 结构性完成（裁定 `PTT_CAPTURE_INTEGRITY_STRUCTURAL_PASS_OWNER_LIVE_VERIFY_PENDING`;零冻结改动）**：把麦克风捕获从播放/barge-in/continuous/micro-response/流式 TTS/多轮队列**隔离**诊断,回答「浏览器现场麦克风路径是否把干净、有界、单实例、采样率正确的音频送进 ASR?」。**Sub-WP 1（Doc 194 Plan,commit `7991619`,已推送）**：三层模型 + Option B（无 ASR-only 路由,复用 `audio_chunk` + 禁播放）。**Sub-WP 2（Implement,commit `7dc5c77`,已推送,非冻结/零冻结改动）**：纯 `src/voice/liveMicCaptureIntegrityReport.ts`（`frameChecksum`/`deriveLiveMicCaptureIntegrityReport`/`detectDegenerateText`,INERT）;`debug-console` 加独立 gate `?liveMicPttBaselineV0=1`、`captureSessionId` + 单会话不变量（先关旧→`capture_session_replaced`）、每发送帧元数据 + 重复帧嫌疑、采样率读取、`pttBaselineMode`（强制 PTT + 禁播放）、ASR 标注、`exportCaptureReport`（无音频载荷）;`debug.html` 加 dev-only「Live Mic PTT Baseline」卡片。**Sub-WP 3（Doc 195 Smoke）**：Layer A 结构 smoke 7/7 PASS（`chunksPerSec=50.00`、`duplicateFrameSuspect=3`、退化标志、无音频载荷）+ 单测 83 + 完整 `after:verify` 全绿（2586 passed）;Layer B 真浏览器手测为 Owner 待执行项。**下一步**：Owner 用 `?duplexDevLoopV0=1&ownerContinuousVoiceV0=1&realtimeLatencyV0=1&liveMicPttBaselineV0=1` 戴耳机跑 PTT 五短语,导出 capture report 回贴;按 Doc 194/195 决策树判断是客户端捕获问题还是服务端 endpointing → 必要时才起 `WP-VOICE-REALTIME-DUPLEX-MULTITURN-TURN-LIFECYCLE-FIX-DEC`（frozen → DEC）。Redlines：dev-only;不改 turnController/DuplexOrchestrator/WS schema/provider/registry/冻结;未加 ASR-only 服务端路由;不启用 production/默认/micro-response playback;不提升 runtime flags;不实现 streaming TTS;不提交音频/二进制;不触 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX（Doc 193;裁定 FALSE_BARGE_IN_AND_LATENCY_MARKER_FIXED_OWNER_LIVE_VERIFY_PENDING;commit ead8690,已 push origin/main）</summary>
 
