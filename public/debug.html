@@ -1768,6 +1768,9 @@
             </select>
             <button class="primary" id="startBtn" title="向服务器发送 start_session，创建新的统一状态对象 / Start a new WS session">启动会话</button>
             <button id="snapshotBtn" title="请求最新 debug_snapshot，不发起新 turn / Pull a fresh debug_snapshot">刷新实时快照</button>
+            <label class="meta" style="display: inline-flex; align-items: center; gap: 4px;" title="Low-render / compact mode：暂停大 JSON 面板与事件流的全量重绘（数据仍在记录），用于下行滞后对照复测。也可用 ?lowRenderV0=1 初始开启。">
+              <input type="checkbox" id="lowRenderToggle" /> low-render 低渲染
+            </label>
           </div>
           <div class="btn-group" role="group" aria-label="Duplex simulation">
             <span class="btn-group-label">Duplex Simulation · 双工模拟（不发文本）</span>
@@ -2595,6 +2598,7 @@
                 <button type="button" id="ownerVoiceClearBtn" title="Dev-only: clear session (restart)">Clear session</button>
                 <button type="button" id="ownerVoiceExportLogBtn" title="Dev-only: export client log JSON">Export log</button>
                 <button type="button" id="ownerVoiceExportLatencyBtn" title="Dev-only: export realtime latency report JSON (timestamps + derived durations, no audio). Requires ?realtimeLatencyV0=1">Export latency report</button>
+                <button type="button" id="ownerVoiceExportDownlinkBtn" title="Dev-only: export downlink lag report JSON (per-envelope receive/process timestamps + render costs; metadata only, no payload/audio). Requires ?downlinkLagV0=1">Export downlink lag report</button>
               </div>
               <span id="ownerVoiceStatus" class="meta">owner voice v0: off · default-off · no capture</span>
               <span class="meta">提示 / Tip: 用耳机以最小化声学回授。浏览器 AEC 为尽力而为，非产品级保证。Use headphones; browser AEC is best-effort, not product-grade.</span>
@@ -3109,6 +3113,19 @@
         setText("avatarExpression", session.avatarRuntimeSnapshot.expression_preset);
         setText("avatarGesture", session.avatarRuntimeSnapshot.gesture_preset);
         setText("avatarNotes", `${session.avatarRuntimeSnapshot.mode} / ${(session.avatarRuntimeSnapshot.notes || []).join(", ") || "-"}`);
+        // Low-render / compact mode (downlink-lag WP): keep the cheap status
+        // texts above but SKIP every heavy consumer below — the full-session
+        // stringify into #freezePane, the per-turn JSON into #strategyPane,
+        // the event-log innerHTML rebuild and the C4-D visual layer. Data is
+        // still recorded (lastSnapshot); this only pauses repainting so the
+        // retest can compare downlink lag with/without render cost. Reads the
+        // module-scope lowRenderMode set by ?lowRenderV0 / the toggle.
+        if (lowRenderMode) {
+          el("strategyPane").textContent = "low-render mode · 大 JSON 重绘已暂停（数据仍在记录,关闭 low-render 恢复）/ heavy JSON repaint paused";
+          el("freezePane").textContent = "low-render mode · 大 JSON 重绘已暂停 / heavy JSON repaint paused";
+          renderEmpty("eventLog", "low-render mode：事件流渲染已暂停（数据仍在记录）/ event-log rendering paused");
+          return;
+        }
         el("strategyPane").textContent = pretty({
           transcript: latestTurn?.transcript,
           userStateVector: latestTurn?.userStateVector,
@@ -3198,6 +3215,83 @@
         }
         refreshMicroResponseSnapshotDiagnostics(snapshotMessage);
         refreshMicroResponseManualReview(snapshotMessage);
+      }
+
+      // ---- Debug-console consumer throttle (downlink-lag WP; dev/debug only).
+      // PROBLEM: every debug_snapshot used to trigger a synchronous full-page
+      // re-render (full-session JSON.stringify into #freezePane + event-log
+      // innerHTML rebuild + C4-D visual layer) directly inside the WS message
+      // handler — per-message render cost grows with session size and can make
+      // the page itself the downlink bottleneck. NOW: renders are coalesced
+      // (latest snapshot wins) through setTimeout(min-interval) + rAF, the
+      // render cost is measured into the downlink-lag report, and a low-render
+      // mode skips the heavy panes entirely. No protocol change.
+      const SNAPSHOT_RENDER_MIN_INTERVAL_MS = 250;
+      let pendingSnapshotMsg = null;
+      let pendingSnapshotCount = 0;
+      let snapshotRenderScheduled = false;
+      let lastSnapshotRenderAt = 0;
+      let lowRenderMode = (() => {
+        try {
+          const p = new URLSearchParams(window.location.search);
+          const v = p.get("lowRenderV0") || p.get("lowrenderv0");
+          return v === "1" || v === "true";
+        } catch (_err) { return false; }
+      })();
+
+      function setLowRenderMode(on) {
+        lowRenderMode = !!on;
+        const DL = window.__joiDownlinkLag__;
+        if (DL && typeof DL.setRenderMode === "function") DL.setRenderMode(lowRenderMode ? "low" : "full");
+        const toggle = document.getElementById("lowRenderToggle");
+        if (toggle && toggle.checked !== lowRenderMode) toggle.checked = lowRenderMode;
+        // Re-render the stashed snapshot immediately so toggling OFF restores
+        // the full panes without waiting for the next server snapshot.
+        if (lastSnapshot) scheduleUpdateState(lastSnapshot);
+        return lowRenderMode;
+      }
+
+      function flushSnapshotRender() {
+        snapshotRenderScheduled = false;
+        const snap = pendingSnapshotMsg;
+        const coalesced = pendingSnapshotCount;
+        pendingSnapshotMsg = null;
+        pendingSnapshotCount = 0;
+        if (!snap) return;
+        lastSnapshotRenderAt = Date.now();
+        const hasPerf = window.performance && typeof window.performance.now === "function";
+        const t0 = hasPerf ? window.performance.now() : 0;
+        updateState(snap);
+        const t1 = hasPerf ? window.performance.now() : 0;
+        const DL = window.__joiDownlinkLag__;
+        if (DL && typeof DL.recordRender === "function") {
+          DL.recordRender("updateState", t1 - t0, coalesced);
+        }
+      }
+
+      // NOTE: a plain trailing setTimeout debounce is used (NOT rAF) because the
+      // DEC-065 sparkline guard forbids the rAF literal anywhere in debug.html;
+      // the min-interval coalescing is the actual de-flood mechanism here.
+      function scheduleUpdateState(snapshotMessage) {
+        pendingSnapshotMsg = snapshotMessage; // latest snapshot wins
+        pendingSnapshotCount++;
+        if (snapshotRenderScheduled) return;
+        snapshotRenderScheduled = true;
+        const since = Date.now() - lastSnapshotRenderAt;
+        const delay = Math.max(16, SNAPSHOT_RENDER_MIN_INTERVAL_MS - since);
+        window.setTimeout(flushSnapshotRender, delay);
+      }
+
+      // The per-message owner-voice status line used to be re-rendered on EVERY
+      // WS message (≈50/s in continuous mode). Trailing-throttle it to ≤5/s.
+      let ownerStatusScheduled = false;
+      function scheduleOwnerVoiceStatus() {
+        if (ownerStatusScheduled) return;
+        ownerStatusScheduled = true;
+        window.setTimeout(() => {
+          ownerStatusScheduled = false;
+          updateOwnerVoiceStatus();
+        }, 200);
       }
 
       function renderRunSelectors() {
@@ -3441,6 +3535,24 @@
       // Safe to call before WebSocket connects — DOM is already parsed.
       wireCopyButtons();
 
+      // Low-render / compact mode toggle (downlink-lag WP). Initial state comes
+      // from ?lowRenderV0=1; the checkbox flips it at runtime. The downlink-lag
+      // module loads at the end of <body>, so its render-mode tag is synced on
+      // window load (null-safe before that).
+      {
+        const lowRenderToggle = document.getElementById("lowRenderToggle");
+        if (lowRenderToggle) {
+          lowRenderToggle.checked = lowRenderMode;
+          lowRenderToggle.onchange = () => setLowRenderMode(lowRenderToggle.checked);
+        }
+        window.addEventListener("load", () => {
+          const DL = window.__joiDownlinkLag__;
+          if (DL && typeof DL.setRenderMode === "function") {
+            DL.setRenderMode(lowRenderMode ? "low" : "full");
+          }
+        });
+      }
+
       ws.addEventListener("open", async () => {
         setText("cockpitConnection", "connected");
         const connectionCell = el("connectionStatusCell");
@@ -3461,8 +3573,15 @@
       });
 
       ws.addEventListener("message", (event) => {
+        // Downlink-lag instrumentation (dev-only; one boolean of overhead when
+        // ?downlinkLagV0 is off): capture receive wall time + handler duration
+        // for EVERY envelope so the exported report can split server→receive
+        // (transport/queue) from receive→processed (client work).
+        const dlRecvWall = Date.now();
+        const dlHasPerf = window.performance && typeof window.performance.now === "function";
+        const dlProcStart = dlHasPerf ? window.performance.now() : 0;
         const msg = JSON.parse(event.data);
-        if (msg.type === "debug_snapshot") updateState(msg);
+        if (msg.type === "debug_snapshot") scheduleUpdateState(msg);
         if (msg.type === "session_started") {
           send({ type: "debug_snapshot", payload: {} });
           scheduleArtifactRefresh();
@@ -3542,10 +3661,27 @@
         }
         // Owner Continuous Voice v0 (DEC-128): feed server state to the live-mic
         // module so the no-self-trigger guard knows when JOI is speaking.
-        // Dev-only; no-op unless the dev module is loaded.
+        // Dev-only; no-op unless the dev module is loaded. Status-line repaint
+        // is trailing-throttled (≤5/s) instead of running per message.
         if (window.__joiOwnerContinuousVoice__) {
           window.__joiOwnerContinuousVoice__.onServerMessage(msg);
-          updateOwnerVoiceStatus();
+          scheduleOwnerVoiceStatus();
+        }
+        // Downlink-lag record (metadata only; no payload/audio; no-op when off).
+        const DL = window.__joiDownlinkLag__;
+        if (DL && typeof DL.record === "function") {
+          const dlProcEnd = dlHasPerf ? window.performance.now() : 0;
+          DL.record({
+            seq: typeof msg.seq === "number" ? msg.seq : null,
+            type: msg.type,
+            eventName: (msg.payload && typeof msg.payload.event_name === "string") ? msg.payload.event_name : null,
+            serverTimestampMs: typeof msg.timestamp === "number" ? msg.timestamp : null,
+            receivedAtMs: dlRecvWall,
+            processMs: dlHasPerf ? (dlProcEnd - dlProcStart) : null,
+            sessionId: typeof msg.sessionId === "string" ? msg.sessionId : null,
+            turnId: (msg.payload && (msg.payload.turnId || msg.payload.turn_id)) || null,
+            generation: typeof ownerVoiceTurn.generation === "number" ? ownerVoiceTurn.generation : null,
+          });
         }
       });
 
@@ -3740,6 +3876,22 @@
             const a = document.createElement("a");
             a.href = url;
             a.download = `realtime-latency-report-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
+        }
+        const exportDownlinkBtn = document.getElementById("ownerVoiceExportDownlinkBtn");
+        if (exportDownlinkBtn) {
+          exportDownlinkBtn.onclick = () => {
+            const DL = window.__joiDownlinkLag__;
+            const json = (DL && typeof DL.exportReport === "function")
+              ? DL.exportReport()
+              : JSON.stringify({ error: "downlink_lag_module_not_loaded" });
+            const blob = new Blob([json], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `downlink-lag-report-${Date.now()}.json`;
             a.click();
             URL.revokeObjectURL(url);
           };
@@ -6704,5 +6856,8 @@
     <script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>
     <script src="/debug-console-realtime-duplex-dev-loop.js"></script>
     <script src="/debug-console-owner-continuous-voice.js"></script>
+    <!-- Downlink-lag instrumentation (dev-only; inert unless ?downlinkLagV0=1).
+         Served by the existing debug-console-*.js static allowlist route. -->
+    <script src="/debug-console-downlink-lag.js"></script>
   </body>
 </html>

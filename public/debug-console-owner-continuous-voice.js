@@ -303,17 +303,31 @@
 
   // Derive durations from an explicit subset of marks (used per-cycle). Mirrors
   // latencyDerive but scoped to the provided marks (no cross-cycle fallback).
+  // Negative-duration guard (downlink-lag WP): a cycle bucket can legitimately
+  // contain marks of TWO exchanges (the cycle id bumps on the NEXT utterance's
+  // first frame, so a turn's tts/playback marks land in the following cycle).
+  // Pairing the latest marks across that seam used to yield NEGATIVE durations
+  // (e.g. llmToTtsReadyMs: -84825ms). A negative duration means the two marks
+  // do NOT belong to the same exchange — report null and list the pair under
+  // `unpaired` instead of emitting a misleading negative latency.
   function latencyDeriveForMarks(marks) {
+    var unpaired = [];
     function last(name) {
       for (var i = marks.length - 1; i >= 0; i--) {
         if (marks[i] && marks[i].name === name) return marks[i];
       }
       return null;
     }
-    function d(aName, bName) {
+    function guard(key, v) {
+      if (v === null) return null;
+      if (v < 0) { unpaired.push(key); return null; }
+      return v;
+    }
+    function d(key, aName, bName) {
       var a = last(aName); var b = last(bName);
       if (!a || !b) return null;
-      var v = b.t - a.t; return isFinite(v) ? v : null;
+      var v = b.t - a.t;
+      return guard(key, isFinite(v) ? v : null);
     }
     var speechEnd = last("audio_chunk_last_sent") || last("owner_speech_candidate_end");
     var asrFinal = last("asr_final_received");
@@ -321,13 +335,14 @@
     var speechEndToAsr = (speechEnd && asrFinal && isFinite(asrFinal.t - speechEnd.t)) ? asrFinal.t - speechEnd.t : null;
     var total = (speechEnd && playbackStart && isFinite(playbackStart.t - speechEnd.t)) ? playbackStart.t - speechEnd.t : null;
     return {
-      speechEndToAsrFinalMs: speechEndToAsr,
-      asrFinalToLlmMs: d("asr_final_received", "llm_text_received"),
-      llmToTtsReadyMs: d("llm_text_received", "tts_audio_uri_received"),
-      ttsReadyToPlaybackStartMs: d("tts_audio_uri_received", "playback_start"),
-      audioDownloadMs: d("audio_download_start", "audio_download_ready"),
-      totalSpeechEndToPlaybackStartMs: total,
-      playbackDurationMs: d("playback_start", "playback_end"),
+      speechEndToAsrFinalMs: guard("speechEndToAsrFinalMs", speechEndToAsr),
+      asrFinalToLlmMs: d("asrFinalToLlmMs", "asr_final_received", "llm_text_received"),
+      llmToTtsReadyMs: d("llmToTtsReadyMs", "llm_text_received", "tts_audio_uri_received"),
+      ttsReadyToPlaybackStartMs: d("ttsReadyToPlaybackStartMs", "tts_audio_uri_received", "playback_start"),
+      audioDownloadMs: d("audioDownloadMs", "audio_download_start", "audio_download_ready"),
+      totalSpeechEndToPlaybackStartMs: guard("totalSpeechEndToPlaybackStartMs", total),
+      playbackDurationMs: d("playbackDurationMs", "playback_start", "playback_end"),
+      unpaired: unpaired,
     };
   }
 
