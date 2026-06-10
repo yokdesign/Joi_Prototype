@@ -118,7 +118,52 @@ Layer A structural smoke 7/7 PASS + unit suite green prove the dev-only PTT capt
 
 ---
 
-## 7. Redlines / 红线
+## 7. Layer B 现场结果补录（2026-06-10）/ Layer B live-run results addendum (2026-06-10)
+
+Owner 已完成两轮真浏览器现场 PTT 测试（真麦克风授权 + 真声学 + 真 SenseVoice ASR,dev server 8894,claude-sonnet-4.5 + CosyVoice3）。
+
+The Owner has completed two real-browser live PTT runs (real mic grant + real acoustics + real SenseVoice ASR; dev server 8894; claude-sonnet-4.5 + CosyVoice3).
+
+**第一轮（session `ptt-3634-8be5`,HEAD `7aeb5fe`）/ Run 1**：5 条 attempt 全部独立入库（per-phrase append 生效）,服务端 5 turn 全部完成;但 ptt-2/3/4 `timeout` 且 `endedAt`==下一条 `startedAt`（逐毫秒）→ 暴露「finalize 挂在静音尾定时器上,后台页签节流导致 final 无人认领」的绑定缺陷（详见 Doc 198 §9）,已由 `4b2b42b` 修复（finalize 移到松开瞬间 + 早到暂存/迟到回收/superseded 定级）。
+
+**第二轮（session `ptt-6510-88ig`,HEAD `4b2b42b`,页签前台聚焦）/ Run 2**——对照 §3 观察清单逐项:
+
+| 观察项 / Item | 实测 / Measured | 判定 / Verdict |
+| --- | --- | --- |
+| `audioContextSampleRate` | 24000 | PASS |
+| `micTrackSampleRate` | 48000（浏览器重采样到 24k 直出）| PASS |
+| per-attempt `chunksPerSec` | 41.4 / 46.7 / 50.8 / 51.3 / 50.7 | PASS（≈50/s;session 级 11.8/s 为含句间空闲的稀释值;句间 gap 恰为 120 chunks = 静音尾,符合设计）|
+| `duplicateFrameSuspect` | 0 | PASS（无双实例上行）|
+| `seqMonotonic` | true | PASS |
+| `clippingCount` | 0 | PASS |
+| `degenerateFlags` | 全 false（无 `我我我…`/`在在在…`）| PASS |
+| `asr.length` | **5**,且 **5/5 `received`**（ptt-3/ptt-5 经 `late_final_after_timeout` 回收,final 在松开后 >12s 到达）| PASS（记账层面零丢失）|
+
+逐句 ASR / Per-phrase ASR（`expectedPhrase` 本轮为空——Owner 未填输入框;前两句原话**按 Owner 预设测试顺序推定,待 Owner 最终确认**）:
+
+| attempt | 原话（推定/确认）/ Spoken | `asrText` | 判定 / Verdict |
+| --- | --- | --- | --- |
+| ptt-1 | 你听得到我吗（**推定,待确认**）| 「哇。」 | 疑似短句识别不佳 / suspected poor short-phrase ASR |
+| ptt-2 | 你叫什么名字（**推定,待确认**）| 「什么原是吧。」 | 疑似短句识别不佳 / suspected poor short-phrase ASR |
+| ptt-3 | 等一下我换个说法 | 「等一下我换个说法。」 | 正确 / correct |
+| ptt-4 | 给我讲个故事 | 「给我讲个故事。」 | 正确 / correct |
+| ptt-5 | 现在说一句比较长的话,看看你能不能听清楚 | 逐字正确 / verbatim | 正确 / correct |
+
+**第二轮结论 / Run-2 conclusions**:
+
+1. **客户端捕获结构合格**（单实例、单调、≈50/s、零重复帧、零削顶、无退化）→ 按 §5 决策树,**排除客户端麦克风捕获问题**。
+2. **PTT 路径上没有 endpointing stall 证据**——5/5 turn 服务端正常收尾并发回 final。
+3. ptt-3/ptt-5 的 `late_final_after_timeout` 说明整条 `turn_finished`（含 LLM+TTS）在松开后 >12s 才到,与 Doc 185 已知 TTS 主导时延一致,**非 ASR endpointing 卡住**。
+4. 残余疑点:短句（ptt-1/2 推定为「你听得到我吗」「你叫什么名字」）识别不佳,待 Owner 确认原话后再判定为 ASR 质量项。
+5. **下一步**:进入 **Continuous 模式现场复测**（带 Doc 192/193 修复 + 可信 latency `byCycle`）,按 §5 决策树分流;仅当 continuous 多轮仍停在 `asr_final` 前,才起 `WP-VOICE-REALTIME-DUPLEX-MULTITURN-TURN-LIFECYCLE-FIX-DEC`（frozen → DEC）。
+
+Run 2 (tab focused, HEAD `4b2b42b`): capture integrity PASS on every §3 watch-list item; 5/5 attempts `received` (two via late-final recovery — whole-pipeline `turn_finished` latency >12s, consistent with the known TTS-dominant latency, NOT an ASR endpointing stall); client mic capture is ruled out per the §5 decision tree. Residual suspicion: poor short-phrase ASR on ptt-1/2 (spoken phrases inferred from the Owner's preset test order, **pending Owner confirmation**). Next: the Owner continuous-mode live retest; only a continuous multi-turn stall before `asr_final` would raise the frozen DEC.
+
+裁定更新 / Verdict update：Layer B 捕获完整性部分由「待 Owner」转为 **PASS**;整体阶段裁定升级为 **`PTT_CAPTURE_INTEGRITY_LIVE_PASS_CONTINUOUS_RETEST_NEXT`**。
+
+---
+
+## 8. Redlines / 红线
 
 dev-only;不触 Walla WEM / Google Drive mirror;不改 registry;未加 ASR-only 服务端路由;不启用 production/默认/micro-response playback;不提升 runtime flags;不实现 streaming TTS;不改 `turnController`/`DuplexOrchestrator`/WS schema/provider 接口;不提交音频/模型/二进制（harness 在 `/tmp`,已删除）;未新建 DEC。
 

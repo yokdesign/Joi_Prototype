@@ -149,6 +149,18 @@ Hardening (within this WP's surface): finalize now fires AT release (the tail is
 
 **对 Owner 的提示 / Owner note**：测试期间请保持页签前台聚焦——节流也会拉低 chunk 速率并推迟服务端收尾;本次 14–30/s 的低速率即此环境效应,非麦克风捕获缺陷（ptt-5 的长句转写完全正确佐证了捕获质量）。
 
+### 9.1 加固后第二轮现场结果（2026-06-10,HEAD `4b2b42b`）/ Post-hardening live run 2
+
+Owner 页签前台聚焦重跑 5 句（session `ptt-6510-88ig`）,加固全部按设计生效:
+
+- **`asr.length` = 5,5/5 `received`,0 timeout**——ptt-3/ptt-5 经 `late_final_after_timeout` 回收（整条 `turn_finished` 含 LLM+TTS 在松开后 >12s 到达,与 Doc 185 TTS 主导时延一致,非 ASR endpointing 卡住）。
+- per-attempt chunk 速率 41.4–51.3/s ≈ 标称 50/s（聚焦后恢复）;句间 gap 恰为 120 chunks = 静音尾,在 attempt 窗口之外,符合 finalize-at-release 设计。
+- 零重复帧、零削顶、seq 单调、无 `我我我/在在在` 退化。
+- ASR:ptt-3/4/5 逐字正确;ptt-1「哇。」/ ptt-2「什么原是吧。」疑似短句识别不佳——原话**按 Owner 预设测试顺序推定为「你听得到我吗」「你叫什么名字」,待 Owner 最终确认**（本轮 `expectedPhrase` 为空,Owner 未填输入框）。
+- 结论:本 WP 的逐句记录 + 绑定加固**现场验证通过**;客户端捕获路径排除;PTT 路径无 endpointing stall 证据。下一步进入 **Continuous 模式现场复测**（详见 Doc 195 §7 / Doc 194 决策树）。
+
+Run 2 with the tab focused (session `ptt-6510-88ig`, HEAD `4b2b42b`): 5/5 attempts `received` (two via late-final recovery — whole-pipeline latency >12s, TTS-dominant, not an endpointing stall); per-attempt chunk rates ≈50/s; zero duplicates/clipping/degenerate output; ptt-3/4/5 verbatim correct, ptt-1/2 suspected poor short-phrase ASR (spoken phrases inferred from the Owner's preset test order, **pending Owner confirmation**). The per-phrase recording + binding hardening is live-verified; client capture is ruled out; next is the Owner continuous-mode retest.
+
 ---
 
 ## 10. 红线 / Redlines
