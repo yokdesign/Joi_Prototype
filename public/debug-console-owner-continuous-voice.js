@@ -58,6 +58,31 @@
   var PLAYBACK_BARGE_IN_ENERGY_MULTIPLIER = 2;
   var BARGE_IN_COOLDOWN_MS = 800;
 
+  // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
+  // A SEPARATE dev gate, DEFAULT OFF, used to surface the baseline panel and to
+  // run a baseline capture session that DISABLES playback/barge-in so mic
+  // capture can be diagnosed in isolation. Mirrors src/voice/
+  // liveMicCaptureIntegrityReport.ts constants.
+  var LIVE_MIC_PTT_BASELINE_QUERY_KEYS = ["liveMicPttBaselineV0", "livemicpttbaselinev0"];
+  var LIVE_MIC_PTT_BASELINE_WINDOW_GATE = "JOI_LIVE_MIC_PTT_BASELINE_V0";
+  var CAPTURE_CLIPPING_PCM16_THRESHOLD = 32000;
+  var CAPTURE_SILENCE_ENERGY_THRESHOLD = 80;
+  var CAPTURE_DUPLICATE_MIN_ENERGY = 120;
+  var CAPTURE_EXTREME_CHUNK_COUNT = 4000;
+  // Cap stored per-chunk metadata to bound memory (~120s @ 50 chunks/s). Running
+  // accumulators stay exact even after the meta ring buffer wraps.
+  var CAPTURE_META_MAX = 6000;
+
+  function isLiveMicPttBaselineEnabled(win) {
+    var scope = win || globalScope;
+    if (readKeysEnabled(scope, LIVE_MIC_PTT_BASELINE_QUERY_KEYS)) return true;
+    try {
+      return !!scope && scope[LIVE_MIC_PTT_BASELINE_WINDOW_GATE] === "true";
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function readQueryEnabled(win) {
     try {
       var search = win && win.location && typeof win.location.search === "string"
@@ -370,6 +395,86 @@
     return sum / frame.length;
   }
 
+  function framePeak(frame) {
+    if (!frame || frame.length === 0) return 0;
+    var peak = 0;
+    for (var i = 0; i < frame.length; i++) {
+      var a = Math.abs(frame[i]);
+      if (a > peak) peak = a;
+    }
+    return peak;
+  }
+
+  // Pure mirror of src/voice/liveMicCaptureIntegrityReport.ts frameChecksum:
+  // order-sensitive FNV-1a-style digest of PCM16 amplitudes (no audio payload).
+  function frameChecksumPure(frame) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < frame.length; i++) {
+      var v = frame[i] | 0;
+      h ^= v & 0xff;
+      h = Math.imul(h, 16777619) >>> 0;
+      h ^= (v >> 8) & 0xff;
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  // Pure mirror of deriveLiveMicCaptureIntegrityReport.
+  function deriveCaptureIntegrityReportPure(chunks) {
+    var count = chunks.length;
+    if (count === 0) {
+      return {
+        chunkCount: 0, chunksPerSec: null, seqMonotonic: true,
+        duplicateFrameSuspect: 0, energy: { min: 0, max: 0, mean: 0 },
+        clippingCount: 0, silenceRatio: null, spanMs: null,
+      };
+    }
+    var min = Infinity, max = -Infinity, sum = 0, silent = 0, clip = 0, dup = 0;
+    var monotonic = true, prevSeq = null, prevChecksum = null;
+    for (var i = 0; i < count; i++) {
+      var c = chunks[i];
+      var e = c.energy;
+      if (e < min) min = e;
+      if (e > max) max = e;
+      sum += e;
+      if (e < CAPTURE_SILENCE_ENERGY_THRESHOLD) silent++;
+      var peak = typeof c.peak === "number" ? c.peak : e;
+      if (peak >= CAPTURE_CLIPPING_PCM16_THRESHOLD) clip++;
+      if (prevSeq !== null && !(c.seq > prevSeq)) monotonic = false;
+      if (prevChecksum !== null && c.checksum === prevChecksum && e >= CAPTURE_DUPLICATE_MIN_ENERGY) dup++;
+      prevSeq = c.seq;
+      prevChecksum = c.checksum;
+    }
+    var spanMs = count >= 2 ? chunks[count - 1].tMs - chunks[0].tMs : null;
+    var perSec = (spanMs !== null && spanMs > 0) ? (count - 1) / (spanMs / 1000) : null;
+    return {
+      chunkCount: count,
+      chunksPerSec: perSec,
+      seqMonotonic: monotonic,
+      duplicateFrameSuspect: dup,
+      energy: { min: min === Infinity ? 0 : min, max: max === -Infinity ? 0 : max, mean: sum / count },
+      clippingCount: clip,
+      silenceRatio: silent / count,
+      spanMs: spanMs,
+    };
+  }
+
+  // Pure mirror of detectDegenerateText. Flags repeated-char/token runs,
+  // mostly-punctuation, and empty finals. Flags are REPORTED, never suppressed.
+  function detectDegenerateTextPure(text) {
+    var raw = typeof text === "string" ? text : "";
+    var trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      return { repeatedCharRun: false, repeatedTokenRun: false, mostlyPunctuation: false, emptyFinal: true };
+    }
+    var noSpace = trimmed.replace(/\s+/g, "");
+    var repeatedCharRun = /(.)\1{3,}/u.test(noSpace);
+    var repeatedTokenRun = /(.{1,3}?)\1{3,}/u.test(noSpace);
+    var core = noSpace.replace(/[!-\/:-@\[-`{-~\u3000-\u303f\uff00-\uffef]/g, "");
+    var mostlyPunctuation = noSpace.length > 0 && (core.length / noSpace.length) < 0.3;
+    return { repeatedCharRun: repeatedCharRun, repeatedTokenRun: repeatedTokenRun, mostlyPunctuation: mostlyPunctuation, emptyFinal: false };
+  }
+
   function int16ToBase64(int16) {
     var bytes = new Uint8Array(int16.buffer, int16.byteOffset, int16.byteLength);
     var binary = "";
@@ -388,6 +493,13 @@
       SILENT_FRAME_BASE64 = int16ToBase64(new Int16Array(FRAME_SAMPLES));
     }
     return SILENT_FRAME_BASE64;
+  }
+  var SILENT_INT16_FRAME_CACHE = null;
+  function SILENT_INT16_FRAME() {
+    if (SILENT_INT16_FRAME_CACHE === null) {
+      SILENT_INT16_FRAME_CACHE = new Int16Array(FRAME_SAMPLES);
+    }
+    return SILENT_INT16_FRAME_CACHE;
   }
   // 120 frames * 20ms = 2.4s. Must comfortably exceed silenceMsToEnd (~550ms)
   // AND give the async (deferred-final) ASR time to resolve: the server polls
@@ -484,6 +596,26 @@
     playingGeneration: null,
     playingTurnId: null,
     currentRecord: null,
+    // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
+    // When pttBaselineMode is true the session forces push-to-talk and
+    // SUPPRESSES playback/barge-in so mic capture is diagnosed in isolation.
+    pttBaselineMode: false,
+    captureSessionId: null,
+    captureChunkSeq: 0,
+    captureMetas: [], // ring buffer of {seq,tMs,checksum,energy,peak} (capped)
+    captureLastChecksum: null,
+    captureDuplicateSuspect: 0,
+    captureEnergyMin: Infinity,
+    captureEnergyMax: -Infinity,
+    captureEnergySum: 0,
+    captureSilentCount: 0,
+    captureClipCount: 0,
+    captureSeqMonotonic: true,
+    captureFirstChunkAtMs: null,
+    captureLastChunkAtMs: null,
+    audioContextSampleRate: null,
+    micTrackSampleRate: null,
+    asrBaseline: [], // [{expectedPhrase, asrResult, asrFinalMs, subjective, notes, degenerate}]
   };
 
   // Observable playback records (dev-only). Each carries the per-turn fields the
@@ -543,6 +675,9 @@
         frameMs: FRAME_MS,
       });
       state.framesSent++;
+      // The paced silence tail is also a chunk sent into ASR; record it so the
+      // capture report's silence ratio reflects the real uplink.
+      recordCaptureChunk(SILENT_INT16_FRAME(), 0, latencyNowMs());
       remaining--;
     }, FRAME_MS);
     return PTT_RELEASE_SILENCE_FRAMES;
@@ -613,6 +748,14 @@
     return state.playbackBargeInThreshold;
   }
   function setPlaybackActive(active, nowMsOverride) {
+    // PTT baseline mode isolates mic capture: JOI playback (and therefore
+    // playback-period barge-in) is suppressed so the capture path can be
+    // diagnosed without echo. A request to go active is logged and ignored.
+    if (state.pttBaselineMode && active) {
+      if (state.playbackActive) state.playbackActive = false;
+      log("playback_suppressed_baseline", null);
+      return false;
+    }
     var was = state.playbackActive;
     state.playbackActive = !!active;
     // Entering playback ARMS live barge-in: capture stays alive; the no-self-
@@ -762,6 +905,218 @@
     return d;
   }
 
+  // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
+
+  function resetCaptureCounters() {
+    state.captureChunkSeq = 0;
+    state.captureMetas = [];
+    state.captureLastChecksum = null;
+    state.captureDuplicateSuspect = 0;
+    state.captureEnergyMin = Infinity;
+    state.captureEnergyMax = -Infinity;
+    state.captureEnergySum = 0;
+    state.captureSilentCount = 0;
+    state.captureClipCount = 0;
+    state.captureSeqMonotonic = true;
+    state.captureFirstChunkAtMs = null;
+    state.captureLastChunkAtMs = null;
+  }
+
+  function makeCaptureSessionId(nowMs) {
+    var ts = (typeof nowMs === "number" && isFinite(nowMs)) ? Math.round(nowMs) : Date.now();
+    var rand = Math.floor(Math.random() * 1e6).toString(36);
+    return "ptt-" + ts + "-" + rand;
+  }
+
+  /** Begin a fresh capture session: new id + reset all integrity counters. */
+  function startCaptureSession(nowMs) {
+    resetCaptureCounters();
+    state.captureSessionId = makeCaptureSessionId(nowMs);
+    log("capture_session_start", { captureSessionId: state.captureSessionId });
+    return state.captureSessionId;
+  }
+
+  /**
+   * Record per-chunk integrity METADATA for one SENT frame (sequence + checksum
+   * + energy + peak; NO audio payload). Maintains exact running accumulators and
+   * a capped meta ring buffer, and flags duplicate (replayed) non-silent frames.
+   */
+  function recordCaptureChunk(frame, energy, nowMs) {
+    if (!state.captureSessionId) return null;
+    var seq = state.captureChunkSeq;
+    state.captureChunkSeq += 1;
+    var checksum = frameChecksumPure(frame);
+    var peak = framePeak(frame);
+    if (state.captureFirstChunkAtMs === null) state.captureFirstChunkAtMs = nowMs;
+    state.captureLastChunkAtMs = nowMs;
+    if (energy < state.captureEnergyMin) state.captureEnergyMin = energy;
+    if (energy > state.captureEnergyMax) state.captureEnergyMax = energy;
+    state.captureEnergySum += energy;
+    if (energy < CAPTURE_SILENCE_ENERGY_THRESHOLD) state.captureSilentCount += 1;
+    if (peak >= CAPTURE_CLIPPING_PCM16_THRESHOLD) state.captureClipCount += 1;
+    if (
+      state.captureLastChecksum !== null &&
+      checksum === state.captureLastChecksum &&
+      energy >= CAPTURE_DUPLICATE_MIN_ENERGY
+    ) {
+      state.captureDuplicateSuspect += 1;
+      if (state.captureDuplicateSuspect % 10 === 1) {
+        log("capture_duplicate_frame_suspect", { count: state.captureDuplicateSuspect, seq: seq });
+      }
+    }
+    state.captureLastChecksum = checksum;
+    var meta = { seq: seq, tMs: nowMs, checksum: checksum, energy: Math.round(energy), peak: Math.round(peak) };
+    state.captureMetas.push(meta);
+    if (state.captureMetas.length > CAPTURE_META_MAX) state.captureMetas.shift();
+    return meta;
+  }
+
+  /**
+   * Enable/disable PTT baseline mode. When ON, forces push-to-talk and disables
+   * playback (and thus playback-period barge-in) so mic capture is isolated.
+   */
+  function setPttBaselineMode(on) {
+    state.pttBaselineMode = !!on;
+    if (state.pttBaselineMode) {
+      setMode("push_to_talk");
+      if (state.playbackActive) setPlaybackActive(false);
+    }
+    log("ptt_baseline_mode", { enabled: state.pttBaselineMode });
+    return state.pttBaselineMode;
+  }
+
+  /**
+   * Record one ASR-baseline annotation (Layer 3). Stores the Owner's expected
+   * phrase + the ASR transcript text + timing + subjective verdict, plus the
+   * degenerate-text flags. Text only — NO audio payload.
+   */
+  function recordAsrBaseline(entry) {
+    entry = entry || {};
+    var asrResult = typeof entry.asrResult === "string" ? entry.asrResult : "";
+    var rec = {
+      expectedPhrase: typeof entry.expectedPhrase === "string" ? entry.expectedPhrase : "",
+      asrResult: asrResult,
+      asrFinalMs: typeof entry.asrFinalMs === "number" ? entry.asrFinalMs : null,
+      subjective: entry.subjective === "pass" || entry.subjective === "fail" ? entry.subjective : null,
+      notes: typeof entry.notes === "string" ? entry.notes : "",
+      degenerate: detectDegenerateTextPure(asrResult),
+      at: Date.now(),
+    };
+    state.asrBaseline.push(rec);
+    if (state.asrBaseline.length > 200) state.asrBaseline.shift();
+    log("asr_baseline_recorded", {
+      expectedLength: rec.expectedPhrase.length,
+      resultLength: asrResult.length,
+      subjective: rec.subjective,
+      degenerate: rec.degenerate,
+    });
+    return rec;
+  }
+
+  /** Derive the live capture-integrity report from exact running accumulators. */
+  function deriveCaptureReport() {
+    var count = state.captureChunkSeq;
+    var spanMs = (state.captureFirstChunkAtMs !== null && state.captureLastChunkAtMs !== null && count >= 2)
+      ? state.captureLastChunkAtMs - state.captureFirstChunkAtMs
+      : null;
+    var chunksPerSec = (spanMs !== null && spanMs > 0) ? (count - 1) / (spanMs / 1000) : null;
+    var silenceRatio = count > 0 ? state.captureSilentCount / count : null;
+    return {
+      chunkCount: count,
+      chunksPerSec: chunksPerSec,
+      seqMonotonic: state.captureSeqMonotonic,
+      duplicateFrameSuspect: state.captureDuplicateSuspect,
+      energy: {
+        min: count > 0 && state.captureEnergyMin !== Infinity ? Math.round(state.captureEnergyMin) : 0,
+        max: count > 0 && state.captureEnergyMax !== -Infinity ? Math.round(state.captureEnergyMax) : 0,
+        mean: count > 0 ? Math.round(state.captureEnergySum / count) : 0,
+      },
+      clippingCount: state.captureClipCount,
+      silenceRatio: silenceRatio,
+      spanMs: spanMs,
+    };
+  }
+
+  /** Aggregate degenerate flags across all ASR-baseline annotations + capture. */
+  function aggregateDegenerateFlags(report) {
+    var flags = {
+      repeatedCharRun: false,
+      repeatedTokenRun: false,
+      mostlyPunctuation: false,
+      emptyFinal: false,
+      extremeChunkCount: report.chunkCount > CAPTURE_EXTREME_CHUNK_COUNT,
+      duplicateFrameSuspicion: report.duplicateFrameSuspect > 0,
+    };
+    for (var i = 0; i < state.asrBaseline.length; i++) {
+      var d = state.asrBaseline[i].degenerate || {};
+      if (d.repeatedCharRun) flags.repeatedCharRun = true;
+      if (d.repeatedTokenRun) flags.repeatedTokenRun = true;
+      if (d.mostlyPunctuation) flags.mostlyPunctuation = true;
+      if (d.emptyFinal) flags.emptyFinal = true;
+    }
+    return flags;
+  }
+
+  /**
+   * Export the capture-integrity report as JSON. Contains ONLY metadata + ASR
+   * transcript text by construction — NEVER raw audio / base64 / pcm16Base64.
+   */
+  function exportCaptureReport() {
+    var report = deriveCaptureReport();
+    return JSON.stringify({
+      version: VERSION,
+      captureSessionId: state.captureSessionId,
+      gate: {
+        liveMicPttBaselineV0: isLiveMicPttBaselineEnabled(globalScope),
+        ownerContinuousVoiceV0: isEnabled(globalScope),
+        playbackDisabled: state.pttBaselineMode,
+        continuousDisabled: state.pttBaselineMode,
+        mode: state.mode,
+      },
+      constraints: state.effectiveConstraints,
+      audioContextSampleRate: state.audioContextSampleRate,
+      micTrackSampleRate: state.micTrackSampleRate,
+      frameSamples: FRAME_SAMPLES,
+      frameMs: FRAME_MS,
+      chunkCount: report.chunkCount,
+      chunksPerSec: report.chunksPerSec,
+      seqMonotonic: report.seqMonotonic,
+      duplicateFrameSuspect: report.duplicateFrameSuspect,
+      energy: report.energy,
+      clippingCount: report.clippingCount,
+      silenceRatio: report.silenceRatio,
+      spanMs: report.spanMs,
+      degenerateFlags: aggregateDegenerateFlags(report),
+      asr: state.asrBaseline.slice(),
+    }, null, 2);
+  }
+
+  function clearCaptureReport() {
+    resetCaptureCounters();
+    state.asrBaseline.length = 0;
+    state.captureSessionId = null;
+    log("capture_report_cleared", null);
+  }
+
+  function getCaptureState() {
+    var report = deriveCaptureReport();
+    return {
+      pttBaselineMode: state.pttBaselineMode,
+      captureSessionId: state.captureSessionId,
+      audioContextSampleRate: state.audioContextSampleRate,
+      micTrackSampleRate: state.micTrackSampleRate,
+      chunkCount: report.chunkCount,
+      chunksPerSec: report.chunksPerSec,
+      seqMonotonic: report.seqMonotonic,
+      duplicateFrameSuspect: report.duplicateFrameSuspect,
+      energy: report.energy,
+      clippingCount: report.clippingCount,
+      silenceRatio: report.silenceRatio,
+      spanMs: report.spanMs,
+      asrCount: state.asrBaseline.length,
+    };
+  }
+
   function getState() {
     return {
       capturing: state.capturing,
@@ -782,6 +1137,12 @@
       playingTurnId: state.playingTurnId,
       playingGeneration: state.playingGeneration,
       effectiveConstraints: state.effectiveConstraints,
+      pttBaselineMode: state.pttBaselineMode,
+      captureSessionId: state.captureSessionId,
+      captureChunkCount: state.captureChunkSeq,
+      captureDuplicateSuspect: state.captureDuplicateSuspect,
+      audioContextSampleRate: state.audioContextSampleRate,
+      micTrackSampleRate: state.micTrackSampleRate,
     };
   }
 
@@ -930,6 +1291,9 @@
         }
         state.framesSent++;
         emitted++;
+        // Capture-integrity metadata for the frame actually sent into ASR
+        // (Docs/194). Metadata only — checksum/energy/peak, never audio payload.
+        recordCaptureChunk(frame, energy, nowMs);
         if (typeof state.onFrame === "function") {
           state.onFrame({
             pcm16Base64: int16ToBase64(frame),
@@ -960,12 +1324,18 @@
   function start(opts) {
     opts = opts || {};
     var win = opts.win || globalScope;
-    if (!isEnabled(win)) {
+    // Capture may start under the owner-continuous gate OR the PTT-baseline gate.
+    if (!isEnabled(win) && !isLiveMicPttBaselineEnabled(win)) {
       return Promise.resolve({ started: false, reason: "flag_off" });
     }
+    // Single capture-session invariant (Docs/194): starting the mic again must
+    // first CLOSE the old tracks / processor / AudioContext so there is never a
+    // second concurrent capture/uplink instance.
     if (state.capturing) {
-      return Promise.resolve({ started: false, reason: "already_capturing" });
+      log("capture_session_replaced", { previousCaptureSessionId: state.captureSessionId });
+      stop();
     }
+    if (opts.pttBaseline) setPttBaselineMode(true);
     var mediaDevices = opts.mediaDevices
       || (win && win.navigator && win.navigator.mediaDevices)
       || (globalScope && globalScope.navigator && globalScope.navigator.mediaDevices);
@@ -987,8 +1357,14 @@
         var tracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
         if (tracks[0] && typeof tracks[0].getSettings === "function") {
           state.effectiveConstraints = tracks[0].getSettings();
+          state.micTrackSampleRate = (state.effectiveConstraints && typeof state.effectiveConstraints.sampleRate === "number")
+            ? state.effectiveConstraints.sampleRate
+            : null;
         }
       } catch (_e) { /* settings not available */ }
+      // Begin a fresh capture-integrity session (Docs/194): new id + reset
+      // counters so each Start mic is measured independently.
+      startCaptureSession(latencyNowMs());
       // wire WebAudio capture (skipped when no factory is available, e.g. tests)
       var ctxFactory = opts.audioContextFactory
         || (win && (win.AudioContext || win.webkitAudioContext))
@@ -1011,6 +1387,7 @@
             ctx = ctxFactory;
           }
           state.context = ctx;
+          state.audioContextSampleRate = (ctx && typeof ctx.sampleRate === "number") ? ctx.sampleRate : null;
           state.source = ctx.createMediaStreamSource(stream);
           state.node = ctx.createScriptProcessor
             ? ctx.createScriptProcessor(4096, 1, 1)
@@ -1104,6 +1481,21 @@
     getPlaybackRecords: function () { return playbackRecords.slice(); },
     exportLog: exportLog,
     clearLog: clearLog,
+    // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
+    liveMicPttBaselineWindowGate: LIVE_MIC_PTT_BASELINE_WINDOW_GATE,
+    isLiveMicPttBaselineEnabled: isLiveMicPttBaselineEnabled,
+    setPttBaselineMode: setPttBaselineMode,
+    recordAsrBaseline: recordAsrBaseline,
+    recordCaptureChunk: recordCaptureChunk,
+    deriveCaptureReport: deriveCaptureReport,
+    exportCaptureReport: exportCaptureReport,
+    clearCaptureReport: clearCaptureReport,
+    getCaptureState: getCaptureState,
+    // pure mirrors (also used by tests)
+    frameChecksum: frameChecksumPure,
+    framePeak: framePeak,
+    deriveCaptureIntegrityReport: deriveCaptureIntegrityReportPure,
+    detectDegenerateText: detectDegenerateTextPure,
     // dev-only latency instrumentation (default-off; see latencyApi)
     latency: latencyApi,
     // exposed for tests / mirrors

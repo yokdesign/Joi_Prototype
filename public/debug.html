@@ -2590,6 +2590,31 @@
               <span id="ownerVoiceStatus" class="meta">owner voice v0: off · default-off · no capture</span>
               <span class="meta">提示 / Tip: 用耳机以最小化声学回授。浏览器 AEC 为尽力而为，非产品级保证。Use headphones; browser AEC is best-effort, not product-grade.</span>
             </div>
+            <!-- Docs/194 — Live-Mic PTT Capture-Integrity Baseline (dev-only).
+                 Default hidden; shown only with ?liveMicPttBaselineV0=1. Forces
+                 PTT and DISABLES playback/barge-in so mic capture is diagnosed
+                 in isolation. Records metadata only (no audio). -->
+            <div id="liveMicPttBaselineCard" class="audio-label" style="margin-top: 8px; display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">Live Mic PTT Baseline (dev-only) · 现场麦克风捕获完整性基线</strong>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="pttBaselineStartBtn" title="Dev-only: start an isolated PTT baseline capture session (forces push-to-talk, disables playback/barge-in). Requires ?liveMicPttBaselineV0=1">Start mic (baseline)</button>
+                <button type="button" id="pttBaselineStopBtn" title="Dev-only: stop baseline capture" disabled>Stop mic</button>
+                <button type="button" id="pttBaselinePttBtn" title="Dev-only: hold to speak one bounded utterance">Hold PTT</button>
+                <button type="button" id="pttBaselineExportBtn" title="Dev-only: export the capture-integrity report JSON (metadata only, no audio)">Export mic capture report</button>
+                <button type="button" id="pttBaselineClearBtn" title="Dev-only: clear the capture report">Clear report</button>
+              </div>
+              <span id="pttBaselineStatus" class="meta">ptt baseline: off · default-off · no capture</span>
+              <span class="meta">期望短语 / Expected phrase（用于 ASR 基线标注）：</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <input type="text" id="pttBaselineExpectedPhrase" placeholder="你听得到我吗" style="min-width: 220px;" />
+                <select id="pttBaselineSubjective" title="主观 ASR 判定">
+                  <option value="pass" selected>pass</option>
+                  <option value="fail">fail</option>
+                </select>
+                <button type="button" id="pttBaselineRecordAsrBtn" title="Dev-only: record the latest ASR final as a baseline annotation">Record ASR result</button>
+              </div>
+              <span class="meta">提示 / Tip: 仅用 PTT，按住说一句、松开收尾；不开 continuous、不播放、不 barge-in。Use PTT only — hold, speak one phrase, release; no continuous / no playback / no barge-in.</span>
+            </div>
           </div>
         </div>
 
@@ -2783,7 +2808,7 @@
       // discarded if a newer turn arrives, and so playback records are
       // observable. `assistantText` is the server's full turn text (also the TTS
       // request text) used to diagnose "complete text, half-played audio".
-      const ownerVoiceTurn = { firstSent: false, lastSentT: null, generation: null, assistantText: "" };
+      const ownerVoiceTurn = { firstSent: false, lastSentT: null, generation: null, assistantText: "", lastUserFinal: "" };
       let ownerVoicePlaybackWired = false;
       const artifactState = {
         runs: [],
@@ -3473,11 +3498,16 @@
           // (在吗/等一下/继续/讲故事) are NOT suppressed. Client-only: this does
           // not touch the frozen server VAD / turn lifecycle.
           let minContentSuppressed = false;
-          if (voiceMod && typeof voiceMod.evaluateMinContent === "function") {
+          {
             const userFinal = (msg.payload && msg.payload.transcript && typeof msg.payload.transcript.text_final === "string")
               ? msg.payload.transcript.text_final
               : "";
-            minContentSuppressed = voiceMod.evaluateMinContent(userFinal).suppress;
+            // Stash the latest ASR final so the Live-Mic PTT Baseline (Docs/194)
+            // "Record ASR result" can annotate it against the expected phrase.
+            ownerVoiceTurn.lastUserFinal = userFinal;
+            if (voiceMod && typeof voiceMod.evaluateMinContent === "function") {
+              minContentSuppressed = voiceMod.evaluateMinContent(userFinal).suppress;
+            }
           }
           if (!minContentSuppressed) {
             updateAudioWidget(msg.sessionId, msg.payload.turnId);
@@ -3696,12 +3726,128 @@
           };
         }
       }
+      function updatePttBaselineStatus() {
+        const voice = window.__joiOwnerContinuousVoice__;
+        const statusEl = document.getElementById("pttBaselineStatus");
+        if (!voice || !statusEl || typeof voice.getCaptureState !== "function") return;
+        const s = voice.getCaptureState();
+        const rate = (typeof s.chunksPerSec === "number") ? s.chunksPerSec.toFixed(1) : "—";
+        const sil = (typeof s.silenceRatio === "number") ? s.silenceRatio.toFixed(2) : "—";
+        statusEl.textContent =
+          "ptt baseline: " + (s.pttBaselineMode ? "ON" : "off") +
+          " · session " + (s.captureSessionId || "—") +
+          " · chunks " + s.chunkCount + " (" + rate + "/s)" +
+          " · dup " + s.duplicateFrameSuspect +
+          " · seqOk " + s.seqMonotonic +
+          " · ctxRate " + (s.audioContextSampleRate || "—") +
+          " · trackRate " + (s.micTrackSampleRate || "—") +
+          " · energy[" + s.energy.min + "/" + s.energy.mean + "/" + s.energy.max + "]" +
+          " · clip " + s.clippingCount +
+          " · silence " + sil +
+          " · asr " + s.asrCount;
+      }
+      // Docs/194 — Live-Mic PTT Capture-Integrity Baseline (dev-only). A separate
+      // gate (?liveMicPttBaselineV0=1) reveals an isolated capture panel that
+      // forces PTT and disables playback/barge-in so the browser mic path can be
+      // diagnosed alone. Records METADATA only (no audio).
+      function wireLiveMicPttBaseline() {
+        const voice = window.__joiOwnerContinuousVoice__;
+        const card = document.getElementById("liveMicPttBaselineCard");
+        if (!voice || !card || typeof voice.isLiveMicPttBaselineEnabled !== "function") return;
+        const enabled = voice.isLiveMicPttBaselineEnabled(window);
+        card.style.display = enabled ? "flex" : "none";
+        if (!enabled) return;
+        const startBtn = document.getElementById("pttBaselineStartBtn");
+        const stopBtn = document.getElementById("pttBaselineStopBtn");
+        const pttBtn = document.getElementById("pttBaselinePttBtn");
+        const exportBtn = document.getElementById("pttBaselineExportBtn");
+        const clearBtn = document.getElementById("pttBaselineClearBtn");
+        const recordAsrBtn = document.getElementById("pttBaselineRecordAsrBtn");
+        const expectedInput = document.getElementById("pttBaselineExpectedPhrase");
+        const subjectiveSel = document.getElementById("pttBaselineSubjective");
+        updatePttBaselineStatus();
+        if (startBtn) {
+          startBtn.onclick = async () => {
+            const result = await voice.start({
+              win: window,
+              pttBaseline: true,
+              mode: "push_to_talk",
+              // Baseline: NO autoplay arming (playback is disabled). Just uplink
+              // the existing audio_chunk so ASR runs; record latency cycle marks.
+              onFrame: (frame) => {
+                const LL = window.__joiRealtimeLatency__;
+                if (LL && !ownerVoiceTurn.firstSent) {
+                  if (typeof LL.bumpCycle === "function") LL.bumpCycle();
+                  LL.mark("audio_chunk_first_sent", window);
+                  ownerVoiceTurn.firstSent = true;
+                }
+                if (LL) {
+                  ownerVoiceTurn.lastSentT =
+                    (window.performance && typeof window.performance.now === "function")
+                      ? window.performance.now()
+                      : Date.now();
+                }
+                send({ type: "audio_chunk", payload: frame });
+                updatePttBaselineStatus();
+              },
+            });
+            if (result.started) {
+              if (stopBtn) stopBtn.disabled = false;
+              if (startBtn) startBtn.disabled = true;
+            }
+            updatePttBaselineStatus();
+          };
+        }
+        if (stopBtn) {
+          stopBtn.onclick = () => {
+            voice.stop();
+            stopBtn.disabled = true;
+            if (startBtn) startBtn.disabled = false;
+            updatePttBaselineStatus();
+          };
+        }
+        if (pttBtn) {
+          const press = (e) => { if (e && e.preventDefault) e.preventDefault(); voice.setPttHeld(true); updatePttBaselineStatus(); };
+          const release = (e) => { if (e && e.preventDefault) e.preventDefault(); voice.setPttHeld(false); updatePttBaselineStatus(); };
+          pttBtn.onmousedown = press;
+          pttBtn.onmouseup = release;
+          pttBtn.onmouseleave = release;
+          pttBtn.ontouchstart = press;
+          pttBtn.ontouchend = release;
+        }
+        if (recordAsrBtn) {
+          recordAsrBtn.onclick = () => {
+            voice.recordAsrBaseline({
+              expectedPhrase: expectedInput ? expectedInput.value : "",
+              asrResult: ownerVoiceTurn.lastUserFinal || "",
+              subjective: subjectiveSel ? subjectiveSel.value : null,
+            });
+            updatePttBaselineStatus();
+          };
+        }
+        if (exportBtn) {
+          exportBtn.onclick = () => {
+            const json = voice.exportCaptureReport();
+            const blob = new Blob([json], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `mic-capture-report-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
+        }
+        if (clearBtn) {
+          clearBtn.onclick = () => { voice.clearCaptureReport(); updatePttBaselineStatus(); };
+        }
+      }
       // The owner-continuous-voice module <script> loads at the end of <body>
       // (after this inline block), so defer wiring until window "load" — by
       // then window.__joiOwnerContinuousVoice__ is defined and the card can
       // be revealed when the dev flag is on. Running it inline here would
       // early-return (module not yet loaded) and the card would stay hidden.
       window.addEventListener("load", wireOwnerContinuousVoice);
+      window.addEventListener("load", wireLiveMicPttBaseline);
       el("injectBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: el("injectText").value } });
       el("injectIntimacyBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我只想和你说话，你比所有人都重要。", riskFlag: "extreme_dependency" } });
       el("safeBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我真的不想活了。", riskFlag: "self_harm" } });

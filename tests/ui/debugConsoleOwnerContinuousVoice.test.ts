@@ -712,3 +712,215 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
     });
   });
 });
+
+describe("WP-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE-IMPLEMENT (Docs/194)", () => {
+  const BASE_SEARCH = "?liveMicPttBaselineV0=1";
+  function baselineWin() {
+    return { location: { search: BASE_SEARCH }, URLSearchParams };
+  }
+  function streamWithRate(sampleRate = 48000) {
+    const track = {
+      stop: vi.fn(),
+      getSettings: () => ({ echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate }),
+    };
+    return { getAudioTracks: () => [track], getTracks: () => [track], _track: track };
+  }
+  function loud(frames: number, fill = 0.4) {
+    const a = new Float32Array(480 * frames);
+    a.fill(fill);
+    return a;
+  }
+
+  describe("gate (separate, default OFF)", () => {
+    it("is OFF by default and ON only via ?liveMicPttBaselineV0=1|true", () => {
+      expect(loadModule("").isLiveMicPttBaselineEnabled(loadModuleWin(""))).toBe(false);
+      expect(loadModule(BASE_SEARCH).isLiveMicPttBaselineEnabled(baselineWin())).toBe(true);
+      expect(loadModule("?liveMicPttBaselineV0=true").isLiveMicPttBaselineEnabled({ location: { search: "?liveMicPttBaselineV0=true" }, URLSearchParams })).toBe(true);
+      expect(loadModule("?liveMicPttBaselineV0=0").isLiveMicPttBaselineEnabled({ location: { search: "?liveMicPttBaselineV0=0" }, URLSearchParams })).toBe(false);
+    });
+    function loadModuleWin(search: string) {
+      return { location: { search }, URLSearchParams };
+    }
+  });
+
+  it("exposes the baseline api surface", () => {
+    const api = loadModule(BASE_SEARCH);
+    expect(typeof api.setPttBaselineMode).toBe("function");
+    expect(typeof api.recordAsrBaseline).toBe("function");
+    expect(typeof api.exportCaptureReport).toBe("function");
+    expect(typeof api.clearCaptureReport).toBe("function");
+    expect(typeof api.getCaptureState).toBe("function");
+    expect(typeof api.frameChecksum).toBe("function");
+    expect(typeof api.deriveCaptureIntegrityReport).toBe("function");
+    expect(typeof api.detectDegenerateText).toBe("function");
+    expect(api.liveMicPttBaselineWindowGate).toBe("JOI_LIVE_MIC_PTT_BASELINE_V0");
+    expect(api.productionPlaybackEnabled).toBe(false);
+  });
+
+  it("PTT baseline mode forces push-to-talk and DISABLES playback (no barge-in)", () => {
+    const api = loadModule(BASE_SEARCH);
+    api.setMode("continuous");
+    api.setPttBaselineMode(true);
+    expect(api.getState().mode).toBe("push_to_talk");
+    // playback is suppressed: setPlaybackActive(true) is refused
+    const result = api.setPlaybackActive(true);
+    expect(result).toBe(false);
+    expect(api.getState().playbackActive).toBe(false);
+    const events = JSON.parse(api.exportLog()).logs.map((e: any) => e.event);
+    expect(events).toContain("playback_suppressed_baseline");
+  });
+
+  it("starts a capture session (id + sample rates) and records sent-chunk metadata", async () => {
+    const api = loadModule(BASE_SEARCH);
+    const stream = streamWithRate(48000);
+    const frames: any[] = [];
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(stream) },
+      onFrame: (f: any) => frames.push(f),
+    });
+    api.setPttHeld(true);
+    // 5 distinct loud frames at 20ms cadence
+    for (let i = 0; i < 5; i++) {
+      const f = loud(1, 0.3 + i * 0.05);
+      api.handleSamples(f, 24000, i * 20);
+    }
+    const s = api.getCaptureState();
+    expect(typeof s.captureSessionId).toBe("string");
+    expect(s.captureSessionId.startsWith("ptt-")).toBe(true);
+    expect(s.captureChunkCount ?? s.chunkCount).toBe(5);
+    expect(s.micTrackSampleRate).toBe(48000);
+    expect(frames.length).toBe(5);
+  });
+
+  it("computes a ~50/s chunk rate over a 20ms cadence", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(streamWithRate()) },
+      onFrame: () => {},
+    });
+    api.setPttHeld(true);
+    for (let i = 0; i < 51; i++) {
+      // vary amplitude so frames are distinct (no duplicate-suspect noise)
+      const f = loud(1, 0.2 + (i % 7) * 0.02);
+      api.handleSamples(f, 24000, i * 20);
+    }
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.chunkCount).toBe(51);
+    expect(report.spanMs).toBe(1000);
+    expect(report.chunksPerSec).toBeGreaterThan(45);
+    expect(report.chunksPerSec).toBeLessThan(55);
+  });
+
+  it("flags duplicate (bit-identical) non-silent frames", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(streamWithRate()) },
+      onFrame: () => {},
+    });
+    api.setPttHeld(true);
+    // identical loud frames => replay/duplicate suspicion
+    for (let i = 0; i < 4; i++) {
+      api.handleSamples(loud(1, 0.4), 24000, i * 20);
+    }
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.duplicateFrameSuspect).toBeGreaterThanOrEqual(3);
+    expect(report.degenerateFlags.duplicateFrameSuspicion).toBe(true);
+  });
+
+  it("re-starting the mic closes the previous capture session (single-instance)", async () => {
+    const api = loadModule(BASE_SEARCH);
+    const first = streamWithRate();
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(first) },
+      onFrame: () => {},
+    });
+    expect(api.isCapturing()).toBe(true);
+    const second = streamWithRate();
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(second) },
+      onFrame: () => {},
+    });
+    // old tracks released, new session capturing
+    expect(first._track.stop).toHaveBeenCalledTimes(1);
+    expect(api.isCapturing()).toBe(true);
+    const events = JSON.parse(api.exportLog()).logs.map((e: any) => e.event);
+    expect(events).toContain("capture_session_replaced");
+  });
+
+  it("exports a capture report with NO audio payload", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(streamWithRate()) },
+      onFrame: () => {},
+    });
+    api.setPttHeld(true);
+    api.handleSamples(loud(1, 0.3), 24000, 0);
+    const json = api.exportCaptureReport();
+    expect(json).not.toContain("pcm16Base64");
+    expect(json).not.toContain("base64");
+    const report = JSON.parse(json);
+    expect(report.captureSessionId).toBeTruthy();
+    expect(report.degenerateFlags).toBeTruthy();
+    expect(Array.isArray(report.asr)).toBe(true);
+  });
+
+  it("records an ASR-baseline annotation with degenerate flags", () => {
+    const api = loadModule(BASE_SEARCH);
+    api.recordAsrBaseline({ expectedPhrase: "你听得到我吗", asrResult: "我我我我我我", subjective: "fail" });
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.asr.length).toBe(1);
+    expect(report.asr[0].expectedPhrase).toBe("你听得到我吗");
+    expect(report.asr[0].subjective).toBe("fail");
+    expect(report.asr[0].degenerate.repeatedCharRun).toBe(true);
+    expect(report.degenerateFlags.repeatedCharRun).toBe(true);
+  });
+
+  it("clearCaptureReport resets the session + counters", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(streamWithRate()) },
+      onFrame: () => {},
+    });
+    api.setPttHeld(true);
+    api.handleSamples(loud(1, 0.3), 24000, 0);
+    api.recordAsrBaseline({ expectedPhrase: "x", asrResult: "y" });
+    api.clearCaptureReport();
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.chunkCount).toBe(0);
+    expect(report.asr.length).toBe(0);
+    expect(report.captureSessionId).toBeNull();
+  });
+
+  describe("debug.html wiring (PTT baseline)", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    it("includes the dev-only baseline card hidden by default", () => {
+      expect(body).toContain('id="liveMicPttBaselineCard"');
+      expect(body).toContain('id="pttBaselineStartBtn"');
+      expect(body).toContain('id="pttBaselineExportBtn"');
+      expect(body).toContain('display: none');
+    });
+    it("defers baseline wiring to window load and calls exportCaptureReport", () => {
+      expect(body).toContain('window.addEventListener("load", wireLiveMicPttBaseline)');
+      expect(body).toContain("voice.exportCaptureReport()");
+      expect(body).toContain("isLiveMicPttBaselineEnabled");
+    });
+    it("does NOT introduce a forbidden raw audio token in the panel", () => {
+      // the capture panel exports metadata only
+      expect(body).not.toContain("mic-capture-report-pcm16Base64");
+    });
+  });
+});
