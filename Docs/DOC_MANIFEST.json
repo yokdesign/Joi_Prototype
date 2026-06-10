@@ -383,7 +383,8 @@
     "Docs/194_JOI_Voice_Owner_Live_Mic_Capture_Integrity_PTT_Baseline_Plan_zh.md",
     "Docs/195_JOI_Voice_Owner_Live_Mic_Capture_Integrity_PTT_Baseline_Smoke_Record_zh.md",
     "Docs/196_JOI_Voice_OSS_VAD_And_Voice_Client_Reference_Register_zh.md",
-    "Docs/197_JOI_Voice_OSS_VAD_And_Client_Spike_Plan_zh.md"
+    "Docs/197_JOI_Voice_OSS_VAD_And_Client_Spike_Plan_zh.md",
+    "Docs/198_JOI_Voice_Owner_Live_Mic_PTT_Phrase_Attempt_Recording_Fix_zh.md"
   ],
   "historical_docs": [
     {

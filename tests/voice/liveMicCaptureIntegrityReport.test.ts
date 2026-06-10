@@ -5,6 +5,7 @@ import {
   LIVE_MIC_DUPLICATE_MIN_ENERGY,
   LIVE_MIC_SILENCE_ENERGY_THRESHOLD,
   type LiveMicChunkMeta,
+  classifyAsrAttemptStatus,
   deriveLiveMicCaptureIntegrityReport,
   detectDegenerateText,
   frameChecksum,
@@ -162,6 +163,31 @@ describe("WP-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE pure report (Do
       expect(f.repeatedTokenRun).toBe(false);
       expect(f.mostlyPunctuation).toBe(false);
       expect(f.emptyFinal).toBe(false);
+    });
+  });
+
+  describe("classifyAsrAttemptStatus", () => {
+    it("classifies a normal transcript as received", () => {
+      expect(classifyAsrAttemptStatus("你听得到我吗")).toBe("received");
+    });
+    it("classifies an empty transcript as empty", () => {
+      expect(classifyAsrAttemptStatus("   ")).toBe("empty");
+    });
+    it("classifies repeated-char output as degenerate", () => {
+      expect(classifyAsrAttemptStatus("我我我我我我")).toBe("degenerate");
+    });
+    it("classifies mostly-punctuation output as degenerate", () => {
+      expect(classifyAsrAttemptStatus("。。。，！")).toBe("degenerate");
+    });
+    it("honours pre-computed flags when provided", () => {
+      expect(
+        classifyAsrAttemptStatus("ignored", {
+          repeatedCharRun: false,
+          repeatedTokenRun: false,
+          mostlyPunctuation: false,
+          emptyFinal: true,
+        }),
+      ).toBe("empty");
     });
   });
 });

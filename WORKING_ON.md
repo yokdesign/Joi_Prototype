@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OWNER-LIVE-MIC-PTT-PHRASE-ATTEMPT-RECORDING-FIX`（dev-only;PTT 基线逐句记录） |
+| 名称 / Name | Owner Live-Mic PTT Phrase-Attempt Recording Fix (Doc 198) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `2e17358`（= 当前 `origin/main`;Doc 196/197 之后） |
+| 启动时间 / Started | 2026-06-10（UTC+8） |
+| 状态 / Status | **COMPLETED（dev-only;裁定 `PTT_PHRASE_ATTEMPT_RECORDING_FIXED_OWNER_LIVE_VERIFY_PENDING`;零冻结改动）**：修 Doc 194/195 PTT 基线核心缺陷——**报告只在 session 级记录一条 ASR**。根因：旧实现 PTT 捕获是 session 级,ASR 只靠手动点「Record」调用 `recordAsrBaseline()` 压入单条 `lastUserFinal`;说 5 句只点 1 次 = 只有 1 条,且无机制把「按下-松开」绑定成一条 attempt、无自动捕获每句 `text_final`。**修复**：引入 append-only `phraseAttempts[]` 账本。`setPttHeld(true)`（baseline+有捕获会话）→ `beginPhraseAttempt()`（分配 `phraseAttemptId`、快照 `expectedPhrase`/`startedAt`/`chunkFirstSeq`、重置 per-phrase 状态）;`setPttHeld(false)` → 发 bounded 静音尾 → 排空后 `finalizeActivePhraseAttempt()`（记 `endedAt`/`chunkLastSeq`/`chunkCount`、仅从本句 chunk 窗口派生 per-phrase 完整性、push 状态 `awaiting`、起 12s bounded 等待）;`turn_finished.transcript.text_final` 经 `resolvePhraseAttemptAsr()` **自动入库**（写 `asrText`+degenerate+终态 `asrStatus` received/empty/degenerate）;超时 `markPendingAsrTimeout()` → `timeout`。导出 `asr[]`=`phraseAttempts.slice()`（5 次 PTT=5 条,永不覆盖、永不只剩最后一条),每条含 `phraseAttemptId`/`expectedPhrase`/`asrText`/`asrStatus`/chunk 计数/timing/degenerate/duplicate/notes。纯 `src/voice/liveMicCaptureIntegrityReport.ts` 加 `AsrAttemptStatus` + `classifyAsrAttemptStatus`。`debug.html`：`turn_finished` 自动 resolve、按下前 stage 期望短语+主观、加「Attempt N/5+当前句状态」进度行 + notes 输入、Record 按钮改名「Annotate last attempt」（仅补记）。仍无原始音频（多-attempt 导出无 `pcm16Base64`/base64,有单测断言）。测试全绿:119 文件 2601 passed / 2 skipped。**下一步**：Owner 强刷 `?duplexDevLoopV0=1&ownerContinuousVoiceV0=1&realtimeLatencyV0=1&liveMicPttBaselineV0=1`,逐句 PTT(自动入库,无需点按钮),导出回贴应有 5 条 `asr[]`;按决策树:多 `empty`/`timeout` 而 chunk/energy 正常⇒客户端到 ASR 链路(服务端 endpointing/provider);5 条 `received` 且正确但连续对话仍卡⇒服务端 endpointing,届时才起 `WP-VOICE-REALTIME-DUPLEX-MULTITURN-TURN-LIFECYCLE-FIX-DEC`(frozen → DEC)。Redlines:dev-only;不改 turnController/DuplexOrchestrator/WS schema/provider/registry/冻结;不启用 production/默认/micro-response playback;不实现 streaming TTS;不提交音频/二进制;不触 Walla WEM;不 reset/stash/clean/checkout。一并收编此前未提交的 dev-only Debug Console 布局/PTT pointer-capture 整理。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OSS-VAD-VOICE-CLIENT-REFERENCE-REGISTER-AND-SPIKE-PLAN（Doc 196 + 197;docs-only;commit 2e17358）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-OSS-VAD-VOICE-CLIENT-REFERENCE-REGISTER-AND-SPIKE-PLAN`（docs-only;OSS 参考登记 + spike 计划） |
 | 名称 / Name | OSS VAD & Voice-Client Reference Register + Spike Plan (Doc 196 + 197) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `8d882b8`（= push 时 `origin/main`;Doc 195 之后） |
 | 启动时间 / Started | 2026-06-10（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only;零源码/运行/依赖改动）**：登记 6 个开源参考作为 JOI 现网实时语音问题的对照目标 / 未来 spike 候选,并接入下一阶段调试。**Doc 196 登记册**：`ricky0123/vad`（vad-web,P0,ISC 代码 + MIT Silero ONNX 模型）、`snakers4/silero-vad`（P0/P1,MIT,8k/16k→24kHz 需重采样）、`Open-LLM-VTuber`（P1,后端 MIT/前端 `Open-LLM-VTuber License 1.0` 有商用限制 + Live2D 独立 license）、`Pipecat`（P2,BSD-2-Clause）、`LiveKit Agents`（P2,Apache-2.0）、`LiveKit Unity SDK`（P3,Apache-2.0,Dev Preview）;含 license 摘要 / 可复用 / 不可复用 / 风险 / 优先级。**Doc 197 spike 计划**：先做完 Doc 194/195 PTT 现场手测→决策树定位→仅当定位到 VAD/段检测质量问题且 Owner 授权后才另起受控 dev-only VAD 对照 spike（含 license 复核 + 重采样 + 独立 gate + 不触冻结面）。**Doc 194** 新增「OSS Reference / Comparison Hooks」小节指向 196/197。**暂不实现**：不装 `@ricky0123/vad-web`、不加 ONNX/模型/CDN/二进制、不改 Debug Console、不实现 WebRTC/Unity、不迁移 Pipecat/LiveKit、不用 Open-LLM-VTuber 前端/Live2D。**下一步**：`STAGE-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE`（Owner 现场验证）。Redlines：docs-only;未加依赖/模型/音频/二进制;不改 `src/**`/`tests/**`/`public/**`/`Docs/Voice_Assets/**`/冻结面;不触 Walla WEM;未新建 DEC。 |
+| 状态 / Status | **COMPLETED（docs-only;零源码/运行/依赖改动）**：登记 6 个开源参考作为 JOI 现网实时语音问题的对照目标 / 未来 spike 候选,并接入下一阶段调试。**Doc 196 登记册**：`ricky0123/vad`（vad-web,P0,ISC 代码 + MIT Silero ONNX 模型）、`snakers4/silero-vad`（P0/P1,MIT,8k/16k→24kHz 需重采样）、`Open-LLM-VTuber`（P1,后端 MIT/前端 `Open-LLM-VTuber License 1.0` 有商用限制 + Live2D 独立 license）、`Pipecat`（P2,BSD-2-Clause）、`LiveKit Agents`（P2,Apache-2.0）、`LiveKit Unity SDK`（P3,Apache-2.0,Dev Preview）;含 license 摘要 / 可复用 / 不可复用 / 风险 / 优先级。**Doc 197 spike 计划**：先做完 Doc 194/195 PTT 现场手测→决策树定位→仅当定位到 VAD/段检测质量问题且 Owner 授权后才另起受控 dev-only VAD 对照 spike（含 license 复核 + 重采样 + 独立 gate + 不触冻结面）。**Doc 194** 新增「OSS Reference / Comparison Hooks」小节指向 196/197。**暂不实现**：不装 `@ricky0123/vad-web`、不加 ONNX/模型/CDN/二进制、不改 Debug Console、不实现 WebRTC/Unity、不迁移 Pipecat/LiveKit、不用 Open-LLM-VTuber 前端/Live2D。Redlines：docs-only;未加依赖/模型/音频/二进制;不改 `src/**`/`tests/**`/`public/**`/`Docs/Voice_Assets/**`/冻结面;不触 Walla WEM;未新建 DEC。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):STAGE-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE（Doc 194 Plan / Doc 195 Smoke;裁定 PTT_CAPTURE_INTEGRITY_STRUCTURAL_PASS_OWNER_LIVE_VERIFY_PENDING;commit 8d882b8）</summary>
 

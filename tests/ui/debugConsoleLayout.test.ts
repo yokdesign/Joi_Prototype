@@ -2104,7 +2104,7 @@ describe("DEC-079 / A3 — Main Voice audio transport over existing artifact rou
 
   it("keeps Main Voice playback explicit: controls are visible only after an artifact probe and no autoplay attribute is added", () => {
     const body = readDebugHtml();
-    expect(body).toContain("Main Voice Audio · Joi 主声线回放");
+    expect(body).toContain("主声线回放 · Main Voice Audio Playback");
     const audioIdx = body.indexOf('id="turnAudio"');
     expect(audioIdx).toBeGreaterThan(-1);
     const tagStart = body.lastIndexOf("<audio", audioIdx);

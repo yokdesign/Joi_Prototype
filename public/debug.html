@@ -2536,7 +2536,12 @@
               <div class="trend" id="insightCardResponseMeta">awaiting turn</div>
             </div>
           </div>
-          <div class="pane mono" id="strategyPane" style="margin-top: 12px;"></div>
+          <!-- FIXED height + internal scroll so the live turn JSON occupies the
+               same space whether empty or full. A previous max-height still let
+               the pane grow from an empty {} to its cap on the FIRST turn,
+               pushing the dev-only Live-Mic PTT Baseline card (below) down and
+               moving the Hold PTT button. A fixed height removes that jump. -->
+          <div class="pane mono" id="strategyPane" style="margin-top: 12px; height: 320px; overflow: auto;"></div>
 
           <!--
             Main Voice audio playback widget (GAP-04 / DEC-079 A3). Populated
@@ -2546,7 +2551,7 @@
           -->
           <div id="audioCard" class="audio-widget" role="region" aria-label="Main Voice TTS playback">
             <div class="audio-label">
-              <span>Main Voice Audio · Joi 主声线回放</span>
+              <strong>主声线回放 · Main Voice Audio Playback</strong>
               <span id="audioHint" class="meta">还没有 turn 完成 · No turn finished yet</span>
             </div>
             <audio
@@ -2561,9 +2566,12 @@
               dev-loop autoplay; it does nothing unless the dev flag is on
               (?duplexDevLoopV0=1). Default off; production stays manual.
             -->
-            <div class="audio-label" style="margin-top: 8px;">
-              <button type="button" id="duplexDevLoopArmBtn" title="Dev-only: arm realtime duplex v0 autoplay (requires ?duplexDevLoopV0=1)">Arm dev loop (v0)</button>
-              <span id="duplexDevLoopStatus" class="meta">dev loop v0: off · default-off · no autoplay</span>
+            <div class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">① 实时双工开发回环 · Realtime Duplex Dev Loop (dev-only)</strong>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="duplexDevLoopArmBtn" title="Dev-only: arm realtime duplex v0 autoplay (requires ?duplexDevLoopV0=1)">Arm dev loop (v0)</button>
+                <span id="duplexDevLoopStatus" class="meta">dev loop v0: off · default-off · no autoplay</span>
+              </div>
             </div>
             <!--
               Owner Continuous Voice v0 (DEC-128 / Docs/180-181). Dev-only live
@@ -2573,7 +2581,8 @@
               Browser AEC is best-effort, NOT a product-grade guarantee. Default
               off; production stays blocked. Use headphones to minimize feedback.
             -->
-            <div id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 8px; display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+            <div id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">② Owner 连续语音（开发态）· Owner Continuous Voice (dev-only)</strong>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                 <button type="button" id="ownerVoiceStartBtn" title="Dev-only: start live mic capture with AEC constraints (handled by the loaded owner-continuous-voice module). Requires ?ownerContinuousVoiceV0=1">Start mic (Owner v0)</button>
                 <button type="button" id="ownerVoiceStopBtn" title="Dev-only: stop live mic" disabled>Stop mic</button>
@@ -2594,26 +2603,28 @@
                  Default hidden; shown only with ?liveMicPttBaselineV0=1. Forces
                  PTT and DISABLES playback/barge-in so mic capture is diagnosed
                  in isolation. Records metadata only (no audio). -->
-            <div id="liveMicPttBaselineCard" class="audio-label" style="margin-top: 8px; display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
-              <strong class="meta">Live Mic PTT Baseline (dev-only) · 现场麦克风捕获完整性基线</strong>
+            <div id="liveMicPttBaselineCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">③ 现场麦克风 PTT 基线（开发态）· Live Mic PTT Baseline (dev-only)</strong>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                 <button type="button" id="pttBaselineStartBtn" title="Dev-only: start an isolated PTT baseline capture session (forces push-to-talk, disables playback/barge-in). Requires ?liveMicPttBaselineV0=1">Start mic (baseline)</button>
                 <button type="button" id="pttBaselineStopBtn" title="Dev-only: stop baseline capture" disabled>Stop mic</button>
-                <button type="button" id="pttBaselinePttBtn" title="Dev-only: hold to speak one bounded utterance">Hold PTT</button>
+                <button type="button" id="pttBaselinePttBtn" title="Dev-only: press and hold to speak one bounded utterance, release to end. The hold stays attached even if the panel updates.">Hold PTT</button>
                 <button type="button" id="pttBaselineExportBtn" title="Dev-only: export the capture-integrity report JSON (metadata only, no audio)">Export mic capture report</button>
                 <button type="button" id="pttBaselineClearBtn" title="Dev-only: clear the capture report">Clear report</button>
               </div>
               <span id="pttBaselineStatus" class="meta">ptt baseline: off · default-off · no capture</span>
-              <span class="meta">期望短语 / Expected phrase（用于 ASR 基线标注）：</span>
+              <span id="pttBaselineAttempt" class="meta" style="color: #93c5fd;">attempt 0/5 · 未开始 no attempt yet</span>
+              <span class="meta">期望短语 / Expected phrase（按 PTT 前先填本句；每按一次自动成为一条 attempt）：</span>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                 <input type="text" id="pttBaselineExpectedPhrase" placeholder="你听得到我吗" style="min-width: 220px;" />
-                <select id="pttBaselineSubjective" title="主观 ASR 判定">
+                <select id="pttBaselineSubjective" title="主观 ASR 判定（按 PTT 前选择，应用到本次 attempt）">
                   <option value="pass" selected>pass</option>
                   <option value="fail">fail</option>
                 </select>
-                <button type="button" id="pttBaselineRecordAsrBtn" title="Dev-only: record the latest ASR final as a baseline annotation">Record ASR result</button>
+                <input type="text" id="pttBaselineNotes" placeholder="notes（可选，手动补记）" style="min-width: 160px;" />
+                <button type="button" id="pttBaselineRecordAsrBtn" title="Dev-only: ASR 结果已按每次 PTT 自动入库；此按钮仅用于给最近一条 attempt 补记 notes / 主观判定（或在仍缺转写时手动补填）。">Annotate last attempt</button>
               </div>
-              <span class="meta">提示 / Tip: 仅用 PTT，按住说一句、松开收尾；不开 continuous、不播放、不 barge-in。Use PTT only — hold, speak one phrase, release; no continuous / no playback / no barge-in.</span>
+              <span class="meta">提示 / Tip: 仅用 PTT，按住「Hold PTT」说一句、松开收尾；松开后会自动发送静音尾并等待 text_final，每次 PTT 自动 append 一条 ASR 结果（received / empty / degenerate / timeout）。按住期间面板刷新不会中断（pointer capture）。不开 continuous、不播放、不 barge-in。Use PTT only — each press/release is auto-recorded as one phrase attempt with its own ASR result; the hold survives panel updates. No continuous / no playback / no barge-in.</span>
             </div>
           </div>
         </div>
@@ -3505,6 +3516,14 @@
             // Stash the latest ASR final so the Live-Mic PTT Baseline (Docs/194)
             // "Record ASR result" can annotate it against the expected phrase.
             ownerVoiceTurn.lastUserFinal = userFinal;
+            // Live-Mic PTT Baseline (Docs/194 + phrase-attempt-recording-fix):
+            // AUTO-record this ASR final against the pending phrase attempt so
+            // every PTT press lands its own asr[] entry without the Owner having
+            // to click "Record". No-op outside baseline mode (no pending attempt).
+            if (voiceMod && typeof voiceMod.resolvePhraseAttemptAsr === "function") {
+              voiceMod.resolvePhraseAttemptAsr({ asrText: userFinal });
+              if (typeof updatePttBaselineStatus === "function") updatePttBaselineStatus();
+            }
             if (voiceMod && typeof voiceMod.evaluateMinContent === "function") {
               minContentSuppressed = voiceMod.evaluateMinContent(userFinal).suppress;
             }
@@ -3745,6 +3764,25 @@
           " · clip " + s.clippingCount +
           " · silence " + sil +
           " · asr " + s.asrCount;
+        // Per-phrase attempt progress line (Attempt N/5 + current phrase status).
+        const attemptEl = document.getElementById("pttBaselineAttempt");
+        if (attemptEl) {
+          const total = s.targetAttempts || 5;
+          const n = s.attemptCount || 0;
+          let line = "attempt " + n + "/" + total;
+          if (s.activeAttempt) {
+            line += " · " + s.activeAttempt + " 录音中… speaking";
+          } else if (s.lastAttempt) {
+            const la = s.lastAttempt;
+            const recorded = la.asrStatus === "awaiting" ? "awaiting text_final" : la.asrStatus;
+            const txt = la.asrText ? (" «" + (la.asrText.length > 24 ? la.asrText.slice(0, 24) + "…" : la.asrText) + "»") : "";
+            line += " · last " + la.phraseAttemptId + " [" + recorded + "]" + txt;
+            if (la.expectedPhrase) line += " · 期望 “" + la.expectedPhrase + "”";
+          } else {
+            line += " · 未开始 no attempt yet";
+          }
+          attemptEl.textContent = line;
+        }
       }
       // Docs/194 — Live-Mic PTT Capture-Integrity Baseline (dev-only). A separate
       // gate (?liveMicPttBaselineV0=1) reveals an isolated capture panel that
@@ -3765,6 +3803,7 @@
         const recordAsrBtn = document.getElementById("pttBaselineRecordAsrBtn");
         const expectedInput = document.getElementById("pttBaselineExpectedPhrase");
         const subjectiveSel = document.getElementById("pttBaselineSubjective");
+        const notesInput = document.getElementById("pttBaselineNotes");
         updatePttBaselineStatus();
         if (startBtn) {
           startBtn.onclick = async () => {
@@ -3807,21 +3846,52 @@
           };
         }
         if (pttBtn) {
-          const press = (e) => { if (e && e.preventDefault) e.preventDefault(); voice.setPttHeld(true); updatePttBaselineStatus(); };
-          const release = (e) => { if (e && e.preventDefault) e.preventDefault(); voice.setPttHeld(false); updatePttBaselineStatus(); };
-          pttBtn.onmousedown = press;
-          pttBtn.onmouseup = release;
-          pttBtn.onmouseleave = release;
-          pttBtn.ontouchstart = press;
-          pttBtn.ontouchend = release;
+          // Movement-immune PTT hold. The old onmouseleave=release fired a
+          // PREMATURE release whenever the live JSON pane reflowed and shifted
+          // the button out from under the held cursor, truncating the utterance
+          // (empty ASR final). Now: (1) pointer capture keeps the hold attached
+          // to the button regardless of any layout shift; (2) NO release on
+          // leave; (3) a window-level mouseup/touchend fallback ends the hold
+          // only on a real release. No Space-key binding — Space conflicts with
+          // browser hotkeys (page scroll / activating the focused button); the
+          // #strategyPane now has a fixed height so the button no longer moves.
+          let held = false;
+          const press = (e) => {
+            if (e && e.preventDefault) e.preventDefault();
+            if (held) return;
+            held = true;
+            // Stage the expected phrase + subjective BEFORE the press so the
+            // phrase attempt created on PTT down snapshots them. Each press is
+            // its own attempt (appended to asr[], never overwritten).
+            if (typeof voice.setExpectedPhrase === "function") voice.setExpectedPhrase(expectedInput ? expectedInput.value : "");
+            if (typeof voice.setSubjective === "function") voice.setSubjective(subjectiveSel ? subjectiveSel.value : null);
+            voice.setPttHeld(true);
+            updatePttBaselineStatus();
+          };
+          const release = (e) => { if (e && e.preventDefault) e.preventDefault(); if (!held) return; held = false; voice.setPttHeld(false); updatePttBaselineStatus(); };
+          if (typeof window.PointerEvent !== "undefined") {
+            pttBtn.onpointerdown = (e) => { try { pttBtn.setPointerCapture(e.pointerId); } catch (_) {} press(e); };
+            pttBtn.onpointerup = (e) => { try { pttBtn.releasePointerCapture(e.pointerId); } catch (_) {} release(e); };
+            pttBtn.onpointercancel = release;
+          } else {
+            pttBtn.onmousedown = press;
+            pttBtn.ontouchstart = press;
+          }
+          window.addEventListener("mouseup", () => { if (held) release(); });
+          window.addEventListener("touchend", () => { if (held) release(); });
         }
         if (recordAsrBtn) {
+          // SUPPLEMENT only — ASR results are recorded automatically per PTT on
+          // turn_finished. This button annotates the most recent attempt with a
+          // subjective verdict + free-form notes, and (only if that attempt is
+          // still missing a transcript) fills the latest ASR final manually.
           recordAsrBtn.onclick = () => {
             voice.recordAsrBaseline({
-              expectedPhrase: expectedInput ? expectedInput.value : "",
               asrResult: ownerVoiceTurn.lastUserFinal || "",
               subjective: subjectiveSel ? subjectiveSel.value : null,
+              notes: notesInput ? notesInput.value : "",
             });
+            if (notesInput) notesInput.value = "";
             updatePttBaselineStatus();
           };
         }

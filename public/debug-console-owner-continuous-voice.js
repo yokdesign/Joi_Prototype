@@ -72,6 +72,14 @@
   // Cap stored per-chunk metadata to bound memory (~120s @ 50 chunks/s). Running
   // accumulators stay exact even after the meta ring buffer wraps.
   var CAPTURE_META_MAX = 6000;
+  // After a PTT release (silence tail sent), wait at most this long for the
+  // server's `turn_finished.transcript.text_final` before marking the phrase
+  // attempt's ASR result as a timeout. The release silence tail is ~2.4s, so
+  // this leaves ample headroom for deferred-final ASR + network.
+  var ASR_ATTEMPT_TIMEOUT_MS = 12000;
+  // Soft target count of PTT phrase attempts in one baseline run (Doc 194 §8
+  // lists five test phrases). Used only for the "Attempt N/5" UI hint.
+  var PTT_BASELINE_TARGET_ATTEMPTS = 5;
 
   function isLiveMicPttBaselineEnabled(win) {
     var scope = win || globalScope;
@@ -615,7 +623,16 @@
     captureLastChunkAtMs: null,
     audioContextSampleRate: null,
     micTrackSampleRate: null,
-    asrBaseline: [], // [{expectedPhrase, asrResult, asrFinalMs, subjective, notes, degenerate}]
+    // ---- Per-phrase PTT attempt ledger (WP phrase-attempt-recording-fix) ----
+    // Each PTT press/release pair forms ONE independent phrase attempt that is
+    // appended to phraseAttempts (never overwritten). The exported report's
+    // `asr[]` is this ledger, so 5 PTT presses produce 5 entries.
+    phraseAttempts: [], // [{phraseAttemptId, expectedPhrase, startedAt, endedAt, chunkFirstSeq, chunkLastSeq, chunkCount, energy, ..., asrText, asrStatus, degenerate, notes}]
+    activePhraseAttempt: null, // the attempt currently being spoken (PTT held)
+    pendingAsrAttemptId: null, // attempt awaiting its turn_finished text_final
+    phraseAttemptSeq: 0, // monotonic per-session attempt counter -> phraseAttemptId
+    currentExpectedPhrase: "", // staged by the UI before/at PTT press
+    currentSubjective: null, // staged subjective verdict (pass/fail) for the next attempt
   };
 
   // Observable playback records (dev-only). Each carries the per-turn fields the
@@ -652,6 +669,9 @@
     return state.mode;
   }
   var releaseFlushTimer = null;
+  // Bounded wait timer: started when a phrase attempt is finalized, cleared when
+  // the matching text_final resolves it; on fire it marks the attempt timeout.
+  var asrAttemptTimeoutTimer = null;
   function flushReleaseSilence() {
     if (typeof state.onFrame !== "function") return 0;
     var setI = (globalScope && globalScope.setInterval ? globalScope.setInterval.bind(globalScope) : setInterval);
@@ -666,6 +686,11 @@
       if (!state.capturing || state.pttHeld || remaining <= 0) {
         clearI(releaseFlushTimer);
         releaseFlushTimer = null;
+        // The bounded silence tail has fully drained (or capture stopped). Only
+        // finalize the phrase attempt on a NATURAL completion — never when a new
+        // PTT press interrupted the tail (state.pttHeld true), since that press
+        // starts the next attempt.
+        if (!state.pttHeld) finalizeActivePhraseAttempt();
         return;
       }
       state.onFrame({
@@ -685,13 +710,26 @@
   function setPttHeld(held) {
     var prev = state.pttHeld;
     state.pttHeld = !!held;
+    // PTT press (not held -> held): begin a fresh phrase attempt so every press
+    // is recorded as its own entry. Only in baseline mode with a live capture
+    // session; otherwise this is a no-op for the realtime/continuous flows.
+    if (!prev && state.pttHeld && state.pttBaselineMode && state.captureSessionId) {
+      beginPhraseAttempt();
+    }
     // On a genuine release (held -> not held) while capturing in push-to-talk,
     // flush a short tail of silence frames so the server's frame-driven VAD
     // reaches silenceMsToEnd and finalizes the turn. Without this, after the
     // last spoken frame no further frames arrive, silenceMs never accumulates,
-    // the turn stays open and ASR never finalizes (no response).
-    if (prev && !state.pttHeld && state.capturing && state.mode === "push_to_talk") {
-      flushReleaseSilence();
+    // the turn stays open and ASR never finalizes (no response). The phrase
+    // attempt is finalized when that tail drains (see flushReleaseSilence).
+    if (prev && !state.pttHeld) {
+      var flushed = 0;
+      if (state.capturing && state.mode === "push_to_talk") {
+        flushed = flushReleaseSilence();
+      }
+      // No tail was scheduled (no onFrame / not capturing / not PTT): finalize
+      // the attempt immediately so the press still produces a ledger entry.
+      if (!flushed) finalizeActivePhraseAttempt();
     }
     return state.pttHeld;
   }
@@ -920,6 +958,13 @@
     state.captureSeqMonotonic = true;
     state.captureFirstChunkAtMs = null;
     state.captureLastChunkAtMs = null;
+    // Per-phrase attempt ledger is per capture session — wipe it too so each
+    // "Start mic (baseline)" / "Clear report" begins with a clean asr[].
+    state.phraseAttempts = [];
+    state.activePhraseAttempt = null;
+    state.pendingAsrAttemptId = null;
+    state.phraseAttemptSeq = 0;
+    clearAsrAttemptTimeout();
   }
 
   function makeCaptureSessionId(nowMs) {
@@ -971,6 +1016,243 @@
     return meta;
   }
 
+  // ---- Per-phrase PTT attempt ledger (WP phrase-attempt-recording-fix) ----
+
+  /** Classify a resolved ASR transcript (mirror of liveMicCaptureIntegrityReport.ts). */
+  function classifyAsrStatusPure(asrText, flags) {
+    var degenerate = flags || detectDegenerateTextPure(asrText);
+    if (degenerate.emptyFinal) return "empty";
+    if (degenerate.repeatedCharRun || degenerate.repeatedTokenRun || degenerate.mostlyPunctuation) {
+      return "degenerate";
+    }
+    return "received";
+  }
+
+  /** Stage the expected phrase used by the NEXT PTT press (from the UI input). */
+  function setExpectedPhrase(text) {
+    state.currentExpectedPhrase = typeof text === "string" ? text : "";
+    return state.currentExpectedPhrase;
+  }
+
+  /** Stage the subjective verdict (pass/fail) applied to the next attempt. */
+  function setSubjective(value) {
+    state.currentSubjective = (value === "pass" || value === "fail") ? value : null;
+    return state.currentSubjective;
+  }
+
+  function findPhraseAttempt(attemptId) {
+    for (var i = 0; i < state.phraseAttempts.length; i++) {
+      if (state.phraseAttempts[i].phraseAttemptId === attemptId) return state.phraseAttempts[i];
+    }
+    return null;
+  }
+
+  function clearAsrAttemptTimeout() {
+    if (!asrAttemptTimeoutTimer) return;
+    var clearT = (globalScope && typeof globalScope.clearTimeout === "function")
+      ? globalScope.clearTimeout.bind(globalScope)
+      : (typeof clearTimeout === "function" ? clearTimeout : null);
+    if (clearT) clearT(asrAttemptTimeoutTimer);
+    asrAttemptTimeoutTimer = null;
+  }
+
+  function scheduleAsrAttemptTimeout(attemptId) {
+    clearAsrAttemptTimeout();
+    var setT = (globalScope && typeof globalScope.setTimeout === "function")
+      ? globalScope.setTimeout.bind(globalScope)
+      : (typeof setTimeout === "function" ? setTimeout : null);
+    // No timer facility (e.g. headless test sandbox): skip the bounded wait —
+    // the attempt simply stays "awaiting" until a text_final resolves it or the
+    // caller marks the timeout explicitly.
+    if (!setT) return;
+    asrAttemptTimeoutTimer = setT(function () {
+      asrAttemptTimeoutTimer = null;
+      if (state.pendingAsrAttemptId === attemptId) markPendingAsrTimeout();
+    }, ASR_ATTEMPT_TIMEOUT_MS);
+  }
+
+  /**
+   * Begin a new phrase attempt on PTT press: assign a fresh id, snapshot the
+   * expected phrase + start time + first chunk seq, and reset per-phrase state.
+   * If a prior attempt is somehow still active (rapid re-press), finalize it
+   * first so nothing is lost.
+   */
+  function beginPhraseAttempt(opts) {
+    opts = opts || {};
+    if (state.activePhraseAttempt) finalizeActivePhraseAttempt();
+    state.phraseAttemptSeq += 1;
+    var expected = typeof opts.expectedPhrase === "string" ? opts.expectedPhrase : state.currentExpectedPhrase;
+    var attempt = {
+      phraseAttemptId: "ptt-" + state.phraseAttemptSeq,
+      expectedPhrase: typeof expected === "string" ? expected : "",
+      startedAt: Date.now(),
+      endedAt: null,
+      chunkFirstSeq: state.captureChunkSeq,
+      chunkLastSeq: null,
+      chunkCount: 0,
+      chunksPerSec: null,
+      spanMs: null,
+      seqMonotonic: true,
+      duplicateFrameSuspect: 0,
+      duplicateFrameSuspicion: false,
+      energy: { min: 0, max: 0, mean: 0 },
+      clippingCount: 0,
+      silenceRatio: null,
+      asrText: "",
+      asrFinalMs: null,
+      asrStatus: "awaiting",
+      degenerate: null,
+      subjective: state.currentSubjective || null,
+      notes: "",
+      autoRecorded: false,
+    };
+    state.activePhraseAttempt = attempt;
+    log("phrase_attempt_start", {
+      phraseAttemptId: attempt.phraseAttemptId,
+      expectedLength: attempt.expectedPhrase.length,
+      chunkFirstSeq: attempt.chunkFirstSeq,
+    });
+    return attempt;
+  }
+
+  /**
+   * Finalize the active phrase attempt: record end time + chunk window, derive
+   * per-phrase capture integrity from this attempt's chunk slice, push it to the
+   * ledger (append-only) and arm the bounded ASR wait. The attempt's asrStatus
+   * stays "awaiting" until its text_final resolves it (or it times out).
+   */
+  function finalizeActivePhraseAttempt() {
+    var attempt = state.activePhraseAttempt;
+    if (!attempt) return null;
+    state.activePhraseAttempt = null;
+    attempt.endedAt = Date.now();
+    attempt.chunkLastSeq = state.captureChunkSeq > attempt.chunkFirstSeq
+      ? state.captureChunkSeq - 1
+      : null;
+    // Derive per-phrase integrity from this attempt's chunk window only.
+    var slice = [];
+    for (var i = 0; i < state.captureMetas.length; i++) {
+      var m = state.captureMetas[i];
+      if (m.seq >= attempt.chunkFirstSeq && (attempt.chunkLastSeq === null || m.seq <= attempt.chunkLastSeq)) {
+        slice.push(m);
+      }
+    }
+    var rep = deriveCaptureIntegrityReportPure(slice);
+    attempt.chunkCount = rep.chunkCount;
+    attempt.chunksPerSec = rep.chunksPerSec;
+    attempt.spanMs = rep.spanMs;
+    attempt.seqMonotonic = rep.seqMonotonic;
+    attempt.duplicateFrameSuspect = rep.duplicateFrameSuspect;
+    attempt.duplicateFrameSuspicion = rep.duplicateFrameSuspect > 0;
+    attempt.energy = {
+      min: Math.round(rep.energy.min),
+      max: Math.round(rep.energy.max),
+      mean: Math.round(rep.energy.mean),
+    };
+    attempt.clippingCount = rep.clippingCount;
+    attempt.silenceRatio = rep.silenceRatio;
+    attempt.asrStatus = "awaiting";
+    state.phraseAttempts.push(attempt);
+    if (state.phraseAttempts.length > 200) state.phraseAttempts.shift();
+    state.pendingAsrAttemptId = attempt.phraseAttemptId;
+    log("phrase_attempt_end", {
+      phraseAttemptId: attempt.phraseAttemptId,
+      chunkFirstSeq: attempt.chunkFirstSeq,
+      chunkLastSeq: attempt.chunkLastSeq,
+      chunkCount: attempt.chunkCount,
+    });
+    scheduleAsrAttemptTimeout(attempt.phraseAttemptId);
+    return attempt;
+  }
+
+  /**
+   * Resolve the pending phrase attempt with a server ASR final (auto-record).
+   * Sets the transcript, degenerate flags and final status (received/empty/
+   * degenerate). No-op when no attempt is awaiting (e.g. non-baseline turns).
+   */
+  function resolvePhraseAttemptAsr(entry) {
+    entry = entry || {};
+    var attemptId = state.pendingAsrAttemptId;
+    if (!attemptId) return null;
+    var attempt = findPhraseAttempt(attemptId);
+    state.pendingAsrAttemptId = null;
+    clearAsrAttemptTimeout();
+    if (!attempt) return null;
+    var asrText = typeof entry.asrText === "string"
+      ? entry.asrText
+      : (typeof entry.asrResult === "string" ? entry.asrResult : "");
+    attempt.asrText = asrText;
+    attempt.asrFinalMs = typeof entry.asrFinalMs === "number" ? entry.asrFinalMs : null;
+    attempt.degenerate = detectDegenerateTextPure(asrText);
+    attempt.asrStatus = classifyAsrStatusPure(asrText, attempt.degenerate);
+    attempt.autoRecorded = true;
+    log("phrase_attempt_asr_resolved", {
+      phraseAttemptId: attempt.phraseAttemptId,
+      asrStatus: attempt.asrStatus,
+      resultLength: asrText.length,
+    });
+    return attempt;
+  }
+
+  /** Mark the pending attempt as a timeout when no text_final arrived in time. */
+  function markPendingAsrTimeout() {
+    var attemptId = state.pendingAsrAttemptId;
+    if (!attemptId) return null;
+    var attempt = findPhraseAttempt(attemptId);
+    state.pendingAsrAttemptId = null;
+    clearAsrAttemptTimeout();
+    if (attempt && attempt.asrStatus === "awaiting") {
+      attempt.asrStatus = "timeout";
+      attempt.degenerate = attempt.degenerate || detectDegenerateTextPure("");
+      log("phrase_attempt_asr_timeout", { phraseAttemptId: attempt.phraseAttemptId });
+    }
+    return attempt;
+  }
+
+  /**
+   * Manually annotate a phrase attempt (the "Record ASR result" button is now a
+   * supplement, NOT the only ingestion path). Adds notes / subjective to the
+   * target attempt (by id, else the most recent). If the attempt has no ASR yet
+   * (still awaiting / timed out) and a manual transcript is supplied, fill it.
+   */
+  function annotatePhraseAttempt(entry) {
+    entry = entry || {};
+    var attempt = entry.phraseAttemptId
+      ? findPhraseAttempt(entry.phraseAttemptId)
+      : state.phraseAttempts[state.phraseAttempts.length - 1];
+    if (!attempt) return null;
+    if (typeof entry.notes === "string" && entry.notes) {
+      attempt.notes = attempt.notes ? (attempt.notes + " | " + entry.notes) : entry.notes;
+    }
+    if (entry.subjective === "pass" || entry.subjective === "fail") {
+      attempt.subjective = entry.subjective;
+    }
+    var manualText = typeof entry.asrResult === "string" ? entry.asrResult : null;
+    if (manualText && (attempt.asrStatus === "awaiting" || attempt.asrStatus === "timeout" || !attempt.asrText)) {
+      attempt.asrText = manualText;
+      attempt.degenerate = detectDegenerateTextPure(manualText);
+      attempt.asrStatus = classifyAsrStatusPure(manualText, attempt.degenerate);
+      attempt.manual = true;
+      // If this attempt was still the pending one, manually filling it resolves
+      // the wait — clear the pending id + bounded timeout so it is not later
+      // flipped to "timeout".
+      if (state.pendingAsrAttemptId === attempt.phraseAttemptId) {
+        state.pendingAsrAttemptId = null;
+        clearAsrAttemptTimeout();
+      }
+    }
+    log("phrase_attempt_annotated", {
+      phraseAttemptId: attempt.phraseAttemptId,
+      subjective: attempt.subjective,
+      notesLength: attempt.notes.length,
+    });
+    return attempt;
+  }
+
+  function getPhraseAttempts() {
+    return state.phraseAttempts.slice();
+  }
+
   /**
    * Enable/disable PTT baseline mode. When ON, forces push-to-talk and disables
    * playback (and thus playback-period barge-in) so mic capture is isolated.
@@ -986,31 +1268,57 @@
   }
 
   /**
-   * Record one ASR-baseline annotation (Layer 3). Stores the Owner's expected
-   * phrase + the ASR transcript text + timing + subjective verdict, plus the
-   * degenerate-text flags. Text only — NO audio payload.
+   * Manual ASR-baseline record (back-compat + manual补记). Phrase attempts are
+   * now recorded AUTOMATICALLY per PTT press (begin/finalize + text_final
+   * resolve). This entry point is a SUPPLEMENT:
+   * - If a phrase attempt exists, annotate the most recent one (notes /
+   *   subjective, and fill the transcript only when it is still missing).
+   * - If NO phrase attempt exists yet (e.g. a pure manual run with no PTT),
+   *   create a standalone manual attempt so the annotation still lands in
+   *   `asr[]`. Text only — NO audio payload.
    */
   function recordAsrBaseline(entry) {
     entry = entry || {};
+    if (state.phraseAttempts.length > 0 || entry.phraseAttemptId) {
+      return annotatePhraseAttempt(entry);
+    }
     var asrResult = typeof entry.asrResult === "string" ? entry.asrResult : "";
-    var rec = {
+    state.phraseAttemptSeq += 1;
+    var attempt = {
+      phraseAttemptId: "ptt-" + state.phraseAttemptSeq,
       expectedPhrase: typeof entry.expectedPhrase === "string" ? entry.expectedPhrase : "",
-      asrResult: asrResult,
+      startedAt: Date.now(),
+      endedAt: Date.now(),
+      chunkFirstSeq: null,
+      chunkLastSeq: null,
+      chunkCount: 0,
+      chunksPerSec: null,
+      spanMs: null,
+      seqMonotonic: true,
+      duplicateFrameSuspect: 0,
+      duplicateFrameSuspicion: false,
+      energy: { min: 0, max: 0, mean: 0 },
+      clippingCount: 0,
+      silenceRatio: null,
+      asrText: asrResult,
       asrFinalMs: typeof entry.asrFinalMs === "number" ? entry.asrFinalMs : null,
+      asrStatus: classifyAsrStatusPure(asrResult),
+      degenerate: detectDegenerateTextPure(asrResult),
       subjective: entry.subjective === "pass" || entry.subjective === "fail" ? entry.subjective : null,
       notes: typeof entry.notes === "string" ? entry.notes : "",
-      degenerate: detectDegenerateTextPure(asrResult),
-      at: Date.now(),
+      autoRecorded: false,
+      manual: true,
     };
-    state.asrBaseline.push(rec);
-    if (state.asrBaseline.length > 200) state.asrBaseline.shift();
-    log("asr_baseline_recorded", {
-      expectedLength: rec.expectedPhrase.length,
+    state.phraseAttempts.push(attempt);
+    if (state.phraseAttempts.length > 200) state.phraseAttempts.shift();
+    log("phrase_attempt_manual_recorded", {
+      phraseAttemptId: attempt.phraseAttemptId,
+      expectedLength: attempt.expectedPhrase.length,
       resultLength: asrResult.length,
-      subjective: rec.subjective,
-      degenerate: rec.degenerate,
+      subjective: attempt.subjective,
+      asrStatus: attempt.asrStatus,
     });
-    return rec;
+    return attempt;
   }
 
   /** Derive the live capture-integrity report from exact running accumulators. */
@@ -1047,8 +1355,8 @@
       extremeChunkCount: report.chunkCount > CAPTURE_EXTREME_CHUNK_COUNT,
       duplicateFrameSuspicion: report.duplicateFrameSuspect > 0,
     };
-    for (var i = 0; i < state.asrBaseline.length; i++) {
-      var d = state.asrBaseline[i].degenerate || {};
+    for (var i = 0; i < state.phraseAttempts.length; i++) {
+      var d = state.phraseAttempts[i].degenerate || {};
       if (d.repeatedCharRun) flags.repeatedCharRun = true;
       if (d.repeatedTokenRun) flags.repeatedTokenRun = true;
       if (d.mostlyPunctuation) flags.mostlyPunctuation = true;
@@ -1087,13 +1395,14 @@
       silenceRatio: report.silenceRatio,
       spanMs: report.spanMs,
       degenerateFlags: aggregateDegenerateFlags(report),
-      asr: state.asrBaseline.slice(),
+      // One entry per PTT phrase attempt (append-only ledger). Five PTT presses
+      // produce five entries — never overwritten, never last-only.
+      asr: state.phraseAttempts.slice(),
     }, null, 2);
   }
 
   function clearCaptureReport() {
     resetCaptureCounters();
-    state.asrBaseline.length = 0;
     state.captureSessionId = null;
     log("capture_report_cleared", null);
   }
@@ -1113,7 +1422,26 @@
       clippingCount: report.clippingCount,
       silenceRatio: report.silenceRatio,
       spanMs: report.spanMs,
-      asrCount: state.asrBaseline.length,
+      asrCount: state.phraseAttempts.length,
+      // Per-phrase attempt progress for the "Attempt N/5" UI hint.
+      attemptCount: state.phraseAttempts.length,
+      targetAttempts: PTT_BASELINE_TARGET_ATTEMPTS,
+      activeAttempt: state.activePhraseAttempt ? state.activePhraseAttempt.phraseAttemptId : null,
+      pendingAsrAttemptId: state.pendingAsrAttemptId,
+      lastAttempt: lastPhraseAttemptSummary(),
+    };
+  }
+
+  /** Compact summary of the most recent phrase attempt for the status line. */
+  function lastPhraseAttemptSummary() {
+    var a = state.phraseAttempts[state.phraseAttempts.length - 1];
+    if (!a) return null;
+    return {
+      phraseAttemptId: a.phraseAttemptId,
+      expectedPhrase: a.expectedPhrase,
+      asrText: a.asrText,
+      asrStatus: a.asrStatus,
+      chunkCount: a.chunkCount,
     };
   }
 
@@ -1486,6 +1814,18 @@
     isLiveMicPttBaselineEnabled: isLiveMicPttBaselineEnabled,
     setPttBaselineMode: setPttBaselineMode,
     recordAsrBaseline: recordAsrBaseline,
+    // ---- per-phrase PTT attempt ledger ----
+    setExpectedPhrase: setExpectedPhrase,
+    setSubjective: setSubjective,
+    beginPhraseAttempt: beginPhraseAttempt,
+    finalizePhraseAttempt: finalizeActivePhraseAttempt,
+    resolvePhraseAttemptAsr: resolvePhraseAttemptAsr,
+    markPendingAsrTimeout: markPendingAsrTimeout,
+    annotatePhraseAttempt: annotatePhraseAttempt,
+    getPhraseAttempts: getPhraseAttempts,
+    classifyAsrStatus: classifyAsrStatusPure,
+    asrAttemptTimeoutMs: ASR_ATTEMPT_TIMEOUT_MS,
+    pttBaselineTargetAttempts: PTT_BASELINE_TARGET_ATTEMPTS,
     recordCaptureChunk: recordCaptureChunk,
     deriveCaptureReport: deriveCaptureReport,
     exportCaptureReport: exportCaptureReport,

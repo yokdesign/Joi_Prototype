@@ -77,6 +77,42 @@ export interface DegenerateTextFlags {
 }
 
 /**
+ * Lifecycle status of one PTT phrase attempt's ASR result.
+ * - `awaiting`: the utterance was sent; no `text_final` received yet.
+ * - `received`: a non-empty, non-degenerate transcript arrived.
+ * - `empty`: a transcript arrived but was empty after trimming.
+ * - `degenerate`: a transcript arrived but tripped a degenerate-text flag.
+ * - `timeout`: no `text_final` arrived within the bounded wait window.
+ */
+export type AsrAttemptStatus =
+  | "awaiting"
+  | "received"
+  | "empty"
+  | "timeout"
+  | "degenerate";
+
+/**
+ * Classify a resolved ASR transcript for one phrase attempt. PURE: the verdict
+ * is derived only from the transcript + its degenerate flags (never suppressed).
+ * `timeout`/`awaiting` are lifecycle states set by the caller, not here.
+ */
+export function classifyAsrAttemptStatus(
+  asrText: string,
+  flags?: DegenerateTextFlags,
+): AsrAttemptStatus {
+  const degenerate = flags ?? detectDegenerateText(asrText);
+  if (degenerate.emptyFinal) return "empty";
+  if (
+    degenerate.repeatedCharRun ||
+    degenerate.repeatedTokenRun ||
+    degenerate.mostlyPunctuation
+  ) {
+    return "degenerate";
+  }
+  return "received";
+}
+
+/**
  * Lightweight order-sensitive FNV-1a-style checksum over PCM16 samples. Used to
  * detect duplicate/replayed frames. NOT a cryptographic hash and carries no
  * recoverable audio (it is a one-way digest of amplitudes).

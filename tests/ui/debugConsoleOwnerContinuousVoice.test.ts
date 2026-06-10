@@ -50,7 +50,7 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(body).toContain("window.__joiOwnerContinuousVoice__.onServerMessage(msg)");
     expect(body).toContain('send({ type: "audio_chunk", payload: frame })');
     // card hidden by default (display:none) until the flag flips it on
-    expect(body).toContain('id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 8px; display: none;');
+    expect(body).toContain('id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none;');
     // the module <script> loads at end of <body> (after this inline block), so
     // the wiring MUST be deferred to window "load"; running it inline would
     // early-return (module not yet loaded) and the card would never appear.
@@ -922,5 +922,158 @@ describe("WP-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE-IMPLEMENT (Docs
       // the capture panel exports metadata only
       expect(body).not.toContain("mic-capture-report-pcm16Base64");
     });
+  });
+});
+
+describe("WP-VOICE-OWNER-LIVE-MIC-PTT-PHRASE-ATTEMPT-RECORDING-FIX", () => {
+  const BASE_SEARCH = "?liveMicPttBaselineV0=1";
+  function baselineWin() {
+    return { location: { search: BASE_SEARCH }, URLSearchParams };
+  }
+  function streamWithRate(sampleRate = 48000) {
+    const track = {
+      stop: vi.fn(),
+      getSettings: () => ({ sampleRate }),
+    };
+    return { getAudioTracks: () => [track], getTracks: () => [track], _track: track };
+  }
+  // Distinct loud frames (vary amplitude so no spurious duplicate suspicion).
+  function speak(api: any, frames: number, baseT: number) {
+    for (let i = 0; i < frames; i++) {
+      const a = new Float32Array(480);
+      a.fill(0.2 + (i % 7) * 0.02);
+      api.handleSamples(a, 24000, baseT + i * 20);
+    }
+  }
+  // One full PTT phrase attempt WITHOUT onFrame wired, so release finalizes the
+  // attempt synchronously (no async silence-tail timer). Then resolve its ASR.
+  function pttUtterance(api: any, opts: { expected: string; asrText?: string; baseT: number; frames?: number }) {
+    api.setExpectedPhrase(opts.expected);
+    api.setPttHeld(true);
+    speak(api, opts.frames ?? 6, opts.baseT);
+    api.setPttHeld(false); // no onFrame => synchronous finalize
+    if (typeof opts.asrText === "string") api.resolvePhraseAttemptAsr({ asrText: opts.asrText });
+  }
+  async function startBaseline(api: any) {
+    await api.start({
+      win: baselineWin(),
+      pttBaseline: true,
+      mediaDevices: { getUserMedia: () => Promise.resolve(streamWithRate()) },
+      // NOTE: intentionally no onFrame so PTT release finalizes synchronously.
+    });
+  }
+
+  it("exposes the per-phrase attempt api surface", () => {
+    const api = loadModule(BASE_SEARCH);
+    expect(typeof api.setExpectedPhrase).toBe("function");
+    expect(typeof api.beginPhraseAttempt).toBe("function");
+    expect(typeof api.finalizePhraseAttempt).toBe("function");
+    expect(typeof api.resolvePhraseAttemptAsr).toBe("function");
+    expect(typeof api.markPendingAsrTimeout).toBe("function");
+    expect(typeof api.annotatePhraseAttempt).toBe("function");
+    expect(typeof api.getPhraseAttempts).toBe("function");
+  });
+
+  it("records FIVE independent phrase attempts (one per PTT) — never overwrites", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    const phrases = ["你听得到我吗", "你叫什么名字", "现在几点了", "讲个故事", "再见"];
+    phrases.forEach((p, i) => pttUtterance(api, { expected: p, asrText: p, baseT: i * 1000 }));
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.asr.length).toBe(5);
+    report.asr.forEach((a: any, i: number) => {
+      expect(a.phraseAttemptId).toBe("ptt-" + (i + 1));
+      expect(a.expectedPhrase).toBe(phrases[i]);
+      expect(a.asrText).toBe(phrases[i]);
+      expect(a.asrStatus).toBe("received");
+      expect(a.chunkCount).toBeGreaterThan(0);
+      expect(typeof a.startedAt).toBe("number");
+      expect(typeof a.endedAt).toBe("number");
+    });
+  });
+
+  it("classifies empty / degenerate / received per attempt", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "你好", asrText: "你好世界", baseT: 0 });
+    pttUtterance(api, { expected: "你好", asrText: "", baseT: 1000 });
+    pttUtterance(api, { expected: "你好", asrText: "我我我我我我", baseT: 2000 });
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.asr.map((a: any) => a.asrStatus)).toEqual(["received", "empty", "degenerate"]);
+    expect(report.asr[2].degenerate.repeatedCharRun).toBe(true);
+  });
+
+  it("marks an attempt timeout when no text_final resolves it", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "无回应", baseT: 0 }); // no asrText -> stays awaiting
+    expect(api.getPhraseAttempts()[0].asrStatus).toBe("awaiting");
+    api.markPendingAsrTimeout();
+    const report = JSON.parse(api.exportCaptureReport());
+    expect(report.asr.length).toBe(1);
+    expect(report.asr[0].asrStatus).toBe("timeout");
+  });
+
+  it("auto-records via resolvePhraseAttemptAsr without any manual Record click", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "自动入库", asrText: "自动入库成功", baseT: 0 });
+    const attempts = api.getPhraseAttempts();
+    expect(attempts.length).toBe(1);
+    expect(attempts[0].autoRecorded).toBe(true);
+    expect(attempts[0].asrText).toBe("自动入库成功");
+  });
+
+  it("annotate (manual) adds notes/subjective to the latest attempt without overwriting its ASR", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "标注", asrText: "已识别文本", baseT: 0 });
+    api.annotatePhraseAttempt({ notes: "owner note", subjective: "fail" });
+    const a = api.getPhraseAttempts()[0];
+    expect(a.asrText).toBe("已识别文本"); // unchanged
+    expect(a.notes).toBe("owner note");
+    expect(a.subjective).toBe("fail");
+  });
+
+  it("recordAsrBaseline fills a still-awaiting attempt instead of creating a duplicate", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "补填", baseT: 0 }); // awaiting (no auto resolve)
+    api.recordAsrBaseline({ asrResult: "手动补填文本", subjective: "pass", notes: "late" });
+    const attempts = api.getPhraseAttempts();
+    expect(attempts.length).toBe(1); // no duplicate row
+    expect(attempts[0].asrText).toBe("手动补填文本");
+    expect(attempts[0].asrStatus).toBe("received");
+    expect(attempts[0].notes).toBe("late");
+  });
+
+  it("getCaptureState reports attempt progress for the Attempt N/5 UI", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "一", asrText: "一", baseT: 0 });
+    pttUtterance(api, { expected: "二", asrText: "二", baseT: 1000 });
+    const s = api.getCaptureState();
+    expect(s.attemptCount).toBe(2);
+    expect(s.targetAttempts).toBe(5);
+    expect(s.lastAttempt.phraseAttemptId).toBe("ptt-2");
+    expect(s.lastAttempt.asrStatus).toBe("received");
+  });
+
+  it("export still carries NO raw audio for multi-attempt reports", async () => {
+    const api = loadModule(BASE_SEARCH);
+    await startBaseline(api);
+    pttUtterance(api, { expected: "a", asrText: "甲", baseT: 0 });
+    pttUtterance(api, { expected: "b", asrText: "乙", baseT: 1000 });
+    const json = api.exportCaptureReport();
+    expect(json).not.toContain("pcm16Base64");
+    expect(json).not.toContain("base64");
+  });
+
+  it("debug.html auto-resolves text_final and stages expected phrase on press", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain("voiceMod.resolvePhraseAttemptAsr({ asrText: userFinal })");
+    expect(body).toContain("voice.setExpectedPhrase(");
+    expect(body).toContain('id="pttBaselineAttempt"');
+    expect(body).toContain('id="pttBaselineNotes"');
   });
 });
