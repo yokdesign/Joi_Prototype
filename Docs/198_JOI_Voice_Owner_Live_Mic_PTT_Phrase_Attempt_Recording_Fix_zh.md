@@ -129,7 +129,29 @@ Open `…&liveMicPttBaselineV0=1` in a real browser with headphones, hard-refres
 
 ---
 
-## 9. 红线 / Redlines
+## 9. 现场首测勘误与绑定加固 / Live first-run erratum & binding hardening
+
+Owner 第一轮现场 5 句导出（session `ptt-3634-8be5`）暴露了首版实现的一个真实缺陷。**好消息**：5 条 attempt 全部独立入库（per-phrase append 生效），服务端日志确认 5 个 turn 全部完成（session `debug-fv8ad8`，5 条 `[CosyVoiceTTS] completed`）。**坏消息**：只有 ptt-1/ptt-5 拿到转写，ptt-2/3/4 全是 `timeout`。
+
+**关键证据 / Key evidence**：ptt-2/3/4 的 `endedAt` 与下一条的 `startedAt` **逐毫秒相同** → 这三句不是在静音尾排空后正常 finalize，而是被「下一次按下」的安全路径强制 finalize 的。同时全程 chunk 速率仅 14–30/s（期望 ~50/s）→ 浏览器对非聚焦页签的定时器/音频回调节流，把 2.4s 静音尾拉长了数秒。首版把 finalize 挂在「静音尾排空」的 `setInterval` 上：节流时 attempt 长期不 finalize → 服务端 `text_final` 到达时 `pendingAsrAttemptId` 为空被丢弃 → 强制 finalize 后再等 12s 等一个早已路过的 final → `timeout`。
+
+The Owner's first live 5-phrase export exposed a real defect: all five attempts WERE independently recorded and the server log confirms all five turns completed, but only ptt-1/ptt-5 carried text. ptt-2/3/4's `endedAt` equals the NEXT attempt's `startedAt` to the millisecond — they were force-finalized by the next press, not by the silence-tail drain, because background-tab throttling stretched the 2.4s tail (chunk rates 14–30/s vs ~50/s expected). The server final then arrived with no pending attempt and was dropped; the forced finalize armed a 12s wait for a final that had already passed → `timeout`.
+
+**加固 / Hardening（同 WP 范围内的修复）**：
+
+1. **finalize 移到松开瞬间**：`setPttHeld(false)` 立即 `finalizeActivePhraseAttempt()`（话语窗口=按下→松开），静音尾只作为服务端 VAD 收尾粮，不再承担记账职责;pending 窗口在 final 到达前 3–6s 就已就位。
+2. **早到 final 暂存**：final 在 attempt 仍 ACTIVE 时到达（按住中服务端提前断句）→ 暂存 `pendingEarlyFinal`,finalize 时立即套用,不丢弃。
+3. **迟到 final 回收**：final 在超时后到达 → 回收到最近一条无转写的 `timeout`/`awaiting` attempt,标注 `late_final_after_timeout`,证据不静默丢失;空文本不回收（防误绑）。
+4. **pending 被取代时立即定级**：下一条 finalize 时,上一条仍 `awaiting` → 立即标 `timeout` + `superseded_by_next_attempt`,不再永久悬挂。
+5. **timer 安全降级**：静音尾/超时定时器在无 timer 环境（测试沙箱）下安全跳过,finalize 不受影响。
+
+Hardening (within this WP's surface): finalize now fires AT release (the tail is server-VAD food only); a final arriving while the attempt is still active is stashed and applied at finalize; a late final is recovered onto the most recent transcript-less timed-out attempt with a `late_final_after_timeout` note (empty late finals are dropped, never misbound); a superseded pending flips to `timeout` + `superseded_by_next_attempt` immediately; timers degrade safely. New regression tests cover all five paths.
+
+**对 Owner 的提示 / Owner note**：测试期间请保持页签前台聚焦——节流也会拉低 chunk 速率并推迟服务端收尾;本次 14–30/s 的低速率即此环境效应,非麦克风捕获缺陷（ptt-5 的长句转写完全正确佐证了捕获质量）。
+
+---
+
+## 10. 红线 / Redlines
 
 - 本 WP **不**对服务端 VAD/ASR endpointing 下结论，也**不**起 frozen DEC;只把客户端 PTT 基线证据从 session 级精确到逐句级。
 - 在 ASR/TTS provider 未恢复前，任何 `asrStatus` 多为 `empty`/`timeout` 的报告**不能**用于判定 ASR 模型质量。

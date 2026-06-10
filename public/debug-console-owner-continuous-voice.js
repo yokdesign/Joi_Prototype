@@ -630,6 +630,10 @@
     phraseAttempts: [], // [{phraseAttemptId, expectedPhrase, startedAt, endedAt, chunkFirstSeq, chunkLastSeq, chunkCount, energy, ..., asrText, asrStatus, degenerate, notes}]
     activePhraseAttempt: null, // the attempt currently being spoken (PTT held)
     pendingAsrAttemptId: null, // attempt awaiting its turn_finished text_final
+    // A text_final that arrived while an attempt was still ACTIVE (e.g. the
+    // server finalized mid-hold, or the release event lagged). Stashed here and
+    // applied to that attempt the moment it finalizes — never dropped.
+    pendingEarlyFinal: null, // {asrText, at}
     phraseAttemptSeq: 0, // monotonic per-session attempt counter -> phraseAttemptId
     currentExpectedPhrase: "", // staged by the UI before/at PTT press
     currentSubjective: null, // staged subjective verdict (pass/fail) for the next attempt
@@ -674,8 +678,18 @@
   var asrAttemptTimeoutTimer = null;
   function flushReleaseSilence() {
     if (typeof state.onFrame !== "function") return 0;
-    var setI = (globalScope && globalScope.setInterval ? globalScope.setInterval.bind(globalScope) : setInterval);
-    var clearI = (globalScope && globalScope.clearInterval ? globalScope.clearInterval.bind(globalScope) : clearInterval);
+    var setI = (globalScope && typeof globalScope.setInterval === "function")
+      ? globalScope.setInterval.bind(globalScope)
+      : (typeof setInterval === "function" ? setInterval : null);
+    var clearI = (globalScope && typeof globalScope.clearInterval === "function")
+      ? globalScope.clearInterval.bind(globalScope)
+      : (typeof clearInterval === "function" ? clearInterval : null);
+    // No timer facility (headless test sandbox): skip the tail. The phrase
+    // attempt is finalized at release, not here, so nothing is lost.
+    if (!setI || !clearI) {
+      log("ptt_release_silence_flush_skipped", { reason: "no_timer" });
+      return 0;
+    }
     if (releaseFlushTimer) { clearI(releaseFlushTimer); releaseFlushTimer = null; }
     var b64 = silentFrameBase64();
     var remaining = PTT_RELEASE_SILENCE_FRAMES;
@@ -686,11 +700,6 @@
       if (!state.capturing || state.pttHeld || remaining <= 0) {
         clearI(releaseFlushTimer);
         releaseFlushTimer = null;
-        // The bounded silence tail has fully drained (or capture stopped). Only
-        // finalize the phrase attempt on a NATURAL completion — never when a new
-        // PTT press interrupted the tail (state.pttHeld true), since that press
-        // starts the next attempt.
-        if (!state.pttHeld) finalizeActivePhraseAttempt();
         return;
       }
       state.onFrame({
@@ -716,20 +725,22 @@
     if (!prev && state.pttHeld && state.pttBaselineMode && state.captureSessionId) {
       beginPhraseAttempt();
     }
-    // On a genuine release (held -> not held) while capturing in push-to-talk,
-    // flush a short tail of silence frames so the server's frame-driven VAD
-    // reaches silenceMsToEnd and finalizes the turn. Without this, after the
-    // last spoken frame no further frames arrive, silenceMs never accumulates,
-    // the turn stays open and ASR never finalizes (no response). The phrase
-    // attempt is finalized when that tail drains (see flushReleaseSilence).
+    // On a genuine release (held -> not held): finalize the phrase attempt AT
+    // THE RELEASE itself — the spoken window ends here. Finalizing on the
+    // silence-tail drain (previous design) was fragile: when the browser
+    // throttles setInterval (background/unfocused tab) the 2.4s tail can take
+    // many seconds, the attempt stays active long past release, the server's
+    // text_final arrives with no pending attempt and is dropped, and the
+    // attempt is only force-finalized by the NEXT press (observed live as
+    // endedAt == next startedAt + timeout rows). Finalizing here arms the
+    // pending-ASR window immediately, well before the server final (~3-6s).
     if (prev && !state.pttHeld) {
-      var flushed = 0;
+      finalizeActivePhraseAttempt();
+      // Then flush the paced silence tail purely as server-VAD food so the
+      // frame-driven endpoint reaches silenceMsToEnd and the turn finalizes.
       if (state.capturing && state.mode === "push_to_talk") {
-        flushed = flushReleaseSilence();
+        flushReleaseSilence();
       }
-      // No tail was scheduled (no onFrame / not capturing / not PTT): finalize
-      // the attempt immediately so the press still produces a ledger entry.
-      if (!flushed) finalizeActivePhraseAttempt();
     }
     return state.pttHeld;
   }
@@ -963,6 +974,7 @@
     state.phraseAttempts = [];
     state.activePhraseAttempt = null;
     state.pendingAsrAttemptId = null;
+    state.pendingEarlyFinal = null;
     state.phraseAttemptSeq = 0;
     clearAsrAttemptTimeout();
   }
@@ -1154,6 +1166,22 @@
     attempt.asrStatus = "awaiting";
     state.phraseAttempts.push(attempt);
     if (state.phraseAttempts.length > 200) state.phraseAttempts.shift();
+    // A previous attempt still awaiting its final is now superseded: flip it to
+    // timeout (with a note) instead of leaving it "awaiting" forever — its
+    // bounded timer would otherwise be silently replaced below.
+    if (state.pendingAsrAttemptId && state.pendingAsrAttemptId !== attempt.phraseAttemptId) {
+      var prevPending = findPhraseAttempt(state.pendingAsrAttemptId);
+      state.pendingAsrAttemptId = null;
+      clearAsrAttemptTimeout();
+      if (prevPending && prevPending.asrStatus === "awaiting") {
+        prevPending.asrStatus = "timeout";
+        prevPending.degenerate = prevPending.degenerate || detectDegenerateTextPure("");
+        prevPending.notes = prevPending.notes
+          ? (prevPending.notes + " | superseded_by_next_attempt")
+          : "superseded_by_next_attempt";
+        log("phrase_attempt_asr_superseded", { phraseAttemptId: prevPending.phraseAttemptId });
+      }
+    }
     state.pendingAsrAttemptId = attempt.phraseAttemptId;
     log("phrase_attempt_end", {
       phraseAttemptId: attempt.phraseAttemptId,
@@ -1162,25 +1190,74 @@
       chunkCount: attempt.chunkCount,
     });
     scheduleAsrAttemptTimeout(attempt.phraseAttemptId);
+    // A final that arrived while this attempt was still active belongs to it:
+    // apply the stash now instead of waiting for a second final that never comes.
+    if (state.pendingEarlyFinal) {
+      var early = state.pendingEarlyFinal;
+      state.pendingEarlyFinal = null;
+      resolvePhraseAttemptAsr({ asrText: early.asrText });
+    }
     return attempt;
+  }
+
+  /**
+   * Recover a server final that arrived AFTER its attempt's bounded wait
+   * expired (e.g. ASR/LLM/TTS slower than the window, or the tab was
+   * throttled). Best-effort: attach the text to the MOST RECENT attempt that
+   * timed out / is awaiting with no transcript, annotated as a late final, so
+   * the evidence is never silently dropped.
+   */
+  function recoverLateAsrFinal(asrText) {
+    for (var i = state.phraseAttempts.length - 1; i >= 0; i--) {
+      var a = state.phraseAttempts[i];
+      if ((a.asrStatus === "timeout" || a.asrStatus === "awaiting") && !a.asrText) {
+        a.asrText = asrText;
+        a.degenerate = detectDegenerateTextPure(asrText);
+        a.asrStatus = classifyAsrStatusPure(asrText, a.degenerate);
+        a.notes = a.notes ? (a.notes + " | late_final_after_timeout") : "late_final_after_timeout";
+        a.autoRecorded = true;
+        log("phrase_attempt_asr_late_recovered", {
+          phraseAttemptId: a.phraseAttemptId,
+          asrStatus: a.asrStatus,
+          resultLength: asrText.length,
+        });
+        return a;
+      }
+    }
+    log("phrase_attempt_asr_unmatched", { resultLength: asrText.length });
+    return null;
   }
 
   /**
    * Resolve the pending phrase attempt with a server ASR final (auto-record).
    * Sets the transcript, degenerate flags and final status (received/empty/
-   * degenerate). No-op when no attempt is awaiting (e.g. non-baseline turns).
+   * degenerate). When NO attempt is pending:
+   * - an attempt still ACTIVE (PTT held / mid-hold server finalize) stashes the
+   *   final and applies it the moment that attempt finalizes;
+   * - otherwise a non-empty final is recovered onto the most recent timed-out
+   *   attempt (late final), so server replies are never silently dropped.
    */
   function resolvePhraseAttemptAsr(entry) {
     entry = entry || {};
+    var asrText = typeof entry.asrText === "string"
+      ? entry.asrText
+      : (typeof entry.asrResult === "string" ? entry.asrResult : "");
     var attemptId = state.pendingAsrAttemptId;
-    if (!attemptId) return null;
+    if (!attemptId) {
+      if (state.activePhraseAttempt) {
+        state.pendingEarlyFinal = { asrText: asrText, at: Date.now() };
+        log("phrase_attempt_asr_early_stashed", { resultLength: asrText.length });
+        return null;
+      }
+      if (asrText.trim().length > 0 && state.phraseAttempts.length > 0) {
+        return recoverLateAsrFinal(asrText);
+      }
+      return null;
+    }
     var attempt = findPhraseAttempt(attemptId);
     state.pendingAsrAttemptId = null;
     clearAsrAttemptTimeout();
     if (!attempt) return null;
-    var asrText = typeof entry.asrText === "string"
-      ? entry.asrText
-      : (typeof entry.asrResult === "string" ? entry.asrResult : "");
     attempt.asrText = asrText;
     attempt.asrFinalMs = typeof entry.asrFinalMs === "number" ? entry.asrFinalMs : null;
     attempt.degenerate = detectDegenerateTextPure(asrText);
@@ -1768,6 +1845,9 @@
     state.source = null;
     state.pttHeld = false;
     state.remainder = new Int16Array(0);
+    // Stop-mic while an attempt is still active (PTT held / never released):
+    // finalize it so the press still lands in the ledger.
+    finalizeActivePhraseAttempt();
     log("mic_stop", null);
     return { stopped: true };
   }

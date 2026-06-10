@@ -1076,4 +1076,94 @@ describe("WP-VOICE-OWNER-LIVE-MIC-PTT-PHRASE-ATTEMPT-RECORDING-FIX", () => {
     expect(body).toContain('id="pttBaselineAttempt"');
     expect(body).toContain('id="pttBaselineNotes"');
   });
+
+  // ---- live-run regression (Owner 5-phrase export showed 3 timeouts):
+  // finalize must happen AT release (not on the throttle-fragile silence-tail
+  // drain), and server finals arriving early/late must never be dropped. ----
+  describe("release-time finalize + early/late final binding", () => {
+    it("finalizes the attempt AT release even when onFrame is wired (no tail-drain dependency)", async () => {
+      const api = loadModule(BASE_SEARCH);
+      const frames: any[] = [];
+      await api.start({
+        win: baselineWin(),
+        pttBaseline: true,
+        mediaDevices: { getUserMedia: () => Promise.resolve(streamWithRate()) },
+        onFrame: (f: any) => frames.push(f),
+      });
+      api.setExpectedPhrase("即时收尾");
+      api.setPttHeld(true);
+      speak(api, 6, 0);
+      api.setPttHeld(false);
+      // The attempt is already in the ledger with endedAt set + pending armed —
+      // even though the silence tail could not run (no timers in the sandbox).
+      const attempts = api.getPhraseAttempts();
+      expect(attempts.length).toBe(1);
+      expect(typeof attempts[0].endedAt).toBe("number");
+      expect(attempts[0].asrStatus).toBe("awaiting");
+      api.resolvePhraseAttemptAsr({ asrText: "即时收尾成功" });
+      expect(api.getPhraseAttempts()[0].asrStatus).toBe("received");
+    });
+
+    it("stashes a final arriving while the attempt is still ACTIVE and applies it at finalize", async () => {
+      const api = loadModule(BASE_SEARCH);
+      await startBaseline(api);
+      api.setExpectedPhrase("提前到达");
+      api.setPttHeld(true);
+      speak(api, 6, 0);
+      // Server final lands mid-hold (no pending attempt yet) — must be stashed.
+      const stashed = api.resolvePhraseAttemptAsr({ asrText: "提前到达的转写" });
+      expect(stashed).toBeNull();
+      api.setPttHeld(false); // finalize applies the stash
+      const a = api.getPhraseAttempts()[0];
+      expect(a.asrText).toBe("提前到达的转写");
+      expect(a.asrStatus).toBe("received");
+    });
+
+    it("recovers a LATE final onto the most recent timed-out attempt instead of dropping it", async () => {
+      const api = loadModule(BASE_SEARCH);
+      await startBaseline(api);
+      pttUtterance(api, { expected: "迟到", baseT: 0 }); // awaiting
+      api.markPendingAsrTimeout();
+      expect(api.getPhraseAttempts()[0].asrStatus).toBe("timeout");
+      const recovered = api.resolvePhraseAttemptAsr({ asrText: "迟到的转写" });
+      expect(recovered).not.toBeNull();
+      const a = api.getPhraseAttempts()[0];
+      expect(a.asrText).toBe("迟到的转写");
+      expect(a.asrStatus).toBe("received");
+      expect(a.notes).toContain("late_final_after_timeout");
+    });
+
+    it("marks a still-awaiting previous attempt as timeout when the next finalize supersedes it", async () => {
+      const api = loadModule(BASE_SEARCH);
+      await startBaseline(api);
+      pttUtterance(api, { expected: "一", baseT: 0 }); // awaiting, never resolved
+      pttUtterance(api, { expected: "二", asrText: "二", baseT: 1000 });
+      const attempts = api.getPhraseAttempts();
+      expect(attempts[0].asrStatus).toBe("timeout");
+      expect(attempts[0].notes).toContain("superseded_by_next_attempt");
+      expect(attempts[1].asrStatus).toBe("received");
+    });
+
+    it("does NOT misbind an empty late final and drops it with a log", async () => {
+      const api = loadModule(BASE_SEARCH);
+      await startBaseline(api);
+      pttUtterance(api, { expected: "空迟到", baseT: 0 });
+      api.markPendingAsrTimeout();
+      const result = api.resolvePhraseAttemptAsr({ asrText: "   " });
+      expect(result).toBeNull();
+      expect(api.getPhraseAttempts()[0].asrStatus).toBe("timeout");
+    });
+
+    it("stop-mic mid-hold still finalizes the active attempt into the ledger", async () => {
+      const api = loadModule(BASE_SEARCH);
+      await startBaseline(api);
+      api.setExpectedPhrase("中途停麦");
+      api.setPttHeld(true);
+      speak(api, 4, 0);
+      api.stop();
+      const attempts = api.getPhraseAttempts();
+      expect(attempts.length).toBe(1);
+      expect(attempts[0].asrStatus).toBe("awaiting");
+    });
+  });
 });
