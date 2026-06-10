@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE-PLAN`（Sub-WP 1 / `STAGE-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE`;docs-only plan） |
+| 名称 / Name | Owner Live-Mic PTT Capture-Integrity Baseline · Plan (Doc 194) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `ead8690`（= `origin/main`;已 push 上一 WP Doc 193） |
+| 启动时间 / Started | 2026-06-10（UTC+8） |
+| 状态 / Status | **IN_PROGRESS（Sub-WP 1 docs-only plan 已写）**：目标——回答最低层问题「浏览器现场麦克风路径是否把干净、有界、单实例、采样率正确的音频送进 ASR?」，把麦克风捕获从 JOI 播放/barge-in/continuous/micro-response/流式 TTS/多轮播放队列**隔离**单测。动因：Owner 仍报 ASR 差 + 重复字 `我我我我…`/`在在在在…` + 回复迟,需先区分**客户端捕获问题**（重复帧/采样率错配/多实例并发上行）与**服务端 endpointing/ASR 问题**。三层：L1 浏览器本地捕获完整性（真实 `AudioContext.sampleRate`、track sampleRate、帧 480/20ms@24kHz、chunk 速率≈50/s、单一捕获会话/processor/WS sender、零重复帧）；L2 PTT 有界话语（显式起止、无 continuous/播放/barge-in、尾补静音让帧驱动 VAD 收尾、导出捕获报告）；L3 ASR 质量基线——只读扫描**确认仓库无 ASR-only HTTP 路由**（ingest 仅 WS `audio_chunk`→orchestrator→`turn_finished{transcript.text_final}`）,故 **Option B**：复用既有 pipeline 但**禁用播放**、只记 transcript/置信度/asr-final 计时/期望短语（新建 ASR-only 路由会触 frozen/新契约,禁止→必要时 HARD STOP+DEC）。Doc 194 已写并注册 manifest;CHANGELOG/本条已更新。**下一步**：Sub-WP 2 `WP-VOICE-OWNER-LIVE-MIC-CAPTURE-INTEGRITY-PTT-BASELINE-IMPLEMENT`（仅非冻结文件）。Redlines：docs-only;不改 turnController/DuplexOrchestrator/WS schema/provider/registry/冻结;不启用 production/默认/micro-response playback;不提升 runtime flags;不实现 streaming TTS;不提交音频/二进制;不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX（Doc 193;裁定 FALSE_BARGE_IN_AND_LATENCY_MARKER_FIXED_OWNER_LIVE_VERIFY_PENDING;commit ead8690,已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX`（dev-only;客户端 D + C(latency)） |
 | 名称 / Name | Owner Continuous False Barge-in & Latency-Marker Fix (Doc 193) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `aa4838b` |
 | 启动时间 / Started | 2026-06-09（UTC+8） |
 | 状态 / Status | **COMPLETED（dev-only;裁定 `FALSE_BARGE_IN_AND_LATENCY_MARKER_FIXED_OWNER_LIVE_VERIFY_PENDING`;零冻结改动）**：修两个客户端问题——**D（回声触发假 barge-in）+ C（latency marker 跨回合未复位）**，A 服务端 VAD/ASR endpoint DEC **按 Owner 指示暂不起**。现场证据：3 次播放全部 `owner_live_barge_in`、无一自然播完（AEC 残余回声能量 600–1267 越过与普通语音相同的低门槛 600+3 帧，Joi 自己打断自己）；`audio_chunk_last_sent` 跨回合复用（gen3/gen4 同 `t=450574.8`）把 `speechEndToAsrFinalMs` 污染到 192400ms。**D**：新增纯 `evaluateEchoAwareBargeIn`（四护栏，保留真 Owner 抢话）：grace 1000ms 起始窗不 commit；echo-aware 阈值 = 覆盖值或 `base*2`；需 6 连续帧（≈120ms），单帧尖峰不 commit；commit 后 800ms cooldown；`suppressedFalseBarge` → 记 `false_barge_in_suppressed`（采样）。`debug-console` 镜像 `evaluateEchoAwareBargeInPure`，`setPlaybackActive(active, now?)` 记 `playbackStartedAtMs`、`handleSamples(.., now?)` 可注入时钟驱动，暴露 `setPlaybackBargeInThreshold`+四常量。**C-natural**：`playback_end_natural`（`ended`）/`owner_live_barge_in`（`pause`）保持可观测;`false_barge_in_suppressed` 是日志事件（非 end reason，播放不停）。**C-latency**：`RealtimeLatencyMark` 加 `cycle`+`generation`;新增 `marksForCycle`+`deriveRealtimeLatencyReportByCycle` 严格按 cycle 分组（缺 last_sent ⇒ `speechEndToAsrFinalMs:null`，不回填上轮）；客户端每标记打 cycle/generation、加 `bumpCycle`/`deriveByCycle`、`latencyExport` 出 `byCycle`；`debug.html` 新话语首帧 `LL.bumpCycle()`、`turn_finished` 消费后 `ownerVoiceTurn.lastSentT = null`。测试 108 passed（3 文件;受 grace 影响的旧 barge-in 用例已改 grace-aware 注入时钟）+ 同步更新 `debugConsoleRealtimeLatency.test.ts` mark 字段回归;完整 `after:verify`+`vitest run` 全绿（2558 passed）。新增 `Docs/193` + 注册 manifest。**下一步**：Owner 用 `?duplexDevLoopV0=1&ownerContinuousVoiceV0=1&realtimeLatencyV0=1` 硬刷新+耳机复测，导出 owner log（含 `false_barge_in_suppressed`）+ latency report（含 `byCycle`），确认出现自然播完、真抢话仍可、`byCycle` 可信；若播放可自然完成但后续轮仍停在 `asr_final` 前长期无值，才起 `WP-VOICE-REALTIME-DUPLEX-MULTITURN-TURN-LIFECYCLE-FIX-DEC`（A 服务端）。Redlines：仅改 `src/voice/{ownerContinuousVoiceFrameHelper,realtimeLatencyReport}.ts`+`public/{debug-console-owner-continuous-voice.js,debug.html}`+三测试+`Docs/193_*`+manifest+CHANGELOG+本条；不改 turnController/DuplexOrchestrator/WS schema/provider/registry/冻结；不启用 production/默认/micro-response playback；不提升 runtime flags；不实现 streaming TTS；不提交音频/二进制；不触 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT（Doc 192;裁定 CLIENT_PLAYBACK_TURN_GUARD_IMPLEMENTED_OWNER_LIVE_VERIFY_PENDING;commit aa4838b）</summary>
 
