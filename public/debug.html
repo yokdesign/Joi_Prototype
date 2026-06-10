@@ -3741,11 +3741,15 @@
           const voice = window.__joiOwnerContinuousVoice__;
           if (voice) { voice.setPlaybackActive(true); updateOwnerVoiceStatus(); }
         });
-        // Distinguish a NATURAL end (the <audio> finished on its own → only the
-        // "ended" event fires) from an interrupted stop (barge-in / manual stop /
-        // src swap → "pause" fires). recordPlaybackEnd is idempotent, so the
-        // first terminator wins and a supersede that already recorded its reason
-        // is not double-counted by the follow-up pause.
+        // Distinguish a NATURAL end from an interrupted stop. CAUTION (live-run
+        // erratum): on natural completion browsers fire "pause" BEFORE "ended",
+        // so a pause handler that blindly records owner_live_barge_in mislabels
+        // EVERY natural completion (observed live: 13/13 playbacks tagged
+        // barge-in while full durations actually played; the signature is two
+        // playback_end latency marks 0.1ms apart = pause + ended). The pause
+        // handler therefore checks audio.ended / position-at-end first and
+        // records "natural" in that case. recordPlaybackEnd stays idempotent,
+        // so the follow-up "ended" event is not double-counted.
         const onPlaybackEnd = (reason) => {
           const L = window.__joiRealtimeLatency__;
           if (L) L.mark("playback_end", window);
@@ -3756,8 +3760,16 @@
             updateOwnerVoiceStatus();
           }
         };
+        const isAtNaturalEnd = () => {
+          if (audio.ended) return true;
+          const dur = audio.duration;
+          // Position within 250ms of the end counts as a natural completion
+          // (some browsers fire the final pause a hair before currentTime
+          // reaches duration exactly).
+          return Number.isFinite(dur) && dur > 0 && (dur - audio.currentTime) <= 0.25;
+        };
         audio.addEventListener("ended", () => onPlaybackEnd("natural"));
-        audio.addEventListener("pause", () => onPlaybackEnd("owner_live_barge_in"));
+        audio.addEventListener("pause", () => onPlaybackEnd(isAtNaturalEnd() ? "natural" : "owner_live_barge_in"));
       }
       function wireOwnerContinuousVoice() {
         const voice = window.__joiOwnerContinuousVoice__;

@@ -482,7 +482,12 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
     });
     it("records distinct playback-end reasons for natural end vs interrupt", () => {
       expect(body).toContain('onPlaybackEnd("natural")');
-      expect(body).toContain('onPlaybackEnd("owner_live_barge_in")');
+      // Live-run erratum: browsers fire "pause" BEFORE "ended" on natural
+      // completion, so the pause handler must check the natural-end position
+      // before recording owner_live_barge_in (13/13 mislabels observed live).
+      expect(body).toContain('onPlaybackEnd(isAtNaturalEnd() ? "natural" : "owner_live_barge_in")');
+      expect(body).toContain("const isAtNaturalEnd = () => {");
+      expect(body).toContain("if (audio.ended) return true;");
     });
     it("does not smuggle a forbidden audio url literal", () => {
       expect(body).not.toContain("audioUrl");
@@ -699,7 +704,7 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
     });
     it("keeps natural vs interrupt playback-end reasons wired", () => {
       expect(body).toContain('onPlaybackEnd("natural")');
-      expect(body).toContain('onPlaybackEnd("owner_live_barge_in")');
+      expect(body).toContain('onPlaybackEnd(isAtNaturalEnd() ? "natural" : "owner_live_barge_in")');
     });
   });
 
