@@ -3681,6 +3681,12 @@
             sessionId: typeof msg.sessionId === "string" ? msg.sessionId : null,
             turnId: (msg.payload && (msg.payload.turnId || msg.payload.turn_id)) || null,
             generation: typeof ownerVoiceTurn.generation === "number" ? ownerVoiceTurn.generation : null,
+            // Wire size only (string length ≈ bytes for JSON; Blob.size /
+            // ArrayBuffer.byteLength otherwise) — never the content itself.
+            bytes: typeof event.data === "string" ? event.data.length
+              : (event.data && typeof event.data.byteLength === "number") ? event.data.byteLength
+              : (event.data && typeof event.data.size === "number") ? event.data.size
+              : null,
           });
         }
       });

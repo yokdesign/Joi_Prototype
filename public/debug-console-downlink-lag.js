@@ -80,6 +80,9 @@
       sessionId: typeof entry.sessionId === "string" ? entry.sessionId : null,
       turnId: typeof entry.turnId === "string" ? entry.turnId : null,
       generation: typeof entry.generation === "number" ? entry.generation : null,
+      // Wire size of the message (string length ≈ bytes for JSON envelopes,
+      // or Blob.size / ArrayBuffer.byteLength). SIZE ONLY — never content.
+      bytes: typeof entry.bytes === "number" && isFinite(entry.bytes) ? entry.bytes : null,
       renderMode: renderMode,
     };
     entries.push(rec);
@@ -145,7 +148,12 @@
     for (var i = 0; i < entryList.length; i++) {
       var e = entryList[i];
       if (typeof e.serverTimestampMs === "number" && typeof e.receivedAtMs === "number") {
-        raws.push({ raw: e.receivedAtMs - e.serverTimestampMs, recvTs: e.receivedAtMs, serverTs: e.serverTimestampMs });
+        raws.push({
+          raw: e.receivedAtMs - e.serverTimestampMs,
+          recvTs: e.receivedAtMs,
+          serverTs: e.serverTimestampMs,
+          bytes: typeof e.bytes === "number" ? e.bytes : 0,
+        });
       }
     }
     var baseline = null;
@@ -177,33 +185,56 @@
       if (current && (r.recvTs - current.lastRecv) <= BATCH_GAP_MS) {
         current.size++;
         current.lastRecv = r.recvTs;
+        current.bytes += r.bytes;
         if (r.serverTs < current.minServer) current.minServer = r.serverTs;
         if (r.serverTs > current.maxServer) current.maxServer = r.serverTs;
       } else {
         if (current && current.size >= BATCH_MIN_SIZE) clusters.push(current);
-        current = { size: 1, firstRecv: r.recvTs, lastRecv: r.recvTs, minServer: r.serverTs, maxServer: r.serverTs };
+        current = { size: 1, firstRecv: r.recvTs, lastRecv: r.recvTs, minServer: r.serverTs, maxServer: r.serverTs, bytes: r.bytes };
       }
     }
     if (current && current.size >= BATCH_MIN_SIZE) clusters.push(current);
     var clusteredMessages = 0;
     var maxClusterSize = 0;
     var maxClusterServerSpanMs = 0;
+    var maxClusterBytes = 0;
     for (var k = 0; k < clusters.length; k++) {
       clusteredMessages += clusters[k].size;
       if (clusters[k].size > maxClusterSize) maxClusterSize = clusters[k].size;
       var span = clusters[k].maxServer - clusters[k].minServer;
       if (span > maxClusterServerSpanMs) maxClusterServerSpanMs = span;
+      if (clusters[k].bytes > maxClusterBytes) maxClusterBytes = clusters[k].bytes;
     }
 
-    // --- per-type counts ---
+    // --- per-type counts + byte accounting (sizes only, never content) ---
     var typeCounts = {};
+    var bytesByType = {};
     var processValues = [];
+    var byteValues = [];
+    var totalBytes = 0;
+    var firstRecvTs = null;
+    var lastRecvTs = null;
     for (var t = 0; t < entryList.length; t++) {
       var en = entryList[t];
       var key = en.type === "event" && en.eventName ? "event:" + en.eventName : en.type;
       typeCounts[key] = (typeCounts[key] || 0) + 1;
       if (typeof en.processMs === "number") processValues.push(en.processMs);
+      if (typeof en.bytes === "number" && isFinite(en.bytes)) {
+        byteValues.push(en.bytes);
+        totalBytes += en.bytes;
+        bytesByType[key] = (bytesByType[key] || 0) + en.bytes;
+      }
+      if (typeof en.receivedAtMs === "number") {
+        if (firstRecvTs === null || en.receivedAtMs < firstRecvTs) firstRecvTs = en.receivedAtMs;
+        if (lastRecvTs === null || en.receivedAtMs > lastRecvTs) lastRecvTs = en.receivedAtMs;
+      }
     }
+    var recvSpanMs = (firstRecvTs !== null && lastRecvTs !== null) ? lastRecvTs - firstRecvTs : null;
+    var estimatedBytesPerSec = (recvSpanMs !== null && recvSpanMs > 0)
+      ? totalBytes / (recvSpanMs / 1000)
+      : null;
+    var snapshotBytes = bytesByType["debug_snapshot"] || 0;
+    var snapshotBytesRatio = totalBytes > 0 ? snapshotBytes / totalBytes : null;
 
     // --- render cost (split by render mode so full vs low are comparable) ---
     var renderCostFull = [];
@@ -233,10 +264,17 @@
         clusteredRatio: entryList.length > 0 ? clusteredMessages / entryList.length : null,
         maxClusterSize: maxClusterSize,
         maxClusterServerSpanMs: maxClusterServerSpanMs,
+        maxClusterBytes: maxClusterBytes,
         batchGapMs: BATCH_GAP_MS,
         batchMinSize: BATCH_MIN_SIZE,
       },
       typeCounts: typeCounts,
+      // Byte accounting (sizes only; string length ≈ bytes for JSON envelopes).
+      totalBytes: totalBytes,
+      bytesByType: bytesByType,
+      messageBytes: stats(byteValues),
+      snapshotBytesRatio: snapshotBytesRatio,
+      estimatedBytesPerSec: estimatedBytesPerSec,
     };
   }
 

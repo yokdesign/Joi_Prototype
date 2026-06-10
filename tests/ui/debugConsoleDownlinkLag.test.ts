@@ -50,6 +50,7 @@ function entry(serverTs: number, recvTs: number, extra: Record<string, any> = {}
     sessionId: extra.sessionId ?? "s",
     turnId: extra.turnId ?? null,
     generation: extra.generation ?? null,
+    bytes: extra.bytes ?? null,
   };
 }
 
@@ -136,6 +137,41 @@ describe("WP-VOICE-OWNER-CONTINUOUS-DOWNLINK-LAG-INSTRUMENTATION-AND-DEBUG-CONSU
       expect(report.clientProcessMs.max).toBe(30);
     });
 
+    it("accounts message bytes: totals, per-type, stats, snapshot ratio, cluster bytes, rate", () => {
+      // 4 messages over 2s: two big snapshots (40k + 60k), two small events
+      // (500 + 500); the first three arrive within one 50ms burst... use ≥5 for
+      // a cluster — build a 5-message burst instead.
+      const entries = [
+        entry(1000, 100000, { type: "debug_snapshot", bytes: 40000 }),
+        entry(1100, 100010, { type: "debug_snapshot", bytes: 60000 }),
+        entry(1200, 100020, { type: "event", eventName: "speech_started", bytes: 500 }),
+        entry(1300, 100030, { type: "event", eventName: "speech_started", bytes: 500 }),
+        entry(1400, 100040, { type: "tts_chunk", bytes: 1000 }),
+        entry(2000, 102000, { type: "turn_finished", bytes: 2000 }),
+      ];
+      const report = api.deriveDownlinkLagReport(entries, []);
+      expect(report.totalBytes).toBe(104000);
+      expect(report.bytesByType["debug_snapshot"]).toBe(100000);
+      expect(report.bytesByType["event:speech_started"]).toBe(1000);
+      expect(report.messageBytes.count).toBe(6);
+      expect(report.messageBytes.max).toBe(60000);
+      expect(report.snapshotBytesRatio).toBeCloseTo(100000 / 104000, 5);
+      // burst of 5 messages within 50ms gaps → cluster bytes = 102000
+      expect(report.batches.maxClusterBytes).toBe(102000);
+      // 104000 bytes over the 2s receive span
+      expect(report.estimatedBytesPerSec).toBeCloseTo(52000, 0);
+    });
+
+    it("tolerates entries without bytes (older recordings)", () => {
+      const report = api.deriveDownlinkLagReport([
+        entry(1000, 1100, { type: "event", eventName: "x" }),
+        entry(2000, 2100, { type: "debug_snapshot", bytes: 1234 }),
+      ], []);
+      expect(report.totalBytes).toBe(1234);
+      expect(report.messageBytes.count).toBe(1);
+      expect(report.snapshotBytesRatio).toBe(1);
+    });
+
     it("splits render cost by render mode and reports max coalesced renders", () => {
       const report = api.deriveDownlinkLagReport([], [
         { name: "updateState", costMs: 120, coalescedCount: 3, renderMode: "full" },
@@ -216,6 +252,12 @@ describe("WP-VOICE-OWNER-CONTINUOUS-DOWNLINK-LAG-INSTRUMENTATION-AND-DEBUG-CONSU
       expect(body).toContain("const dlRecvWall = Date.now();");
       expect(body).toContain("DL.record({");
       expect(body).toContain("serverTimestampMs: typeof msg.timestamp");
+    });
+
+    it("captures wire size only (string length / byteLength / Blob size), never content", () => {
+      expect(body).toContain('bytes: typeof event.data === "string" ? event.data.length');
+      expect(body).toContain("event.data.byteLength");
+      expect(body).toContain("event.data.size");
     });
 
     it("coalesces debug_snapshot renders through scheduleUpdateState (no per-message full repaint)", () => {

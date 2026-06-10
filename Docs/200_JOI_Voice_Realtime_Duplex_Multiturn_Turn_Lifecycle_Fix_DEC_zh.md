@@ -9,7 +9,7 @@
 
 ## 1. 背景 / Context
 
-2026-06-11 Owner Continuous 现场复测(session `debug-tq2d17`,HEAD `508d949`)交叉比对客户端导出、TTS 产物时间戳、server log 与 Owner 提供的**原始 `debug_snapshot`**(seq 10743),确认了**三项确凿的服务端缺陷**,全部位于冻结面(`src/orchestrator/**` / `src/websocket/server.ts`)。本 DEC 逐项裁定问题、状态机规则与修复授权边界;实现另起独立 implement WP,且其启动以 Doc 199(下行滞后测量)的现场复测结果为门。
+2026-06-11 Owner Continuous 现场复测(session `debug-tq2d17`,HEAD `508d949`)交叉比对客户端导出、TTS 产物时间戳、server log 与 Owner 提供的**原始 `debug_snapshot`**(seq 10743),确认了**三项确凿的服务端缺陷**(后经 Doc 199 下行报告于 2026-06-11 修订补入**缺陷 4**),全部位于冻结面(`src/orchestrator/**` / `src/websocket/server.ts`)。本 DEC 逐项裁定问题、状态机规则与修复授权边界;实现另起独立 implement WP,且其启动以 Doc 199(下行滞后测量)的现场复测结果为门。
 
 The 2026-06-11 Owner continuous retest (session `debug-tq2d17`), cross-referencing client exports, TTS artifact mtimes, the server log and the Owner-provided raw `debug_snapshot` (seq 10743), confirmed THREE server-side defects, all on the frozen path. This DEC adjudicates each defect, the state-machine rules, and the repair authorization boundary; implementation goes to a separate WP gated on the Doc 199 retest evidence.
 
@@ -46,6 +46,14 @@ Code evidence: server.ts holds a MODULE-LEVEL shared bus + SessionManager; every
 
 Fragments (`。` / `吗？` / `你拿话就。` / …) were each treated as full turns and EACH ran full LLM+TTS (the lone `。` got a complete spoken reply) — the server has NO min-content gate (the client-side DEC-128 gate only suppresses dev-console playback). The fragments come from `silenceMsToEnd=550ms` being too aggressive for natural Chinese pauses; each fragment turn amplifies event volume (dozens of envelopes + LLM + TTS) and pollutes the dialogue context.
 
+### 缺陷 4 — per-frame debug_snapshot 全量快照洪泛（2026-06-11 修订补入,Owner 授权）/ Defect 4 — per-frame full debug_snapshot flood (amendment, Owner-authorized)
+
+- 实测证据(Doc 199 下行报告,session `debug-a7gomy`):**7021/7545 = 93%** 的下行消息是 `debug_snapshot`;连续模式语音活跃的首 60 秒约 **33 条/s**,与音频帧/状态更新节奏同步——而客户端每场只显式请求十几次快照。
+- 代码定位(只读):`duplexOrchestrator.ts` `handleTurnActions` 在 `user_turn_state`(逐帧动作,L638)、`transcript_partial`(L643)、`local_feedback`(L675)及 `duplex_state_changed`(L1488)等高频 action 上**无条件主动** `sendDebugSnapshot`,不是应答客户端请求。
+- 机制结论:全量 session 快照(全部 turns 含 viseme 流 + 事件日志 + freeze 契约)**随会话增长线性膨胀**;老会话单份可达 100–200KB × ~33 条/s ≈ 3–6 MB/s 下行,压垮 WS/SSH/TCP 队列,`turn_finished` 排队晚到分钟级——**这是 `debug-tq2d17` 式分钟级失联的主因机制**,并解释其全部表征:首轮正常、随会话变老恶化、到达压缩突发、新鲜会话(昨晚双轮复测)无恙、seq 膨胀(7000 份快照每份占一个 seq,叠加缺陷 2 的 K 倍 nextSeq)。
+
+Summary: 93% of downlink messages (7021/7545) were full-session `debug_snapshot` pushes at ~33/s during active speech — `handleTurnActions` unconditionally calls `sendDebugSnapshot` on the high-frequency `user_turn_state` / `transcript_partial` / `local_feedback` / `duplex_state_changed` actions instead of replying to client requests. Snapshot size grows linearly with session age (all turns + viseme streams + event log), so an aged session pushes 3–6 MB/s and the TCP queue buries `turn_finished` minutes deep — the PRIME mechanism behind the `debug-tq2d17` minutes-level outage, explaining every observed signature.
+
 ---
 
 ## 3. 选项 / Options
@@ -68,6 +76,7 @@ Fragments (`。` / `吗？` / `你拿话就。` / …) were each treated as full
 7. **EventBus listener 清理责任 / Listener-cleanup responsibility**:**注册方负责**——`DuplexOrchestrator` 在构造器注册,就必须提供显式 `dispose()`(off 该 envelope listener);`src/websocket/server.ts` 的 `ws.on("close")` 在 `cleanupSession` 之外**必须调用 `dispose()`**。并裁定两条伴随规则:(a) envelope 下行**必须按本连接的 session 过滤**(`event.session_id` 不属于本连接的不转发);(b) `nextSeq` 只对**实际发送**的消息递增(seq 不得因 dead/异 session listener 膨胀)。
 8. **服务端 min-content gate / Server-side min-content gate**:在 **ASR final 之后、LLM 派发之前**加 gate:trim 后为空、纯标点、或单个非词汇填充词(`嗯`/`啊`/`哦`/`呃` + 标点,与客户端 `OWNER_CONTINUOUS_VOICE_MIN_CONTENT_FILLERS` 同表)→ **跳过 LLM+TTS**,turn 以轻量终态收束(`completed` + `min_content_suppressed` 标记;可选轻 backchannel,不做完整回复)。真实短指令(`在吗`/`等一下`/`继续`/`讲故事`)与有义单字(`好`/`停`/`对`)**不得**被抑制——阈值语义与 DEC-128 客户端 gate 完全一致,保证两层判断不打架。
 9. **Continuous 中文断句调参 / Chinese continuous endpointing tuning**:授权在 implement WP 内对 **dev/pilot preset** 的 `vad.silenceMsToEnd` 做**有界实验**:550ms → 实验区间 **[700, 1200]ms**(建议起点 900ms),可联动 `shortPauseMaxMs`/`longPauseMinMs` 保持 `shortPause < silenceMsToEnd < longPause` 的序;每档以现场转写碎片率为验收度量。**不得**改 frozen 契约文档里的 KPI 定义;production preset 不在本授权内。
+10. **debug_snapshot 发送策略 / Snapshot emission policy（2026-06-11 修订补入 / amendment）**:`debug_snapshot` 全量快照**只允许**在(a)客户端显式请求(`type:"debug_snapshot"` 请求消息)与(b)turn 级生命周期节点(`session_started` / `mode_changed` / `turn_finished`)发送;`user_turn_state` / `transcript_partial` / `local_feedback` / `duplex_state_changed` 等高频 action **不得**再无条件推送全量快照。如实现 WP 评估认为高频侧仍需可观测性,只允许两种形态之一:节流后的快照(主动推送间隔 ≥1s)或轻量增量事件(不携带全量 session);并保留 env 开关可恢复旧行为以便对照(默认新行为)。快照 payload 结构不变(非 schema 改动,仅发送时机)。
 
 ---
 
@@ -141,3 +150,11 @@ Not claimed: that the EventBus leak is THE prime cause of the minutes-level down
 DEC-131 + 本文档(bilingual 中文先行)落地于 baseline `de09ec8`(Doc 199 之后);三缺陷证据链(snapshot turn `168f0655` / `invalid_transition` 事件 / L320 `bus.on` vs L365–414 `cleanupSession` 无 off / seq 10743 膨胀 / `MaxListenersExceededWarning: 11` / 碎片 turn 全量跑 LLM+TTS)写明;§4 九条规则 + §5 允许/禁止清单 + §6 启动门齐备;`docs:check-bilingual`、manifest parse、`after:verify` 全绿;不触 `src/**`/`public/**`/registry/Walla WEM。
 
 DEC-131 + this document land on baseline `de09ec8`; the three-defect evidence chain is stated; the nine §4 rules + the §5 allow/deny lists + the §6 start gate are present; bilingual check / manifest parse / after:verify green; no `src/**`/`public/**`/registry/Walla-WEM touch.
+
+---
+
+## 11. 修订记录 / Amendment record
+
+**2026-06-11(Owner 授权)**:依 Doc 199 下行滞后报告(session `debug-a7gomy`,93% 消息为 `debug_snapshot`、语音期 ~33 条/s)补入 **缺陷 4(per-frame debug_snapshot 全量快照洪泛)** 与 **§4 规则 10(snapshot 发送策略)**,并裁定其为 `debug-tq2d17` 分钟级失联的主因机制。implement WP 优先级相应调整为:**P0 snapshot 洪泛治理 → P1 服务端 min-content gate + 中文断句调参 → P2 turn lifecycle(悬挂 turn / invalid_transition)→ P3 EventBus listener 清理**(详见 Doc 201)。文件允许清单(§5)无需扩——`duplexOrchestrator.ts` 已在清单内。本修订 docs-only,不改任何代码。
+
+Amendment (2026-06-11, Owner-authorized): defect 4 (per-frame full debug_snapshot flood) + §4 rule 10 (snapshot emission policy) added per the Doc 199 downlink report (93% of messages were snapshots at ~33/s during speech), adjudicated as the PRIME mechanism of the `debug-tq2d17` minutes-level outage. Implement-WP priorities re-ordered to P0 snapshot-flood governance → P1 server min-content gate + endpointing tuning → P2 turn lifecycle → P3 listener cleanup (see Doc 201). The §5 allowlist needs no expansion (`duplexOrchestrator.ts` already listed). This amendment is docs-only; no code changed.
