@@ -741,24 +741,22 @@ describe("DEC-064 / C4-B anti-smuggling assertions", () => {
     );
   });
 
-  it("Developer Tools + Strategy Snapshot are default open (NOT wrapped in <details> in C4-B)", () => {
+  it("Task workspace adds default-collapsed heavy details without renaming existing anchors", () => {
     const body = readDebugHtml();
-    // Owner OQ-O9: Developer Tools / Text Inject 默认 open。
-    // Owner OQ-O9: Developer Tools / Text Inject default open.
-    // 通过定位 element opener `<section id="..."` 而非纯 `id="..."` 字面
-    // 量，以避开 IA 注释中提到同名 ID 时的误匹配。
-    // Anchor on the element opener `<section id="..."` rather than the bare
-    // `id="..."` literal to avoid false matches from IA comments that also
-    // mention the same IDs.
-    const devOpenerIdx = body.indexOf('<section id="developerTools"');
-    expect(devOpenerIdx).toBeGreaterThan(-1);
-    const devTail = body.slice(devOpenerIdx, devOpenerIdx + 400);
-    expect(devTail).not.toContain("<details");
+    expect(body).toContain('id="debugWorkspaceBar"');
+    expect(body).toContain('id="debugTaskNav"');
+    expect(body).toContain('id="voiceTaskWorkspace"');
+    expect(body).toContain('id="strategyJsonDetails"');
+    expect(body).toContain('id="freezeSnapshotDetails"');
+    expect(body).toContain('id="eventStreamDetails"');
 
-    const strategyOpenerIdx = body.indexOf('<section id="strategySnapshot"');
-    expect(strategyOpenerIdx).toBeGreaterThan(-1);
-    const strategyTail = body.slice(strategyOpenerIdx, strategyOpenerIdx + 400);
-    expect(strategyTail).not.toContain("<details");
+    for (const id of ["strategyJsonDetails", "freezeSnapshotDetails", "eventStreamDetails"]) {
+      const idx = body.indexOf(`id="${id}"`);
+      expect(idx, `${id} missing`).toBeGreaterThan(-1);
+      const tagStart = body.lastIndexOf("<details", idx);
+      const tag = body.slice(tagStart, body.indexOf(">", idx) + 1);
+      expect(tag, `${id} should be collapsed by default`).not.toMatch(/open/);
+    }
   });
 });
 
@@ -1047,19 +1045,20 @@ describe("DEC-066 / C4-D — updateState additive hooks", () => {
 });
 
 describe("DEC-066 / C4-D — Developer Tools / Artifact Explorer / KPI / Replay polish", () => {
-  it("Developer Tools section default open (OQ-O9)", () => {
+  it("Developer Tools event stream is default-collapsed and lazy-rendered for the task workspace", () => {
     const body = readDebugHtml();
     const sectionStart = body.indexOf('<section id="developerTools"');
     expect(sectionStart, "developerTools section missing").toBeGreaterThan(0);
     const sectionEnd = body.indexOf("</section>", sectionStart);
     expect(sectionEnd).toBeGreaterThan(sectionStart);
     const sectionBody = body.slice(sectionStart, sectionEnd);
-    // Developer Tools 区域要么不裹 <details>，要么任意 <details> 都
-    // 默认 open；不允许默认折叠状态。
+    expect(sectionBody).toContain('id="eventStreamDetails"');
     const detailsTags = sectionBody.match(/<details[^>]*>/g) ?? [];
+    expect(detailsTags.length).toBeGreaterThan(0);
     for (const tag of detailsTags) {
-      expect(tag).toMatch(/\bopen\b/);
+      expect(tag).not.toMatch(/open/);
     }
+    expect(body).toContain('{ id: "eventLog", section: "eventStreamDetails", lazy: true }');
   });
 
   it("Artifact Explorer / Replay default collapsed (OQ-O8)", () => {

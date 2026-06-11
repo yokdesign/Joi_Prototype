@@ -30,8 +30,10 @@ describe("Debug Console surface lazy-load", () => {
       expect(slice).toContain('id: "strategyPane"');
       expect(slice).toContain('id: "freezePane"');
       expect(slice).toContain('id: "eventLog"');
-      // Raw Debug JSON is the lazily-gated one (default-collapsed details).
       expect(slice).toMatch(/id: "rawDebugJson",\s*section: "rawDebugJson",\s*lazy: true/);
+      expect(slice).toMatch(/id: "strategyPane",\s*section: "strategyJsonDetails",\s*lazy: true/);
+      expect(slice).toMatch(/id: "freezePane",\s*section: "freezeSnapshotDetails",\s*lazy: true/);
+      expect(slice).toMatch(/id: "eventLog",\s*section: "eventStreamDetails",\s*lazy: true/);
     });
 
     it("isPanelExpanded treats a closed <details> / hidden / display:none as not expanded", () => {
@@ -62,6 +64,12 @@ describe("Debug Console surface lazy-load", () => {
       expect(fnSlice).toContain("c4dConsole.renderInsightCards(latestTurn)");
     });
 
+    it("guards hidden strategy / freeze / event heavy panes behind panelShouldRender", () => {
+      expect(fnSlice).toContain('if (panelShouldRender("strategyPane")) {');
+      expect(fnSlice).toContain('if (panelShouldRender("freezePane")) {');
+      expect(fnSlice).toContain('if (panelShouldRender("eventLog")) {');
+    });
+
     it("adds no fetch / ws.send / schema field in updateState", () => {
       expect(fnSlice).not.toContain("fetch(");
       expect(fnSlice).not.toContain("ws.send(");
@@ -70,18 +78,36 @@ describe("Debug Console surface lazy-load", () => {
   });
 
   describe("expand renders once from lastSnapshot (no stale pane)", () => {
-    it("wires a toggle handler that renders the raw JSON viewer on expand", () => {
+    it("wires toggle handlers that refresh lazy panels from lastSnapshot on expand", () => {
       expect(body).toContain("function wireLazyPanelToggles()");
       expect(body).toContain('window.addEventListener("load", wireLazyPanelToggles)');
       const start = body.indexOf("function wireLazyPanelToggles()");
-      const slice = body.slice(start, start + 600);
-      expect(slice).toContain('querySelector("#rawDebugJson details")');
+      const slice = body.slice(start, start + 760);
+      expect(slice).toContain('"#rawDebugJson details"');
+      expect(slice).toContain('"#strategyJsonDetails"');
+      expect(slice).toContain('"#freezeSnapshotDetails"');
+      expect(slice).toContain('"#eventStreamDetails"');
       expect(slice).toContain('addEventListener("toggle"');
-      expect(slice).toContain("renderRawDebugJson(lastSnapshot)");
+      expect(slice).toContain("updateState(lastSnapshot)");
     });
   });
 
-  describe("preserves existing gates / URLs / toggles / exports", () => {
+  describe("task workspace shell + preserved gates / URLs / toggles / exports", () => {
+    it("adds the sticky task workspace, task nav, current-turn landing, and gate rail", () => {
+      expect(body).toContain('id="debugWorkspaceBar"');
+      expect(body).toContain('id="debugTaskNav"');
+      expect(body).toContain('id="debugGateRail"');
+      expect(body).toContain('id="voiceTaskWorkspace"');
+      expect(body).toContain('id="currentConversationPanel"');
+      expect(body).toContain('id="workspaceTranscriptText"');
+      expect(body).toContain('id="workspaceAssistantText"');
+      expect(body).toContain("Voice Test / Owner Continuous");
+      expect(body).toContain("Latency &amp; Downlink");
+      expect(body).toContain("Snapshot / Runtime State");
+      expect(body).toContain("Events / Raw Debug");
+      expect(body).toContain("Reports / Exports");
+    });
+
     it("keeps all existing dev gates referenced", () => {
       expect(body).toContain("duplexDevLoopV0");
       expect(body).toContain("ownerContinuousVoiceV0");
@@ -103,12 +129,21 @@ describe("Debug Console surface lazy-load", () => {
       expect(body).toContain('id="pttBaselineExportBtn"');
     });
 
-    it("keeps the Raw Debug JSON viewer default-collapsed (lazy gate relies on it)", () => {
-      const sectionStart = body.indexOf('<section id="rawDebugJson"');
-      const sectionEnd = body.indexOf("</section>", sectionStart);
-      const sectionBody = body.slice(sectionStart, sectionEnd);
-      expect(sectionBody).toContain("<details");
-      expect(sectionBody).not.toMatch(/<details[^>]*\bopen\b/);
+    it("keeps all heavy panes default-collapsed", () => {
+      for (const anchor of [
+        '<section id="rawDebugJson"',
+        'id="strategyJsonDetails"',
+        'id="freezeSnapshotDetails"',
+        'id="eventStreamDetails"',
+      ]) {
+        const idx = body.indexOf(anchor);
+        expect(idx, `${anchor} missing`).toBeGreaterThan(-1);
+        const tagStart = body.lastIndexOf("<details", idx);
+        const tagEnd = body.indexOf(">", idx);
+        const tag = body.slice(tagStart, tagEnd + 1);
+        expect(tag, `${anchor} should be default collapsed`).toContain("<details");
+        expect(tag, `${anchor} should be default collapsed`).not.toMatch(/open/);
+      }
     });
   });
 

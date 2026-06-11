@@ -107,6 +107,100 @@
         display: grid;
         gap: 16px;
       }
+      .debug-workspace-bar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: grid;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        border-radius: 12px;
+        background: rgba(10, 10, 10, 0.94);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
+      }
+      .debug-workspace-topline {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .debug-workspace-title {
+        display: grid;
+        gap: 3px;
+      }
+      .debug-workspace-title strong {
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--brand-hi);
+      }
+      .debug-workspace-title span { color: var(--muted); font-size: 12px; }
+      .debug-task-nav,
+      .debug-gate-rail,
+      .debug-export-rail {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .debug-task-nav a,
+      .debug-export-rail a,
+      .debug-gate-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: rgba(31, 31, 31, 0.82);
+        color: var(--muted);
+        font-size: 12px;
+        text-decoration: none;
+      }
+      .debug-task-nav a:hover,
+      .debug-export-rail a:hover { border-color: var(--brand); color: var(--text); }
+      .debug-gate-chip strong { color: var(--text); font-weight: 600; }
+      .debug-sticky-low-render {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(212, 165, 116, 0.30);
+        background: rgba(212, 165, 116, 0.08);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .debug-landing-grid {
+        display: grid;
+        grid-template-columns: minmax(360px, 0.95fr) minmax(0, 1.05fr);
+        gap: 16px;
+        align-items: stretch;
+      }
+      .debug-landing-card {
+        min-height: 100%;
+      }
+      .debug-current-turn {
+        display: grid;
+        gap: 10px;
+      }
+      .debug-current-line {
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card-2);
+      }
+      .debug-current-line .label { margin-bottom: 6px; }
+      .debug-current-line .value {
+        font-size: 14px;
+        line-height: 1.55;
+        font-weight: 500;
+      }
+      .debug-heavy-details { margin-top: 12px; }
       .hero, .card {
         background: var(--card);
         border: 1px solid var(--line);
@@ -1668,10 +1762,12 @@
         .cockpit-layout { grid-template-columns: 1fr; }
         .voice-lab-shell { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .voice-pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .debug-landing-grid { grid-template-columns: 1fr; }
       }
       @media (max-width: 720px) {
         .cockpit-strip, .duplex-state-grid, .voice-lab-shell, .voice-pipeline { grid-template-columns: 1fr; }
         .presence-row { grid-template-columns: 1fr; gap: 3px; }
+        .debug-workspace-bar { position: static; }
       }
 
     </style>
@@ -1768,9 +1864,6 @@
             </select>
             <button class="primary" id="startBtn" title="向服务器发送 start_session，创建新的统一状态对象 / Start a new WS session">启动会话</button>
             <button id="snapshotBtn" title="请求最新 debug_snapshot，不发起新 turn / Pull a fresh debug_snapshot">刷新实时快照</button>
-            <label class="meta" style="display: inline-flex; align-items: center; gap: 4px;" title="Low-render / compact mode：暂停大 JSON 面板与事件流的全量重绘（数据仍在记录），用于下行滞后对照复测。也可用 ?lowRenderV0=1 初始开启。">
-              <input type="checkbox" id="lowRenderToggle" /> low-render 低渲染
-            </label>
           </div>
           <div class="btn-group" role="group" aria-label="Duplex simulation">
             <span class="btn-group-label">Duplex Simulation · 双工模拟（不发文本）</span>
@@ -1790,6 +1883,39 @@
 
       <!-- WP-UI-CONSOLE-01 Phase 1: Presence Cockpit + Runtime Observatory + Voice Lab Control Surface.
            Frontend-only: existing debug_snapshot / route labels / local UI flags only. -->
+      <section id="debugWorkspaceBar" class="debug-workspace-bar" aria-label="Debug Console task workspace">
+        <div class="debug-workspace-topline">
+          <div class="debug-workspace-title">
+            <strong>Debug Workspace</strong>
+            <span>Task-oriented console · 首屏保留语音测试、状态与导出入口</span>
+          </div>
+          <nav id="debugTaskNav" class="debug-task-nav" aria-label="Debug task navigation">
+            <a href="#voiceTaskWorkspace">Voice Test / Owner Continuous</a>
+            <a href="#voicePipelineTimeline">Latency &amp; Downlink</a>
+            <a href="#strategySnapshot">Snapshot / Runtime State</a>
+            <a href="#developerTools">Events / Raw Debug</a>
+            <a href="#artifactExplorerSection">Reports / Exports</a>
+          </nav>
+        </div>
+        <div id="debugGateRail" class="debug-gate-rail" aria-label="Preserved debug gates">
+          <span class="debug-gate-chip"><strong>gates</strong></span>
+          <span class="debug-gate-chip">?duplexDevLoopV0=1</span>
+          <span class="debug-gate-chip">?ownerContinuousVoiceV0=1</span>
+          <span class="debug-gate-chip">?realtimeLatencyV0=1</span>
+          <span class="debug-gate-chip">?downlinkLagV0=1</span>
+          <span class="debug-gate-chip">?liveMicPttBaselineV0=1</span>
+          <label class="debug-sticky-low-render" title="Low-render / compact mode：暂停大 JSON 面板与事件流的全量重绘（数据仍在记录），用于下行滞后对照复测。也可用 ?lowRenderV0=1 初始开启。">
+            <input type="checkbox" id="lowRenderToggle" /> low-render 低渲染
+          </label>
+        </div>
+        <div class="debug-export-rail" aria-label="Quick export anchors">
+          <a href="#ownerVoiceExportLogBtn">Export log</a>
+          <a href="#ownerVoiceExportLatencyBtn">Export latency</a>
+          <a href="#ownerVoiceExportDownlinkBtn">Export downlink</a>
+          <a href="#pttBaselineExportBtn">Export PTT report</a>
+          <a href="#rawDebugJson">Raw JSON</a>
+        </div>
+
       <section id="consoleTopRuntimeBar" class="cockpit-strip" aria-label="Top Runtime Bar">
         <div class="cockpit-cell" id="runtimeStatusCell" data-state="unavailable">
           <div class="cockpit-k">Runtime status</div><div class="cockpit-v" id="runtimeStatusLabel">unavailable</div><div class="cockpit-sub" id="runtimeStatusDetail">等待 debug_snapshot</div>
@@ -1823,6 +1949,119 @@
         </div>
         <div class="cockpit-cell" id="audioRouteCell" data-state="experimental">
           <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">main artifact</div><div class="cockpit-sub" id="audioRouteDetail">Existing GET/HEAD artifact route; probes Main Voice WAV/MP3/OPUS after turn_finished; no autoplay</div>
+        </div>
+      </section>
+      </section>
+
+      <section id="voiceTaskWorkspace" class="debug-landing-grid" aria-label="Voice Test and Current Turn workspace">
+        <div class="card debug-landing-card" id="voiceTestLandingCard">
+          <div class="card-head">
+            <div>
+              <h2>Voice Test / Owner Continuous <span class="en">· 语音测试入口</span></h2>
+              <p>Owner 连续语音、PTT baseline、主声线 artifact 播放与导出入口集中在首屏；默认仍不自动捕获、不自动播放。</p>
+            </div>
+          </div>
+          <!--
+            Main Voice audio playback widget (GAP-04 / DEC-079 A3). Populated
+            after turn_finished by probing the existing read-only artifact route:
+            /audio/tts-audio/{sessionId}/{turnId}.{wav|mp3|opus}. No endpoint
+            or WebSocket schema field is added here.
+          -->
+          <div id="audioCard" class="audio-widget" role="region" aria-label="Main Voice TTS playback">
+            <div class="audio-label">
+              <strong>主声线回放 · Main Voice Audio Playback</strong>
+              <span id="audioHint" class="meta">还没有 turn 完成 · No turn finished yet</span>
+            </div>
+            <audio
+              id="turnAudio"
+              controls
+              preload="metadata"
+              style="display: none;"
+              title="播放本轮 Joi Main Voice 的 TTS 音频；通过既有 /audio/tts-audio artifact route 读取 WAV/MP3/OPUS，无自动播放 / Play this turn's Main Voice TTS audio through the existing artifact route"></audio>
+            <!--
+              Realtime Duplex Dev Loop v0 (DEC-127 / Docs/176-177). Dev-only.
+              The Arm button is a one-time user gesture so the browser allows
+              dev-loop autoplay; it does nothing unless the dev flag is on
+              (?duplexDevLoopV0=1). Default off; production stays manual.
+            -->
+            <div class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">① 实时双工开发回环 · Realtime Duplex Dev Loop (dev-only)</strong>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="duplexDevLoopArmBtn" title="Dev-only: arm realtime duplex v0 autoplay (requires ?duplexDevLoopV0=1)">Arm dev loop (v0)</button>
+                <span id="duplexDevLoopStatus" class="meta">dev loop v0: off · default-off · no autoplay</span>
+              </div>
+            </div>
+            <!--
+              Owner Continuous Voice v0 (DEC-128 / Docs/180-181). Dev-only live
+              mic. Hidden unless ?ownerContinuousVoiceV0=1 (or window gate). Mic
+              capture starts only on an explicit Owner click, with required AEC
+              constraints (echoCancellation/noiseSuppression/autoGainControl).
+              Browser AEC is best-effort, NOT a product-grade guarantee. Default
+              off; production stays blocked. Use headphones to minimize feedback.
+            -->
+            <div id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">② Owner 连续语音（开发态）· Owner Continuous Voice (dev-only)</strong>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="ownerVoiceStartBtn" title="Dev-only: start live mic capture with AEC constraints (handled by the loaded owner-continuous-voice module). Requires ?ownerContinuousVoiceV0=1">Start mic (Owner v0)</button>
+                <button type="button" id="ownerVoiceStopBtn" title="Dev-only: stop live mic" disabled>Stop mic</button>
+                <button type="button" id="ownerVoicePttBtn" title="Dev-only: push-to-talk — hold to speak (push-to-talk mode)">Hold to talk</button>
+                <select id="ownerVoiceModeSelect" title="Dev-only: capture mode">
+                  <option value="push_to_talk" selected>Push-to-talk</option>
+                  <option value="continuous">Continuous (gated)</option>
+                </select>
+                <button type="button" id="ownerVoiceStopPlaybackBtn" title="Dev-only: stop JOI playback">Stop JOI playback</button>
+                <button type="button" id="ownerVoiceClearBtn" title="Dev-only: clear session (restart)">Clear session</button>
+                <button type="button" id="ownerVoiceExportLogBtn" title="Dev-only: export client log JSON">Export log</button>
+                <button type="button" id="ownerVoiceExportLatencyBtn" title="Dev-only: export realtime latency report JSON (timestamps + derived durations, no audio). Requires ?realtimeLatencyV0=1">Export latency report</button>
+                <button type="button" id="ownerVoiceExportDownlinkBtn" title="Dev-only: export downlink lag report JSON (per-envelope receive/process timestamps + render costs; metadata only, no payload/audio). Requires ?downlinkLagV0=1">Export downlink lag report</button>
+              </div>
+              <span id="ownerVoiceStatus" class="meta">owner voice v0: off · default-off · no capture</span>
+              <span class="meta">提示 / Tip: 用耳机以最小化声学回授。浏览器 AEC 为尽力而为，非产品级保证。Use headphones; browser AEC is best-effort, not product-grade.</span>
+            </div>
+            <!-- Docs/194 — Live-Mic PTT Capture-Integrity Baseline (dev-only).
+                 Default hidden; shown only with ?liveMicPttBaselineV0=1. Forces
+                 PTT and DISABLES playback/barge-in so mic capture is diagnosed
+                 in isolation. Records metadata only (no audio). -->
+            <div id="liveMicPttBaselineCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <strong class="meta">③ 现场麦克风 PTT 基线（开发态）· Live Mic PTT Baseline (dev-only)</strong>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="pttBaselineStartBtn" title="Dev-only: start an isolated PTT baseline capture session (forces push-to-talk, disables playback/barge-in). Requires ?liveMicPttBaselineV0=1">Start mic (baseline)</button>
+                <button type="button" id="pttBaselineStopBtn" title="Dev-only: stop baseline capture" disabled>Stop mic</button>
+                <button type="button" id="pttBaselinePttBtn" title="Dev-only: press and hold to speak one bounded utterance, release to end. The hold stays attached even if the panel updates.">Hold PTT</button>
+                <button type="button" id="pttBaselineExportBtn" title="Dev-only: export the capture-integrity report JSON (metadata only, no audio)">Export mic capture report</button>
+                <button type="button" id="pttBaselineClearBtn" title="Dev-only: clear the capture report">Clear report</button>
+              </div>
+              <span id="pttBaselineStatus" class="meta">ptt baseline: off · default-off · no capture</span>
+              <span id="pttBaselineAttempt" class="meta" style="color: #93c5fd;">attempt 0/5 · 未开始 no attempt yet</span>
+              <span class="meta">期望短语 / Expected phrase（按 PTT 前先填本句；每按一次自动成为一条 attempt）：</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <input type="text" id="pttBaselineExpectedPhrase" placeholder="你听得到我吗" style="min-width: 220px;" />
+                <select id="pttBaselineSubjective" title="主观 ASR 判定（按 PTT 前选择，应用到本次 attempt）">
+                  <option value="pass" selected>pass</option>
+                  <option value="fail">fail</option>
+                </select>
+                <input type="text" id="pttBaselineNotes" placeholder="notes（可选，手动补记）" style="min-width: 160px;" />
+                <button type="button" id="pttBaselineRecordAsrBtn" title="Dev-only: ASR 结果已按每次 PTT 自动入库；此按钮仅用于给最近一条 attempt 补记 notes / 主观判定（或在仍缺转写时手动补填）。">Annotate last attempt</button>
+              </div>
+              <span class="meta">提示 / Tip: 仅用 PTT，按住「Hold PTT」说一句、松开收尾；松开后会自动发送静音尾并等待 text_final，每次 PTT 自动 append 一条 ASR 结果（received / empty / degenerate / timeout）。按住期间面板刷新不会中断（pointer capture）。不开 continuous、不播放、不 barge-in。Use PTT only — each press/release is auto-recorded as one phrase attempt with its own ASR result; the hold survives panel updates. No continuous / no playback / no barge-in.</span>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="card debug-landing-card" id="currentConversationPanel">
+          <div class="card-head">
+            <div>
+              <h2>Current Turn <span class="en">· 当前转写与回应</span></h2>
+              <p>只读显示最近一轮 transcript / assistant text / safety；从现有 debug_snapshot 派生，不新增 schema。</p>
+            </div>
+          </div>
+          <div class="debug-current-turn">
+            <div class="debug-current-line"><div class="label">Turn ID</div><div class="value sm mono" id="workspaceTurnId">-</div></div>
+            <div class="debug-current-line"><div class="label">Transcript · 用户转写</div><div class="value" id="workspaceTranscriptText">等待 debug_snapshot · waiting for snapshot</div></div>
+            <div class="debug-current-line"><div class="label">Assistant · JOI 回应</div><div class="value" id="workspaceAssistantText">等待 turn 完成 · waiting for turn</div></div>
+            <div class="debug-current-line"><div class="label">Safety / Playback</div><div class="value sm" id="workspaceSafetyText">-</div></div>
+          </div>
         </div>
       </section>
 
@@ -2544,93 +2783,16 @@
                the pane grow from an empty {} to its cap on the FIRST turn,
                pushing the dev-only Live-Mic PTT Baseline card (below) down and
                moving the Hold PTT button. A fixed height removes that jump. -->
-          <div class="pane mono" id="strategyPane" style="margin-top: 12px; height: 320px; overflow: auto;"></div>
+          <details id="strategyJsonDetails" class="collapsible debug-heavy-details">
+            <summary>
+              <span class="summary-title">Turn detail JSON <span class="en">· 本轮调试字段</span></span>
+              <span class="summary-meta">Collapsed by default · lazy-rendered only while open</span>
+            </summary>
+            <div class="collapsible-body">
+              <div class="pane mono" id="strategyPane" style="margin-top: 12px; height: 320px; overflow: auto;"></div>
+            </div>
+          </details>
 
-          <!--
-            Main Voice audio playback widget (GAP-04 / DEC-079 A3). Populated
-            after turn_finished by probing the existing read-only artifact route:
-            /audio/tts-audio/{sessionId}/{turnId}.{wav|mp3|opus}. No endpoint
-            or WebSocket schema field is added here.
-          -->
-          <div id="audioCard" class="audio-widget" role="region" aria-label="Main Voice TTS playback">
-            <div class="audio-label">
-              <strong>主声线回放 · Main Voice Audio Playback</strong>
-              <span id="audioHint" class="meta">还没有 turn 完成 · No turn finished yet</span>
-            </div>
-            <audio
-              id="turnAudio"
-              controls
-              preload="metadata"
-              style="display: none;"
-              title="播放本轮 Joi Main Voice 的 TTS 音频；通过既有 /audio/tts-audio artifact route 读取 WAV/MP3/OPUS，无自动播放 / Play this turn's Main Voice TTS audio through the existing artifact route"></audio>
-            <!--
-              Realtime Duplex Dev Loop v0 (DEC-127 / Docs/176-177). Dev-only.
-              The Arm button is a one-time user gesture so the browser allows
-              dev-loop autoplay; it does nothing unless the dev flag is on
-              (?duplexDevLoopV0=1). Default off; production stays manual.
-            -->
-            <div class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); flex-direction: column; gap: 6px; align-items: flex-start;">
-              <strong class="meta">① 实时双工开发回环 · Realtime Duplex Dev Loop (dev-only)</strong>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <button type="button" id="duplexDevLoopArmBtn" title="Dev-only: arm realtime duplex v0 autoplay (requires ?duplexDevLoopV0=1)">Arm dev loop (v0)</button>
-                <span id="duplexDevLoopStatus" class="meta">dev loop v0: off · default-off · no autoplay</span>
-              </div>
-            </div>
-            <!--
-              Owner Continuous Voice v0 (DEC-128 / Docs/180-181). Dev-only live
-              mic. Hidden unless ?ownerContinuousVoiceV0=1 (or window gate). Mic
-              capture starts only on an explicit Owner click, with required AEC
-              constraints (echoCancellation/noiseSuppression/autoGainControl).
-              Browser AEC is best-effort, NOT a product-grade guarantee. Default
-              off; production stays blocked. Use headphones to minimize feedback.
-            -->
-            <div id="ownerContinuousVoiceCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
-              <strong class="meta">② Owner 连续语音（开发态）· Owner Continuous Voice (dev-only)</strong>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <button type="button" id="ownerVoiceStartBtn" title="Dev-only: start live mic capture with AEC constraints (handled by the loaded owner-continuous-voice module). Requires ?ownerContinuousVoiceV0=1">Start mic (Owner v0)</button>
-                <button type="button" id="ownerVoiceStopBtn" title="Dev-only: stop live mic" disabled>Stop mic</button>
-                <button type="button" id="ownerVoicePttBtn" title="Dev-only: push-to-talk — hold to speak (push-to-talk mode)">Hold to talk</button>
-                <select id="ownerVoiceModeSelect" title="Dev-only: capture mode">
-                  <option value="push_to_talk" selected>Push-to-talk</option>
-                  <option value="continuous">Continuous (gated)</option>
-                </select>
-                <button type="button" id="ownerVoiceStopPlaybackBtn" title="Dev-only: stop JOI playback">Stop JOI playback</button>
-                <button type="button" id="ownerVoiceClearBtn" title="Dev-only: clear session (restart)">Clear session</button>
-                <button type="button" id="ownerVoiceExportLogBtn" title="Dev-only: export client log JSON">Export log</button>
-                <button type="button" id="ownerVoiceExportLatencyBtn" title="Dev-only: export realtime latency report JSON (timestamps + derived durations, no audio). Requires ?realtimeLatencyV0=1">Export latency report</button>
-                <button type="button" id="ownerVoiceExportDownlinkBtn" title="Dev-only: export downlink lag report JSON (per-envelope receive/process timestamps + render costs; metadata only, no payload/audio). Requires ?downlinkLagV0=1">Export downlink lag report</button>
-              </div>
-              <span id="ownerVoiceStatus" class="meta">owner voice v0: off · default-off · no capture</span>
-              <span class="meta">提示 / Tip: 用耳机以最小化声学回授。浏览器 AEC 为尽力而为，非产品级保证。Use headphones; browser AEC is best-effort, not product-grade.</span>
-            </div>
-            <!-- Docs/194 — Live-Mic PTT Capture-Integrity Baseline (dev-only).
-                 Default hidden; shown only with ?liveMicPttBaselineV0=1. Forces
-                 PTT and DISABLES playback/barge-in so mic capture is diagnosed
-                 in isolation. Records metadata only (no audio). -->
-            <div id="liveMicPttBaselineCard" class="audio-label" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.25); display: none; flex-direction: column; gap: 6px; align-items: flex-start;">
-              <strong class="meta">③ 现场麦克风 PTT 基线（开发态）· Live Mic PTT Baseline (dev-only)</strong>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <button type="button" id="pttBaselineStartBtn" title="Dev-only: start an isolated PTT baseline capture session (forces push-to-talk, disables playback/barge-in). Requires ?liveMicPttBaselineV0=1">Start mic (baseline)</button>
-                <button type="button" id="pttBaselineStopBtn" title="Dev-only: stop baseline capture" disabled>Stop mic</button>
-                <button type="button" id="pttBaselinePttBtn" title="Dev-only: press and hold to speak one bounded utterance, release to end. The hold stays attached even if the panel updates.">Hold PTT</button>
-                <button type="button" id="pttBaselineExportBtn" title="Dev-only: export the capture-integrity report JSON (metadata only, no audio)">Export mic capture report</button>
-                <button type="button" id="pttBaselineClearBtn" title="Dev-only: clear the capture report">Clear report</button>
-              </div>
-              <span id="pttBaselineStatus" class="meta">ptt baseline: off · default-off · no capture</span>
-              <span id="pttBaselineAttempt" class="meta" style="color: #93c5fd;">attempt 0/5 · 未开始 no attempt yet</span>
-              <span class="meta">期望短语 / Expected phrase（按 PTT 前先填本句；每按一次自动成为一条 attempt）：</span>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <input type="text" id="pttBaselineExpectedPhrase" placeholder="你听得到我吗" style="min-width: 220px;" />
-                <select id="pttBaselineSubjective" title="主观 ASR 判定（按 PTT 前选择，应用到本次 attempt）">
-                  <option value="pass" selected>pass</option>
-                  <option value="fail">fail</option>
-                </select>
-                <input type="text" id="pttBaselineNotes" placeholder="notes（可选，手动补记）" style="min-width: 160px;" />
-                <button type="button" id="pttBaselineRecordAsrBtn" title="Dev-only: ASR 结果已按每次 PTT 自动入库；此按钮仅用于给最近一条 attempt 补记 notes / 主观判定（或在仍缺转写时手动补填）。">Annotate last attempt</button>
-              </div>
-              <span class="meta">提示 / Tip: 仅用 PTT，按住「Hold PTT」说一句、松开收尾；松开后会自动发送静音尾并等待 text_final，每次 PTT 自动 append 一条 ASR 结果（received / empty / degenerate / timeout）。按住期间面板刷新不会中断（pointer capture）。不开 continuous、不播放、不 barge-in。Use PTT only — each press/release is auto-recorded as one phrase attempt with its own ASR result; the hold survives panel updates. No continuous / no playback / no barge-in.</span>
-            </div>
-          </div>
         </div>
 
         <div class="card">
@@ -2640,7 +2802,15 @@
               <p>完整的 <code>freezeCoreDecisions</code>（v0.2 冻结契约）与 session 快照，用于确认契约字段未被污染。</p>
             </div>
           </div>
-          <div class="pane mono" id="freezePane"></div>
+          <details id="freezeSnapshotDetails" class="collapsible debug-heavy-details">
+            <summary>
+              <span class="summary-title">Freeze core &amp; session snapshot <span class="en">· 冻结核心与完整快照</span></span>
+              <span class="summary-meta">Collapsed by default · refreshes from the latest snapshot when opened</span>
+            </summary>
+            <div class="collapsible-body">
+              <div class="pane mono" id="freezePane"></div>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -2664,13 +2834,21 @@
            额外 <details> 收纳。本片仅打 IA 锚点，内部 DOM 与 ID 不动。
            ────────────────────────────────────────────────────────────── -->
       <section id="developerTools" class="developer-tools card developer-zone">
-        <div class="card-head">
-          <div>
-            <h2>实时事件流 <span class="en">· Live Event Stream</span></h2>
-            <p>按时间倒序显示最新 30 条事件。默认只显示 event / timestamp / producer / turn / trace / summary；raw JSON 在每条事件内折叠展开。左侧竖条色表示事件类别：<span style="color:var(--info)">■ info</span> / <span style="color:var(--ok)">■ ok</span> / <span style="color:var(--warn)">■ warn</span> / <span style="color:var(--risk)">■ risk</span> / <span style="color:var(--user)">■ user</span>。</p>
+        <details id="eventStreamDetails" class="collapsible">
+          <summary>
+            <span class="summary-title">Live Event Stream <span class="en">· 实时事件流</span></span>
+            <span class="summary-meta">Collapsed by default · capped at latest 30 events · lazy-rendered while open</span>
+          </summary>
+          <div class="collapsible-body">
+            <div class="card-head">
+              <div>
+                <h2>实时事件流 <span class="en">· Live Event Stream</span></h2>
+                <p>按时间倒序显示最新 30 条事件。默认只显示 event / timestamp / producer / turn / trace / summary；raw JSON 在每条事件内折叠展开。左侧竖条色表示事件类别：<span style="color:var(--info)">■ info</span> / <span style="color:var(--ok)">■ ok</span> / <span style="color:var(--warn)">■ warn</span> / <span style="color:var(--risk)">■ risk</span> / <span style="color:var(--user)">■ user</span>。</p>
+              </div>
+            </div>
+            <div class="pane log" id="eventLog"></div>
           </div>
-        </div>
-        <div class="pane log" id="eventLog"></div>
+        </details>
       </section>
 
       <!-- ──────────────────────────────────────────────────────────────
@@ -3129,16 +3307,42 @@
         return true;
       }
       const heavyPanelRegistry = [
-        // id            gateSection        lazyWhenCollapsed
+        // id            gateSection              lazyWhenCollapsed
         { id: "rawDebugJson", section: "rawDebugJson", lazy: true },
-        { id: "strategyPane", section: "strategySnapshot", lazy: false },
-        { id: "freezePane", section: "strategySnapshot", lazy: false },
-        { id: "eventLog", section: "developerTools", lazy: false },
+        { id: "strategyPane", section: "strategyJsonDetails", lazy: true },
+        { id: "freezePane", section: "freezeSnapshotDetails", lazy: true },
+        { id: "eventLog", section: "eventStreamDetails", lazy: true },
       ];
       function panelShouldRender(panelId) {
         const entry = heavyPanelRegistry.find((p) => p.id === panelId);
         if (!entry || !entry.lazy) return true; // not lazily gated: always render
         return isPanelExpanded(entry.section);
+      }
+
+      function firstString(...values) {
+        for (const value of values) {
+          if (typeof value === "string" && value.trim()) return value.trim();
+        }
+        return "";
+      }
+
+      function renderWorkspaceCurrentTurn(latestTurn, session) {
+        const transcript = latestTurn?.transcript || {};
+        const response = latestTurn?.responsePayload || {};
+        const assistant = latestTurn?.assistantText || latestTurn?.ttsRequestText || response.text || response.content || response.answer || response.message;
+        const transcriptText = firstString(
+          latestTurn?.userText,
+          transcript.text_final,
+          transcript.final,
+          transcript.text,
+          transcript.partial,
+          transcript.text_partial
+        );
+        const assistantText = firstString(assistant, response.final_text, response.speech_text);
+        setText("workspaceTurnId", latestTurn?.id || latestTurn?.turnId || "-");
+        setText("workspaceTranscriptText", transcriptText || "等待用户转写 · waiting for transcript");
+        setText("workspaceAssistantText", assistantText || "等待 JOI 回应 · waiting for assistant text");
+        setText("workspaceSafetyText", `${session.safetyFallbackState.safety_mode} / playback=${session.speechPlaybackState.state} / ${session.speechPlaybackState.stop_reason || "-"}`);
       }
 
       function updateState(snapshotMessage) {
@@ -3148,6 +3352,7 @@
         const safetyMode = session.safetyFallbackState.safety_mode;
         const safetyTone = safetyMode === "normal" ? "good" : safetyMode === "boundary_safe" ? "warn" : "danger";
 
+        renderWorkspaceCurrentTurn(latestTurn, session);
         setText("liveSessionId", session.id);
         setText("duplexState", `${session.duplexState.state} / ${session.duplexState.reason}`);
         setText("userTurnState", `${session.userTurnState.state} / energy=${Number(session.userTurnState.speech_energy).toFixed(0)}`);
@@ -3165,29 +3370,41 @@
         // retest can compare downlink lag with/without render cost. Reads the
         // module-scope lowRenderMode set by ?lowRenderV0 / the toggle.
         if (lowRenderMode) {
-          el("strategyPane").textContent = "low-render mode · 大 JSON 重绘已暂停（数据仍在记录,关闭 low-render 恢复）/ heavy JSON repaint paused";
-          el("freezePane").textContent = "low-render mode · 大 JSON 重绘已暂停 / heavy JSON repaint paused";
-          renderEmpty("eventLog", "low-render mode：事件流渲染已暂停（数据仍在记录）/ event-log rendering paused");
+          if (panelShouldRender("strategyPane")) {
+            el("strategyPane").textContent = "low-render mode · 大 JSON 重绘已暂停（数据仍在记录,关闭 low-render 恢复）/ heavy JSON repaint paused";
+          }
+          if (panelShouldRender("freezePane")) {
+            el("freezePane").textContent = "low-render mode · 大 JSON 重绘已暂停 / heavy JSON repaint paused";
+          }
+          if (panelShouldRender("eventLog")) {
+            renderEmpty("eventLog", "low-render mode：事件流渲染已暂停（数据仍在记录）/ event-log rendering paused");
+          }
           return;
         }
-        el("strategyPane").textContent = pretty({
-          transcript: latestTurn?.transcript,
-          userStateVector: latestTurn?.userStateVector,
-          emotionHypothesis: latestTurn?.emotionHypothesis,
-          strategyPlan: latestTurn?.strategyPlan,
-          responsePayload: latestTurn?.responsePayload,
-          avatarIntent: latestTurn?.avatarIntent,
-          metrics: latestTurn?.metrics
-        });
-        el("freezePane").textContent = pretty({
-          freezeCoreDecisions: session.freezeCoreDecisions,
-          session
-        });
+        if (panelShouldRender("strategyPane")) {
+          el("strategyPane").textContent = pretty({
+            transcript: latestTurn?.transcript,
+            userStateVector: latestTurn?.userStateVector,
+            emotionHypothesis: latestTurn?.emotionHypothesis,
+            strategyPlan: latestTurn?.strategyPlan,
+            responsePayload: latestTurn?.responsePayload,
+            avatarIntent: latestTurn?.avatarIntent,
+            metrics: latestTurn?.metrics
+          });
+        }
+        if (panelShouldRender("freezePane")) {
+          el("freezePane").textContent = pretty({
+            freezeCoreDecisions: session.freezeCoreDecisions,
+            session
+          });
+        }
 
         const events = [...session.events].slice(-30).reverse();
         if (!events.length) {
-          renderEmpty("eventLog", "还没有实时事件。先启动会话并触发一次轮次。");
-          refreshCopyButtons();
+          if (panelShouldRender("eventLog")) {
+            renderEmpty("eventLog", "还没有实时事件。先启动会话并触发一次轮次。");
+            refreshCopyButtons();
+          }
           // DEC-066 / C4-D: also drive the visual layer from the empty-events
           // path so the Runtime Flow / Face Card / Insight Cards / Raw Debug
           // JSON visuals still reflect snapshot state when no events are
@@ -3216,7 +3433,8 @@
           refreshMicroResponseManualReview(snapshotMessage);
           return;
         }
-        el("eventLog").innerHTML = events.map((evt) => {
+        if (panelShouldRender("eventLog")) {
+          el("eventLog").innerHTML = events.map((evt) => {
           const payload = evt.payload || {};
           const summary = payload.summary || payload.reason || payload.status || payload.state || payload.type || payload.message || payload.text || "-";
           const timestamp = evt.timestamp_ms ? new Date(evt.timestamp_ms).toLocaleTimeString() : "-";
@@ -3238,8 +3456,9 @@
             </details>
           </div>
         `;
-        }).join("");
-        refreshCopyButtons();
+          }).join("");
+          refreshCopyButtons();
+        }
         // DEC-066 / C4-D: drive Runtime Flow / Face Card / Insight Cards /
         // Raw Debug JSON visuals from the SAME snapshot the rest of
         // updateState already consumed. Read-only DOM writes; no fetch /
@@ -4145,14 +4364,18 @@
       // the latest snapshot so the just-opened pane is not stale (per-message
       // rendering stays skipped while it is collapsed). Dev/debug UI only.
       function wireLazyPanelToggles() {
-        const rawDetails = document.querySelector("#rawDebugJson details");
-        if (rawDetails) {
-          rawDetails.addEventListener("toggle", () => {
-            if (!rawDetails.open || !lastSnapshot) return;
-            const c4dConsole = window.__joiDebugConsole__;
-            if (c4dConsole && typeof c4dConsole.renderRawDebugJson === "function") {
-              try { c4dConsole.renderRawDebugJson(lastSnapshot); } catch (_err) { /* defensive */ }
-            }
+        const lazyDetails = [
+          "#rawDebugJson details",
+          "#strategyJsonDetails",
+          "#freezeSnapshotDetails",
+          "#eventStreamDetails",
+        ];
+        for (const selector of lazyDetails) {
+          const details = document.querySelector(selector);
+          if (!details) continue;
+          details.addEventListener("toggle", () => {
+            if (!details.open || !lastSnapshot) return;
+            updateState(lastSnapshot);
           });
         }
       }

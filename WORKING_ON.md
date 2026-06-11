@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DEBUG-CONSOLE-SURFACE-DECOMPOSITION-AND-LAZY-LOAD-IMPLEMENT`（dev/debug UI only） |
-| 名称 / Name | Debug Console Surface Decomposition & Lazy-Load (Doc 205) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `05378be`（= push 时 `origin/main`） |
+| ID | `WP-DEBUG-CONSOLE-LAYOUT-REFACTOR-CODEX-IMPLEMENT`（dev/debug UI layout only） |
+| 名称 / Name | Debug Console Task Workspace Layout Refactor (Doc 206) |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `450e70d`（= kickoff 时 `origin/main`） |
 | 启动时间 / Started | 2026-06-11（UTC+8） |
-| 状态 / Status | **已实现（裁定 `DEBUG_CONSOLE_LAZY_RENDER_GATE_LANDED_FULL_SPLIT_DEFERRED`;dev/debug UI only;零 runtime/frozen/provider/WS schema 改动）**：A/B 暂停期清理 Debug Console 技术债。Inventory:`debug.html` 363,652B 单体,语音/延迟/下行/micro-response 早已独立模块,单体内最大每消息成本=`#freezePane`(整 session)与 Raw Debug JSON(整 snapshot,**默认折叠却每消息渲染**)。落地**懒渲染面板登记表**:`heavyPanelRegistry`+`isPanelExpanded`(details 关/hidden/display:none 视为未展开)+`panelShouldRender`;`updateState` 两处 `renderRawDebugJson(snapshotMessage)`(字面保留满足 C4-D 断言)外包 `if(panelShouldRender("rawDebugJson"))`→默认折叠时跳过整 snapshot stringify;`wireLazyPanelToggles` 在 `#rawDebugJson details` toggle 展开时从 lastSnapshot 渲染一次(不陈旧)。always-visible 的 strategy/freeze/event 默认可见状态不变(OQ-O8/O9/O10 锁定)仅登记备查;low-render 开关/事件末 30 封顶/导出按钮全保留。**整文件物理拆分按「不过度工程 + A/B 暂停无法现场验证」明确推迟**(剩余外壳与 C4-D/E 视觉层深度耦合且被 369+ layout 测试断言;渲染成本杠杆已用懒渲染门解决,无需搬文件)。+12 测试(`debugConsoleSurfaceLazyLoad.test.ts`),既有 layout(369)+downlink+voice 全绿(474),`after:verify` ALL CHECKS PASSED。Doc 205 记录,已注册 manifest。**未 push,待 Owner 授权。** Redlines:仅 `public/debug.html`+新测试+Doc 205+manifest/CHANGELOG/本条;不改 orchestrator/turnController/EventBus/provider/ASR/TTS/registry/WS schema/frozen;不实现 P0.1/AudioWorklet;不启用 micro-response;不做 streaming TTS;不动 Unity;不声明 runtime ready;不触 Walla WEM;不 reset/stash/checkout/clean。 |
+| 状态 / Status | **已实现（本地 commit 完成；不 push）**：在 Doc 205 懒渲染基础上完成 layout-only 任务工作区重构。新增 sticky `#debugWorkspaceBar`(任务导航/gate chips/low-render/quick export anchors),`#voiceTaskWorkspace` 首屏语音测试区,只读 `#currentConversationPanel`;Main Voice/Owner Continuous/PTT baseline 既有控件提升到首屏但保留原 ID 与模块 wiring;`#strategyPane`/`#freezePane`/`#eventLog`/`#rawDebugJsonPane` 全部默认折叠并由 `panelShouldRender` lazy gate 控制。验证:targeted UI `488 passed`;`npm run after:verify` ALL CHECKS PASSED, unit `2650 passed / 2 skipped`。Scope:仅 `public/debug.html` + UI tests + Doc 206 + manifest/CHANGELOG/本条;不改 `src/**`/provider/ASR/TTS/registry/WS schema/runtime readiness/micro-response playback/streaming TTS/Unity/OPC/依赖;不启动 P0.1/AudioWorklet/P1/P2/P3;Walla WEM untouched。 |
 
 <details><summary>上一条 Active(已完成):Downlink-Lag + Snapshot-Flood P0 + DEC-131/132 + Docs 199–204（commits de09ec8 / b3dee67 / 87acd84 / bde3dad / 05378be 已 push origin/main）</summary>
 
