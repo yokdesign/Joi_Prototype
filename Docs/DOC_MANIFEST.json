@@ -388,7 +388,9 @@
     "Docs/199_JOI_Voice_Owner_Continuous_Downlink_Lag_Instrumentation_And_Debug_Consumer_Throttle_zh.md",
     "Docs/200_JOI_Voice_Realtime_Duplex_Multiturn_Turn_Lifecycle_Fix_DEC_zh.md",
     "Docs/201_JOI_Voice_Realtime_Duplex_Multiturn_Turn_Lifecycle_Fix_Implementation_Plan_zh.md",
-    "Docs/202_JOI_Voice_Realtime_Duplex_Snapshot_Flood_P0_Implementation_zh.md"
+    "Docs/202_JOI_Voice_Realtime_Duplex_Snapshot_Flood_P0_Implementation_zh.md",
+    "Docs/203_JOI_Voice_Realtime_Duplex_Snapshot_Size_Boundary_DEC_zh.md",
+    "Docs/204_JOI_Voice_Client_AudioWorklet_Capture_Migration_Plan_zh.md"
   ],
   "historical_docs": [
     {
