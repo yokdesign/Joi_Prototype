@@ -48,7 +48,7 @@ Baseline `b3dee67`. The two-round retest cleared the lag urgency; defect 1 gaine
 
 ## 4. 实现顺序 / Implementation order（Owner 2026-06-11 拍板 / per the Owner's ruling）
 
-1. **P0 — 缺陷 4:snapshot 洪泛治理(主因,带宽收益最大)**:规则 10。预期直接效果:语音期下行从 ~33 份全量快照/s 降到 turn 级 + 请求级;老会话不再随时间膨胀压垮下行;`tq2d17` 式分钟级失联从根上消失。
+1. **P0 — 缺陷 4:snapshot 洪泛治理(主因,带宽收益最大)**:规则 10。预期直接效果:语音期下行从 ~33 份全量快照/s 降到 turn 级 + 请求级;老会话不再随时间膨胀压垮下行;`tq2d17` 式分钟级失联从根上消失。**【已落地 / LANDED】**`WP-VOICE-REALTIME-DUPLEX-SNAPSHOT-FLOOD-P0-IMPLEMENT`(基线 `c88a21e`,实现记录 **Doc 202**):四个高频调用点改走 `sendThrottledDebugSnapshot`(每会话 ≥1s;`JOI_SNAPSHOT_PUSH_LEGACY=1` 对照开关;payload/WS schema 不变;冻结例外 `DEC-131_SNAPSHOT_FLOOD_P0` 单一精确路径;+8 治理测试)。现场复测验收见 §7.0,**P1/P2/P3 仍未实施,各需 Owner 另行批准与各自的冻结例外白名单**。
 2. **P1 — 缺陷 3:服务端 min-content gate + 中文断句调参**:规则 8 + 规则 9。预期直接效果:静音「。」碎片不再触发 LLM+TTS;中文长句不再被 550ms 切碎。
 3. **P2 — 缺陷 1:turn lifecycle 正确性**:规则 2 抢占收束 → 规则 3 幂等化 → 规则 1+4 不变量与 reaper → 规则 6 TTS 取消。预期直接效果:无悬挂 active turn、无 `invalid_transition`、无孤儿 wav。
 4. **P3 — 缺陷 2:EventBus listener 清理(卫生项)**:规则 7 dispose + session 过滤 + seq 修正。预期直接效果:刷新 N 次 listener 数恒定、seq 与真实事件一致、`MaxListenersExceededWarning` 消失。

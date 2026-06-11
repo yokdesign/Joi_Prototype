@@ -1,0 +1,41 @@
+# DEC-131_SNAPSHOT_FLOOD_P0 — frozen-exception allowlist (P0 ONLY)
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-131 (Doc 200, incl. the 2026-06-11 revision adding defect 4 + rule 10)
+#   -> Doc 201 P0 row of the rule->file mapping
+#   -> Owner kickoff: WP-VOICE-REALTIME-DUPLEX-SNAPSHOT-FLOOD-P0-IMPLEMENT
+#      (baseline c88a21e; fresh clean implementation; the stale local commit
+#       de0f5c1 is reference-only via review/stale-de0f5c1-snapshot).
+#
+# Default-off semantics:
+#   This file changes NOTHING unless the caller explicitly runs the gate with
+#     JOI_FROZEN_EXCEPTION=DEC-131_SNAPSHOT_FLOOD_P0
+#
+# Authorized change (emission TIMING only; payload + WS schema unchanged):
+#   Stop the unconditional full-session debug_snapshot pushes from the four
+#   high-frequency turn actions (user_turn_state per audio frame /
+#   transcript_partial / local_feedback / duplex_state_changed) inside
+#   src/orchestrator/duplexOrchestrator.ts by routing them through a
+#   per-session >=1s throttle (sendThrottledDebugSnapshot). Explicit client
+#   requests (getSnapshot) and turn-level lifecycle pushes (session_started /
+#   mode_changed / turn finish / interrupt / backchannel / pause-fill
+#   completion) stay unthrottled. JOI_SNAPSHOT_PUSH_LEGACY=1 restores the
+#   legacy per-action push for live comparison.
+#
+# Explicitly NOT covered (P1/P2/P3 need their own Owner-approved allowlists):
+#   - src/orchestrator/turnController.ts (P2 turn lifecycle)
+#   - src/duplex/** (stateMachine / interruptionManager / responsePipeline)
+#   - src/websocket/server.ts and src/websocket/protocol.ts (WS schema)
+#   - src/config/phase1.ts (P1 endpointing tuning)
+#   - src/utils/events.ts (P3 EventBus listener cleanup)
+#   - src/providers/**, registry JSON, public/**, Unity, package*.json
+#
+# Hard rules (enforced by the gate):
+#   - Exact paths only; no wildcard / directory bypass.
+#   - src/types.ts and src/providers/interfaces.ts may NEVER appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-131_SNAPSHOT_FLOOD_P0 npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

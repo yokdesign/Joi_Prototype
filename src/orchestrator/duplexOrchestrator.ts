@@ -120,6 +120,30 @@ const LAYER1_SAFETY_MODES: ReadonlySet<string> = new Set([
  */
 const LAYER1_PRODUCTION_WIRING_FLAG_ENV = "JOI_LAYER1_PRODUCTION_WIRING_ENABLED";
 
+/**
+ * DEC-131 rule 10 / Doc 200 defect 4 — debug_snapshot flood governance (P0).
+ *
+ * `handleTurnActions` used to push a FULL session debug_snapshot
+ * unconditionally from the high-frequency actions: `user_turn_state` (one per
+ * audio frame in continuous mode), `transcript_partial`, `local_feedback`,
+ * and `duplex_state_changed`. The Doc 199 downlink report measured the result
+ * live: ~33 snapshots/s during active speech = 93% (7021/7545) of all
+ * downlink messages, with the full-session payload growing linearly with
+ * session age (3–6 MB/s on aged sessions) — burying `turn_finished` minutes
+ * deep in the WS/TCP queue (the `debug-tq2d17` outage).
+ *
+ * Governance: those high-frequency call sites now go through a per-session
+ * throttle (at most one push per SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS).
+ * Explicit client requests (`getSnapshot`) and the turn-level lifecycle
+ * pushes (session_started / mode_changed / turn finish / interrupt /
+ * backchannel / pause-fill completion) remain UNTHROTTLED. This changes
+ * emission timing only — the snapshot payload schema and the WS schema are
+ * byte-identical. `JOI_SNAPSHOT_PUSH_LEGACY=1` restores the legacy
+ * per-action push as a dev-only comparison switch.
+ */
+const SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS = 1000;
+const SNAPSHOT_FLOOD_LEGACY_ENV = "JOI_SNAPSHOT_PUSH_LEGACY";
+
 type MicroResponseRuntimeLiveHookInput = Parameters<typeof runMicroResponseRuntimeLiveHookCoordinator>[0];
 type MicroResponseRuntimeLiveHookSourceEvent = NonNullable<MicroResponseRuntimeLiveHookInput["source_event"]>;
 type MicroResponseRuntimeMainVoiceState = NonNullable<MicroResponseRuntimeLiveHookInput["main_voice_state"]>;
@@ -204,6 +228,12 @@ export class DuplexOrchestrator {
   private readonly duplexPolicy = new DuplexPolicy();
   private readonly avatarControllers = new Map<string, AvatarRuntimeController>();
   private readonly microResponseRuntimeDryRunResultSinks = new Map<string, MicroResponseRuntimeDryRunResultSink>();
+  /**
+   * DEC-131 rule 10: wall-clock time of the last THROTTLED snapshot push per
+   * session. Only the high-frequency lane consults this map; lifecycle pushes
+   * and explicit requests bypass it. Entries are removed in cleanupSession.
+   */
+  private readonly snapshotFloodLastPushAt = new Map<string, number>();
 
   private readonly emotionMachine: EmotionStateMachine;
   private readonly emotionAuthority: EmotionAuthority;
@@ -405,6 +435,7 @@ export class DuplexOrchestrator {
     this.interruptionManager.reset(sessionId);
     this.snapshotRecovery.removeSnapshot(sessionId);
     this.recoveryContexts.delete(sessionId);
+    this.snapshotFloodLastPushAt.delete(sessionId);
     this.microResponseRuntimeDryRunResultSinks.delete(sessionId);
     if (this.silentPresence.isInSilence(sessionId)) {
       this.silentPresence.exitSilence(sessionId);
@@ -635,12 +666,16 @@ export class DuplexOrchestrator {
             });
           }
           this.syncAvatar(sessionId);
-          this.sendDebugSnapshot(sessionId, `user_turn_state:${action.snapshot.state}`);
+          // DEC-131 rule 10: user_turn_state fires once per audio frame in
+          // continuous mode — the flood's biggest contributor rides the
+          // throttled lane (≤1 full snapshot/s/session).
+          this.sendThrottledDebugSnapshot(sessionId, `user_turn_state:${action.snapshot.state}`);
           break;
         }
         case "transcript_partial": {
           this.sessions.updateTranscript(sessionId, action.turnId, action.transcript);
-          this.sendDebugSnapshot(sessionId);
+          // DEC-131 rule 10: high-frequency action — throttled lane.
+          this.sendThrottledDebugSnapshot(sessionId);
           break;
         }
         case "transcript_final": {
@@ -672,7 +707,8 @@ export class DuplexOrchestrator {
             this.sessions.updateTurnArtifacts(sessionId, action.turnId, { localFeedback: action.feedback });
           }
           this.syncAvatar(sessionId, action.feedback);
-          this.sendDebugSnapshot(sessionId);
+          // DEC-131 rule 10: high-frequency action — throttled lane.
+          this.sendThrottledDebugSnapshot(sessionId);
           break;
         }
         case "short_pause": {
@@ -1485,7 +1521,11 @@ export class DuplexOrchestrator {
         result.snapshot.turn_id ? this.sessions.getTurn(sessionId, result.snapshot.turn_id)?.traceId : undefined
       );
       this.syncAvatar(sessionId);
-      this.sendDebugSnapshot(sessionId, `duplex_state_changed:${reason}`);
+      // DEC-131 rule 10: duplex state changes are frame-cadence-coupled in
+      // continuous mode — throttled lane. Turn-level paths (finish/interrupt/
+      // backchannel/pause-fill completion) push their own unthrottled
+      // snapshots immediately afterwards, so turn boundaries stay fresh.
+      this.sendThrottledDebugSnapshot(sessionId, `duplex_state_changed:${reason}`);
       return true;
     } catch (error) {
       this.recordEvent(
@@ -1822,5 +1862,29 @@ export class DuplexOrchestrator {
       this.recorder?.recordSnapshot(sessionId, reason, snapshot.payload.session);
     }
     this.send(snapshot);
+  }
+
+  /**
+   * DEC-131 rule 10 — the throttled lane for HIGH-FREQUENCY turn actions
+   * (`user_turn_state` / `transcript_partial` / `local_feedback` /
+   * `duplex_state_changed`). Emits at most one full snapshot per
+   * SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS per session; a suppressed push is
+   * dropped outright — the next lifecycle push or explicit `getSnapshot`
+   * request always carries the latest full state, so nothing is queued.
+   * `JOI_SNAPSHOT_PUSH_LEGACY=1` bypasses the throttle (dev-only comparison
+   * against the legacy per-action flood).
+   */
+  private sendThrottledDebugSnapshot(sessionId: string, reason = "debug_snapshot"): void {
+    if (process.env[SNAPSHOT_FLOOD_LEGACY_ENV] === "1") {
+      this.sendDebugSnapshot(sessionId, reason);
+      return;
+    }
+    const now = Date.now();
+    const last = this.snapshotFloodLastPushAt.get(sessionId);
+    if (typeof last === "number" && now - last < SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS) {
+      return;
+    }
+    this.snapshotFloodLastPushAt.set(sessionId, now);
+    this.sendDebugSnapshot(sessionId, reason);
   }
 }
