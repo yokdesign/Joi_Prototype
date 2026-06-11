@@ -54,6 +54,12 @@ Problem: capture currently rides the deprecated `createScriptProcessor` whose ca
 - 风险:worklet 与主线程的消息节拍(128 样本/process 调用)比 ScriptProcessor 细,postMessage 频率更高——在 worklet 内做**小块聚合**(如 ≥2048 样本再 post)控制消息率;聚合逻辑属搬运缓冲,不改判定语义。
 - 风险:`addModule` 受 CSP/路径影响——三层回退兜底,且模块经既有白名单路由提供。
 
+### 5.1 先例参考:vad-web(Owner 授权注记,2026-06-11)/ Precedent: vad-web (Owner-authorized note)
+
+`ricky0123/vad-web`(Doc 196 登记册 P0 条目,ISC 代码 license)的采集层采用 `processorType: "auto" | "AudioWorklet" | "ScriptProcessor"` 策略——**auto 优先 AudioWorkletNode、不可用时自动回退 ScriptProcessorNode**;其官方 API 文档并明确标注 ScriptProcessor 已 deprecated 且 "less reliable"(独立佐证本计划 §2 的损伤机制判断)。其 worklet 亦以独立静态文件(`vad.worklet.bundle.min.js`)由页面自行 serve,与本计划 §3.1 的白名单路由做法同路。该实现可作为 JOI 后续 AudioWorklet capture migration 的**实现阅读参考先例**;**本阶段不引包、不引模型、不复制依赖**——仅作为实现阅读参考,任何代码/资产复用前须按 Doc 196 §6 重核 license。
+
+Precedent: `ricky0123/vad-web` (the Doc 196 P0 register entry; ISC code license) captures via a `processorType: "auto" | "AudioWorklet" | "ScriptProcessor"` strategy — auto prefers AudioWorkletNode and falls back to ScriptProcessorNode, with its API docs explicitly marking ScriptProcessor as deprecated and "less reliable" (independent corroboration of this plan's damage-mechanism diagnosis). Its worklet also ships as a separately-served static file, mirroring this plan's allowlist-route approach. It serves as a reading-only implementation precedent for the JOI migration; this stage imports NO package, NO model, NO copied dependency — any future reuse requires a fresh license check per Doc 196 §6.
+
 ---
 
 ## 6. 边界 / Boundary
