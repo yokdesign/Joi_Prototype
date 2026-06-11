@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-REALTIME-DUPLEX-STABILIZATION-R1`（自主授权;R1-A/R1-B 实现 + R1-C 仅规划 + R1-D 验证矩阵） |
+| 名称 / Name | Realtime Duplex Stabilization R1 (Doc 213) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI（Autonomous Governance Authorization） |
+| 基线 commit / Baseline | `14b12cf`（= 当前 `origin/main`） |
+| 启动时间 / Started | 2026-06-12（UTC+8） |
+| 状态 / Status | **Stage 1 计划已落（docs-only;`R1_PLAN_READY`）**：把实时全双工剩余稳定化归并为分段可回滚的 R1。证据:懒渲染(`450e70d`)去除渲染卡顿主瓶颈;起音 pre-roll(`cab28ab`)解决多数首字丢失(5/6)。四阶段:**R1-A** 推送快照 WINDOWED(DEC-132,新 `snapshotWindow.ts`,显式刷新仍 FULL,目标 snapshotBytesRatio<0.3,冻结例外 `DEC-132_SNAPSHOT_SIZE_BOUNDARY`);**R1-B** END 侧中文 endpointing/min-content(DEC-131 r8+r9,`phase1.ts` silenceMsToEnd→900、`vad.ts` 句中停顿容忍、服务端 min-content gate、孤立标点抑制;保留 pre-roll/PTT/provider/WS schema;冻结例外 `DEC-131_ENDPOINTING_MINCONTENT`);**R1-C** barge-in/playback 边界(**仅规划不实现**);**R1-D** 20–30 轮验证矩阵 + 度量。Stage 2 自主实现 R1-A+R1-B(各 phase commit + 测试 + 冻结例外带例外/裸跑双跑),Stage 3 仅重启 8894 由 Owner 跑验证,Stage 4 停。计划外 frozen path / provider·ASR·TTS·registry / 非预期 dirty → HARD STOP。Doc 213 已落,`after:verify` 全绿。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT`（dev/server,frozen exception `DEC-133_ONSET_PREROLL`） |
 | 名称 / Name | Continuous Onset Preservation / Pre-roll Implementation (Doc 212) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `ba5ffa9`（= 当前 `origin/main`;Doc 211 之后） |
 | 启动时间 / Started | 2026-06-11（UTC+8） |
 | 状态 / Status | **已实现（裁定 `ONSET_PREROLL_IMPLEMENTED_OWNER_LIVE_VERIFY_PENDING`）**：按 Doc 211 在 `turnController` 加 per-session 起音 pre-roll 环形缓冲修「首字被截」。新增纯助手 `src/orchestrator/onsetPreRollBuffer.ts`(`clampOnsetPreRollMs`[0,500]/`resolveOnsetPreRollMs` 读 `JOI_ONSET_PREROLL_MS` 默认 400/`appendOnsetPreRollFrame` 按 frameMs 裁剪);turnController:无 active turn 且未推 ASR 的帧入缓冲,`isSpeechStart` commit 时按序 flush pre-onset 帧再推 live 帧、随后清空;孤立噪声永不 flush。默认 400ms,`JOI_ONSET_PREROLL_MS=0` 等价旧逻辑。**未改 `src/audio/vad.ts`**(只算 RMS 不持 PCM,丢失本在 turnController);不改 minSpeechMsToStart/rmsThreshold/adaptive/END 侧 silenceMsToEnd/provider/ASR/TTS/WS schema/registry。PTT:服务端无法区分 PTT/continuous,pre-roll 同样只找回起音帧、turn 生命周期不变(回归测试锁定),`PRE_ROLL_MS=0` 可回退。新增 12 测试 + DEC-121 回归通过;`JOI_FROZEN_EXCEPTION=DEC-133_ONSET_PREROLL after:verify` ALL CHECKS PASSED(2673 passed/+12);裸跑 gate 仍拦截(机制完好)。冻结例外 `scripts/gate/frozen-exceptions/DEC-133_ONSET_PREROLL.txt`(精确两路径)。Doc 212/manifest/CHANGELOG 已落,commit `cab28ab` 已 push origin/main。**现场验证已完成（`VERIFY-VOICE-CONTINUOUS-ONSET-PREROLL-8894`,2026-06-12,Doc 212 §7b 补录）**:8894 重启运行 `cab28ab`、默认 400ms（未设 `JOI_ONSET_PREROLL_MS`、未做 0ms 对照）;**首字保留 5/6**(你好✅/今天✅[音→因同音误识]/现在✅/为什么❌[整句碎片化→END-side DEC-131 规则 9,不归因 onset]/如果✅[pre-roll→pro 英文识别]/好的✅);未复现系统性首字丢失、无重复首字、无噪声泛滥、无 14:08 逐词复读损伤、5/5 自然播完、byCycle 无负值。latency 波动(TTS 主导)非本 WP 范围;snapshot bytes 偏大归 P0.1(DEC-132);长句碎片化归 P1 END-side(DEC-131 规则 9)。导出:transcript/log/latency/downlink 四件套于 /tmp。补录 docs-only,未 push。暂不做:0ms 对照/P0.1/AudioWorklet/P1 END 侧/P2/P3/barge-in/Silero·vad-web spike/provider。不触 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT-PLAN（Doc 211;commit ba5ffa9 已 push origin/main）</summary>
 
