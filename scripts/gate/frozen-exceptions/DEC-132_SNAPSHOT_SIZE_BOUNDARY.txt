@@ -1,0 +1,40 @@
+# DEC-132_SNAPSHOT_SIZE_BOUNDARY — frozen-exception allowlist (R1-A pushed-snapshot windowing)
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-132 (Doc 203) -> Doc 213 R1-A
+#   -> Owner kickoff: WP-VOICE-REALTIME-DUPLEX-STABILIZATION-R1 (autonomous, Stage 2 R1-A)
+#   Baseline: 4209969 (= origin/main after the R1 plan).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-132_SNAPSHOT_SIZE_BOUNDARY
+#
+# Authorized work (pushed-snapshot windowing ONLY):
+#   Proactively-PUSHED debug_snapshot payloads become WINDOWED to bound per-push
+#   byte size: a pure helper (src/orchestrator/snapshotWindow.ts) shallow-clones
+#   the session, keeps the trailing N events (default 50) and full per-turn
+#   detail only for the latest K turns (default 3), and empties the viseme_stream
+#   array on older turns (TurnRecord shape + turns.length preserved). The orchestrator's
+#   sendDebugSnapshot push path applies this windowing; the EXPLICIT-request path
+#   (getSnapshot, used by the client get_snapshot handler) stays FULL.
+#   JOI_SNAPSHOT_PUSH_FULL=1 restores full pushes for comparison. The top-level
+#   session field set and the WebSocket schema are UNCHANGED (DEC-132 adjudicates
+#   windowed array content-length as NOT a schema change).
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - protocol.ts / WebSocket top-level schema changes.
+#   - END-side endpointing / min-content (that is R1-B, DEC-131_ENDPOINTING_MINCONTENT).
+#   - providers / ASR / TTS / registry / public/** / Unity.
+#   - barge-in calibration, AudioWorklet, Silero / vad-web spike.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-132_SNAPSHOT_SIZE_BOUNDARY npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts
+src/orchestrator/snapshotWindow.ts

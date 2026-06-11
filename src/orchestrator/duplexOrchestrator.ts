@@ -6,6 +6,7 @@ import { InterruptionManager, type InterruptionSnapshot } from "../duplex/interr
 import { EmotionStateMachine } from "../emotion/emotionStateMachine.js";
 import { EmotionAuthority } from "../emotion/emotionAuthority.js";
 import { createDebugSnapshotPayload, type DebugSnapshotDiagnostics } from "../debug/debugSnapshot.js";
+import { SNAPSHOT_PUSH_FULL_ENV, windowSessionForPush } from "./snapshotWindow.js";
 import { EmotionGovernor } from "../emotion/emotionGovernor.js";
 import { RunRecorder } from "../logging/runRecorder.js";
 import { MemoryManager } from "../memory/memoryManager.js";
@@ -1857,7 +1858,21 @@ export class DuplexOrchestrator {
   }
 
   private sendDebugSnapshot(sessionId: string, reason = "debug_snapshot"): void {
-    const snapshot = this.getSnapshot(sessionId);
+    // DEC-132 / R1-A: proactive pushes are WINDOWED (events tail + viseme trim
+    // on older turns) to bound the per-push byte size; the explicit-request
+    // path (getSnapshot) stays FULL. Top-level fields and the WS schema are
+    // unchanged. `JOI_SNAPSHOT_PUSH_FULL=1` restores full pushes for comparison.
+    const full = this.getSnapshot(sessionId);
+    let snapshot = full;
+    if (
+      full.type === "debug_snapshot" &&
+      process.env[SNAPSHOT_PUSH_FULL_ENV] !== "1"
+    ) {
+      snapshot = {
+        ...full,
+        payload: { ...full.payload, session: windowSessionForPush(full.payload.session) },
+      };
+    }
     if (snapshot.type === "debug_snapshot") {
       this.recorder?.recordSnapshot(sessionId, reason, snapshot.payload.session);
     }
