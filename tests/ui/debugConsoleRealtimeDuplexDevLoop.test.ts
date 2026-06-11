@@ -30,12 +30,13 @@ function loadModule(search = "") {
 }
 
 describe("WP-VOICE-REALTIME-DUPLEX-DEV-LOOP-V0-CORE-IMPLEMENT dev loop client module", () => {
-  it("references the dev loop script last in debug.html", () => {
+  it("references the dev loop script after the micro-response audition lab lazy loader in debug.html", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
-    const rerollIndex = body.indexOf('<script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>');
+    const labIndex = body.indexOf('<script src="/debug-console-micro-response-audition-lab.js"></script>');
     const loopIndex = body.indexOf('<script src="/debug-console-realtime-duplex-dev-loop.js"></script>');
-    expect(rerollIndex).toBeGreaterThan(-1);
-    expect(loopIndex).toBeGreaterThan(rerollIndex);
+    expect(labIndex).toBeGreaterThan(-1);
+    expect(loopIndex).toBeGreaterThan(labIndex);
+    expect(body).not.toContain('<script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>');
   });
 
   it("wires stop_playback dispatch and flag-gated autoplay in debug.html", () => {

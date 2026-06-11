@@ -145,12 +145,11 @@ function load(container: FakeElement | null = createFakeElement("section")) {
 }
 
 describe("WP-VOICE-MICRO-RESPONSE-BATCH02-AUDIO-AUDITION-STAGING-AND-REVIEW-UI", () => {
-  it("references the batch02 audition review script after the manual review observer in debug.html", () => {
+  it("does not default-load the batch02 audition review script on the Debug Console first screen", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
-    const manualIndex = body.indexOf('<script src="/debug-console-micro-response-manual-review-observer.js"></script>');
-    const reviewIndex = body.indexOf('<script src="/debug-console-micro-response-batch02-audition-review.js"></script>');
-    expect(manualIndex).toBeGreaterThan(-1);
-    expect(reviewIndex).toBeGreaterThan(manualIndex);
+    expect(body).toContain('<script src="/debug-console-micro-response-audition-lab.js"></script>');
+    expect(body).toContain("Open Micro-response Audition Lab");
+    expect(body).not.toContain('<script src="/debug-console-micro-response-batch02-audition-review.js"></script>');
   });
 
   it("exposes a stable api and lists exactly the 17 batch 02 assets with safe URLs", () => {

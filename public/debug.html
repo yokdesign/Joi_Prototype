@@ -1913,6 +1913,7 @@
           <a href="#ownerVoiceExportLatencyBtn">Export latency</a>
           <a href="#ownerVoiceExportDownlinkBtn">Export downlink</a>
           <a href="#pttBaselineExportBtn">Export PTT report</a>
+          <a href="#microResponseAuditionLabEntry" id="microResponseAuditionLabNav">Open Micro-response Audition Lab</a>
           <a href="#rawDebugJson">Raw JSON</a>
         </div>
 
@@ -2981,6 +2982,30 @@
         </details>
       </section>
     </div>
+
+    <section id="microResponseAuditionLabEntry" class="card developer-zone" data-micro-response-audition-lab-entry aria-label="Micro-response Audition Lab entry">
+      <div class="card-head">
+        <div>
+          <h2>Micro-response Audition Lab <span class="en">· 微回应审听实验台</span></h2>
+          <p>Batch 02 audition assets are isolated here and lazy-loaded only after Owner opens the lab. No runtime playback, no registry write, no endpoint or WebSocket change.</p>
+        </div>
+        <span class="pill">dev-only manual audition</span>
+      </div>
+      <div class="toolbar" role="group" aria-label="Micro-response audition lab controls">
+        <button type="button" id="microResponseAuditionOpenBtn" class="primary">Open Micro-response Audition Lab</button>
+        <label class="debug-sticky-low-render" for="microResponseAuditionFilter">filter
+          <select id="microResponseAuditionFilter" aria-label="Micro-response audition filter">
+            <option value="pending" selected>pending</option>
+            <option value="passed">passed</option>
+            <option value="rejected">rejected</option>
+            <option value="reroll">reroll</option>
+            <option value="archived">archived</option>
+            <option value="all">all</option>
+          </select>
+        </label>
+      </div>
+      <p id="microResponseAuditionStatus" class="summary-meta">idle · historical Batch 02 cards are not rendered on the Debug Console first screen.</p>
+    </section>
 
     <section id="debugConsoleExtensionSlot" data-debug-console-extension-slot hidden aria-label="Debug Console extension slot"></section>
 
@@ -7162,8 +7187,7 @@
     <script src="/debug-console-micro-response-runtime-summary-source.js"></script>
     <script src="/debug-console-micro-response-snapshot-diagnostics-observer.js"></script>
     <script src="/debug-console-micro-response-manual-review-observer.js"></script>
-    <script src="/debug-console-micro-response-batch02-audition-review.js"></script>
-    <script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>
+    <script src="/debug-console-micro-response-audition-lab.js"></script>
     <script src="/debug-console-realtime-duplex-dev-loop.js"></script>
     <script src="/debug-console-owner-continuous-voice.js"></script>
     <!-- Downlink-lag instrumentation (dev-only; inert unless ?downlinkLagV0=1).

@@ -128,12 +128,11 @@ function load(container: FakeElement | null = createFakeElement("section")) {
 }
 
 describe("WP-VOICE-MICRO-RESPONSE-BATCH02-REROLL-AUDIO-AUDITION-AND-VERDICT", () => {
-  it("references the reroll audition review script after the batch02 audition review in debug.html", () => {
+  it("does not default-load the reroll audition review script on the Debug Console first screen", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
-    const batch02Index = body.indexOf('<script src="/debug-console-micro-response-batch02-audition-review.js"></script>');
-    const rerollIndex = body.indexOf('<script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>');
-    expect(batch02Index).toBeGreaterThan(-1);
-    expect(rerollIndex).toBeGreaterThan(batch02Index);
+    expect(body).toContain('<script src="/debug-console-micro-response-audition-lab.js"></script>');
+    expect(body).toContain("Open Micro-response Audition Lab");
+    expect(body).not.toContain('<script src="/debug-console-micro-response-batch02-reroll-audition-review.js"></script>');
   });
 
   it("exposes a stable api and lists exactly the 3 reroll attempts with safe URLs", () => {

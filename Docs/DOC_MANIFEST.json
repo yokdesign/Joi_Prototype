@@ -392,7 +392,8 @@
     "Docs/203_JOI_Voice_Realtime_Duplex_Snapshot_Size_Boundary_DEC_zh.md",
     "Docs/204_JOI_Voice_Client_AudioWorklet_Capture_Migration_Plan_zh.md",
     "Docs/205_JOI_Debug_Console_Surface_Decomposition_And_Lazy_Load_Implementation_zh.md",
-    "Docs/206_JOI_Debug_Console_Layout_Refactor_zh.md"
+    "Docs/206_JOI_Debug_Console_Layout_Refactor_zh.md",
+    "Docs/207_JOI_Debug_Console_Micro_Response_Audition_Surface_Extraction_zh.md"
   ],
   "historical_docs": [
     {
