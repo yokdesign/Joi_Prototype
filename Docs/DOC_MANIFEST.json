@@ -396,7 +396,8 @@
     "Docs/207_JOI_Debug_Console_Micro_Response_Audition_Surface_Extraction_zh.md",
     "Docs/208_JOI_Debug_Console_Cockpit_Provider_Status_Semantics_Fix_zh.md",
     "Docs/209_JOI_Owner_Continuous_Transcript_Export_zh.md",
-    "Docs/210_JOI_Voice_Realtime_Duplex_Continuous_Onset_Preservation_P1_DEC_zh.md"
+    "Docs/210_JOI_Voice_Realtime_Duplex_Continuous_Onset_Preservation_P1_DEC_zh.md",
+    "Docs/211_JOI_Voice_Realtime_Duplex_Continuous_Onset_Preservation_P1_Implementation_Plan_zh.md"
   ],
   "historical_docs": [
     {
