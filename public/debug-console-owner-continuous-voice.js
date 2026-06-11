@@ -659,6 +659,8 @@
   // assistantText / ttsRequestText / audioUri / playbackStartTurnId /
   // playbackEndReason. Exported alongside the event log.
   var playbackRecords = [];
+  // Light transcript ledger derived from existing debug_snapshot / turn_finished.
+  var turnTranscripts = [];
 
   var logs = [];
   function log(event, data) {
@@ -668,16 +670,141 @@
     if (logs.length > 5000) logs.shift();
     return entry;
   }
+  function stringOrEmpty(value) {
+    return typeof value === "string" ? value : "";
+  }
+
+  function firstStringValue() {
+    for (var i = 0; i < arguments.length; i++) {
+      if (typeof arguments[i] === "string" && arguments[i].trim()) return arguments[i];
+    }
+    return "";
+  }
+
+  function nullableNumber(value) {
+    return (typeof value === "number" && isFinite(value)) ? value : null;
+  }
+
+  function turnIdOf(turn) {
+    return stringOrEmpty(turn && (turn.turnId || turn.id || turn.turn_id));
+  }
+
+  function playbackInfoForTurn(turnId) {
+    if (!turnId) return { generation: null, playbackEndReason: null };
+    var rec = null;
+    for (var i = playbackRecords.length - 1; i >= 0; i--) {
+      if (playbackRecords[i] && playbackRecords[i].turnId === turnId) { rec = playbackRecords[i]; break; }
+    }
+    if (!rec && state.currentRecord && state.currentRecord.turnId === turnId) rec = state.currentRecord;
+    return {
+      generation: rec && typeof rec.generation === "number" ? rec.generation : null,
+      playbackEndReason: rec && typeof rec.playbackEndReason === "string" ? rec.playbackEndReason : null,
+    };
+  }
+
+  function transcriptEntryFromTurn(turn) {
+    turn = turn || {};
+    var transcript = turn.transcript || {};
+    var response = turn.responsePayload || {};
+    var turnId = turnIdOf(turn);
+    var playback = playbackInfoForTurn(turnId);
+    var generation = nullableNumber(turn.generation);
+    if (generation === null) generation = nullableNumber(turn.voiceGeneration);
+    if (generation === null) generation = playback.generation;
+    return {
+      turnId: turnId,
+      generation: generation,
+      startedAt: nullableNumber(turn.startedAt !== undefined ? turn.startedAt : turn.started_at),
+      finishedAt: nullableNumber(turn.finishedAt !== undefined ? turn.finishedAt : turn.finished_at),
+      userText: stringOrEmpty(turn.userText),
+      transcriptTextFinal: stringOrEmpty(transcript.text_final),
+      transcriptTextPartial: stringOrEmpty(transcript.text_partial),
+      assistantText: firstStringValue(
+        turn.assistantText,
+        turn.ttsRequestText,
+        response.text,
+        response.content,
+        response.answer,
+        response.message,
+        response.final_text,
+        response.speech_text
+      ),
+      playbackEndReason: stringOrEmpty(turn.playbackEndReason) || playback.playbackEndReason,
+      status: stringOrEmpty(turn.status || turn.state),
+    };
+  }
+
+  function transcriptEntryFromTurnFinishedMessage(msg) {
+    msg = msg || {};
+    var payload = msg.payload || {};
+    var transcript = payload.transcript || {};
+    var turnId = stringOrEmpty(payload.turnId || payload.turn_id || msg.turnId || msg.turn_id);
+    var playback = playbackInfoForTurn(turnId);
+    return {
+      turnId: turnId,
+      generation: playback.generation,
+      startedAt: nullableNumber(payload.startedAt !== undefined ? payload.startedAt : payload.started_at),
+      finishedAt: nullableNumber(payload.finishedAt !== undefined ? payload.finishedAt : payload.finished_at),
+      userText: stringOrEmpty(payload.userText),
+      transcriptTextFinal: stringOrEmpty(transcript.text_final),
+      transcriptTextPartial: stringOrEmpty(transcript.text_partial),
+      assistantText: stringOrEmpty(payload.assistantText),
+      playbackEndReason: playback.playbackEndReason,
+      status: stringOrEmpty(payload.status || "completed"),
+    };
+  }
+
+  function upsertTurnTranscript(entry) {
+    if (!entry || !entry.turnId) return null;
+    for (var i = turnTranscripts.length - 1; i >= 0; i--) {
+      if (turnTranscripts[i] && turnTranscripts[i].turnId === entry.turnId) {
+        turnTranscripts[i] = entry;
+        return entry;
+      }
+    }
+    turnTranscripts.push(entry);
+    if (turnTranscripts.length > 1000) turnTranscripts.shift();
+    return entry;
+  }
+
+  function updateTurnTranscriptsFromSnapshot(msg) {
+    var turns = msg && msg.payload && msg.payload.session && Array.isArray(msg.payload.session.turns)
+      ? msg.payload.session.turns
+      : null;
+    if (!turns) return { updated: false, count: turnTranscripts.length };
+    turnTranscripts = turns.map(transcriptEntryFromTurn).filter(function (entry) { return !!entry.turnId; });
+    return { updated: true, count: turnTranscripts.length };
+  }
+
+  function getTurnTranscripts() {
+    return turnTranscripts.map(function (entry) {
+      var copy = Object.assign({}, entry);
+      var playback = playbackInfoForTurn(copy.turnId);
+      if (copy.generation === null && playback.generation !== null) copy.generation = playback.generation;
+      if (!copy.playbackEndReason && playback.playbackEndReason) copy.playbackEndReason = playback.playbackEndReason;
+      return copy;
+    });
+  }
+
   function exportLog() {
     return JSON.stringify({
       version: VERSION,
       logs: logs,
       playbackRecords: playbackRecords.slice(),
+      turnTranscripts: getTurnTranscripts(),
+    }, null, 2);
+  }
+  function exportTranscriptLog() {
+    return JSON.stringify({
+      version: VERSION,
+      exportedAt: Date.now(),
+      turnTranscripts: getTurnTranscripts(),
     }, null, 2);
   }
   function clearLog() {
     logs.length = 0;
     playbackRecords.length = 0;
+    turnTranscripts.length = 0;
   }
 
   function setMode(mode) {
@@ -1572,6 +1699,13 @@
    */
   function onServerMessage(msg) {
     if (!msg || !msg.type) return { handled: false };
+    if (msg.type === "debug_snapshot") {
+      var snapshotResult = updateTurnTranscriptsFromSnapshot(msg);
+      return { handled: snapshotResult.updated, transcriptCount: snapshotResult.count, reason: "debug_snapshot" };
+    }
+    if (msg.type === "turn_finished") {
+      upsertTurnTranscript(transcriptEntryFromTurnFinishedMessage(msg));
+    }
     if (msg.type === "state_changed") {
       var to = msg.payload && msg.payload.to ? msg.payload.to : null;
       var speaking = to === "speaking" || to === "speaking_yielding";
@@ -1902,7 +2036,9 @@
     recordPlaybackEnd: recordPlaybackEnd,
     evaluateMinContent: evaluateMinContent,
     getPlaybackRecords: function () { return playbackRecords.slice(); },
+    getTurnTranscripts: getTurnTranscripts,
     exportLog: exportLog,
+    exportTranscriptLog: exportTranscriptLog,
     clearLog: clearLog,
     // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
     liveMicPttBaselineWindowGate: LIVE_MIC_PTT_BASELINE_WINDOW_GATE,

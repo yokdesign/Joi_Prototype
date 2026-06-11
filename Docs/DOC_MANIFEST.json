@@ -394,7 +394,8 @@
     "Docs/205_JOI_Debug_Console_Surface_Decomposition_And_Lazy_Load_Implementation_zh.md",
     "Docs/206_JOI_Debug_Console_Layout_Refactor_zh.md",
     "Docs/207_JOI_Debug_Console_Micro_Response_Audition_Surface_Extraction_zh.md",
-    "Docs/208_JOI_Debug_Console_Cockpit_Provider_Status_Semantics_Fix_zh.md"
+    "Docs/208_JOI_Debug_Console_Cockpit_Provider_Status_Semantics_Fix_zh.md",
+    "Docs/209_JOI_Owner_Continuous_Transcript_Export_zh.md"
   ],
   "historical_docs": [
     {

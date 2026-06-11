@@ -182,10 +182,14 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
   it("exports a JSON log", () => {
     const api = loadModule("?ownerContinuousVoiceV0=1");
     api.onServerMessage({ type: "stop_playback" });
+    api.onServerMessage({ type: "debug_snapshot", payload: { session: { turns: [] } } });
     const json = api.exportLog();
     const parsed = JSON.parse(json);
     expect(parsed.version).toBe("owner-continuous-voice-v0-client-v1");
     expect(Array.isArray(parsed.logs)).toBe(true);
+    expect(Array.isArray(parsed.playbackRecords)).toBe(true);
+    expect(Array.isArray(parsed.turnTranscripts)).toBe(true);
+    expect(api.exportTranscriptLog()).toContain("turnTranscripts");
   });
 });
 
@@ -419,6 +423,88 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(Array.isArray(parsed.playbackRecords)).toBe(true);
       expect(parsed.playbackRecords.length).toBe(1);
       expect(json).not.toContain("pcm16Base64");
+    });
+  });
+
+
+  describe("Owner Continuous transcript export", () => {
+    it("adds turnTranscripts from debug_snapshot.session.turns without opening Raw JSON", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.onServerMessage({
+        type: "debug_snapshot",
+        payload: {
+          session: {
+            turns: [
+              {
+                id: "turn-1",
+                generation: 1,
+                startedAt: 100,
+                finishedAt: 250,
+                userText: "Owner said a long sentence",
+                transcript: {
+                  text_final: "识别到的一长句",
+                  text_partial: "识别到的",
+                },
+                assistantText: "JOI answered softly",
+                status: "completed",
+              },
+            ],
+          },
+        },
+      });
+      const parsed = JSON.parse(api.exportLog());
+      expect(parsed.turnTranscripts).toEqual([
+        {
+          turnId: "turn-1",
+          generation: 1,
+          startedAt: 100,
+          finishedAt: 250,
+          userText: "Owner said a long sentence",
+          transcriptTextFinal: "识别到的一长句",
+          transcriptTextPartial: "识别到的",
+          assistantText: "JOI answered softly",
+          playbackEndReason: null,
+          status: "completed",
+        },
+      ]);
+    });
+
+    it("falls back to turn_finished transcript metadata before the next snapshot arrives", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.onServerMessage({
+        type: "turn_finished",
+        payload: {
+          turnId: "turn-2",
+          startedAt: 300,
+          finishedAt: 480,
+          userText: "manual expected phrase",
+          transcript: { text_final: "ASR final", text_partial: "ASR" },
+          assistantText: "assistant reply",
+          status: "completed",
+        },
+      });
+      const parsed = JSON.parse(api.exportLog());
+      expect(parsed.turnTranscripts[0].turnId).toBe("turn-2");
+      expect(parsed.turnTranscripts[0].transcriptTextFinal).toBe("ASR final");
+      expect(parsed.turnTranscripts[0].userText).toBe("manual expected phrase");
+      expect(parsed.turnTranscripts[0].assistantText).toBe("assistant reply");
+    });
+
+    it("merges playback end reason into transcript exports and keeps transcript-only export free of audio/base64 payloads", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-3");
+      api.recordPlaybackStart({ turnId: "turn-3", generation: 7, audioUri: "/audio/tts-audio/s/t.wav", assistantText: "reply" });
+      api.recordPlaybackEnd("natural");
+      api.onServerMessage({ type: "debug_snapshot", payload: { session: { turns: [{ id: "turn-3", transcript: { text_final: "final" }, assistantText: "reply", status: "completed" }] } } });
+      const json = api.exportTranscriptLog();
+      const parsed = JSON.parse(json);
+      expect(parsed.turnTranscripts[0].generation).toBe(7);
+      expect(parsed.turnTranscripts[0].playbackEndReason).toBe("playback_end_natural");
+      expect(json).not.toContain("pcm16Base64");
+      expect(json).not.toContain("audioBase64");
+      expect(json).not.toContain("base64");
+      expect(json).not.toContain("audioUri");
+      expect(json).not.toContain("/audio/tts-audio");
     });
   });
 
@@ -1078,6 +1164,8 @@ describe("WP-VOICE-OWNER-LIVE-MIC-PTT-PHRASE-ATTEMPT-RECORDING-FIX", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
     expect(body).toContain("voiceMod.resolvePhraseAttemptAsr({ asrText: userFinal })");
     expect(body).toContain("voice.setExpectedPhrase(");
+    expect(body).toContain('id="ownerVoiceExportTranscriptBtn"');
+    expect(body).toContain("owner-continuous-voice-transcript-");
     expect(body).toContain('id="pttBaselineAttempt"');
     expect(body).toContain('id="pttBaselineNotes"');
   });

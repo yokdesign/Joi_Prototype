@@ -2013,6 +2013,7 @@
                 <button type="button" id="ownerVoiceStopPlaybackBtn" title="Dev-only: stop JOI playback">Stop JOI playback</button>
                 <button type="button" id="ownerVoiceClearBtn" title="Dev-only: clear session (restart)">Clear session</button>
                 <button type="button" id="ownerVoiceExportLogBtn" title="Dev-only: export client log JSON">Export log</button>
+                <button type="button" id="ownerVoiceExportTranscriptBtn" title="Dev-only: export per-turn transcript JSON from existing debug_snapshot / turn_finished metadata; no audio">Export transcript</button>
                 <button type="button" id="ownerVoiceExportLatencyBtn" title="Dev-only: export realtime latency report JSON (timestamps + derived durations, no audio). Requires ?realtimeLatencyV0=1">Export latency report</button>
                 <button type="button" id="ownerVoiceExportDownlinkBtn" title="Dev-only: export downlink lag report JSON (per-envelope receive/process timestamps + render costs; metadata only, no payload/audio). Requires ?downlinkLagV0=1">Export downlink lag report</button>
               </div>
@@ -4087,6 +4088,7 @@
         const stopPlaybackBtn = document.getElementById("ownerVoiceStopPlaybackBtn");
         const clearBtn = document.getElementById("ownerVoiceClearBtn");
         const exportLogBtn = document.getElementById("ownerVoiceExportLogBtn");
+        const exportTranscriptBtn = document.getElementById("ownerVoiceExportTranscriptBtn");
         const exportLatencyBtn = document.getElementById("ownerVoiceExportLatencyBtn");
         updateOwnerVoiceStatus();
         wireOwnerVoicePlaybackLatency();
@@ -4178,6 +4180,18 @@
             const a = document.createElement("a");
             a.href = url;
             a.download = `owner-continuous-voice-log-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
+        }
+        if (exportTranscriptBtn) {
+          exportTranscriptBtn.onclick = () => {
+            const json = voice.exportTranscriptLog ? voice.exportTranscriptLog() : voice.exportLog();
+            const blob = new Blob([json], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `owner-continuous-voice-transcript-${Date.now()}.json`;
             a.click();
             URL.revokeObjectURL(url);
           };
