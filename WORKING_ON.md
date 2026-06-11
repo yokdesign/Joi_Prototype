@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-DEC`（docs-only DEC） |
+| 名称 / Name | Continuous Onset Preservation / Pre-roll DEC (Doc 210 / DEC-133) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `de01d00`（本地;= Doc 209 transcript export 之后,origin/main `d05b13a` 的 fast-forward） |
+| 启动时间 / Started | 2026-06-11（UTC+8） |
+| 状态 / Status | **已起草（docs-only;裁定 `ONSET_PRESERVATION_ADJUDICATED_IMPLEMENT_PENDING_OWNER_GATE`;零代码）**：A/B 两轮(full `ptt-13130-lc8u` / low `ptt-11264-83bv`)均明显好于 14:08 → 懒渲染门(`450e70d`)已修主要渲染卡顿损伤;两轮差异小(renderCost ~1ms vs ~0.2ms)→ 不再渲染主导;但 Owner 确认仍「第一个字常识别不出」(环境已安静)。只读定位 `src/audio/vad.ts` L95–103:`minSpeechMsToStart`(140ms)去抖无 pre-roll/lookback,起音帧用于检测却未入 ASR → 首字丢。裁定(Option B):增有界环形 pre-roll 缓冲(300–500ms,起点 400ms),`speech_started` commit 时把 pre-onset 帧 flush 进当前 turn;防噪(仅真 commit flush+有界+不降阈值);与 minSpeechMsToStart/rmsThreshold/adaptive 正交;START 侧独立于 DEC-131 规则 9 END 侧,不解冻其余 P1/P2/P3;仅 continuous,不改 PTT baseline;测试用 Doc 209 transcript 导出 + VAD 单测;需 frozen exception 改 `vad.ts`(可能含 turnController 接缝),implement 另起 WP 先 plan;本阶段 docs-only。Doc 210 / DECISION_LOG DEC-133 / manifest 已落。**未 push,待 Owner 授权。** 暂不做:不改 vad.ts;不解冻整 P1;不做 Silero/vad-web spike/AudioWorklet/barge-in calibration;不改 provider/TTS/registry;不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-OWNER-CONTINUOUS-TRANSCRIPT-EXPORT-IMPLEMENT（Doc 209;Win11 Codex;commit de01d00 本地）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-OWNER-CONTINUOUS-TRANSCRIPT-EXPORT-IMPLEMENT`（dev/debug UI only） |
 | 名称 / Name | Owner Continuous Transcript Export (Doc 209) |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `d05b13a`（= kickoff 时 `origin/main`） |
 | 启动时间 / Started | 2026-06-11（UTC+8） |
 | 状态 / Status | **COMPLETED（validation passed）**：为 Owner Continuous export 增加 additive `turnTranscripts[]`，优先从现有 `debug_snapshot.session.turns[]` 派生 `userText` / `transcript.text_final` / `transcript.text_partial` / `assistantText` / `status` / timing，并新增 `Export transcript` 按钮。Scope: dev/debug UI only；不改 `src/**`/server/debug_snapshot schema/provider/ASR/TTS/endpoint/WS schema/runtime/OPC/P0.1/AudioWorklet/P1/P2/P3；不导出 raw audio / PCM / base64；Walla WEM untouched。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):Downlink-Lag + Snapshot-Flood P0 + DEC-131/132 + Docs 199–204（commits de09ec8 / b3dee67 / 87acd84 / bde3dad / 05378be 已 push origin/main）</summary>
 
