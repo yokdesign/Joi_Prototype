@@ -71,6 +71,47 @@ pre-roll 实现位置:**`turnController.ts`**(持有 PCM + 调 `asr.pushFrame`);
 
 ---
 
+## 7b. 现场验证补录 / Live verification archive — `VERIFY-VOICE-CONTINUOUS-ONSET-PREROLL-8894`（2026-06-12）
+
+Owner 现场验证(`WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PREROLL-VERIFY-ARCHIVE`,docs-only 补录)。
+
+- **重启与运行 commit**:8894 dev server 已重启,运行 `cab28ab`(工作树 clean);仅重启 8894,未动 OPC/tunnel/`.env`/provider。
+- **pre-roll 配置**:默认 **400ms**,**未设置** `JOI_ONSET_PREROLL_MS`(本轮**不做** 0ms 对照)。
+- **导出文件 / exported files**:
+  - transcript:`/tmp/owner-continuous-voice-transcript-1781198196609.json`
+  - log:`/tmp/owner-continuous-voice-log-1781198202597.json`
+  - latency:`/tmp/realtime-latency-report-1781198209702.json`
+  - downlink:`/tmp/downlink-lag-report-1781198211667.json`
+
+8894 was restarted on `cab28ab` with default 400ms pre-roll (`JOI_ONSET_PREROLL_MS` unset); only 8894 was restarted (no OPC/tunnel/.env/provider change); the four exports above were collected; no 0ms control this round.
+
+### 首字逐句验证 / Per-phrase first-character verification
+
+| 期望开头 / Expected | `transcriptTextFinal` | 首字 / Onset |
+| --- | --- | --- |
+| 你好,我现在测试第一句话。 | `你好，我现在测试第一句话。` | ✅ |
+| 今天我们测试起音保护。 | `今天我们测试起因保护。` | ✅（「音→因」为**同音误识别**,非丢首字 / homophone error, not a dropped onset）|
+| 现在我想看看第一个字会不会丢。 | `现在我想看看第一个字会不会丢。` | ✅ |
+| 为什么之前每句话开头容易识别不到。 | 碎成孤立标点「。」+ 残句 `你识别不到呢。` | ❌（**碎片化**:被切成孤立标点 + 残句,属 **END-side / 中文 endpointing**(DEC-131 规则 9)问题,**不归因于 onset pre-roll** / fragmentation = END-side issue, not the onset)|
+| 如果这句话开头能保住,说明 pre-roll 生效。 | `如果这句话开头能够保住的话，说明pro生效了。` | ✅（「pre-roll→pro」为**英文术语识别**问题 / English-term ASR issue）|
+| 好的,这一轮就到这里。 | `好的，这一轮就到这里。` | ✅ |
+
+### 结论 / Conclusion
+
+- **首字保留 5/6**;未复现系统性首字丢失。
+- 未见重复首字;未见噪声泛滥(`false_barge_in_suppressed=1`、`min_content_suppressed=1` 均为正常抑制);未复现 14:08 逐词复读式损伤;5 次播放全 `playback_end_natural`、真抢话 2 次正常;byCycle 无负值。
+- **latency** 波动仍在(`speechEndToAsrFinalMs` 短句 66/121ms、长句 4–8.5s)——已知 TTS/ASR-final 时延,**非本 WP 范围**。
+- **snapshot bytes 仍偏大** → 归 **P0.1**(DEC-132,未实施)。
+- **第 4 句长句碎片化** → 归 **P1 END-side / DEC-131 规则 9**(未实施),**不在本 WP 范围**。
+
+Verdict: onset pre-roll live-verified — first-character retention 5/6, no systematic onset loss, no duplicated onset, no noise flood, no 14:08-style doubled-syllable corruption. Residual latency (TTS-dominant), snapshot bytes (P0.1 / DEC-132) and the one long-sentence fragmentation (P1 END-side / DEC-131 rule 9) are out of this WP's scope.
+
+本补录 docs-only:不做 0ms 对照 / P0.1 / AudioWorklet / P1 END-side / barge-in calibration;不改 provider/ASR/TTS;不触 Walla WEM。
+
+This archive is docs-only: no 0ms control / P0.1 / AudioWorklet / P1 END-side / barge-in calibration; no provider/ASR/TTS change; Walla WEM untouched.
+
+---
+
 ## 8. 红线确认 / Redlines
 
 未做:P0.1 snapshot size implement、AudioWorklet、P1 END 侧(`silenceMsToEnd`/中文断句)、P2、P3、barge-in calibration、Silero/vad-web spike、provider/ASR/TTS/WS schema/registry/runtime readiness 改动;未改 `src/audio/vad.ts`;未触 Walla WEM / Google Drive mirror;未 reset/stash/checkout/clean;未 push。
