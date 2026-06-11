@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-MICRO-RESPONSE-AUDITION-SURFACE-EXTRACTION-IMPLEMENT`（dev/debug UI only） |
-| 名称 / Name | Debug Console Micro-response Audition Surface Extraction (Doc 207) |
+| ID | `WP-DEBUG-CONSOLE-COCKPIT-PROVIDER-STATUS-SEMANTICS-FIX`（dev/debug UI only） |
+| 名称 / Name | Debug Console Cockpit Provider Status Semantics Fix (Doc 208) |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `63c7c95`（= kickoff 时本地 HEAD；`origin/main` 为 `450e70d`，此前 layout WP 本地 commit 未 push） |
+| 基线 commit / Baseline | `053eb55`（= kickoff 时 `origin/main`） |
 | 启动时间 / Started | 2026-06-11（UTC+8） |
-| 状态 / Status | **已完成 / completed**：将 Batch 02 micro-response audition review 从 Debug Console 首屏拆出。主页面只保留 `Open Micro-response Audition Lab` 轻量入口；旧 Batch 02 + reroll 审听模块改为点击后通过既有 `debug-console-*.js` route lazy-load 到 extension slot；默认 `pending` 筛选隐藏已 pass/promoted/rejected/archived 历史资产。验证：targeted UI `399 passed`; `npm run after:verify` ALL CHECKS PASSED（unit `2656 passed / 2 skipped`）。Scope: dev/debug UI only；不改 `src/**`/provider/ASR/TTS/registry/endpoint/WS schema/runtime readiness/audio file/OPC/Unity/roadshow signal；Walla WEM untouched。 |
+| 状态 / Status | **COMPLETED（validation passed）**：修正 Debug Console cockpit provider/status 语义。ASR/LLM/TTS provider 卡片不再显示 UI fallback `mock`，而显示 `not reported / provider identity unavailable until runtime exposes diagnostics`；audio route 明确为 `audio route label`，不是 provider health 或 backend identity。Scope: dev/debug UI only；不改 `src/**`/server/debug_snapshot schema/provider/ASR/TTS/endpoint/WS schema/runtime/OPC/P0.1/AudioWorklet/P1/P2/P3；Walla WEM untouched。 |
 
 <details><summary>上一条 Active(已完成):Downlink-Lag + Snapshot-Flood P0 + DEC-131/132 + Docs 199–204（commits de09ec8 / b3dee67 / 87acd84 / bde3dad / 05378be 已 push origin/main）</summary>
 

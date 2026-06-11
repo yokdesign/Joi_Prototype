@@ -1931,25 +1931,25 @@
           <div class="cockpit-k">Session</div><div class="cockpit-v mono" id="cockpitSession">-</div><div class="cockpit-sub" id="cockpitSessionDetail">mode pending</div>
         </div>
         <div class="cockpit-cell" id="voiceModeCell" data-state="experimental">
-          <div class="cockpit-k">Voice mode</div><div class="cockpit-v" id="voiceModeLabel">mock</div><div class="cockpit-sub" id="voiceModeDetail">runtime TTS is mock unless dev-only canned playback is enabled</div>
+          <div class="cockpit-k">Voice mode</div><div class="cockpit-v" id="voiceModeLabel">audio artifact transport</div><div class="cockpit-sub" id="voiceModeDetail">Main Voice uses the artifact route label; provider identity is not inferred here</div>
         </div>
         <div class="cockpit-cell" id="safetyModeCell" data-state="idle">
           <div class="cockpit-k">Safety mode</div><div class="cockpit-v" id="cockpitSafetyMode">idle</div><div class="cockpit-sub" id="cockpitDegradedReason">degraded reason: none observed</div>
         </div>
-        <div class="cockpit-cell" data-state="experimental">
-          <div class="cockpit-k">ASR provider</div><div class="cockpit-v" id="cockpitAsrProvider">mock</div><div class="cockpit-sub">text injection / simulated speech only</div>
+        <div class="cockpit-cell" id="asrProviderCell" data-state="idle">
+          <div class="cockpit-k">ASR provider</div><div class="cockpit-v" id="cockpitAsrProvider">not reported</div><div class="cockpit-sub" id="cockpitAsrProviderDetail">provider identity unavailable until runtime exposes diagnostics</div>
         </div>
-        <div class="cockpit-cell" data-state="experimental">
-          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">mock</div><div class="cockpit-sub">Main Voice artifacts use the existing audio route when a provider persists audio</div>
+        <div class="cockpit-cell" id="ttsProviderCell" data-state="idle">
+          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">not reported</div><div class="cockpit-sub" id="cockpitTtsProviderDetail">provider identity unavailable until runtime exposes diagnostics</div>
         </div>
-        <div class="cockpit-cell" data-state="experimental">
-          <div class="cockpit-k">LLM provider</div><div class="cockpit-v" id="cockpitLlmProvider">mock</div><div class="cockpit-sub">shown honestly until runtime exposes a provider label</div>
+        <div class="cockpit-cell" id="llmProviderCell" data-state="idle">
+          <div class="cockpit-k">LLM provider</div><div class="cockpit-v" id="cockpitLlmProvider">not reported</div><div class="cockpit-sub" id="cockpitLlmProviderDetail">provider identity unavailable until runtime exposes diagnostics</div>
         </div>
         <div class="cockpit-cell" id="latencyCell" data-state="idle">
           <div class="cockpit-k">Latency</div><div class="cockpit-v mono" id="cockpitLatency">unavailable</div><div class="cockpit-sub">uses turn metrics when present</div>
         </div>
         <div class="cockpit-cell" id="audioRouteCell" data-state="experimental">
-          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">main artifact</div><div class="cockpit-sub" id="audioRouteDetail">Existing GET/HEAD artifact route; probes Main Voice WAV/MP3/OPUS after turn_finished; no autoplay</div>
+          <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">audio route label</div><div class="cockpit-sub" id="audioRouteDetail">audio route label only; not provider health; not backend identity; GET/HEAD artifact route; no autoplay</div>
         </div>
       </section>
       </section>
@@ -5040,18 +5040,24 @@
           var modeSelect = document.getElementById("modeSelect");
           var mode = modeSelect && modeSelect.value ? modeSelect.value : "unknown";
           var canned = _cannedEnabled();
-          setText("voiceModeLabel", canned ? "main artifact + canned" : "main artifact");
-          setText("voiceModeDetail", canned ? "Main Voice artifact checks run after turn_finished; canned playback remains click-only" : "Main Voice artifact route checks after turn_finished; provider may still be mock if no WAV is persisted");
+          setText("voiceModeLabel", canned ? "audio artifact + canned route labels" : "audio artifact transport");
+          setText("voiceModeDetail", canned ? "Main Voice uses artifact route labels; canned playback remains click-only and is not provider health" : "Main Voice uses the existing artifact route label; provider identity is not inferred here");
           _setCellState("voiceModeCell", canned ? "dev-only" : "experimental");
-          setText("voiceLabRuntimeState", "Main Voice transport uses existing audio artifacts; no production voice claim");
+          setText("voiceLabRuntimeState", "Main Voice transport uses existing audio artifacts; route label only, not provider health");
           setText("voiceLabCannedState", canned ? "enabled · dev-only · explicit click only · stop/pause via visible audio controls" : "disabled · no silent fallback · localStorage/query flag required");
           setText("voiceLabApiBenchmarkState", "disabled · benchmark route is not runtime voice");
-          setText("voiceLabOpcLocalState", "A3 transport only; OPC provider remains externally gated by A2 env/tunnel");
-          setText("cockpitAsrProvider", "mock");
-          setText("cockpitTtsProvider", canned ? "main artifact + canned playback" : "main artifact route");
-          setText("cockpitLlmProvider", "mock");
-          setText("cockpitAudioRoute", canned ? "main artifact + canned" : "main artifact");
-          setText("audioRouteDetail", canned ? "GET/HEAD existing /audio route; probes WAV/MP3/OPUS after turn_finished; canned click-only route also available" : "GET/HEAD existing /audio route; probes WAV/MP3/OPUS after turn_finished; no autoplay");
+          setText("voiceLabOpcLocalState", "A3 transport only; provider identity awaits runtime diagnostics, not cockpit inference");
+          setText("cockpitAsrProvider", "not reported");
+          setText("cockpitAsrProviderDetail", "provider identity unavailable until runtime exposes diagnostics");
+          setText("cockpitTtsProvider", "not reported");
+          setText("cockpitTtsProviderDetail", "provider identity unavailable until runtime exposes diagnostics");
+          setText("cockpitLlmProvider", "not reported");
+          setText("cockpitLlmProviderDetail", "provider identity unavailable until runtime exposes diagnostics");
+          _setCellState("asrProviderCell", "idle");
+          _setCellState("ttsProviderCell", "idle");
+          _setCellState("llmProviderCell", "idle");
+          setText("cockpitAudioRoute", canned ? "audio route label + canned route label" : "audio route label");
+          setText("audioRouteDetail", canned ? "audio route label only; not provider health; not backend identity; GET/HEAD existing /audio route; canned click-only route also available" : "audio route label only; not provider health; not backend identity; GET/HEAD existing /audio route; no autoplay");
           _setCellState("audioRouteCell", canned ? "dev-only" : "experimental");
           if (!session) {
             setText("runtimeStatusLabel", "unavailable");

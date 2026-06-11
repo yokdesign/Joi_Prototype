@@ -2114,3 +2114,30 @@ describe("DEC-079 / A3 — Main Voice audio transport over existing artifact rou
     expect(audioBlock).not.toContain("autoplay");
   });
 });
+
+
+describe("WP-DEBUG-CONSOLE-COCKPIT-PROVIDER-STATUS-SEMANTICS-FIX", () => {
+  it("does not present fallback provider values as real cockpit provider status", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('id="cockpitAsrProvider">not reported</div>');
+    expect(body).toContain('id="cockpitTtsProvider">not reported</div>');
+    expect(body).toContain('id="cockpitLlmProvider">not reported</div>');
+    expect(body).toContain("provider identity unavailable until runtime exposes diagnostics");
+    expect(body).toContain('setText("cockpitAsrProvider", "not reported")');
+    expect(body).toContain('setText("cockpitTtsProvider", "not reported")');
+    expect(body).toContain('setText("cockpitLlmProvider", "not reported")');
+    expect(body).not.toContain('id="cockpitAsrProvider">mock</div>');
+    expect(body).not.toContain('id="cockpitTtsProvider">mock</div>');
+    expect(body).not.toContain('id="cockpitLlmProvider">mock</div>');
+    expect(body).not.toContain('setText("cockpitAsrProvider", "mock")');
+    expect(body).not.toContain('setText("cockpitLlmProvider", "mock")');
+  });
+
+  it("labels the Main Voice route as an audio route label, not provider health or backend identity", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('id="cockpitAudioRoute">audio route label</div>');
+    expect(body).toContain("audio route label only; not provider health; not backend identity");
+    expect(body).toContain('setText("cockpitAudioRoute", canned ? "audio route label + canned route label" : "audio route label")');
+    expect(body).toContain("provider identity is not inferred here");
+  });
+});
