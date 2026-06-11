@@ -7,6 +7,11 @@ import { EmotionStateMachine } from "../emotion/emotionStateMachine.js";
 import { EmotionAuthority } from "../emotion/emotionAuthority.js";
 import { createDebugSnapshotPayload, type DebugSnapshotDiagnostics } from "../debug/debugSnapshot.js";
 import { SNAPSHOT_PUSH_FULL_ENV, windowSessionForPush } from "./snapshotWindow.js";
+import {
+  evaluateMinContentGate,
+  isMinContentGateEnabled,
+  type MinContentGateResult,
+} from "./minContentGate.js";
 import { EmotionGovernor } from "../emotion/emotionGovernor.js";
 import { RunRecorder } from "../logging/runRecorder.js";
 import { MemoryManager } from "../memory/memoryManager.js";
@@ -680,6 +685,19 @@ export class DuplexOrchestrator {
           break;
         }
         case "transcript_final": {
+          // DEC-131 rule 8 / R1-B — server min-content gate: an empty,
+          // punctuation-only (lone `。`), or single-filler final must NOT drive a
+          // full LLM+TTS reply. Suppressed turns finalize lightly with a
+          // `min_content_suppressed` event marker. Disabled by
+          // JOI_MIN_CONTENT_GATE=off.
+          const finalText = action.transcript.text_final || action.transcript.text_partial;
+          if (isMinContentGateEnabled(process.env)) {
+            const gate = evaluateMinContentGate(finalText);
+            if (gate.suppress) {
+              this.finalizeMinContentSuppressedTurn(sessionId, action.turnId, action.transcript, gate);
+              break;
+            }
+          }
           void this.runAssistantTurn(
             sessionId,
             action.turnId,
@@ -728,6 +746,71 @@ export class DuplexOrchestrator {
         }
       }
     }
+  }
+
+  /**
+   * DEC-131 rule 8 / R1-B — finalize a min-content turn WITHOUT running LLM+TTS.
+   * The turn is closed as `completed` (consistent with a normal finish) and the
+   * suppression is recorded purely via a `min_content_suppressed` event marker
+   * (no TurnRecord/WS schema change). State returns to `listening` (the
+   * transcript_final state is `thinking`, and `thinking -> listening` is an
+   * allowed transition; a no-op when already listening, e.g. injected text).
+   */
+  private finalizeMinContentSuppressedTurn(
+    sessionId: string,
+    turnId: string,
+    transcript: CurrentTurnTranscript,
+    gate: MinContentGateResult,
+  ): void {
+    const turn = this.sessions.getTurn(sessionId, turnId);
+    if (!turn) return;
+    if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+    const traceId = turn.traceId;
+    const userText = transcript.text_final || transcript.text_partial;
+
+    this.sessions.updateTranscript(sessionId, turnId, transcript);
+    this.sessions.updateTurnArtifacts(sessionId, turnId, { userText, transcript });
+
+    const finished = this.sessions.finishTurn(sessionId, turnId, "completed", Date.now());
+    this.duplexPolicy.clearTurn(sessionId, turnId);
+    // The suppression is recorded via the turn_finished event marker (no new
+    // EnvelopeEventName / TurnRecord / WS-schema field is introduced).
+    this.recordEvent(
+      sessionId,
+      "turn_finished",
+      {
+        status: "completed",
+        min_content_suppressed: true,
+        min_content_reason: gate.reason,
+        normalized_length: gate.normalized.length,
+        core_length: gate.core.length,
+      },
+      "duplex_orchestrator",
+      0.96,
+      turnId,
+      traceId,
+    );
+    this.send({
+      type: "turn_finished",
+      sessionId,
+      seq: this.sessions.nextSeq(sessionId),
+      timestamp: Date.now(),
+      payload: {
+        turnId,
+        status: "completed",
+        assistantText: "",
+        transcript: finished?.transcript ?? transcript,
+        responsePayload: finished?.responsePayload
+      }
+    });
+    if (this.stateMachine.getState(sessionId) !== "listening") {
+      // reuse the normal completion reason (DuplexReason is a frozen closed union);
+      // the min_content_suppressed event marker carries the suppression semantics.
+      this.transitionState(sessionId, "listening", "reply_finished", { intrusiveness_level: 0.1 });
+    }
+    this.syncClock.finalizeTurn(sessionId, turnId);
+    this.syncClock.removeTurn(sessionId, turnId);
+    this.sendDebugSnapshot(sessionId, "min_content_suppressed");
   }
 
   private async runAssistantTurn(

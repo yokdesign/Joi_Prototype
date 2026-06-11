@@ -121,11 +121,16 @@ function feed(tc: TurnController, sessionId: string, amplitude: number, count = 
   return out;
 }
 
-/** Drive VAD: speech onset (>=120ms) then silence to trigger isSpeechEnd (>=500ms). */
+/**
+ * Drive VAD: speech onset (>=120ms) then silence to trigger isSpeechEnd.
+ * Silence is sized comfortably above the dev preset silenceMsToEnd (DEC-131 r9
+ * raised it 500 -> 900ms) plus the adaptive end hysteresis; the extra trailing
+ * silence is harmless (a turn in deferred-final wait returns no actions).
+ */
 function driveToSpeechEnd(tc: TurnController, sessionId: string): TurnControllerAction[] {
   const out: TurnControllerAction[] = [];
   out.push(...feed(tc, sessionId, SPEECH_AMP, 8)); // ~160ms speech -> speech_started
-  out.push(...feed(tc, sessionId, SILENCE_AMP, 26)); // ~520ms silence -> speech_ended
+  out.push(...feed(tc, sessionId, SILENCE_AMP, 70)); // ~1400ms silence -> speech_ended
   return out;
 }
 

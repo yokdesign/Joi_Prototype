@@ -152,9 +152,11 @@ describe("DEC-133 turnController onset pre-roll", () => {
     const asr = new RecordingAsr();
     const tc = make(asr, 400);
     // PTT: frames arrive already loud (user holds + speaks), then release silence.
+    // Silence sized above the dev preset silenceMsToEnd (DEC-131 r9: 500 -> 900ms)
+    // plus the adaptive end hysteresis.
     feed(tc, "s", SPEECH_AMP, 8);
     let finalized = false;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 70; i++) {
       const acts = tc.ingestAudio(frame("s", SILENCE_AMP));
       if (acts.some((a) => a.type === "transcript_final")) finalized = true;
     }

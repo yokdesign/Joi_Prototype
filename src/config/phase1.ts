@@ -79,13 +79,43 @@ const VAD_ADAPTIVE_TUNING = {
   endHysteresis: 0.6
 } as const;
 
+/**
+ * DEC-131 rule 9 / Doc 213 R1-B — END-side Chinese endpointing.
+ *
+ * The legacy 500/550ms `silenceMsToEnd` is too aggressive for natural Chinese
+ * speech (mid-sentence pauses routinely exceed it), fragmenting one utterance
+ * into multiple turns and minting isolated `。` turns. The dev/pilot presets now
+ * default to 900ms (inside the DEC-131 authorized [700, 1200] band). The
+ * ordering `shortPauseMax < silenceMsToEnd < longPauseMin` is preserved for
+ * every preset. `JOI_SILENCE_MS_TO_END=<ms>` allows a bounded live sweep
+ * (clamped to [700, 1200]); the demo preset is left at its original value.
+ */
+export const CHINESE_ENDPOINTING_SILENCE_MS_DEFAULT = 900 as const;
+export const CHINESE_ENDPOINTING_SILENCE_MS_MIN = 700 as const;
+export const CHINESE_ENDPOINTING_SILENCE_MS_MAX = 1200 as const;
+
+export function resolveSilenceMsToEnd(
+  base: number = CHINESE_ENDPOINTING_SILENCE_MS_DEFAULT,
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const raw = env.JOI_SILENCE_MS_TO_END;
+  const candidate = raw !== undefined && raw !== "" ? Number(raw) : base;
+  if (!Number.isFinite(candidate)) return base;
+  return Math.min(
+    CHINESE_ENDPOINTING_SILENCE_MS_MAX,
+    Math.max(CHINESE_ENDPOINTING_SILENCE_MS_MIN, Math.round(candidate)),
+  );
+}
+
+const CHINESE_ENDPOINTING_SILENCE_MS = resolveSilenceMsToEnd();
+
 export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
   dev: {
     mode: "dev",
     vad: {
       rmsThreshold: 550,
       minSpeechMsToStart: 120,
-      silenceMsToEnd: 500,
+      silenceMsToEnd: CHINESE_ENDPOINTING_SILENCE_MS,
       shortPauseMinMs: 250,
       shortPauseMaxMs: 700,
       longPauseMinMs: 1200,
@@ -119,7 +149,7 @@ export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
     vad: {
       rmsThreshold: 600,
       minSpeechMsToStart: 140,
-      silenceMsToEnd: 550,
+      silenceMsToEnd: CHINESE_ENDPOINTING_SILENCE_MS,
       shortPauseMinMs: 280,
       shortPauseMaxMs: 680,
       longPauseMinMs: 1400,

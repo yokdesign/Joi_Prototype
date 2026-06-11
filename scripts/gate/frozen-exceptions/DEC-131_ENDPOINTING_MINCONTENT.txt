@@ -1,0 +1,43 @@
+# DEC-131_ENDPOINTING_MINCONTENT — frozen-exception allowlist (R1-B END-side endpointing / min-content gate)
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-131 rules 8 & 9 (Doc 200) -> Doc 213 R1-B
+#   -> Owner kickoff: WP-VOICE-REALTIME-DUPLEX-STABILIZATION-R1 (autonomous, Stage 2 R1-B)
+#   Baseline: 4209969 (= origin/main after the R1 plan; on top of the R1-A commit).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-131_ENDPOINTING_MINCONTENT
+#
+# Authorized work (END-side endpointing + server min-content gate ONLY):
+#   - Rule 8 (server min-content gate): a new pure helper
+#     (src/orchestrator/minContentGate.ts) classifies an ASR final as empty /
+#     punctuation-only / single-filler (exact parity with the client gate). The
+#     orchestrator's transcript_final handler, BEFORE LLM dispatch, finalizes a
+#     suppressed turn lightly (status `completed`, suppression recorded via the
+#     existing `turn_finished` event payload marker; NO new EnvelopeEventName /
+#     TurnRecord / WS-schema field; reuses the `reply_finished` DuplexReason for
+#     the thinking->listening transition). Disabled by JOI_MIN_CONTENT_GATE=off.
+#     Meaningful single words (好/停/对/在) and real short commands (在吗/等一下/
+#     继续/讲故事) are NEVER suppressed.
+#   - Rule 9 (Chinese endpointing) is tuned in src/config/phase1.ts (NOT a frozen
+#     path, so not listed here): dev/pilot silenceMsToEnd 500/550 -> 900ms
+#     (JOI_SILENCE_MS_TO_END bounded sweep [700,1200]); demo unchanged.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - protocol.ts / WebSocket top-level schema, EnvelopeEventName, TurnRecord, DuplexReason.
+#   - providers / ASR / TTS / registry / public/** / Unity.
+#   - onset pre-roll (turnController.ts / vad.ts left untouched by R1-B).
+#   - barge-in calibration (R1-C plan-only), AudioWorklet, Silero / vad-web spike.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-131_ENDPOINTING_MINCONTENT npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts
+src/orchestrator/minContentGate.ts
