@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT`（dev/server,frozen exception `DEC-133_ONSET_PREROLL`） |
+| 名称 / Name | Continuous Onset Preservation / Pre-roll Implementation (Doc 212) |
+| 负责 worker / Owner | Opus -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `ba5ffa9`（= 当前 `origin/main`;Doc 211 之后） |
+| 启动时间 / Started | 2026-06-11（UTC+8） |
+| 状态 / Status | **已实现（裁定 `ONSET_PREROLL_IMPLEMENTED_OWNER_LIVE_VERIFY_PENDING`）**：按 Doc 211 在 `turnController` 加 per-session 起音 pre-roll 环形缓冲修「首字被截」。新增纯助手 `src/orchestrator/onsetPreRollBuffer.ts`(`clampOnsetPreRollMs`[0,500]/`resolveOnsetPreRollMs` 读 `JOI_ONSET_PREROLL_MS` 默认 400/`appendOnsetPreRollFrame` 按 frameMs 裁剪);turnController:无 active turn 且未推 ASR 的帧入缓冲,`isSpeechStart` commit 时按序 flush pre-onset 帧再推 live 帧、随后清空;孤立噪声永不 flush。默认 400ms,`JOI_ONSET_PREROLL_MS=0` 等价旧逻辑。**未改 `src/audio/vad.ts`**(只算 RMS 不持 PCM,丢失本在 turnController);不改 minSpeechMsToStart/rmsThreshold/adaptive/END 侧 silenceMsToEnd/provider/ASR/TTS/WS schema/registry。PTT:服务端无法区分 PTT/continuous,pre-roll 同样只找回起音帧、turn 生命周期不变(回归测试锁定),`PRE_ROLL_MS=0` 可回退。新增 12 测试 + DEC-121 回归通过;`JOI_FROZEN_EXCEPTION=DEC-133_ONSET_PREROLL after:verify` ALL CHECKS PASSED(2673 passed/+12);裸跑 gate 仍拦截(机制完好)。冻结例外 `scripts/gate/frozen-exceptions/DEC-133_ONSET_PREROLL.txt`(精确两路径)。Doc 212/manifest/CHANGELOG 已落。**未 push,待 Owner 授权。现场验证待 Owner**(重启 8894 → Continuous 已知首字短语 → Doc 209 transcript 核对首字保留)。暂不做:P0.1/AudioWorklet/P1 END 侧/P2/P3/barge-in/Silero·vad-web spike/provider。不触 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT-PLAN（Doc 211;commit ba5ffa9 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT-PLAN`（docs-only plan） |
 | 名称 / Name | Continuous Onset Preservation / Pre-roll Implementation Plan (Doc 211) |
 | 负责 worker / Owner | Opus -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `691aac0`（= 当前 `origin/main`;Doc 210/DEC-133 之后） |
 | 启动时间 / Started | 2026-06-11（UTC+8） |
 | 状态 / Status | **已起草（docs-only plan;裁定 `ONSET_PRESERVATION_PLAN_READY_IMPLEMENT_PENDING_OWNER_GATE`;零代码）**：依 Doc 210/DEC-133 出 pre-roll 实现计划。只读核对**精确化 DEC-133 §3.9**:首字丢失在 `turnController.ts` 不在 `vad.ts`(`RMSVAD.evaluate` 只算 RMS 不持 PCM;`turnController.ingestAudio` 仅在 `isSpeechStart||speech_active` 才 `asr.pushFrame`,起音前 ~140ms 帧到了 turnController 却从未推进 ASR)。设计:turnController per-session 环形缓冲保留最近 `PRE_ROLL_MS`(默认 400ms,[300,500])起音前帧;`isSpeechStart` commit 时(建 turn 后、推 live 帧前)按序 flush 进当前 turn 再清空;仅真 commit 才 flush(孤立噪声零 flush)+有界+不降阈值;与 minSpeechMsToStart/rmsThreshold/adaptive 正交;START 侧独立于 END 侧 silenceMsToEnd;PTT 路径回归锁定不变。候选文件:主改 `turnController.ts`(+可选纯助手 `onsetPreRollBuffer.ts`),`vad.ts` 默认不改;frozen-exception 草案 `DEC-133_ONSET_PREROLL.txt`(精确路径,types/interfaces 永不入)。单测+Doc 209 transcript 现场核对首字+回滚(`PRE_ROLL_MS=0`/`git revert`)。Doc 211/manifest/CHANGELOG 已落,`after:verify` 全绿。**未 push,待 Owner 授权;不自动进入实现。** 暂不做:不改 vad.ts/turnController.ts/provider/TTS;不做 Silero/vad-web/AudioWorklet/barge-in calibration/P0.1;不解冻整 P1;不触 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-DEC（Doc 210 / DEC-133;commit 691aac0 已 push origin/main）</summary>
 

@@ -1,0 +1,38 @@
+# DEC-133_ONSET_PREROLL — frozen-exception allowlist (Continuous VAD onset pre-roll)
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-133 (Doc 210) -> Doc 211 implementation plan
+#   -> Owner kickoff: WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT
+#   Baseline: ba5ffa9.
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-133_ONSET_PREROLL
+#
+# Authorized work (onset pre-roll ONLY):
+#   Add a per-session pre-roll ring buffer in turnController that retains recent
+#   PRE-ONSET frames (no active turn, not pushed to ASR) and, on the real
+#   `isSpeechStart` commit, flushes them into the current turn's ASR input in
+#   order before the live frame; cleared after flush. Default window 400ms,
+#   clamp [0,500], disabled by JOI_ONSET_PREROLL_MS=0. Does NOT change
+#   minSpeechMsToStart / rmsThreshold / adaptive noise floor / silenceMsToEnd,
+#   the WS schema, the debug_snapshot payload, providers, or the PTT/turn
+#   lifecycle semantics.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - src/audio/vad.ts (left unchanged by default; not in FROZEN_PATTERNS anyway).
+#   - END-side P1 (silenceMsToEnd / Chinese endpointing), P2, P3.
+#   - Silero / vad-web spike, AudioWorklet, barge-in calibration, P0.1.
+#   - providers / ASR / TTS / WS schema (protocol.ts) / registry / public/**.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-133_ONSET_PREROLL npm run after:verify
+
+src/orchestrator/turnController.ts
+src/orchestrator/onsetPreRollBuffer.ts

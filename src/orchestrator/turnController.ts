@@ -13,6 +13,11 @@ import {
   UserTurnState
 } from "../types.js";
 import { buildEmotionHypothesis, buildLocalFeedback, buildSessionSummary, buildUserStateVector } from "./localStateExtractor.js";
+import {
+  appendOnsetPreRollFrame,
+  clampOnsetPreRollMs,
+  resolveOnsetPreRollMs,
+} from "./onsetPreRollBuffer.js";
 
 export type TurnControllerAction =
   | { type: "barge_in"; interruptedTurnId: string; timestamp: number }
@@ -70,15 +75,27 @@ export class TurnController {
   /** DEC-121: per-session in-flight deferred ASR final (async provider only). */
   private readonly pendingFinalBySession = new Map<string, PendingDeferredFinal>();
   private readonly deferredFinalTimeoutMs: number;
+  /**
+   * DEC-133 / Doc 211: per-session ring buffer of recent PRE-ONSET frames (no
+   * active turn, not yet pushed to ASR). On the `speech_started` commit these
+   * are flushed into the turn so the first character is not clipped by the
+   * `minSpeechMsToStart` debounce. Bounded to `onsetPreRollMs` of audio.
+   */
+  private readonly onsetPreRollBySession = new Map<string, AudioFrame[]>();
+  /** DEC-133: pre-roll window in ms (0 disables; default 400; clamp ≤500). */
+  private readonly onsetPreRollMs: number;
 
   constructor(
     private readonly sessions: SessionManager,
     private readonly stateMachine: DuplexStateMachine,
     private readonly asr: StreamingASRProvider,
-    options: { deferredFinalTimeoutMs?: number } = {}
+    options: { deferredFinalTimeoutMs?: number; onsetPreRollMs?: number } = {}
   ) {
     this.deferredFinalTimeoutMs =
       options.deferredFinalTimeoutMs ?? DEFAULT_ASR_DEFERRED_FINAL_TIMEOUT_MS;
+    this.onsetPreRollMs = clampOnsetPreRollMs(
+      options.onsetPreRollMs ?? resolveOnsetPreRollMs()
+    );
   }
 
   ingestAudio(frame: AudioFrame): TurnControllerAction[] {
@@ -185,6 +202,20 @@ export class TurnController {
 
     activeTurn = this.sessions.getActiveTurn(frame.sessionId);
     if (activeTurn && (detection.state === "speech_active" || detection.isSpeechStart)) {
+      // DEC-133 / Doc 211: on the speech-start commit, replay the buffered
+      // pre-onset frames into ASR (in original order) BEFORE this live frame so
+      // the first character is not clipped by the minSpeechMsToStart debounce.
+      // Flush only on a real isSpeechStart (isolated noise that never commits is
+      // never pushed), then clear so nothing is replayed into a later turn.
+      if (detection.isSpeechStart && this.onsetPreRollMs > 0) {
+        const preRoll = this.onsetPreRollBySession.get(frame.sessionId);
+        if (preRoll && preRoll.length) {
+          for (const preFrame of preRoll) {
+            this.asr.pushFrame(frame.sessionId, activeTurn.turnId, preFrame);
+          }
+        }
+        this.onsetPreRollBySession.delete(frame.sessionId);
+      }
       const transcript = this.asr.pushFrame(frame.sessionId, activeTurn.turnId, frame);
       this.sessions.updateTranscript(frame.sessionId, activeTurn.turnId, transcript);
       actions.push({ type: "transcript_partial", turnId: activeTurn.turnId, transcript });
@@ -198,6 +229,15 @@ export class TurnController {
         is_user_likely_continuing: true
       });
       actions.push({ type: "user_turn_state", snapshot: userTurnState });
+    } else if (this.onsetPreRollMs > 0 && !this.sessions.getActiveTurn(frame.sessionId)) {
+      // DEC-133 / Doc 211: no active turn and this frame was NOT pushed to ASR
+      // (pre-onset silence / sub-threshold onset). Retain it as candidate
+      // pre-onset audio, bounded to onsetPreRollMs. These frames only ever
+      // reach ASR if a genuine isSpeechStart later flushes them; isolated noise
+      // simply ages out of the ring buffer.
+      const buf = this.onsetPreRollBySession.get(frame.sessionId) ?? [];
+      appendOnsetPreRollFrame(buf, frame, this.onsetPreRollMs);
+      this.onsetPreRollBySession.set(frame.sessionId, buf);
     }
 
     activeTurn = this.sessions.getActiveTurn(frame.sessionId);
