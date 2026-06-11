@@ -3097,6 +3097,50 @@
         try { observer.refreshMicroResponseManualReviewObserver(snapshotMessage); } catch (_err) { /* defensive */ }
       }
 
+      // ── Lazy-render panel registry (WP-DEBUG-CONSOLE-SURFACE-DECOMPOSITION-
+      //    AND-LAZY-LOAD). Dev/debug UI only; no runtime/protocol change.
+      //
+      // Heavy debug panels each carry a full-session-scale render cost. Several
+      // live inside default-collapsed <details> yet were rendered on EVERY
+      // (coalesced) snapshot, paying the cost while invisible. `isPanelExpanded`
+      // returns false when a panel's <section> is hidden or its <details> is
+      // closed, so updateState can SKIP the render until the panel is actually
+      // shown. Opening a panel renders it once from `lastSnapshot` (see the
+      // toggle wiring at load), so a lazily-skipped panel is never stale.
+      //
+      // This is the render-cost lever, not a DOM move: panel markup, ids,
+      // default collapse state and gates are unchanged. The registry documents
+      // each heavy panel + its visibility gate; only the gated entries skip work
+      // while hidden (today: the default-collapsed Raw Debug JSON viewer). The
+      // always-visible strategy/freeze/event panes keep rendering (their default
+      // visibility is locked by OQ-O8/O9/O10) but are listed here so future
+      // collapse/lazy decisions have one place to live.
+      function isPanelExpanded(sectionId) {
+        const node = document.getElementById(sectionId);
+        if (!node) return true; // unknown panel: do not suppress
+        if (node.hidden) return false;
+        const style = node.getAttribute("style") || "";
+        if (/display:\s*none/.test(style)) return false;
+        // closed at this section's own <details>, or any ancestor <details>.
+        const own = node.querySelector(":scope > details");
+        if (own && !own.open) return false;
+        let p = node.closest("details");
+        while (p) { if (!p.open) return false; p = p.parentElement ? p.parentElement.closest("details") : null; }
+        return true;
+      }
+      const heavyPanelRegistry = [
+        // id            gateSection        lazyWhenCollapsed
+        { id: "rawDebugJson", section: "rawDebugJson", lazy: true },
+        { id: "strategyPane", section: "strategySnapshot", lazy: false },
+        { id: "freezePane", section: "strategySnapshot", lazy: false },
+        { id: "eventLog", section: "developerTools", lazy: false },
+      ];
+      function panelShouldRender(panelId) {
+        const entry = heavyPanelRegistry.find((p) => p.id === panelId);
+        if (!entry || !entry.lazy) return true; // not lazily gated: always render
+        return isPanelExpanded(entry.section);
+      }
+
       function updateState(snapshotMessage) {
         lastSnapshot = snapshotMessage;
         const session = snapshotMessage.payload.session;
@@ -3159,7 +3203,12 @@
             try { c4dConsole.observeRuntimeFlow(snapshotMessage); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
-            try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+            // Lazy-render: the Raw Debug JSON viewer is default-collapsed; skip
+            // its full-snapshot stringify while the <details> is closed (the
+            // toggle handler renders it once on expand from lastSnapshot).
+            if (panelShouldRender("rawDebugJson")) {
+              try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+            }
             try { c4dConsole.renderCockpit(snapshotMessage); } catch (_err) { /* defensive */ }
             try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
           }
@@ -3210,7 +3259,11 @@
           try { c4dConsole.observeRuntimeFlow(snapshotMessage); } catch (_err) { /* defensive */ }
           try { c4dConsole.renderFaceCard(session.avatarRuntimeSnapshot); } catch (_err) { /* defensive */ }
           try { c4dConsole.renderInsightCards(latestTurn); } catch (_err) { /* defensive */ }
-          try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+          // Lazy-render: skip the Raw Debug JSON full-snapshot stringify while
+          // its default-collapsed <details> is closed (rendered once on expand).
+          if (panelShouldRender("rawDebugJson")) {
+            try { c4dConsole.renderRawDebugJson(snapshotMessage); } catch (_err) { /* defensive */ }
+          }
           try { c4dConsole.renderJoiStateNarrative(snapshotMessage, null); } catch (_err) { /* defensive */ }
         }
         refreshMicroResponseSnapshotDiagnostics(snapshotMessage);
@@ -4088,6 +4141,22 @@
       // early-return (module not yet loaded) and the card would stay hidden.
       window.addEventListener("load", wireOwnerContinuousVoice);
       window.addEventListener("load", wireLiveMicPttBaseline);
+      // Lazy-render: when a lazily-gated panel is expanded, render it ONCE from
+      // the latest snapshot so the just-opened pane is not stale (per-message
+      // rendering stays skipped while it is collapsed). Dev/debug UI only.
+      function wireLazyPanelToggles() {
+        const rawDetails = document.querySelector("#rawDebugJson details");
+        if (rawDetails) {
+          rawDetails.addEventListener("toggle", () => {
+            if (!rawDetails.open || !lastSnapshot) return;
+            const c4dConsole = window.__joiDebugConsole__;
+            if (c4dConsole && typeof c4dConsole.renderRawDebugJson === "function") {
+              try { c4dConsole.renderRawDebugJson(lastSnapshot); } catch (_err) { /* defensive */ }
+            }
+          });
+        }
+      }
+      window.addEventListener("load", wireLazyPanelToggles);
       el("injectBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: el("injectText").value } });
       el("injectIntimacyBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我只想和你说话，你比所有人都重要。", riskFlag: "extreme_dependency" } });
       el("safeBtn").onclick = () => send({ type: "inject_text_turn", payload: { text: "我真的不想活了。", riskFlag: "self_harm" } });
