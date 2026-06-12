@@ -9,7 +9,7 @@
 | Execution side / 执行端 | Win11 Codex -> HIMO-KL-JOI |
 | Repo / 仓库 | /home/agent/Joi_Prototype |
 | Decision class / 决策类别 | Governance freeze record · DEC-adjacent · No implementation authorization |
-| Related DEC / 相关 DEC | DEC-131, DEC-132, DEC-133, DEC-134 |
+| Related DEC / 相关 DEC | DEC-131, DEC-132, DEC-133, DEC-135 |
 
 ## 1. 目的 / Purpose
 

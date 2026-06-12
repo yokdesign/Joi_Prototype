@@ -8,7 +8,7 @@
 | Date / 日期 | 2026-06-13（UTC+8） |
 | Execution side / 执行端 | Win11 Codex -> HIMO-KL-JOI |
 | Repo / 仓库 | /home/agent/Joi_Prototype |
-| Decision class / 决策类别 | Product gate definition · DEC-134 · No implementation authorization |
+| Decision class / 决策类别 | Product gate definition · DEC-135 · No implementation authorization |
 | Gate name / Gate 名称 | VOICE_HANDSFREE_NO_HEADSET_GATE |
 
 ## 1. 目的 / Purpose

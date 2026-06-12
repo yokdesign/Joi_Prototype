@@ -3868,7 +3868,7 @@ Next recommended WP: `WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTO
 - Lifecycle：docs-only DEC landing,改动范围 `DECISION_LOG.md` + `Docs/210_*` + `Docs/DOC_MANIFEST.json` + `CHANGELOG.md` + `WORKING_ON.md`;不触 `src/**`/`tests/**`/`public/**`/registry/frozen 核心;授权在 implement WP 落地前不改变任何运行时行为。
   Lifecycle: docs-only DEC landing; touches no code/registry/frozen core; changes no runtime behavior until the implement WP lands.
 
-## DEC-134 — JOI Voice R1-D State Freeze and No-Headset Product Gate (WP-GOV-VOICE-R1D-STATE-FREEZE-01)
+## DEC-135 — JOI Voice R1-D State Freeze and No-Headset Product Gate (WP-GOV-VOICE-R1D-STATE-FREEZE-01)
 
 - 日期：2026-06-13
 - 背景：27c8c4a 已普通 push，R1-A/R1-B 进入当前 baseline，CosyVoice 长回复 artifact 和浏览器 autoplay 短 smoke 有证据，但 full R1-D final pass、post-push smoke、no-headset / hands-free、memory quality 和 latency tuning 均未关闭。继续无边界测试会把观察、修复和验收混在一起。
