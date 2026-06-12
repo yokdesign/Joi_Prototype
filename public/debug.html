@@ -4007,6 +4007,7 @@
         if (msg.type === "turn_finished" || msg.type === "error") {
           send({ type: "debug_snapshot", payload: {} });
           scheduleArtifactRefresh();
+          if (msg.type === "turn_finished") scheduleOwnerContinuousAutoExport("turn_finished");
         }
         if (msg.type === "turn_finished" && msg.sessionId && msg.payload && msg.payload.turnId) {
           // Active voice-turn guard (DEC-128/130): register this as the latest
@@ -4193,6 +4194,7 @@
             turnId: audio.dataset.turnId || "-",
             audioUri: audio.currentSrc || audio.getAttribute("src"),
           });
+          scheduleOwnerContinuousAutoExport(reason === "natural" ? "playback_end_natural" : reason);
         };
         const isAtNaturalEnd = () => {
           if (audio.ended) return true;
@@ -4205,6 +4207,103 @@
         audio.addEventListener("ended", () => onPlaybackEnd("natural"));
         audio.addEventListener("pause", () => onPlaybackEnd(isAtNaturalEnd() ? "natural" : "owner_live_barge_in"));
       }
+
+      const ownerContinuousAutoExportState = {
+        captureId: `owner-auto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        timer: null,
+        inFlight: null,
+        lastPostAt: 0,
+        lastManifest: null,
+      };
+      const OWNER_CONTINUOUS_AUTO_EXPORT_MIN_INTERVAL_MS = 5000;
+      function isOwnerContinuousAutoExportEnabled() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          return params.get("ownerContinuousAutoExportV0") === "1" || params.get("ownerContinuousAutoExportV0") === "true";
+        } catch (e) {
+          return false;
+        }
+      }
+      function parseOwnerContinuousExportJson(json, source) {
+        try { return JSON.parse(json); }
+        catch (e) { return { error: "invalid_json_export", source, message: String((e && e.message) || e) }; }
+      }
+      function buildOwnerContinuousExportBundle(reason) {
+        const voice = window.__joiOwnerContinuousVoice__;
+        const L = window.__joiRealtimeLatency__;
+        const DL = window.__joiDownlinkLag__;
+        const transcriptJson = voice && typeof voice.exportTranscriptLog === "function" ? voice.exportTranscriptLog() : (voice ? voice.exportLog() : "{}");
+        const logJson = voice && typeof voice.exportLog === "function" ? voice.exportLog() : "{}";
+        const latencyJson = L && typeof L["export"] === "function" ? L["export"]() : JSON.stringify({ error: "latency_module_not_loaded" });
+        const downlinkJson = DL && typeof DL.exportReport === "function" ? DL.exportReport() : JSON.stringify({ error: "downlink_lag_module_not_loaded" });
+        return {
+          version: "owner-continuous-auto-export-bundle-v1",
+          sessionId,
+          captureId: ownerContinuousAutoExportState.captureId,
+          reason: reason || "auto_export",
+          exportedAt: Date.now(),
+          payloads: {
+            transcript: parseOwnerContinuousExportJson(transcriptJson, "transcript"),
+            log: parseOwnerContinuousExportJson(logJson, "log"),
+            latency: parseOwnerContinuousExportJson(latencyJson, "latency"),
+            downlink: parseOwnerContinuousExportJson(downlinkJson, "downlink"),
+          },
+        };
+      }
+      function postOwnerContinuousExportBundle(reason, options) {
+        options = options || {};
+        if (!isOwnerContinuousAutoExportEnabled()) return Promise.resolve({ posted: false, reason: "gate_off" });
+        const bundle = buildOwnerContinuousExportBundle(reason);
+        const body = JSON.stringify(bundle);
+        const endpoint = "/debug/owner-continuous-exports";
+        if (options.beacon && navigator.sendBeacon) {
+          const ok = navigator.sendBeacon(endpoint, new Blob([body], { type: "application/json" }));
+          return Promise.resolve({ posted: ok, via: "beacon" });
+        }
+        ownerContinuousAutoExportState.lastPostAt = Date.now();
+        ownerContinuousAutoExportState.inFlight = fetch(endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+          keepalive: !!options.keepalive,
+        }).then((res) => res.json().then((manifest) => {
+          ownerContinuousAutoExportState.lastManifest = manifest;
+          return { posted: res.ok, status: res.status, manifest };
+        })).catch((error) => {
+          console.warn("owner continuous auto export failed", error);
+          return { posted: false, reason: "fetch_failed", message: String((error && error.message) || error) };
+        });
+        return ownerContinuousAutoExportState.inFlight;
+      }
+      function scheduleOwnerContinuousAutoExport(reason, options) {
+        options = options || {};
+        if (!isOwnerContinuousAutoExportEnabled()) return;
+        if (options.final) {
+          if (ownerContinuousAutoExportState.timer) clearTimeout(ownerContinuousAutoExportState.timer);
+          ownerContinuousAutoExportState.timer = null;
+          void postOwnerContinuousExportBundle(reason, options);
+          return;
+        }
+        const elapsed = Date.now() - ownerContinuousAutoExportState.lastPostAt;
+        if (elapsed >= OWNER_CONTINUOUS_AUTO_EXPORT_MIN_INTERVAL_MS) {
+          void postOwnerContinuousExportBundle(reason);
+          return;
+        }
+        if (ownerContinuousAutoExportState.timer) return;
+        ownerContinuousAutoExportState.timer = setTimeout(() => {
+          ownerContinuousAutoExportState.timer = null;
+          void postOwnerContinuousExportBundle(reason);
+        }, OWNER_CONTINUOUS_AUTO_EXPORT_MIN_INTERVAL_MS - elapsed);
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          void postOwnerContinuousExportBundle("visibility_hidden", { final: true, beacon: true });
+        }
+      });
+      window.addEventListener("beforeunload", () => {
+        void postOwnerContinuousExportBundle("beforeunload", { final: true, beacon: true });
+      });
+
       function wireOwnerContinuousVoice() {
         const voice = window.__joiOwnerContinuousVoice__;
         const card = document.getElementById("ownerContinuousVoiceCard");
@@ -4273,6 +4372,7 @@
         if (stopBtn) {
           stopBtn.onclick = () => {
             voice.stop();
+            void postOwnerContinuousExportBundle("stop_mic", { final: true });
             stopBtn.disabled = true;
             if (startBtn) startBtn.disabled = false;
             updateOwnerVoiceStatus();
@@ -4452,6 +4552,7 @@
         if (stopBtn) {
           stopBtn.onclick = () => {
             voice.stop();
+            void postOwnerContinuousExportBundle("stop_mic", { final: true });
             stopBtn.disabled = true;
             if (startBtn) startBtn.disabled = false;
             updatePttBaselineStatus();

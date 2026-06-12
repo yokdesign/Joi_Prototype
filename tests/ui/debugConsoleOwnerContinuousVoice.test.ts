@@ -1414,3 +1414,39 @@ describe("WP-VOICE-OWNER-LIVE-MIC-PTT-PHRASE-ATTEMPT-RECORDING-FIX", () => {
     });
   });
 });
+
+
+describe("WP-VOICE-R1-D-AUTO-EXPORT-BUNDLE-FOR-WORKER debug.html wiring", () => {
+  const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+
+  it("exposes the gated Owner Continuous auto-export route and bundle builder", () => {
+    expect(body).toContain("ownerContinuousAutoExportV0");
+    expect(body).toContain("buildOwnerContinuousExportBundle");
+    expect(body).toContain("postOwnerContinuousExportBundle");
+    expect(body).toContain("/debug/owner-continuous-exports");
+  });
+
+  it("schedules auto-export after turn finish, playback completion, stop mic, and page lifecycle flush", () => {
+    expect(body).toContain('scheduleOwnerContinuousAutoExport("turn_finished"');
+    expect(body).toContain('scheduleOwnerContinuousAutoExport(reason === "natural" ? "playback_end_natural" : reason');
+    expect(body).toContain('postOwnerContinuousExportBundle("stop_mic"');
+    expect(body).toContain("visibilitychange");
+    expect(body).toContain("beforeunload");
+    expect(body).toContain("navigator.sendBeacon");
+  });
+
+  it("builds auto-export from existing JSON export state without reading raw audio elements", () => {
+    const start = body.indexOf("function buildOwnerContinuousExportBundle");
+    const end = body.indexOf("function postOwnerContinuousExportBundle");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const builder = body.slice(start, end);
+    expect(builder).toContain("voice.exportTranscriptLog");
+    expect(builder).toContain("voice.exportLog");
+    expect(builder).toContain("window.__joiRealtimeLatency__");
+    expect(builder).toContain("window.__joiDownlinkLag__");
+    expect(builder).not.toContain("turnAudio");
+    expect(builder).not.toContain("currentSrc");
+    expect(builder).not.toContain("pcm16Base64");
+  });
+});

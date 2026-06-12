@@ -289,8 +289,21 @@ describe("DEC-078 Phase 3A + 3B boundary · public/debug.html surface", () => {
   it("does not include getUserMedia", () => {
     expect(html).not.toMatch(/getUserMedia/);
   });
-  it("does not include sendBeacon", () => {
-    expect(html).not.toMatch(/sendBeacon/);
+  function ownerContinuousAutoExportPostFunction(): string {
+    const start = html.indexOf("function postOwnerContinuousExportBundle");
+    const end = html.indexOf("function scheduleOwnerContinuousAutoExport", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return html.slice(start, end);
+  }
+
+  it("uses sendBeacon only inside the gated Owner Continuous auto-export post function", () => {
+    const ownerPost = ownerContinuousAutoExportPostFunction();
+    expect(html).toContain("ownerContinuousAutoExportV0");
+    expect(ownerPost).toContain("navigator.sendBeacon");
+    expect(ownerPost).toContain("/debug/owner-continuous-exports");
+    const outsideOwnerPost = html.replace(ownerPost, "");
+    expect(outsideOwnerPost).not.toMatch(/sendBeacon/);
   });
   it("does not include MediaRecorder", () => {
     expect(html).not.toMatch(/MediaRecorder/);
@@ -299,10 +312,15 @@ describe("DEC-078 Phase 3A + 3B boundary · public/debug.html surface", () => {
     expect(html).not.toMatch(/apple_bridge_emitter/);
   });
 
-  it("any `method: \"POST\"` literal occurs only adjacent to validate-record or write-record fetch", () => {
+  it("any method POST literal occurs only adjacent to authorized dev/debug routes", () => {
     // After Phase 3B lands, the operator panel may also POST to the
-    // write-record endpoint. We assert each POST literal sits within
-    // a 200-char window of one of the two authorized route literals.
+    // write-record endpoint. WP-VOICE-R1-D-AUTO-EXPORT-BUNDLE-FOR-WORKER
+    // adds a gated Owner Continuous export POST. Each POST literal must either
+    // be adjacent to the MTRS endpoints or live inside the Owner export post
+    // function that hard-codes /debug/owner-continuous-exports.
+    const ownerPost = ownerContinuousAutoExportPostFunction();
+    const ownerStart = html.indexOf(ownerPost);
+    const ownerEnd = ownerStart + ownerPost.length;
     const postLiteralRe = /method\s*:\s*["']POST["']/g;
     let m: RegExpExecArray | null;
     const sites: number[] = [];
@@ -310,11 +328,12 @@ describe("DEC-078 Phase 3A + 3B boundary · public/debug.html surface", () => {
       sites.push(m.index);
     }
     for (const idx of sites) {
-      const window = html.substring(Math.max(0, idx - 200), idx + 200);
-      const adjacent =
+      const window = html.substring(Math.max(0, idx - 300), idx + 300);
+      const inOwnerExport = idx >= ownerStart && idx < ownerEnd && ownerPost.includes("/debug/owner-continuous-exports");
+      const adjacentMtrs =
         window.includes("/api/dev/mtrs/validate-record") ||
         window.includes("/api/dev/mtrs/write-record");
-      expect(adjacent).toBe(true);
+      expect(inOwnerExport || adjacentMtrs).toBe(true);
     }
   });
 

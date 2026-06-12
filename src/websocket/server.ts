@@ -14,6 +14,7 @@ import { buildReplaySummary } from "../tools/replaySession.js";
 import type { ServerMessage } from "../types.js";
 import { EventBus } from "../utils/events.js";
 import { handleAudioRequest } from "./audioRoute.js";
+import { handleOwnerContinuousExportRequest } from "./ownerContinuousExportRoute.js";
 // DEC-063 / Doc 43 v0.2 §9.A specified-consumer exception:
 // `src/websocket/server.ts` is the single allowed websocket consumer of the
 // 3 HTTP ingest handlers. Mirrors the Doc 42 v0.3 / DEC-061 pattern applied
@@ -186,6 +187,13 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
       // The route validates sessionId/filename against strict regexes and
       // enforces that the resolved path stays under artifacts/tts-audio.
       if (await handleAudioRequest(req, res, audioRootDir)) {
+        return;
+      }
+
+      // Dev-only Owner Continuous browser export bridge. This route writes
+      // JSON reports to /tmp for worker-side inspection; it does not mutate
+      // WebSocket schema, providers, runtime state, or audio artifacts.
+      if (await handleOwnerContinuousExportRequest(req, res)) {
         return;
       }
 

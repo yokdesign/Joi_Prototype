@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-REALTIME-DUPLEX-STABILIZATION-R1`（自主授权;R1-A/R1-B 实现 + R1-C 仅规划 + R1-D 验证矩阵） |
-| 名称 / Name | Realtime Duplex Stabilization R1 (Doc 213) |
-| 负责 worker / Owner | Opus -> HIMO-KL-JOI（Autonomous Governance Authorization） |
-| 基线 commit / Baseline | `14b12cf`（= 当前 `origin/main`） |
+| ID | `WP-VOICE-R1-D-AUTO-EXPORT-BUNDLE-FOR-WORKER` |
+| 名称 / Name | Owner Continuous Auto Export Bundle for Worker (Doc 214) |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `ddd4204`（本地 HEAD; `origin/main` 仍为 `78dd88a`） |
 | 启动时间 / Started | 2026-06-12（UTC+8） |
-| 状态 / Status | **Stage 1 计划已落（docs-only;`R1_PLAN_READY`）**：把实时全双工剩余稳定化归并为分段可回滚的 R1。证据:懒渲染(`450e70d`)去除渲染卡顿主瓶颈;起音 pre-roll(`cab28ab`)解决多数首字丢失(5/6)。四阶段:**R1-A** 推送快照 WINDOWED(DEC-132,新 `snapshotWindow.ts`,显式刷新仍 FULL,目标 snapshotBytesRatio<0.3,冻结例外 `DEC-132_SNAPSHOT_SIZE_BOUNDARY`);**R1-B** END 侧中文 endpointing/min-content(DEC-131 r8+r9,`phase1.ts` silenceMsToEnd→900、`vad.ts` 句中停顿容忍、服务端 min-content gate、孤立标点抑制;保留 pre-roll/PTT/provider/WS schema;冻结例外 `DEC-131_ENDPOINTING_MINCONTENT`);**R1-C** barge-in/playback 边界(**仅规划不实现**);**R1-D** 20–30 轮验证矩阵 + 度量。Stage 2 自主实现 R1-A+R1-B(各 phase commit + 测试 + 冻结例外带例外/裸跑双跑),Stage 3 仅重启 8894 由 Owner 跑验证,Stage 4 停。计划外 frozen path / provider·ASR·TTS·registry / 非预期 dirty → HARD STOP。**进度**:Stage 0/1 已 push(`14b12cf`/`4209969`);**Stage 2 R1-A 已落并 commit `c7e4254`**(推送快照 WINDOWED:`snapshotWindow.ts`,events≤50、最近 3 turns 全量、老 turn 清空 viseme,显式 `getSnapshot` 仍 FULL,`JOI_SNAPSHOT_PUSH_FULL=1` 还原;冻结例外 `DEC-132_SNAPSHOT_SIZE_BOUNDARY` fail-without/pass-with 双证);**Stage 2 R1-B 已实现并 verify 全绿**(`phase1.ts` dev/pilot silenceMsToEnd 500/550→900[env `JOI_SILENCE_MS_TO_END` 限幅 700-1200]、demo 不动;服务端 min-content gate `minContentGate.ts`+`duplexOrchestrator.finalizeMinContentSuppressedTurn`:空/纯标点/单填充词跳过 LLM+TTS、`turn_finished` 事件标记 `min_content_suppressed`、好/停/对/在 与 在吗/等一下/继续 不抑制、`JOI_MIN_CONTENT_GATE=off` 关闭;保留 onset pre-roll/PTT/provider/WS schema;冻结例外 `DEC-131_ENDPOINTING_MINCONTENT` 双证;`after:verify` 2708 passed)。当前 Win11 Codex 正在执行 R1-A/R1-B follow-up fix:按 Stage 4 有声导出诊断 snapshotBytesRatio 仍约 0.9837、旧 turns windowing 过浅、partial-only final / LLM chunk transcript 覆盖 / speaking 抢占残留 active turn 等问题;本轮只做 follow-up 修复、验证、本地 commit,不 push,随后 Stage F 才可仅重启 8894 做短 smoke。 |
+| 状态 / Status | **COMPLETED（local; not pushed; after:verify PASS）**：为 R1-D 浏览器验证增加 gated auto-export bundle。浏览器在 `?ownerContinuousVoiceV0=1&ownerContinuousAutoExportV0=1` 下复用现有四类 JSON export，自动 POST 到 HIMO 8894 的 `/debug/owner-continuous-exports`；服务端仅写 `/tmp/joi-owner-continuous-exports/<sessionId>/<timestamp>/` 与 `latest/manifest.json`，并提供 latest GET route 供 worker 读取。边界：不改 provider / ASR / TTS / LLM / registry / WebSocket schema；不生成音频；不重启 OPC/tunnel/provider；不启动 R1-C / Memory runtime / Unity / R2 / AudioWorklet；不触 Walla WEM。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
