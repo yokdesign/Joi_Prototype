@@ -81,7 +81,8 @@ describe("buildDebugRuntimeStatus", () => {
     saveEnv([
       "ASR_PROVIDER", "JOI_SENSEVOICE_ASR_ENABLED", "SENSEVOICE_ASR_BASE_URL",
       "TTS_PROVIDER", "JOI_COSYVOICE_TTS_ENABLED", "COSYVOICE_TTS_BASE_URL",
-      "COSYVOICE_TTS_ENDPOINT_PATH", "LLM_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL",
+      "COSYVOICE_TTS_ENDPOINT_PATH", "LLM_PROVIDER", "LLM_MODEL", "ESCALATION_MODEL", "UTILITY_MODEL",
+      "OPENAI_API_KEY", "OPENAI_BASE_URL",
     ]);
     process.env.ASR_PROVIDER = "sensevoice";
     process.env.JOI_SENSEVOICE_ASR_ENABLED = "true";
@@ -91,6 +92,9 @@ describe("buildDebugRuntimeStatus", () => {
     process.env.COSYVOICE_TTS_BASE_URL = "http://127.0.0.1:18899";
     process.env.COSYVOICE_TTS_ENDPOINT_PATH = "/synthesize";
     process.env.LLM_PROVIDER = "real";
+    process.env.LLM_MODEL = "openai/gpt-4o-2024-11-20";
+    process.env.ESCALATION_MODEL = "openai/gpt-4.1-2025-04-14";
+    process.env.UTILITY_MODEL = "openai/gpt-4o-mini";
     process.env.OPENAI_API_KEY = "redacted-test-key-should-not-appear";
     process.env.OPENAI_BASE_URL = "https://api.example.invalid/v1?api_key=secret";
 
@@ -119,11 +123,16 @@ describe("buildDebugRuntimeStatus", () => {
     expect(status.providers.tts.health).toBe("ok");
     expect(status.providers.llm.provider).toBe("real");
     expect(status.providers.llm.targetLabel).toBe("configured real provider");
+    expect(status.providers.llm.model).toBe("openai/gpt-4o-2024-11-20");
+    expect(status.providers.llm.primaryModel).toBe("openai/gpt-4o-2024-11-20");
+    expect(status.providers.llm.escalationModel).toBe("openai/gpt-4.1-2025-04-14");
+    expect(status.providers.llm.utilityModel).toBe("openai/gpt-4o-mini");
     expect(status.session.sessionId).toBe("debug-session");
     expect(status.voice.latestAudioUri).toBe("/audio/tts-audio/debug-session/turn.wav");
     expect(status.latency.speechEndToAsrFinalMs.latest).toBe(120);
     expect(JSON.stringify(status)).not.toContain("redacted-test-key-should-not-appear");
     expect(JSON.stringify(status)).not.toContain("api_key=secret");
+    expect(JSON.stringify(status)).not.toContain("api.example.invalid");
   });
 
   it("keeps unknown fields explicit when no runtime source exists", async () => {

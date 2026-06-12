@@ -4006,6 +4006,13 @@
         if (!provider) return "unknown — no runtime-status endpoint response";
         const parts = [];
         parts.push(provider.target || provider.targetLabel || provider.reason || "unknown — provider target not reported");
+        const model = provider.model || provider.primaryModel || null;
+        if (model) parts.push(`model=${model}`);
+        const modelParts = [];
+        if (provider.primaryModel) modelParts.push(`primaryModel=${provider.primaryModel}`);
+        if (provider.escalationModel) modelParts.push(`escalationModel=${provider.escalationModel}`);
+        if (provider.utilityModel) modelParts.push(`utilityModel=${provider.utilityModel}`);
+        if (modelParts.length) parts.push(modelParts.join(" / "));
         parts.push(`health=${provider.health || "unknown"}`);
         if (isFiniteNumber(provider.lastProbeStatus)) parts.push(`lastProbeStatus=${provider.lastProbeStatus}`);
         if (isFiniteNumber(provider.lastProbeAt)) parts.push(`lastProbeAt=${provider.lastProbeAt}`);

@@ -2174,6 +2174,15 @@ describe("WP-DEBUG-CONSOLE-REAL-RUNTIME-STATUS-CARDS debug.html wiring", () => {
     expect(renderCockpit).not.toContain('setText("cockpitLlmProvider", "not reported")');
   });
 
+  it("renders safe LLM model names from runtime-status provider details", () => {
+    expect(body).toContain("provider.primaryModel");
+    expect(body).toContain("provider.escalationModel");
+    expect(body).toContain("provider.utilityModel");
+    expect(body).toContain("model=");
+    expect(body).not.toContain("OPENAI_API_KEY");
+    expect(body).not.toContain("OPENAI_BASE_URL");
+  });
+
   it("renders explicit unknown reasons for endpoint failure, latency, and latest audio", () => {
     expect(body).toContain("unknown — no runtime-status endpoint response");
     expect(body).toContain("unknown — no latency source exists");

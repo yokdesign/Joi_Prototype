@@ -39,6 +39,10 @@ export type DebugRuntimeProviderStatus = {
   health: "configured" | "degraded" | "ok" | "unknown";
   target?: string;
   targetLabel?: string;
+  model?: string;
+  primaryModel?: string;
+  escalationModel?: string;
+  utilityModel?: string;
   lastProbeStatus?: number | null;
   lastProbeAt?: number | null;
   error?: string | null;
@@ -257,9 +261,16 @@ async function buildTtsProviderStatus(env: EnvLike, fetchImpl: FetchLike | undef
 function buildLlmProviderStatus(env: EnvLike): DebugRuntimeProviderStatus {
   const configured = envValue(env, "LLM_PROVIDER", "mock").toLowerCase();
   if (configured === "real") {
+    const primaryModel = envValue(env, "LLM_MODEL", "gpt-4o");
+    const escalationModel = envValue(env, "ESCALATION_MODEL", primaryModel);
+    const utilityModel = envValue(env, "UTILITY_MODEL", "gpt-4o-mini");
     return {
       provider: "real",
       targetLabel: "configured real provider",
+      model: primaryModel,
+      primaryModel,
+      escalationModel,
+      utilityModel,
       health: "configured",
       lastProbeAt: null,
       lastProbeStatus: null,

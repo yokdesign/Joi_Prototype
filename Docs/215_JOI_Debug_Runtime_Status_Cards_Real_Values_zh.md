@@ -38,9 +38,9 @@ A debug-only HTTP route, `GET /debug/runtime-status` / `HEAD /debug/runtime-stat
 
 ## 4. Endpoint Shape / Endpoint Shape
 
-返回 JSON 的版本为 `debug-runtime-status-v1`，主要字段如下。LLM 只暴露安全 label，不暴露 API URL、key、token 或 secret。
+返回 JSON 的版本为 `debug-runtime-status-v1`，主要字段如下。LLM 只暴露安全 provider/model label（`LLM_MODEL` / `ESCALATION_MODEL` / `UTILITY_MODEL`），不暴露 API URL、key、token 或 secret。
 
-The JSON response version is `debug-runtime-status-v1` and contains the fields below. LLM status exposes only safe labels and never exposes API URLs, keys, tokens, or secrets.
+The JSON response version is `debug-runtime-status-v1` and contains the fields below. LLM status exposes only safe provider/model labels (`LLM_MODEL` / `ESCALATION_MODEL` / `UTILITY_MODEL`) and never exposes API URLs, keys, tokens, or secrets.
 
 ```json
 {
@@ -49,7 +49,15 @@ The JSON response version is `debug-runtime-status-v1` and contains the fields b
   "providers": {
     "asr": { "provider": "sensevoice", "target": "http://127.0.0.1:18900/recognize", "health": "ok" },
     "tts": { "provider": "cosyvoice", "target": "http://127.0.0.1:8897/synthesize", "health": "ok" },
-    "llm": { "provider": "real", "targetLabel": "configured real provider", "health": "configured" }
+    "llm": {
+      "provider": "real",
+      "targetLabel": "configured real provider",
+      "model": "gpt-4o",
+      "primaryModel": "gpt-4o",
+      "escalationModel": "gpt-4o",
+      "utilityModel": "gpt-4o-mini",
+      "health": "configured"
+    }
   },
   "session": { "sessionId": "debug-session", "turnCount": 2, "playbackRecordsCount": 1 },
   "voice": { "mode": "audio artifact transport", "latestAudioUri": "/audio/tts-audio/debug-session/turn.wav" },
@@ -66,9 +74,9 @@ This WP did not change the provider factory, ASR provider, TTS provider, LLM pro
 
 ## 6. 验证 / Validation
 
-目标测试覆盖 `/debug/runtime-status` endpoint、secret redaction、provider card wiring、unknown reason 文案、Owner Continuous waveform/autoplay 回归，以及 Debug Console layout 哨兵。
+目标测试覆盖 `/debug/runtime-status` endpoint、secret redaction、LLM model label exposure、provider card wiring、unknown reason 文案、Owner Continuous waveform/autoplay 回归，以及 Debug Console layout 哨兵。
 
-The targeted tests cover the `/debug/runtime-status` endpoint, secret redaction, provider-card wiring, explicit unknown-reason copy, Owner Continuous waveform/autoplay regression, and Debug Console layout sentinels.
+The targeted tests cover the `/debug/runtime-status` endpoint, secret redaction, LLM model-label exposure, provider-card wiring, explicit unknown-reason copy, Owner Continuous waveform/autoplay regression, and Debug Console layout sentinels.
 
 ```bash
 npm run test:unit -- tests/websocket/runtimeStatusRoute.test.ts tests/ui/debugConsoleLayout.test.ts tests/ui/debugConsoleOwnerContinuousVoice.test.ts
