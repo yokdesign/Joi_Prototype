@@ -1974,7 +1974,7 @@
 
       <section id="consoleTopRuntimeBar" class="cockpit-strip" aria-label="Top Runtime Bar">
         <div class="cockpit-cell" id="runtimeStatusCell" data-state="unavailable">
-          <div class="cockpit-k">Runtime status</div><div class="cockpit-v" id="runtimeStatusLabel">unavailable</div><div class="cockpit-sub" id="runtimeStatusDetail">等待 debug_snapshot</div>
+          <div class="cockpit-k">Runtime status</div><div class="cockpit-v" id="runtimeStatusLabel">unknown</div><div class="cockpit-sub" id="runtimeStatusDetail">unknown — no runtime-status endpoint response</div>
         </div>
         <div class="cockpit-cell" id="operatorNextCell" data-state="idle">
           <div class="cockpit-k">Operator next</div><div class="cockpit-v" id="operatorNextLabel">wait</div><div class="cockpit-sub" id="operatorNextDetail">start session or refresh snapshot; this card is read-only</div>
@@ -1992,16 +1992,16 @@
           <div class="cockpit-k">Safety mode</div><div class="cockpit-v" id="cockpitSafetyMode">idle</div><div class="cockpit-sub" id="cockpitDegradedReason">degraded reason: none observed</div>
         </div>
         <div class="cockpit-cell" id="asrProviderCell" data-state="idle">
-          <div class="cockpit-k">ASR provider</div><div class="cockpit-v" id="cockpitAsrProvider">not reported</div><div class="cockpit-sub" id="cockpitAsrProviderDetail">provider identity unavailable until runtime exposes diagnostics</div>
+          <div class="cockpit-k">ASR provider</div><div class="cockpit-v" id="cockpitAsrProvider">unknown</div><div class="cockpit-sub" id="cockpitAsrProviderDetail">unknown — no runtime-status endpoint response</div>
         </div>
         <div class="cockpit-cell" id="ttsProviderCell" data-state="idle">
-          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">not reported</div><div class="cockpit-sub" id="cockpitTtsProviderDetail">provider identity unavailable until runtime exposes diagnostics</div>
+          <div class="cockpit-k">TTS provider</div><div class="cockpit-v" id="cockpitTtsProvider">unknown</div><div class="cockpit-sub" id="cockpitTtsProviderDetail">unknown — no runtime-status endpoint response</div>
         </div>
         <div class="cockpit-cell" id="llmProviderCell" data-state="idle">
-          <div class="cockpit-k">LLM provider</div><div class="cockpit-v" id="cockpitLlmProvider">not reported</div><div class="cockpit-sub" id="cockpitLlmProviderDetail">provider identity unavailable until runtime exposes diagnostics</div>
+          <div class="cockpit-k">LLM provider</div><div class="cockpit-v" id="cockpitLlmProvider">unknown</div><div class="cockpit-sub" id="cockpitLlmProviderDetail">unknown — no runtime-status endpoint response</div>
         </div>
         <div class="cockpit-cell" id="latencyCell" data-state="idle">
-          <div class="cockpit-k">Latency</div><div class="cockpit-v mono" id="cockpitLatency">unavailable</div><div class="cockpit-sub">uses turn metrics when present</div>
+          <div class="cockpit-k">Latency</div><div class="cockpit-v mono" id="cockpitLatency">unknown</div><div class="cockpit-sub" id="cockpitLatencyDetail">unknown — no latency source exists</div>
         </div>
         <div class="cockpit-cell" id="audioRouteCell" data-state="experimental">
           <div class="cockpit-k">Audio route</div><div class="cockpit-v" id="cockpitAudioRoute">audio route label</div><div class="cockpit-sub" id="audioRouteDetail">audio route label only; not provider health; not backend identity; GET/HEAD artifact route; no autoplay</div>
@@ -3330,6 +3330,8 @@
                   format: candidate.format,
                   url: candidate.url,
                   bytes: probe.headers.get("content-length") || "",
+                  status: probe.status,
+                  contentType: probe.headers.get("content-type") || "",
                 };
                 break;
               }
@@ -3369,6 +3371,8 @@
           audio.src = selected.url;
           audio.dataset.audioFormat = selected.format;
           audio.dataset.turnId = turnId;
+          audio.dataset.latestAudioStatus = String(selected.status || 200);
+          audio.dataset.latestAudioContentType = selected.contentType || "";
           audio.style.display = "none";
           const sizeLabel = selected.bytes ? ` · ${Number(selected.bytes).toLocaleString()} bytes` : "";
           hint.textContent = `Main Voice artifact ready · ${selected.format.toUpperCase()} · ${turnId}${sizeLabel}`;
@@ -3401,6 +3405,8 @@
         } catch (err) {
           audio.removeAttribute("src");
           audio.removeAttribute("data-audio-format");
+          audio.removeAttribute("data-latest-audio-status");
+          audio.removeAttribute("data-latest-audio-content-type");
           audio.style.display = "none";
           hint.textContent = `本轮无 Main Voice 音频产物（mock TTS 或未落盘）· No Main Voice audio artifact for this turn`;
           hint.style.color = "var(--meta)";
@@ -3971,7 +3977,198 @@
         });
       }
 
+      const DEBUG_RUNTIME_STATUS_ENDPOINT = "/debug/runtime-status";
+      let latestDebugRuntimeStatus = null;
+      let runtimeStatusPollTimer = null;
+      let runtimeStatusFetchInFlight = false;
+
+      function setCockpitCellState(id, state) {
+        const node = document.getElementById(id);
+        if (node) node.setAttribute("data-state", state || "idle");
+      }
+      function isFiniteNumber(value) {
+        return typeof value === "number" && Number.isFinite(value);
+      }
+      function providerLabel(provider) {
+        return provider && provider.provider ? provider.provider : "unknown";
+      }
+      function providerCellState(provider) {
+        const health = provider && provider.health;
+        if (health === "ok" || health === "configured") return "healthy";
+        if (health === "degraded") return "degraded";
+        return "idle";
+      }
+      function runtimeStatusAge(status) {
+        const age = status && status.runtime && status.runtime.lastSnapshotAgeMs;
+        return isFiniteNumber(age) ? `last snapshot ${Math.round(age)}ms ago` : "unknown — no debug_snapshot received";
+      }
+      function providerDetail(provider) {
+        if (!provider) return "unknown — no runtime-status endpoint response";
+        const parts = [];
+        parts.push(provider.target || provider.targetLabel || provider.reason || "unknown — provider target not reported");
+        parts.push(`health=${provider.health || "unknown"}`);
+        if (isFiniteNumber(provider.lastProbeStatus)) parts.push(`lastProbeStatus=${provider.lastProbeStatus}`);
+        if (isFiniteNumber(provider.lastProbeAt)) parts.push(`lastProbeAt=${provider.lastProbeAt}`);
+        if (provider.error) parts.push(`error=${provider.error}`);
+        return parts.join(" · ");
+      }
+      function percentile(values, q) {
+        if (!values.length) return null;
+        const sorted = values.slice().sort((a, b) => a - b);
+        const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * q) - 1));
+        return sorted[idx];
+      }
+      function latencyFromClient(status) {
+        if (status && status.latency && status.latency.available) return status.latency;
+        const L = window.__joiRealtimeLatency__;
+        if (L && typeof L.deriveByCycle === "function") {
+          const cycles = L.deriveByCycle() || [];
+          const values = cycles
+            .map((cycle) => cycle && cycle.derived && cycle.derived.speechEndToAsrFinalMs)
+            .filter(isFiniteNumber);
+          if (values.length) {
+            return {
+              available: true,
+              speechEndToAsrFinalMs: {
+                latest: values[values.length - 1],
+                p50: percentile(values, 0.5),
+                p95: percentile(values, 0.95),
+              },
+            };
+          }
+        }
+        if (L && typeof L.derive === "function") {
+          const derived = L.derive();
+          if (derived && isFiniteNumber(derived.speechEndToAsrFinalMs)) {
+            return {
+              available: true,
+              speechEndToAsrFinalMs: {
+                latest: derived.speechEndToAsrFinalMs,
+                p50: derived.speechEndToAsrFinalMs,
+                p95: derived.speechEndToAsrFinalMs,
+              },
+            };
+          }
+        }
+        return { available: false, reason: "unknown — no latency source exists" };
+      }
+      function latestAudioFromClient(status) {
+        const audio = document.getElementById("turnAudio");
+        const voice = status && status.voice ? status.voice : {};
+        const latestAudioUri = voice.latestAudioUri || (audio && (audio.currentSrc || audio.getAttribute("src"))) || null;
+        const datasetStatus = audio && audio.dataset ? Number(audio.dataset.latestAudioStatus) : NaN;
+        const latestAudioStatus = isFiniteNumber(voice.latestAudioStatus)
+          ? voice.latestAudioStatus
+          : (Number.isFinite(datasetStatus) ? datasetStatus : null);
+        const latestAudioContentType = voice.latestAudioContentType
+          || (audio && audio.dataset && audio.dataset.latestAudioContentType)
+          || (audio && audio.dataset && audio.dataset.audioFormat)
+          || null;
+        return {
+          latestAudioUri,
+          latestAudioStatus,
+          latestAudioContentType,
+          reason: latestAudioUri ? null : "unknown — latest audio artifact not available",
+        };
+      }
+      function renderDebugRuntimeStatusEndpointFailure(error) {
+        const reason = "unknown — no runtime-status endpoint response";
+        latestDebugRuntimeStatus = null;
+        setText("runtimeStatusLabel", "unknown");
+        setText("runtimeStatusDetail", error ? `${reason}: ${error}` : reason);
+        setCockpitCellState("runtimeStatusCell", "idle");
+        setText("cockpitAsrProvider", "unknown");
+        setText("cockpitAsrProviderDetail", reason);
+        setText("cockpitTtsProvider", "unknown");
+        setText("cockpitTtsProviderDetail", reason);
+        setText("cockpitLlmProvider", "unknown");
+        setText("cockpitLlmProviderDetail", reason);
+        setCockpitCellState("asrProviderCell", "idle");
+        setCockpitCellState("ttsProviderCell", "idle");
+        setCockpitCellState("llmProviderCell", "idle");
+        setText("cockpitLatency", "unknown");
+        setText("cockpitLatencyDetail", "unknown — no latency source exists");
+        setCockpitCellState("latencyCell", "idle");
+        setText("cockpitAudioRoute", "audio artifact transport");
+        setText("audioRouteDetail", "audio route label; not provider health; not backend identity; unknown — latest audio artifact not available");
+      }
+      function renderDebugRuntimeStatus(status) {
+        if (!status || !status.providers) {
+          renderDebugRuntimeStatusEndpointFailure(null);
+          return;
+        }
+        latestDebugRuntimeStatus = status;
+        const runtime = status.runtime || {};
+        setText("runtimeStatusLabel", runtime.status || "unknown");
+        setText("runtimeStatusDetail", runtime.reason || runtimeStatusAge(status));
+        setCockpitCellState("runtimeStatusCell", runtime.status === "healthy" ? "healthy" : "idle");
+
+        setText("cockpitAsrProvider", providerLabel(status.providers.asr));
+        setText("cockpitAsrProviderDetail", providerDetail(status.providers.asr));
+        setCockpitCellState("asrProviderCell", providerCellState(status.providers.asr));
+        setText("cockpitTtsProvider", providerLabel(status.providers.tts));
+        setText("cockpitTtsProviderDetail", providerDetail(status.providers.tts));
+        setCockpitCellState("ttsProviderCell", providerCellState(status.providers.tts));
+        setText("cockpitLlmProvider", providerLabel(status.providers.llm));
+        setText("cockpitLlmProviderDetail", providerDetail(status.providers.llm));
+        setCockpitCellState("llmProviderCell", providerCellState(status.providers.llm));
+
+        const session = status.session || {};
+        if (session.sessionId) {
+          setText("cockpitSession", session.sessionId);
+          setText("cockpitSessionDetail", `capture=${session.captureId || "-"} / generation=${session.generation ?? "-"} / turns=${session.turnCount ?? "-"} / playbackRecords=${session.playbackRecordsCount ?? "-"}`);
+          setCockpitCellState("sessionStatusCell", "healthy");
+        }
+
+        const voice = latestAudioFromClient(status);
+        setText("voiceModeLabel", (status.voice && status.voice.mode) || "audio artifact transport");
+        setText("voiceModeDetail", voice.latestAudioUri ? "Main Voice artifact route has a latest audio URI; provider health is shown on provider cards" : (voice.reason || "unknown — latest audio artifact not available"));
+        setText("cockpitAudioRoute", voice.latestAudioUri ? "artifact route ready" : "audio artifact transport");
+        setText("audioRouteDetail", voice.latestAudioUri
+          ? `audio route label; not provider health; not backend identity; latestAudioUri=${voice.latestAudioUri} · latestAudioStatus=${voice.latestAudioStatus ?? "unknown"} · latestAudioContentType=${voice.latestAudioContentType || "unknown"}`
+          : `audio route label; not provider health; not backend identity; ${voice.reason}`);
+        setCockpitCellState("audioRouteCell", voice.latestAudioUri ? "healthy" : "idle");
+
+        const latency = latencyFromClient(status);
+        if (latency && latency.available && latency.speechEndToAsrFinalMs) {
+          const speech = latency.speechEndToAsrFinalMs;
+          setText("cockpitLatency", `latest=${Math.round(speech.latest ?? 0)}ms`);
+          setText("cockpitLatencyDetail", `speechEndToAsrFinalMs p50=${Math.round(speech.p50 ?? speech.latest ?? 0)}ms / p95=${Math.round(speech.p95 ?? speech.latest ?? 0)}ms`);
+          setCockpitCellState("latencyCell", "healthy");
+        } else {
+          setText("cockpitLatency", "unknown");
+          setText("cockpitLatencyDetail", latency && latency.reason ? latency.reason : "unknown — no latency source exists");
+          setCockpitCellState("latencyCell", "idle");
+        }
+
+        if (status.safety) {
+          setText("cockpitSafetyMode", status.safety.mode || "idle");
+          setText("cockpitDegradedReason", status.safety.degradedReason ? `degraded reason: ${status.safety.degradedReason}` : "degraded reason: none observed");
+        }
+      }
+      async function fetchDebugRuntimeStatus() {
+        if (runtimeStatusFetchInFlight) return;
+        runtimeStatusFetchInFlight = true;
+        try {
+          const response = await fetch(DEBUG_RUNTIME_STATUS_ENDPOINT, { cache: "no-store" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const status = await response.json();
+          renderDebugRuntimeStatus(status);
+        } catch (err) {
+          renderDebugRuntimeStatusEndpointFailure(err && err.message ? err.message : String(err || "unknown_error"));
+        } finally {
+          runtimeStatusFetchInFlight = false;
+        }
+      }
+      function scheduleRuntimeStatusPoll() {
+        if (runtimeStatusPollTimer) return;
+        fetchDebugRuntimeStatus();
+        runtimeStatusPollTimer = window.setInterval(fetchDebugRuntimeStatus, 2000);
+      }
+      window.addEventListener("load", scheduleRuntimeStatusPoll);
+
       ws.addEventListener("open", async () => {
+        scheduleRuntimeStatusPoll();
         setText("cockpitConnection", "connected");
         const connectionCell = el("connectionStatusCell");
         if (connectionCell) connectionCell.setAttribute("data-state", "healthy");
@@ -4000,6 +4197,7 @@
         const dlProcStart = dlHasPerf ? window.performance.now() : 0;
         const msg = JSON.parse(event.data);
         if (msg.type === "debug_snapshot") scheduleUpdateState(msg);
+        if (msg.type === "debug_snapshot") fetchDebugRuntimeStatus();
         if (msg.type === "session_started") {
           send({ type: "debug_snapshot", payload: {} });
           scheduleArtifactRefresh();
@@ -5292,22 +5490,14 @@
           setText("voiceLabRuntimeState", "Main Voice transport uses existing audio artifacts; route label only, not provider health");
           setText("voiceLabCannedState", canned ? "enabled · dev-only · explicit click only · stop/pause via visible audio controls" : "disabled · no silent fallback · localStorage/query flag required");
           setText("voiceLabApiBenchmarkState", "disabled · benchmark route is not runtime voice");
-          setText("voiceLabOpcLocalState", "A3 transport only; provider identity awaits runtime diagnostics, not cockpit inference");
-          setText("cockpitAsrProvider", "not reported");
-          setText("cockpitAsrProviderDetail", "provider identity unavailable until runtime exposes diagnostics");
-          setText("cockpitTtsProvider", "not reported");
-          setText("cockpitTtsProviderDetail", "provider identity unavailable until runtime exposes diagnostics");
-          setText("cockpitLlmProvider", "not reported");
-          setText("cockpitLlmProviderDetail", "provider identity unavailable until runtime exposes diagnostics");
-          _setCellState("asrProviderCell", "idle");
-          _setCellState("ttsProviderCell", "idle");
-          _setCellState("llmProviderCell", "idle");
-          setText("cockpitAudioRoute", canned ? "audio route label + canned route label" : "audio route label");
-          setText("audioRouteDetail", canned ? "audio route label only; not provider health; not backend identity; GET/HEAD existing /audio route; canned click-only route also available" : "audio route label only; not provider health; not backend identity; GET/HEAD existing /audio route; no autoplay");
-          _setCellState("audioRouteCell", canned ? "dev-only" : "experimental");
+          setText("voiceLabOpcLocalState", "A3 transport plus runtime-status diagnostics; provider identity comes from /debug/runtime-status when available");
+          if (latestDebugRuntimeStatus) renderDebugRuntimeStatus(latestDebugRuntimeStatus);
+          else renderDebugRuntimeStatusEndpointFailure(null);
           if (!session) {
-            setText("runtimeStatusLabel", "unavailable");
-            setText("runtimeStatusDetail", "waiting for debug_snapshot");
+            if (!latestDebugRuntimeStatus) {
+              setText("runtimeStatusLabel", "unknown");
+              setText("runtimeStatusDetail", "unknown — no debug_snapshot received");
+            }
             setText("operatorNextLabel", "wait");
             setText("operatorNextDetail", "start session or refresh snapshot; this card sends no runtime action");
             _setCellState("runtimeStatusCell", "unavailable");
@@ -5341,9 +5531,11 @@
           var metrics = latest && latest.metrics || {};
           var latency = typeof metrics.tts_first_chunk_ms === "number" ? (metrics.tts_first_chunk_ms + "ms first audio")
             : typeof metrics.backchannel_delay_ms === "number" ? (metrics.backchannel_delay_ms + "ms backchannel")
-            : "unavailable";
+            : "unknown";
           setText("cockpitLatency", latency);
-          _setCellState("latencyCell", latency === "unavailable" ? "idle" : "healthy");
+          setText("cockpitLatencyDetail", latency === "unknown" ? "unknown — no latency source exists" : "derived from latest turn metrics");
+          _setCellState("latencyCell", latency === "unknown" ? "idle" : "healthy");
+          if (latestDebugRuntimeStatus) renderDebugRuntimeStatus(latestDebugRuntimeStatus);
           var cards = document.querySelectorAll("[data-duplex-cockpit]");
           for (var i = 0; i < cards.length; i++) {
             var key = cards[i].getAttribute("data-duplex-cockpit");

@@ -11,10 +11,14 @@ import type { ProviderSet } from "../providers/interfaces.js";
 import { SessionManager } from "../session/sessionManager.js";
 import { buildKpiSummary } from "../tools/reportKpis.js";
 import { buildReplaySummary } from "../tools/replaySession.js";
-import type { ServerMessage } from "../types.js";
+import type { ServerMessage, SessionRecord } from "../types.js";
 import { EventBus } from "../utils/events.js";
 import { handleAudioRequest } from "./audioRoute.js";
 import { handleOwnerContinuousExportRequest } from "./ownerContinuousExportRoute.js";
+import {
+  handleDebugRuntimeStatusRequest,
+  type DebugRuntimeStatusSource,
+} from "./runtimeStatusRoute.js";
 // DEC-063 / Doc 43 v0.2 §9.A specified-consumer exception:
 // `src/websocket/server.ts` is the single allowed websocket consumer of the
 // 3 HTTP ingest handlers. Mirrors the Doc 42 v0.3 / DEC-061 pattern applied
@@ -70,11 +74,24 @@ export type ServerOptions = {
   providers?: ProviderSet;
 };
 
+function updateRuntimeStatusSourceFromSession(
+  source: DebugRuntimeStatusSource,
+  session: SessionRecord,
+  now = Date.now(),
+): void {
+  source.currentSessionId = session.id;
+  source.turnCount = session.turns.length;
+  source.safetyMode = session.safetyFallbackState.safety_mode;
+  source.degradedReason = session.safetyFallbackState.risk_flag === "none" ? null : session.safetyFallbackState.risk_flag;
+  source.lastSnapshotAt = now;
+}
+
 export function startWebSocketServer(optionsOrPort: number | ServerOptions = 8787): RunningServer {
   const resolvedOpts: Required<ServerOptions> = typeof optionsOrPort === "number"
     ? { port: optionsOrPort, providers: {} }
     : { port: optionsOrPort.port ?? 8787, providers: optionsOrPort.providers ?? {} };
   const { port, providers } = resolvedOpts;
+  const runtimeStatusSource: DebugRuntimeStatusSource = {};
   const server = createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -197,6 +214,15 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
         return;
       }
 
+      // Dev/debug-only runtime status route for the Debug Console cockpit.
+      // HTTP GET/HEAD only; no WebSocket schema change, no provider mutation.
+      if (await handleDebugRuntimeStatusRequest(req, res, {
+        source: runtimeStatusSource,
+        fetchImpl: (url, init) => fetch(url, init),
+      })) {
+        return;
+      }
+
       // DEC-063 HTTP ingest bridge endpoints (Doc 43 v0.2 §9.A). All three
       // branches are gated per-call by the JOI_ROADSHOW_INGEST_ENABLED flag
       // inside the handlers themselves; this file performs only routing.
@@ -302,6 +328,7 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
         try {
           const parsed = parseClientMessage(raw.toString());
           currentSessionId = parsed.sessionId;
+          runtimeStatusSource.currentSessionId = parsed.sessionId;
 
           if (parsed.type === "start_session") {
             const safe = startSessionSchema.parse(parsed);
@@ -332,6 +359,7 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
             const snapshot = orch.getSnapshot(safe.sessionId);
             if (snapshot.type === "debug_snapshot") {
               recorder.recordSnapshot(safe.sessionId, "manual_debug_snapshot", snapshot.payload.session);
+              updateRuntimeStatusSourceFromSession(runtimeStatusSource, snapshot.payload.session);
             }
             send(snapshot);
             return;

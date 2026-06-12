@@ -2123,25 +2123,63 @@ describe("DEC-079 / A3 — Main Voice audio transport over existing artifact rou
 describe("WP-DEBUG-CONSOLE-COCKPIT-PROVIDER-STATUS-SEMANTICS-FIX", () => {
   it("does not present fallback provider values as real cockpit provider status", () => {
     const body = readDebugHtml();
-    expect(body).toContain('id="cockpitAsrProvider">not reported</div>');
-    expect(body).toContain('id="cockpitTtsProvider">not reported</div>');
-    expect(body).toContain('id="cockpitLlmProvider">not reported</div>');
-    expect(body).toContain("provider identity unavailable until runtime exposes diagnostics");
-    expect(body).toContain('setText("cockpitAsrProvider", "not reported")');
-    expect(body).toContain('setText("cockpitTtsProvider", "not reported")');
-    expect(body).toContain('setText("cockpitLlmProvider", "not reported")');
+    expect(body).toContain('id="cockpitAsrProvider">unknown</div>');
+    expect(body).toContain('id="cockpitTtsProvider">unknown</div>');
+    expect(body).toContain('id="cockpitLlmProvider">unknown</div>');
+    expect(body).toContain("unknown — no runtime-status endpoint response");
+    expect(body).toContain('setText("cockpitAsrProvider", providerLabel(status.providers.asr))');
+    expect(body).toContain('setText("cockpitTtsProvider", providerLabel(status.providers.tts))');
+    expect(body).toContain('setText("cockpitLlmProvider", providerLabel(status.providers.llm))');
     expect(body).not.toContain('id="cockpitAsrProvider">mock</div>');
     expect(body).not.toContain('id="cockpitTtsProvider">mock</div>');
     expect(body).not.toContain('id="cockpitLlmProvider">mock</div>');
     expect(body).not.toContain('setText("cockpitAsrProvider", "mock")');
     expect(body).not.toContain('setText("cockpitLlmProvider", "mock")');
+    expect(body).not.toContain('setText("cockpitAsrProvider", "not reported")');
+    expect(body).not.toContain('setText("cockpitTtsProvider", "not reported")');
+    expect(body).not.toContain('setText("cockpitLlmProvider", "not reported")');
   });
 
   it("labels the Main Voice route as an audio route label, not provider health or backend identity", () => {
     const body = readDebugHtml();
     expect(body).toContain('id="cockpitAudioRoute">audio route label</div>');
-    expect(body).toContain("audio route label only; not provider health; not backend identity");
-    expect(body).toContain('setText("cockpitAudioRoute", canned ? "audio route label + canned route label" : "audio route label")');
-    expect(body).toContain("provider identity is not inferred here");
+    expect(body).toContain("audio route label; not provider health; not backend identity");
+    expect(body).toContain('setText("cockpitAudioRoute", voice.latestAudioUri ? "artifact route ready" : "audio artifact transport")');
+    expect(body).toContain("provider identity comes from /debug/runtime-status when available");
+  });
+});
+
+
+describe("WP-DEBUG-CONSOLE-REAL-RUNTIME-STATUS-CARDS debug.html wiring", () => {
+  const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+
+  it("polls the debug runtime-status endpoint and renders provider cards from real status", () => {
+    expect(body).toContain("/debug/runtime-status");
+    expect(body).toContain("fetchDebugRuntimeStatus");
+    expect(body).toContain("renderDebugRuntimeStatus");
+    expect(body).toContain("scheduleRuntimeStatusPoll");
+    expect(body).toContain('setText("cockpitAsrProvider", providerLabel(status.providers.asr))');
+    expect(body).toContain('setText("cockpitTtsProvider", providerLabel(status.providers.tts))');
+    expect(body).toContain('setText("cockpitLlmProvider", providerLabel(status.providers.llm))');
+  });
+
+  it("does not keep provider cards on static not-reported placeholders", () => {
+    const renderStart = body.indexOf("function renderCockpit(snapshot)");
+    const renderEnd = body.indexOf("// Freeze the surface", renderStart);
+    expect(renderStart).toBeGreaterThan(-1);
+    expect(renderEnd).toBeGreaterThan(renderStart);
+    const renderCockpit = body.slice(renderStart, renderEnd);
+    expect(renderCockpit).not.toContain('setText("cockpitAsrProvider", "not reported")');
+    expect(renderCockpit).not.toContain('setText("cockpitTtsProvider", "not reported")');
+    expect(renderCockpit).not.toContain('setText("cockpitLlmProvider", "not reported")');
+  });
+
+  it("renders explicit unknown reasons for endpoint failure, latency, and latest audio", () => {
+    expect(body).toContain("unknown — no runtime-status endpoint response");
+    expect(body).toContain("unknown — no latency source exists");
+    expect(body).toContain("unknown — latest audio artifact not available");
+    expect(body).toContain("latestAudioUri");
+    expect(body).toContain("latestAudioStatus");
+    expect(body).toContain("latestAudioContentType");
   });
 });

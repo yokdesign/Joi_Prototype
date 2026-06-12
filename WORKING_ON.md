@@ -13,13 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-R1-D-AUTO-EXPORT-BUNDLE-FOR-WORKER` |
-| 名称 / Name | Owner Continuous Auto Export Bundle for Worker (Doc 214) |
+| ID | `WP-DEBUG-RUNTIME-STATUS-CARDS-REAL-VALUES` |
+| 名称 / Name | Debug Runtime Status Cards Real Values (Doc 215) |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `ddd4204`（本地 HEAD; `origin/main` 仍为 `78dd88a`） |
+| 基线 commit / Baseline | `6569fa5`（本地 HEAD; `origin/main` 仍为 `78dd88a`） |
 | 启动时间 / Started | 2026-06-12（UTC+8） |
-| 状态 / Status | **COMPLETED（local; not pushed; after:verify PASS）**：为 R1-D 浏览器验证增加 gated auto-export bundle。浏览器在 `?ownerContinuousVoiceV0=1&ownerContinuousAutoExportV0=1` 下复用现有四类 JSON export，自动 POST 到 HIMO 8894 的 `/debug/owner-continuous-exports`；服务端仅写 `/tmp/joi-owner-continuous-exports/<sessionId>/<timestamp>/` 与 `latest/manifest.json`，并提供 latest GET route 供 worker 读取。边界：不改 provider / ASR / TTS / LLM / registry / WebSocket schema；不生成音频；不重启 OPC/tunnel/provider；不启动 R1-C / Memory runtime / Unity / R2 / AudioWorklet；不触 Walla WEM。 |
-
+| 状态 / Status | **COMPLETED（local; not pushed; after:verify PASS）**：新增 dev/debug `GET /debug/runtime-status`，让 Debug Console 顶部 cards 从真实 runtime/provider/session/audio/latency 状态渲染，而不是静态 `not reported` / `unavailable`。ASR/TTS/LLM provider 卡从 endpoint 显示安全 provider label（例如 `sensevoice` / `cosyvoice` / `real`）和本地 health/target label；Audio Route 显示 artifact route/latest audio metadata；Latency 有数据时显示 latest/p50/p95，无数据时显示 explicit unknown reason。边界：不改 provider / ASR / TTS / LLM / registry / WebSocket schema；不重启 OPC/tunnel/provider；不进入 R1-C / Memory runtime / Unity / R2 / AudioWorklet；不触 Walla WEM。下一步回到 `Smoke Auto Export Bundle Before Push`。 |
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
 | 字段 / Field | 值 / Value |
