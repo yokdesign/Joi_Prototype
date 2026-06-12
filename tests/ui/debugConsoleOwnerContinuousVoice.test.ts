@@ -191,6 +191,18 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(Array.isArray(parsed.turnTranscripts)).toBe(true);
     expect(api.exportTranscriptLog()).toContain("turnTranscripts");
   });
+
+  it("allows the debug shell to append auto-export events to the Owner Continuous log", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1");
+    expect(typeof api.recordDebugEvent).toBe("function");
+    api.recordDebugEvent("auto_export_attempt", { reason: "turn_finished" });
+    api.recordDebugEvent("auto_export_success", { status: 200 });
+    const parsed = JSON.parse(api.exportLog());
+    const events = parsed.logs.map((entry: any) => entry.event);
+    expect(events).toContain("auto_export_attempt");
+    expect(events).toContain("auto_export_success");
+    expect(parsed.logs.find((entry: any) => entry.event === "auto_export_success")?.data?.status).toBe(200);
+  });
 });
 
 describe("WP-VOICE-OWNER-CONTINUOUS-LIVE-BARGE-IN-FIX-IMPLEMENT (Sub-WP 2)", () => {
@@ -1424,6 +1436,16 @@ describe("WP-VOICE-R1-D-AUTO-EXPORT-BUNDLE-FOR-WORKER debug.html wiring", () => 
     expect(body).toContain("buildOwnerContinuousExportBundle");
     expect(body).toContain("postOwnerContinuousExportBundle");
     expect(body).toContain("/debug/owner-continuous-exports");
+  });
+
+  it("logs auto-export enabled, attempt, success, and failure events for runtime diagnosis", () => {
+    expect(body).toContain("recordOwnerContinuousAutoExportEvent");
+    expect(body).toContain("auto_export_enabled");
+    expect(body).toContain("auto_export_attempt");
+    expect(body).toContain("auto_export_success");
+    expect(body).toContain("auto_export_failed");
+    expect(body).toContain("window.__joiOwnerContinuousAutoExport__");
+    expect(body).toContain('postOwnerContinuousExportBundle("auto_export_success"');
   });
 
   it("schedules auto-export after turn finish, playback completion, stop mic, and page lifecycle flush", () => {

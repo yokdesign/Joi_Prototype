@@ -673,6 +673,10 @@
     if (logs.length > 5000) logs.shift();
     return entry;
   }
+  function recordDebugEvent(event, data) {
+    if (typeof event !== "string" || !event) return null;
+    return log(event, data || null);
+  }
   function stringOrEmpty(value) {
     return typeof value === "string" ? value : "";
   }
@@ -2175,6 +2179,7 @@
     getTurnTranscripts: getTurnTranscripts,
     exportLog: exportLog,
     exportTranscriptLog: exportTranscriptLog,
+    recordDebugEvent: recordDebugEvent,
     clearLog: clearLog,
     // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
     liveMicPttBaselineWindowGate: LIVE_MIC_PTT_BASELINE_WINDOW_GATE,

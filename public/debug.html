@@ -4419,6 +4419,8 @@
         inFlight: null,
         lastPostAt: 0,
         lastManifest: null,
+        enabledLogged: false,
+        events: [],
       };
       const OWNER_CONTINUOUS_AUTO_EXPORT_MIN_INTERVAL_MS = 5000;
       function isOwnerContinuousAutoExportEnabled() {
@@ -4433,6 +4435,39 @@
         try { return JSON.parse(json); }
         catch (e) { return { error: "invalid_json_export", source, message: String((e && e.message) || e) }; }
       }
+      function recordOwnerContinuousAutoExportEvent(event, data) {
+        if (typeof event !== "string" || !event) return null;
+        const entry = { t: Date.now(), event };
+        if (data) entry.data = data;
+        ownerContinuousAutoExportState.events.push(entry);
+        if (ownerContinuousAutoExportState.events.length > 200) ownerContinuousAutoExportState.events.shift();
+        const voice = window.__joiOwnerContinuousVoice__;
+        if (voice && typeof voice.recordDebugEvent === "function") {
+          voice.recordDebugEvent(event, data || null);
+        }
+        return entry;
+      }
+      function announceOwnerContinuousAutoExportEnabled() {
+        if (ownerContinuousAutoExportState.enabledLogged || !isOwnerContinuousAutoExportEnabled()) return;
+        ownerContinuousAutoExportState.enabledLogged = true;
+        recordOwnerContinuousAutoExportEvent("auto_export_enabled", { endpoint: "/debug/owner-continuous-exports" });
+      }
+      function appendOwnerContinuousAutoExportEventsToLogPayload(payload) {
+        if (!payload || typeof payload !== "object") return payload;
+        if (!Array.isArray(payload.logs)) payload.logs = [];
+        const existing = new Set(payload.logs.map((entry) => {
+          try { return `${entry && entry.event}:${JSON.stringify((entry && entry.data) || {})}`; }
+          catch (e) { return `${entry && entry.event}:`; }
+        }));
+        ownerContinuousAutoExportState.events.forEach((entry) => {
+          if (!entry || !entry.event) return;
+          const key = `${entry.event}:${JSON.stringify(entry.data || {})}`;
+          if (existing.has(key)) return;
+          payload.logs.push(Object.assign({}, entry));
+          existing.add(key);
+        });
+        return payload;
+      }
       function buildOwnerContinuousExportBundle(reason) {
         const voice = window.__joiOwnerContinuousVoice__;
         const L = window.__joiRealtimeLatency__;
@@ -4441,28 +4476,47 @@
         const logJson = voice && typeof voice.exportLog === "function" ? voice.exportLog() : "{}";
         const latencyJson = L && typeof L["export"] === "function" ? L["export"]() : JSON.stringify({ error: "latency_module_not_loaded" });
         const downlinkJson = DL && typeof DL.exportReport === "function" ? DL.exportReport() : JSON.stringify({ error: "downlink_lag_module_not_loaded" });
+        const payloads = {
+          transcript: parseOwnerContinuousExportJson(transcriptJson, "transcript"),
+          log: appendOwnerContinuousAutoExportEventsToLogPayload(parseOwnerContinuousExportJson(logJson, "log")),
+          latency: parseOwnerContinuousExportJson(latencyJson, "latency"),
+          downlink: parseOwnerContinuousExportJson(downlinkJson, "downlink"),
+        };
         return {
           version: "owner-continuous-auto-export-bundle-v1",
           sessionId,
           captureId: ownerContinuousAutoExportState.captureId,
           reason: reason || "auto_export",
           exportedAt: Date.now(),
-          payloads: {
-            transcript: parseOwnerContinuousExportJson(transcriptJson, "transcript"),
-            log: parseOwnerContinuousExportJson(logJson, "log"),
-            latency: parseOwnerContinuousExportJson(latencyJson, "latency"),
-            downlink: parseOwnerContinuousExportJson(downlinkJson, "downlink"),
-          },
+          payloads,
         };
       }
       function postOwnerContinuousExportBundle(reason, options) {
         options = options || {};
         if (!isOwnerContinuousAutoExportEnabled()) return Promise.resolve({ posted: false, reason: "gate_off" });
-        const bundle = buildOwnerContinuousExportBundle(reason);
-        const body = JSON.stringify(bundle);
+        announceOwnerContinuousAutoExportEnabled();
+        const postReason = reason || "auto_export";
+        recordOwnerContinuousAutoExportEvent("auto_export_attempt", {
+          reason: postReason,
+          beacon: !!options.beacon,
+          final: !!options.final,
+          followup: !!options.followup,
+        });
+        let body;
+        try {
+          body = JSON.stringify(buildOwnerContinuousExportBundle(postReason));
+        } catch (error) {
+          const message = String((error && error.message) || error);
+          recordOwnerContinuousAutoExportEvent("auto_export_failed", { reason: postReason, stage: "build", message });
+          return Promise.resolve({ posted: false, reason: "build_failed", message });
+        }
         const endpoint = "/debug/owner-continuous-exports";
         if (options.beacon && navigator.sendBeacon) {
           const ok = navigator.sendBeacon(endpoint, new Blob([body], { type: "application/json" }));
+          recordOwnerContinuousAutoExportEvent(ok ? "auto_export_success" : "auto_export_failed", {
+            reason: postReason,
+            via: "beacon",
+          });
           return Promise.resolve({ posted: ok, via: "beacon" });
         }
         ownerContinuousAutoExportState.lastPostAt = Date.now();
@@ -4471,15 +4525,50 @@
           headers: { "content-type": "application/json" },
           body,
           keepalive: !!options.keepalive,
-        }).then((res) => res.json().then((manifest) => {
-          ownerContinuousAutoExportState.lastManifest = manifest;
-          return { posted: res.ok, status: res.status, manifest };
+        }).then((res) => res.json().catch(() => ({ error: "invalid_manifest_json" })).then((manifest) => {
+          if (res.ok) {
+            ownerContinuousAutoExportState.lastManifest = manifest;
+            recordOwnerContinuousAutoExportEvent("auto_export_success", {
+              reason: postReason,
+              status: res.status,
+              manifestPath: manifest && manifest.files && manifest.files.log ? manifest.files.log.path : "",
+            });
+            if (!options.followup) {
+              return postOwnerContinuousExportBundle("auto_export_success", Object.assign({}, options, {
+                final: true,
+                followup: true,
+              }));
+            }
+            return { posted: true, status: res.status, manifest };
+          }
+          recordOwnerContinuousAutoExportEvent("auto_export_failed", {
+            reason: postReason,
+            status: res.status,
+            error: manifest && manifest.error ? manifest.error : "http_error",
+          });
+          return { posted: false, status: res.status, manifest };
         })).catch((error) => {
+          const message = String((error && error.message) || error);
+          recordOwnerContinuousAutoExportEvent("auto_export_failed", { reason: postReason, stage: "fetch", message });
           console.warn("owner continuous auto export failed", error);
-          return { posted: false, reason: "fetch_failed", message: String((error && error.message) || error) };
+          return { posted: false, reason: "fetch_failed", message };
         });
         return ownerContinuousAutoExportState.inFlight;
       }
+      window.__joiOwnerContinuousAutoExport__ = {
+        isEnabled: isOwnerContinuousAutoExportEnabled,
+        buildBundle: buildOwnerContinuousExportBundle,
+        post: postOwnerContinuousExportBundle,
+        schedule: scheduleOwnerContinuousAutoExport,
+        getState: () => ({
+          captureId: ownerContinuousAutoExportState.captureId,
+          enabled: isOwnerContinuousAutoExportEnabled(),
+          lastManifest: ownerContinuousAutoExportState.lastManifest,
+          lastPostAt: ownerContinuousAutoExportState.lastPostAt,
+          events: ownerContinuousAutoExportState.events.slice(),
+        }),
+      };
+      window.addEventListener("load", announceOwnerContinuousAutoExportEnabled);
       function scheduleOwnerContinuousAutoExport(reason, options) {
         options = options || {};
         if (!isOwnerContinuousAutoExportEnabled()) return;

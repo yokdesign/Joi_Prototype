@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-DEBUG-RUNTIME-STATUS-CARDS-REAL-VALUES` |
-| 名称 / Name | Debug Runtime Status Cards Real Values (Doc 215) |
+| ID | `WP-VOICE-R1-D-AUTO-EXPORT-TRIGGER-FIX` |
+| 名称 / Name | Owner Continuous Auto-export Trigger Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `6569fa5`（本地 HEAD; `origin/main` 仍为 `78dd88a`） |
+| 基线 commit / Baseline | `7bfa745`（本地 HEAD; `origin/main` 仍为 `78dd88a`） |
 | 启动时间 / Started | 2026-06-12（UTC+8） |
-| 状态 / Status | **COMPLETED（local; not pushed; after:verify PASS; LLM model-name follow-up included）**：新增 dev/debug `GET /debug/runtime-status`，让 Debug Console 顶部 cards 从真实 runtime/provider/session/audio/latency 状态渲染，而不是静态 `not reported` / `unavailable`。ASR/TTS/LLM provider 卡从 endpoint 显示安全 provider label（例如 `sensevoice` / `cosyvoice` / `real`）和本地 health/target label；LLM Provider detail 额外显示安全模型标准名（`model` / `primaryModel` / `escalationModel` / `utilityModel`），不暴露 API URL/key/token；Audio Route 显示 artifact route/latest audio metadata；Latency 有数据时显示 latest/p50/p95，无数据时显示 explicit unknown reason。边界：不改 provider / ASR / TTS / LLM / registry / WebSocket schema；不重启 OPC/tunnel/provider；不进入 R1-C / Memory runtime / Unity / R2 / AudioWorklet；不触 Walla WEM。下一步回到 `Smoke Auto Export Bundle Before Push`。 |
+| 状态 / Status | **COMPLETED（local; not pushed; validation passed; runtime smoke pending after 8894 reload）**：修复 Owner Continuous auto-export 触发证据链。`?ownerContinuousVoiceV0=1&ownerContinuousAutoExportV0=1` 下，Debug Console 会把 `auto_export_enabled` / `auto_export_attempt` / `auto_export_success` / `auto_export_failed` 写入现有 Owner Continuous log，并在成功 POST 后做一次 bounded follow-up POST，确保 `/tmp/joi-owner-continuous-exports/latest` 的磁盘 log 也包含成功证据。新增小型 `window.__joiOwnerContinuousAutoExport__` 诊断钩子；不改 provider / ASR / TTS / LLM / registry / WebSocket schema / `.env` / OPC / tunnel / runtime service contract；不导出 raw audio/base64；Walla WEM untouched。下一步：重启仅 HIMO local 8894 后执行真实 auto-export smoke。 |
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
 | 字段 / Field | 值 / Value |
