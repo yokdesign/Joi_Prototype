@@ -19,14 +19,14 @@
 
 import type { SessionRecord, TurnRecord } from "../types.js";
 
-/** Pushed snapshots keep at most this many trailing events (UI renders ≤30). */
-export const SNAPSHOT_PUSH_MAX_EVENTS = 50 as const;
+/** Pushed snapshots keep a small event tail; explicit getSnapshot remains full. */
+export const SNAPSHOT_PUSH_MAX_EVENTS = 2 as const;
 
-/** Pushed snapshots keep full per-turn detail only for the latest N turns. */
-export const SNAPSHOT_PUSH_FULL_DETAIL_TURNS = 3 as const;
+/** Formal R1-D: proactive pushes carry summarized turns only. */
+export const SNAPSHOT_PUSH_FULL_DETAIL_TURNS = 0 as const;
 
-/** Older turn summaries keep bounded diagnostic text, not full runtime blobs. */
-export const SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS = 64 as const;
+/** Turn summaries keep bounded diagnostic text, not full runtime blobs. */
+export const SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS = 8 as const;
 
 /** Env switch: `JOI_SNAPSHOT_PUSH_FULL=1` pushes the FULL session (comparison). */
 export const SNAPSHOT_PUSH_FULL_ENV = "JOI_SNAPSHOT_PUSH_FULL" as const;
@@ -68,13 +68,15 @@ function summarizeMetricsForPush(turn: TurnRecord): TurnRecord["metrics"] {
   };
 }
 
-function summarizeTurnForPush(turn: TurnRecord): TurnRecord {
+function summarizeTurnForPush(turn: TurnRecord, keepAssistantPreview = false): TurnRecord {
   return {
     turnId: turn.turnId,
     traceId: turn.traceId,
     status: turn.status,
     userText: textPreview(turn.userText || turn.transcript.text_final || turn.transcript.text_partial),
-    assistantText: "",
+    assistantText: keepAssistantPreview
+      ? textPreview(turn.assistantText || turn.responsePayload?.text)
+      : "",
     startedAt: turn.startedAt,
     finishedAt: turn.finishedAt,
     transcript: summarizeTranscriptForPush(turn),
@@ -85,7 +87,7 @@ function summarizeTurnForPush(turn: TurnRecord): TurnRecord {
 /**
  * Produce a WINDOWED shallow copy of the session for a proactive push: keep the
  * last `maxEvents` events, keep full detail for the last `fullDetailTurns`
- * turns and summarize older turns. Top-level fields and
+ * turns if explicitly requested, and summarize all other turns. Top-level fields and
  * `turns.length` are preserved. The input session is NOT mutated.
  */
 export function windowSessionForPush(
@@ -102,7 +104,10 @@ export function windowSessionForPush(
   let turns = session.turns;
   if (fullDetailTurns >= 0 && turns.length > fullDetailTurns) {
     const cut = turns.length - fullDetailTurns;
-    const older = turns.slice(0, cut).map(summarizeTurnForPush);
+    const olderSource = turns.slice(0, cut);
+    const older = olderSource.map((turn, index) =>
+      summarizeTurnForPush(turn, fullDetailTurns === 0 && index === olderSource.length - 1)
+    );
     const recent = turns.slice(cut);
     turns = [...older, ...recent];
   }

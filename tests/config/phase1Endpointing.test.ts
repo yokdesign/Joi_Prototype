@@ -11,9 +11,9 @@ import {
 } from "../../src/config/phase1.js";
 
 describe("Chinese endpointing tuning (DEC-131 r9)", () => {
-  it("dev + pilot presets default silenceMsToEnd to 900ms (no env override)", () => {
+  it("dev + pilot presets default silenceMsToEnd to 1200ms after formal R1-D fragmentation", () => {
     // With no JOI_SILENCE_MS_TO_END at module load time, presets use the default.
-    expect(CHINESE_ENDPOINTING_SILENCE_MS_DEFAULT).toBe(900);
+    expect(CHINESE_ENDPOINTING_SILENCE_MS_DEFAULT).toBe(1200);
     expect(PHASE1_PRESETS.dev.vad.silenceMsToEnd).toBe(resolveSilenceMsToEnd());
     expect(PHASE1_PRESETS.pilot.vad.silenceMsToEnd).toBe(resolveSilenceMsToEnd());
   });
@@ -38,16 +38,16 @@ describe("Chinese endpointing tuning (DEC-131 r9)", () => {
   });
 
   it("resolveSilenceMsToEnd clamps a bounded live sweep to [700, 1200]", () => {
-    expect(resolveSilenceMsToEnd(900, { JOI_SILENCE_MS_TO_END: "1000" } as never)).toBe(1000);
-    expect(resolveSilenceMsToEnd(900, { JOI_SILENCE_MS_TO_END: "100" } as never)).toBe(CHINESE_ENDPOINTING_SILENCE_MS_MIN);
-    expect(resolveSilenceMsToEnd(900, { JOI_SILENCE_MS_TO_END: "9999" } as never)).toBe(CHINESE_ENDPOINTING_SILENCE_MS_MAX);
-    expect(resolveSilenceMsToEnd(900, { JOI_SILENCE_MS_TO_END: "750.6" } as never)).toBe(751);
+    expect(resolveSilenceMsToEnd(1200, { JOI_SILENCE_MS_TO_END: "1000" } as never)).toBe(1000);
+    expect(resolveSilenceMsToEnd(1200, { JOI_SILENCE_MS_TO_END: "100" } as never)).toBe(CHINESE_ENDPOINTING_SILENCE_MS_MIN);
+    expect(resolveSilenceMsToEnd(1200, { JOI_SILENCE_MS_TO_END: "9999" } as never)).toBe(CHINESE_ENDPOINTING_SILENCE_MS_MAX);
+    expect(resolveSilenceMsToEnd(1200, { JOI_SILENCE_MS_TO_END: "750.6" } as never)).toBe(751);
   });
 
   it("resolveSilenceMsToEnd falls back to base on missing / invalid env", () => {
-    expect(resolveSilenceMsToEnd(900, {} as never)).toBe(900);
-    expect(resolveSilenceMsToEnd(900, { JOI_SILENCE_MS_TO_END: "" } as never)).toBe(900);
-    expect(resolveSilenceMsToEnd(900, { JOI_SILENCE_MS_TO_END: "abc" } as never)).toBe(900);
+    expect(resolveSilenceMsToEnd(1200, {} as never)).toBe(1200);
+    expect(resolveSilenceMsToEnd(1200, { JOI_SILENCE_MS_TO_END: "" } as never)).toBe(1200);
+    expect(resolveSilenceMsToEnd(1200, { JOI_SILENCE_MS_TO_END: "abc" } as never)).toBe(1200);
   });
 
   it("min/max band matches the DEC-131 r9 [700, 1200] authorization", () => {

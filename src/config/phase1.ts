@@ -84,13 +84,14 @@ const VAD_ADAPTIVE_TUNING = {
  *
  * The legacy 500/550ms `silenceMsToEnd` is too aggressive for natural Chinese
  * speech (mid-sentence pauses routinely exceed it), fragmenting one utterance
- * into multiple turns and minting isolated `。` turns. The dev/pilot presets now
- * default to 900ms (inside the DEC-131 authorized [700, 1200] band). The
- * ordering `shortPauseMax < silenceMsToEnd < longPauseMin` is preserved for
- * every preset. `JOI_SILENCE_MS_TO_END=<ms>` allows a bounded live sweep
- * (clamped to [700, 1200]); the demo preset is left at its original value.
+ * into multiple turns and minting isolated `。` turns. The formal R1-D browser
+ * validation still fragmented 1.0–1.1s comma-like pauses, so dev/pilot now
+ * default to the DEC-131 authorized upper bound, 1200ms. The ordering
+ * `shortPauseMax < silenceMsToEnd < longPauseMin` is preserved for every
+ * preset. `JOI_SILENCE_MS_TO_END=<ms>` allows a bounded live sweep (clamped to
+ * [700, 1200]); the demo preset is left at its original value.
  */
-export const CHINESE_ENDPOINTING_SILENCE_MS_DEFAULT = 900 as const;
+export const CHINESE_ENDPOINTING_SILENCE_MS_DEFAULT = 1200 as const;
 export const CHINESE_ENDPOINTING_SILENCE_MS_MIN = 700 as const;
 export const CHINESE_ENDPOINTING_SILENCE_MS_MAX = 1200 as const;
 
@@ -118,7 +119,7 @@ export const PHASE1_PRESETS: Record<Phase1Mode, Phase1Preset> = {
       silenceMsToEnd: CHINESE_ENDPOINTING_SILENCE_MS,
       shortPauseMinMs: 250,
       shortPauseMaxMs: 700,
-      longPauseMinMs: 1200,
+      longPauseMinMs: 1500,
       ...VAD_ADAPTIVE_TUNING
     },
     duplex: {

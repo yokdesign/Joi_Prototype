@@ -147,7 +147,7 @@ const LAYER1_PRODUCTION_WIRING_FLAG_ENV = "JOI_LAYER1_PRODUCTION_WIRING_ENABLED"
  * byte-identical. `JOI_SNAPSHOT_PUSH_LEGACY=1` restores the legacy
  * per-action push as a dev-only comparison switch.
  */
-const SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS = 1000;
+const SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS = 2500;
 const SNAPSHOT_FLOOD_LEGACY_ENV = "JOI_SNAPSHOT_PUSH_LEGACY";
 
 type MicroResponseRuntimeLiveHookInput = Parameters<typeof runMicroResponseRuntimeLiveHookCoordinator>[0];
@@ -1993,9 +1993,9 @@ export class DuplexOrchestrator {
   }
 
   /**
-   * DEC-131 rule 10 — the throttled lane for HIGH-FREQUENCY turn actions
-   * (`user_turn_state` / `transcript_partial` / `local_feedback` /
-   * `duplex_state_changed`). Emits at most one full snapshot per
+   * DEC-131 rule 10 / R1-D adjust-02 — the throttled lane for HIGH-FREQUENCY
+   * turn actions (`user_turn_state` / `transcript_partial` / `local_feedback` /
+   * `duplex_state_changed`). Emits at most one windowed snapshot per
    * SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS per session; a suppressed push is
    * dropped outright — the next lifecycle push or explicit `getSnapshot`
    * request always carries the latest full state, so nothing is queued.

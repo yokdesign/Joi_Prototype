@@ -10,7 +10,7 @@
  *
  * These tests pin the governed behavior:
  *  1. frame-rate actions can no longer emit one snapshot per action;
- *  2. the throttle window reopens after SNAPSHOT_FLOOD_MIN_PUSH_INTERVAL_MS;
+ *  2. the throttle window reopens after the longer R1-A snapshot cadence;
  *  3. explicit client requests (getSnapshot) stay unthrottled;
  *  4. turn-level lifecycle pushes (session_started / turn finish) stay intact;
  *  5. JOI_SNAPSHOT_PUSH_LEGACY=1 restores the legacy per-action flood;
@@ -18,7 +18,7 @@
  *  7. throttle state is per-session and cleaned by cleanupSession.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { DuplexOrchestrator } from "../../src/orchestrator/duplexOrchestrator.js";
 import { SessionManager } from "../../src/session/sessionManager.js";
 import { EventBus } from "../../src/utils/events.js";
@@ -42,6 +42,7 @@ describe("DEC-131 rule 10 — debug_snapshot flood governance (Doc 201 P0)", () 
 
   afterEach(() => {
     delete process.env.JOI_SNAPSHOT_PUSH_LEGACY;
+    vi.restoreAllMocks();
   });
 
   function snapshotsFor(sessionId?: string): ServerMessage[] {
@@ -80,13 +81,20 @@ describe("DEC-131 rule 10 — debug_snapshot flood governance (Doc 201 P0)", () 
     expect(snapshotsFor("s1").length).toBeLessThanOrEqual(2);
   });
 
-  it("the throttle window reopens after the interval (no permanent suppression)", async () => {
+  it("keeps high-frequency pushes quiet through 1.1s and reopens after the longer R1-A cadence", () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
     orchestrator.startSession("s1", "dev");
     sent.length = 0;
     ingestLoudFrames("s1", 10);
     const burst1 = snapshotsFor("s1").length;
     expect(burst1).toBeLessThanOrEqual(2);
-    await new Promise((r) => setTimeout(r, 1100));
+
+    now += 1100;
+    ingestLoudFrames("s1", 10);
+    expect(snapshotsFor("s1").length).toBe(burst1);
+
+    now += 1500;
     ingestLoudFrames("s1", 10);
     const burst2 = snapshotsFor("s1").length;
     expect(burst2).toBeGreaterThan(burst1);

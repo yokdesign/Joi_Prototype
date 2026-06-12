@@ -98,23 +98,24 @@ describe("windowSessionForPush (pure)", () => {
   });
 
   it("does not touch events when already within the window", () => {
-    const s = session([turn("a", 10)], 10);
+    const s = session([turn("a", 10)], 2);
     const w = windowSessionForPush(s);
-    expect(w.events.length).toBe(10);
+    expect(w.events.length).toBe(2);
   });
 
-  it("summarizes older turns but keeps full runtime detail on the latest N", () => {
+  it("summarizes every turn by default so pushed snapshots stay tiny in long sessions", () => {
     const turns = [turn("a", 80), turn("b", 80), turn("c", 80), turn("d", 80), turn("e", 80)];
     const w = windowSessionForPush(turns ? session(turns, 5) : session([], 0));
-    // older turns (a,b) are lightweight summaries; latest 3 (c,d,e) stay full.
-    expect((w.turns[0] as any).avatarControlPacket).toBeUndefined();
-    expect((w.turns[0] as any).responsePayload).toBeUndefined();
-    expect(w.turns[0].assistantText).toBe("");
-    expect(w.turns[0].userText.length).toBeLessThanOrEqual(SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS);
-    const v = (t: TurnRecord) => (t as any).avatarControlPacket.speech.viseme_stream.length;
-    expect(v(w.turns[2])).toBe(80); // c kept (within last 3)
-    expect(v(w.turns[3])).toBe(80); // d kept
-    expect(v(w.turns[4])).toBe(80); // e kept
+    // R1-A formal validation showed that keeping the latest 3 full runtime turns
+    // still made debug_snapshot dominate downlink bytes. Proactive pushes now
+    // carry text/metric summaries for every turn; explicit getSnapshot stays full.
+    for (const t of w.turns) {
+      expect((t as any).avatarControlPacket).toBeUndefined();
+      expect((t as any).responsePayload).toBeUndefined();
+      expect(t.userText.length).toBeLessThanOrEqual(SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS);
+      expect(t.assistantText.length).toBeLessThanOrEqual(SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS);
+    }
+    expect(w.turns[4].assistantText.length).toBeGreaterThan(0);
   });
 
   it("does not mutate the input session/turns", () => {
@@ -125,8 +126,8 @@ describe("windowSessionForPush (pure)", () => {
     expect(s.events.length).toBe(100);
   });
 
-  it("returns the same reference when nothing needs windowing", () => {
-    const s = session([turn("a", 80)], 10);
+  it("returns the same reference when there are no turns and no event windowing needed", () => {
+    const s = session([], 2);
     expect(windowSessionForPush(s)).toBe(s);
   });
 
@@ -146,10 +147,12 @@ describe("windowSessionForPush (pure)", () => {
     const windowed = windowSessionForPush(full);
     const fullBytes = Buffer.byteLength(JSON.stringify(full));
     const windowedBytes = Buffer.byteLength(JSON.stringify(windowed));
-    expect(windowedBytes / fullBytes).toBeLessThan(0.3);
+    expect(windowedBytes / fullBytes).toBeLessThan(0.085);
   });
 
-  it("the default full-detail-turns constant is small", () => {
-    expect(SNAPSHOT_PUSH_FULL_DETAIL_TURNS).toBeLessThanOrEqual(3);
+  it("the default push-window constants are tight enough for formal R1-D", () => {
+    expect(SNAPSHOT_PUSH_FULL_DETAIL_TURNS).toBe(0);
+    expect(SNAPSHOT_PUSH_MAX_EVENTS).toBeLessThanOrEqual(12);
+    expect(SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS).toBeLessThanOrEqual(48);
   });
 });

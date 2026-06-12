@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-R1-D-AUTO-EXPORT-TRIGGER-FIX` |
-| 名称 / Name | Owner Continuous Auto-export Trigger Fix |
+| ID | `WP-VOICE-R1-D-R1A-R1B-ADJUST-02` |
+| 名称 / Name | R1-A/R1-B Adjustment After Failed Formal R1-D |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `7bfa745`（本地 HEAD; `origin/main` 仍为 `78dd88a`） |
+| 基线 commit / Baseline | `6a8519e`（= `origin/main` at kickoff） |
 | 启动时间 / Started | 2026-06-12（UTC+8） |
-| 状态 / Status | **COMPLETED（local; not pushed; validation passed; runtime smoke pending after 8894 reload）**：修复 Owner Continuous auto-export 触发证据链。`?ownerContinuousVoiceV0=1&ownerContinuousAutoExportV0=1` 下，Debug Console 会把 `auto_export_enabled` / `auto_export_attempt` / `auto_export_success` / `auto_export_failed` 写入现有 Owner Continuous log，并在成功 POST 后做一次 bounded follow-up POST，确保 `/tmp/joi-owner-continuous-exports/latest` 的磁盘 log 也包含成功证据。新增小型 `window.__joiOwnerContinuousAutoExport__` 诊断钩子；不改 provider / ASR / TTS / LLM / registry / WebSocket schema / `.env` / OPC / tunnel / runtime service contract；不导出 raw audio/base64；Walla WEM untouched。下一步：重启仅 HIMO local 8894 后执行真实 auto-export smoke。 |
+| 状态 / Status | **IN PROGRESS（local; validation running; not pushed）**：根据 formal R1-D 失败证据调整 R1-A/R1-B。R1-A：主动推送 `debug_snapshot` 改为更低频、更轻量（高频推送 2500ms cadence、2 条 event tail、所有 turns summary-only、8 字符预览、仅最后 turn 保留 assistant 预览）；显式 `getSnapshot` 仍 FULL，`JOI_SNAPSHOT_PUSH_FULL=1` 仍可恢复 full pushed snapshots。R1-B：dev/pilot 中文 END-side endpointing 默认 `silenceMsToEnd=1200ms`，dev `longPauseMinMs=1500ms`，覆盖 1.1s 句中停顿不切 turn。已新增/调整 targeted tests，targeted + adjacent regression passing；build、full unit、after:verify(with DEC-132 frozen exception) passed；local commit created; not pushed。无 provider / ASR / TTS / LLM / registry / WebSocket schema / endpoint / `.env` / OPC / tunnel / AudioWorklet / Unity 改动；Walla WEM untouched。 |
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
 | 字段 / Field | 值 / Value |
