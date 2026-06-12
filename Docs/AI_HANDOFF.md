@@ -8,6 +8,16 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Current Voice R1-D Governance Freeze / 当前语音 R1-D 治理冻结
+
+当前语音基线为 27c8c4a21592a0f3935abec421ecea28893d7120。R1-A snapshot reduction 和 R1-B long-utterance / endpointing follow-up 已接受为当前 baseline；CosyVoice long-response artifact fix 已 push；post-push short smoke 暂停等待 Owner 明确授权；no-headset / hands-free gate 尚未启动。
+
+The current voice baseline is 27c8c4a21592a0f3935abec421ecea28893d7120. R1-A snapshot reduction and R1-B long-utterance / endpointing follow-up are accepted as the current baseline; the CosyVoice long-response artifact fix has been pushed; the post-push short smoke is paused pending explicit Owner authorization; the no-headset / hands-free gate has not started.
+
+严格下一步是：除非 Owner 明确授权，不要继续编码；下一次 runtime action 应仅为 VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A 短 smoke。正式 25-turn R1-D retest、no-headset plan、memory effectiveness audit 和 R2 streaming 都必须各自等待独立 kickoff。
+
+The strict next step is: do not continue coding unless the Owner explicitly authorizes it; the next runtime action should only be the VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A short smoke. The formal 25-turn R1-D retest, no-headset plan, memory effectiveness audit, and R2 streaming must each wait for their own kickoff.
+
 ## Current Priority
 
 The current engineering priority is:

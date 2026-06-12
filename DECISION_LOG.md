@@ -3867,3 +3867,19 @@ Next recommended WP: `WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTO
   Acceptance Criteria (for the implement WP): higher first-character retention in continuous live tests (via the Doc 209 transcript export) with no new false starts; PTT baseline unchanged; no `silenceMsToEnd`/threshold change and pre-roll in [300,500]ms; VAD pre-roll unit tests + full suite + gated after:verify green; only the §4 allowlist touched.
 - Lifecycle：docs-only DEC landing,改动范围 `DECISION_LOG.md` + `Docs/210_*` + `Docs/DOC_MANIFEST.json` + `CHANGELOG.md` + `WORKING_ON.md`;不触 `src/**`/`tests/**`/`public/**`/registry/frozen 核心;授权在 implement WP 落地前不改变任何运行时行为。
   Lifecycle: docs-only DEC landing; touches no code/registry/frozen core; changes no runtime behavior until the implement WP lands.
+
+## DEC-134 — JOI Voice R1-D State Freeze and No-Headset Product Gate (WP-GOV-VOICE-R1D-STATE-FREEZE-01)
+
+- 日期：2026-06-13
+- 背景：27c8c4a 已普通 push，R1-A/R1-B 进入当前 baseline，CosyVoice 长回复 artifact 和浏览器 autoplay 短 smoke 有证据，但 full R1-D final pass、post-push smoke、no-headset / hands-free、memory quality 和 latency tuning 均未关闭。继续无边界测试会把观察、修复和验收混在一起。
+  Background: 27c8c4a has been pushed normally; R1-A/R1-B are now the current baseline; CosyVoice long-response artifacts and browser autoplay have short-smoke evidence, but full R1-D final pass, post-push smoke, no-headset / hands-free, memory quality, and latency tuning remain open. Continuing unbounded testing would mix observation, fixing, and acceptance.
+- 决策：冻结 27c8c4a 时点 R1-D 事实状态；R1-A 和 R1-B 接受为 current baseline；27c8c4a 不是最终产品级 voice pass；下一次 runtime action 必须是明确授权的短 post-push smoke；no-headset / hands-free 被正式设为未来产品级 gate，名称为 VOICE_HANDSFREE_NO_HEADSET_GATE。
+  Decision: freeze the R1-D factual state at 27c8c4a; accept R1-A and R1-B as the current baseline; 27c8c4a is not the final product-grade voice pass; the next runtime action must be an explicitly authorized short post-push smoke; no-headset / hands-free is formally defined as a future product-grade gate named VOICE_HANDSFREE_NO_HEADSET_GATE.
+- 后果：耳机模式可以继续作为 debug baseline，但不能关闭 product-grade realtime voice；产品级 realtime voice 必须证明扬声器输出 + 开放麦克风下不会把 JOI 自己的 TTS 转写为 Owner speech，且真实 Owner barge-in 仍然可用。
+  Consequence: headphone mode may continue as a debug baseline, but it cannot close product-grade realtime voice. Product-grade realtime voice must prove that speaker output plus an open microphone does not transcribe JOI's own TTS as Owner speech, while genuine Owner barge-in remains usable.
+- 非决策：本 DEC 不授权 AEC、mixer、AudioWorklet、provider 替换、ASR/TTS/LLM/registry 修改、WebSocket schema 修改、Unity、R2 streaming、Memory runtime、runtime smoke、OPC 执行或 8894 重启。
+  Non-decision: this DEC authorizes no AEC, mixer, AudioWorklet, provider replacement, ASR/TTS/LLM/registry modification, WebSocket schema change, Unity, R2 streaming, Memory runtime, runtime smoke, OPC execution, or 8894 restart.
+- Redlines：docs-only；不改代码；不跑 runtime；不重启 8894 / OPC / tunnel / provider services；不改 .env；不触 Walla WEM；不直接编辑 Google Drive mirror；不发 roadshow signal。
+  Redlines: docs-only; no code change; no runtime run; no 8894 / OPC / tunnel / provider-service restart; no .env edit; Walla WEM untouched; no direct Google Drive mirror edit; no roadshow signal.
+- 验收：Docs 216/217、AI_HANDOFF、WORKING_ON、CHANGELOG、DOC_MANIFEST 与本 DEC 落地；JSON parse 与 diff check 通过；git status 只剩允许的 Walla WEM 未跟踪报告；不 push，除非 Owner 另行授权。
+  Acceptance: Docs 216/217, AI_HANDOFF, WORKING_ON, CHANGELOG, DOC_MANIFEST, and this DEC land; JSON parse and diff check pass; git status has only the allowed Walla WEM untracked report; no push unless separately authorized by Owner.

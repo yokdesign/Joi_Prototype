@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-R1-D-COSYVOICE-LONG-RESPONSE-ARTIFACT-FIX` |
-| 名称 / Name | CosyVoice Long Response Artifact Fix + Current Turn Expand |
+| ID | `WP-GOV-VOICE-R1D-STATE-FREEZE-01` |
+| 名称 / Name | Docs-only Governance Freeze for Voice R1-D State |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `7ce2d97`（= `origin/main` at kickoff） |
-| 启动时间 / Started | 2026-06-12（UTC+8） |
-| 状态 / Status | **IN PROGRESS（local; not pushed）**：Owner 授权窄口径 CosyVoice TTS provider-internal fix。已确认第 18 轮长回复缺声根因是 CosyVoice provider 超长/超时后静默 text fallback，未生成 WAV artifact；实现方向为标点感知分块、顺序合成、合并为单一现有 `/audio/tts-audio/<session>/<turn>.wav` artifact，失败时记录显式 lifecycle/log 诊断。Debug Console Current Turn 长 transcript / assistant text 默认展开新长文本，刷新时保持手动展开/折叠状态，并提供 Show full / Collapse + Copy full text；missing artifact 记录 `audio_artifact_missing` 且不伪造 `played:true`。Targeted tests、build、after:verify 已通过；runtime smoke 发现 376 字长回复在旧 15s timeout 下缺 artifact，已调整默认单段 80 字与 30s timeout；rerun validation、本地 commit 待执行。无 TTS provider 替换、provider routing/config、ASR / LLM / registry / WebSocket schema / endpoint / `.env` / OPC / tunnel / AudioWorklet / Unity 改动；Walla WEM untouched。 |
+| 基线 commit / Baseline | `27c8c4a`（= `origin/main` at kickoff） |
+| 启动时间 / Started | 2026-06-13（UTC+8） |
+| 状态 / Status | **COMPLETED（local docs-only; runtime paused; not pushed）**：冻结 27c8c4a 时点 R1-D 语音链路事实、阶段判断、未关闭风险和后续 gate。当前裁定：R1-A/R1-B 接受为 current baseline；CosyVoice long-response fix 已 push；post-push short smoke 暂停等待 Owner 授权；no-headset gate 未启动；禁止继续编码或 runtime 测试，除非 Owner 另行 kickoff。下一队列：`VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A`、full R1-D retest、no-headset plan、memory effectiveness audit；R2 streaming 仅在 R1-D gates 稳定后进入。Walla WEM untouched。 |
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
 | 字段 / Field | 值 / Value |
@@ -732,6 +732,11 @@
 ## 排队中 / Queued
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
+
+- **VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A** — next authorized runtime candidate, but only after explicit Owner kickoff; short post-push smoke only, no coding.
+- **Formal R1-D 25-turn retest** — queued after post-push smoke; validation-only.
+- **VOICE_HANDSFREE_NO_HEADSET_GATE plan** — future product-grade no-headset / hands-free validation plan; no AEC/mixer/AudioWorklet implementation authorized yet.
+- **Memory effectiveness audit** — future observational audit; do not mix with voice transport fixes.
 
 - ~~**WP-VOICE-OPC-05-TTS-BENCHMARK-IMPLEMENT**~~ — DONE via 05/05B/05C（Batch 01 CV3 合成 + 听感闭环 23/23 + metadata registry 落地；见 Doc 134/135/136）。
 - ~~**WP-VOICE-OPC-06-ASR-BENCHMARK-IMPLEMENT**~~ — DONE（首个 synthetic-only smoke：SenseVoiceSmall 通过；见 Doc 137）。后续正式 ASR benchmark（扩样+CER+流式延迟）与 ASR provider 接口 DEC 另立 WP（需 Owner kickoff/DEC）。
