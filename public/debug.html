@@ -560,9 +560,64 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
       .audio-widget audio {
-        width: 100%;
+        display: none;
+      }
+      .voice-waveform {
+        display: grid;
+        grid-template-columns: minmax(132px, 1fr) minmax(0, 1.4fr);
+        align-items: center;
+        gap: 12px;
+        min-height: 54px;
+        padding: 10px 12px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.36);
+      }
+      .voice-waveform-bars {
+        display: grid;
+        grid-template-columns: repeat(18, minmax(3px, 1fr));
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+      }
+      .voice-waveform-bars span {
         display: block;
-        filter: invert(0.88) hue-rotate(180deg);
+        height: var(--bar-h, 12px);
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.38);
+        transition: height 160ms ease, background 160ms ease, opacity 160ms ease;
+      }
+      .voice-waveform-copy {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+      }
+      .voice-waveform-copy strong {
+        color: var(--text);
+        font-size: 13px;
+      }
+      .voice-waveform-copy .meta,
+      .voice-waveform-debug-link {
+        color: var(--meta);
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        overflow-wrap: anywhere;
+      }
+      .voice-waveform--arming .voice-waveform-bars span { background: rgba(245, 158, 11, 0.72); }
+      .voice-waveform--speaking .voice-waveform-bars span {
+        background: rgba(56, 189, 248, 0.88);
+        animation: joiVoicePulse 920ms ease-in-out infinite alternate;
+      }
+      .voice-waveform--completed .voice-waveform-bars span { background: rgba(34, 197, 94, 0.72); }
+      .voice-waveform--interrupted .voice-waveform-bars span,
+      .voice-waveform--blocked .voice-waveform-bars span { background: rgba(248, 113, 113, 0.82); }
+      .voice-waveform--idle .voice-waveform-bars span { opacity: 0.58; }
+      .voice-waveform-bars span:nth-child(3n+1) { --bar-h: 9px; animation-delay: 0ms; }
+      .voice-waveform-bars span:nth-child(3n+2) { --bar-h: 22px; animation-delay: 110ms; }
+      .voice-waveform-bars span:nth-child(3n) { --bar-h: 16px; animation-delay: 220ms; }
+      @keyframes joiVoicePulse {
+        from { transform: scaleY(0.62); opacity: 0.72; }
+        to { transform: scaleY(1.16); opacity: 1; }
       }
       .audio-widget.empty-state {
         color: var(--meta);
@@ -1959,7 +2014,7 @@
           <div class="card-head">
             <div>
               <h2>Voice Test / Owner Continuous <span class="en">· 语音测试入口</span></h2>
-              <p>Owner 连续语音、PTT baseline、主声线 artifact 播放与导出入口集中在首屏；默认仍不自动捕获、不自动播放。</p>
+              <p>Owner 连续语音、PTT baseline、主声线 artifact 播放与导出入口集中在首屏；默认不自动捕获，Owner Start mic 后才允许主声线自动播放。</p>
             </div>
           </div>
           <!--
@@ -1973,12 +2028,23 @@
               <strong>主声线回放 · Main Voice Audio Playback</strong>
               <span id="audioHint" class="meta">还没有 turn 完成 · No turn finished yet</span>
             </div>
+            <div id="mainVoiceWaveform" class="voice-waveform voice-waveform--idle" data-state="idle" role="status" aria-live="polite">
+              <div class="voice-waveform-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="voice-waveform-copy">
+                <strong id="mainVoiceWaveformLabel">JOI voice idle</strong>
+                <span id="mainVoiceWaveformMeta" class="meta">No audio artifact yet</span>
+                <a id="mainVoiceDebugAudioLink" class="voice-waveform-debug-link" href="#" target="_blank" rel="noreferrer" hidden>debug audioUri</a>
+              </div>
+            </div>
             <audio
               id="turnAudio"
-              controls
               preload="metadata"
               style="display: none;"
-              title="播放本轮 Joi Main Voice 的 TTS 音频；通过既有 /audio/tts-audio artifact route 读取 WAV/MP3/OPUS，无自动播放 / Play this turn's Main Voice TTS audio through the existing artifact route"></audio>
+              title="Hidden Main Voice artifact player; waveform UI shows playback state while existing artifact route supplies WAV/MP3/OPUS"></audio>
             <!--
               Realtime Duplex Dev Loop v0 (DEC-127 / Docs/176-177). Dev-only.
               The Arm button is a one-time user gesture so the browser allows
@@ -3182,6 +3248,52 @@
         ];
       }
 
+      function setMainVoiceWaveformState(stateName, detail) {
+        const node = document.getElementById("mainVoiceWaveform");
+        const label = document.getElementById("mainVoiceWaveformLabel");
+        const meta = document.getElementById("mainVoiceWaveformMeta");
+        const link = document.getElementById("mainVoiceDebugAudioLink");
+        if (!node) return;
+        const safeState = stateName || "idle";
+        node.className = `voice-waveform voice-waveform--${safeState}`;
+        node.dataset.state = safeState;
+        const turnId = detail && detail.turnId ? detail.turnId : "-";
+        const format = detail && detail.format ? String(detail.format).toUpperCase() : "";
+        const reason = detail && detail.reason ? String(detail.reason) : "";
+        if (label) {
+          label.textContent = ({
+            idle: "JOI voice idle",
+            arming: "JOI voice artifact ready",
+            speaking: "JOI speaking",
+            completed: "JOI voice completed",
+            interrupted: "JOI voice interrupted",
+            blocked: "Playback blocked",
+            missing: "No audio artifact",
+          })[safeState] || "JOI voice state";
+        }
+        if (meta) {
+          if (safeState === "blocked") {
+            meta.textContent = `Browser did not start playback${reason ? ` · ${reason}` : ""}`;
+          } else if (safeState === "missing") {
+            meta.textContent = "Artifact route did not return WAV/MP3/OPUS for this turn";
+          } else if (safeState === "idle") {
+            meta.textContent = "No audio artifact yet";
+          } else {
+            meta.textContent = `${format || "AUDIO"} · ${turnId}`;
+          }
+        }
+        if (link) {
+          if (detail && detail.audioUri) {
+            link.hidden = false;
+            link.href = detail.audioUri;
+            link.textContent = "debug audioUri";
+          } else {
+            link.hidden = true;
+            link.removeAttribute("href");
+          }
+        }
+      }
+
       /**
        * DEC-079 A3: update the Main Voice audio playback widget after
        * `turn_finished`. The client derives the artifact URL from the existing
@@ -3256,28 +3368,35 @@
           }
           audio.src = selected.url;
           audio.dataset.audioFormat = selected.format;
-          audio.style.display = "";
+          audio.dataset.turnId = turnId;
+          audio.style.display = "none";
           const sizeLabel = selected.bytes ? ` · ${Number(selected.bytes).toLocaleString()} bytes` : "";
           hint.textContent = `Main Voice artifact ready · ${selected.format.toUpperCase()} · ${turnId}${sizeLabel}`;
           hint.style.color = "var(--muted)";
           card.setAttribute("data-state", "ready");
-          // Record the observable playback start (assistantText / ttsRequestText
-          // / audioUri / playbackStartTurnId) BEFORE autoplay so a barge-in /
-          // supersede that ends it has a record to finalize.
-          if (voice && capturedGeneration != null && typeof voice.recordPlaybackStart === "function") {
-            voice.recordPlaybackStart({
-              turnId,
-              generation: capturedGeneration,
-              audioUri: selected.url,
-              assistantText: capturedAssistantText,
-              ttsRequestText: capturedAssistantText,
-            });
+          setMainVoiceWaveformState("arming", { format: selected.format, turnId, audioUri: selected.url });
+          const playbackInfo = {
+            turnId,
+            generation: capturedGeneration,
+            audioUri: selected.url,
+            assistantText: capturedAssistantText,
+            ttsRequestText: capturedAssistantText,
+          };
+          if (voice && typeof voice.recordPlaybackReady === "function") {
+            voice.recordPlaybackReady(playbackInfo);
           }
-          // Realtime Duplex Dev Loop v0 (DEC-127): dev-only autoplay. No-op
-          // unless the dev flag is on AND the loop has been armed; with the
-          // flag off this keeps the existing manual (no-autoplay) behavior.
-          if (window.__joiRealtimeDuplexDevLoop__) {
-            window.__joiRealtimeDuplexDevLoop__.maybeAutoplay(audio, window);
+          if (voice && typeof voice.attemptAutoplay === "function" && typeof voice.isEnabled === "function" && voice.isEnabled(window)) {
+            const autoplay = await voice.attemptAutoplay(audio, playbackInfo, window);
+            if (autoplay && autoplay.played) {
+              setMainVoiceWaveformState("speaking", { format: selected.format, turnId, audioUri: selected.url });
+            } else {
+              setMainVoiceWaveformState("blocked", { format: selected.format, turnId, audioUri: selected.url, reason: autoplay && autoplay.reason });
+            }
+          } else if (window.__joiRealtimeDuplexDevLoop__) {
+            const autoplay = window.__joiRealtimeDuplexDevLoop__.maybeAutoplay(audio, window);
+            if (autoplay && autoplay.played) {
+              setMainVoiceWaveformState("speaking", { format: selected.format, turnId, audioUri: selected.url });
+            }
           }
         } catch (err) {
           audio.removeAttribute("src");
@@ -3286,6 +3405,7 @@
           hint.textContent = `本轮无 Main Voice 音频产物（mock TTS 或未落盘）· No Main Voice audio artifact for this turn`;
           hint.style.color = "var(--meta)";
           card.setAttribute("data-state", "missing");
+          setMainVoiceWaveformState("missing", { turnId });
         }
       }
 
@@ -4044,6 +4164,11 @@
           // state — this is the core of the live barge-in fix.
           const voice = window.__joiOwnerContinuousVoice__;
           if (voice) { voice.setPlaybackActive(true); updateOwnerVoiceStatus(); }
+          setMainVoiceWaveformState("speaking", {
+            format: audio.dataset.audioFormat || "audio",
+            turnId: audio.dataset.turnId || "-",
+            audioUri: audio.currentSrc || audio.getAttribute("src"),
+          });
         });
         // Distinguish a NATURAL end from an interrupted stop. CAUTION (live-run
         // erratum): on natural completion browsers fire "pause" BEFORE "ended",
@@ -4063,6 +4188,11 @@
             voice.setPlaybackActive(false);
             updateOwnerVoiceStatus();
           }
+          setMainVoiceWaveformState(reason === "natural" ? "completed" : "interrupted", {
+            format: audio.dataset.audioFormat || "audio",
+            turnId: audio.dataset.turnId || "-",
+            audioUri: audio.currentSrc || audio.getAttribute("src"),
+          });
         };
         const isAtNaturalEnd = () => {
           if (audio.ended) return true;
@@ -4095,7 +4225,8 @@
         if (!enabled) return;
         if (startBtn) {
           startBtn.onclick = async () => {
-            // Explicit Owner gesture: also arm v0 autoplay so JOI can speak back.
+            // Explicit Owner gesture: arm Owner Continuous autoplay so JOI can speak back.
+            if (typeof voice.armPlayback === "function") voice.armPlayback({ source: "start_mic" });
             if (window.__joiRealtimeDuplexDevLoop__) window.__joiRealtimeDuplexDevLoop__.arm();
             const L = window.__joiRealtimeLatency__;
             if (L) L.mark("owner_mic_start", window);

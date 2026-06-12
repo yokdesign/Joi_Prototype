@@ -408,9 +408,95 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(recs[0].playbackEndReason).toBe("owner_live_barge_in");
     });
 
+    it("records interrupted waveform/playback state for owner barge-in", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-interrupt");
+      api.recordPlaybackStart({ turnId: "turn-interrupt", generation: 1, audioUri: "/a.wav", assistantText: "x" });
+      api.recordPlaybackEnd("owner_live_barge_in");
+      expect(api.getPlaybackRecords()[0].playbackEndReason).toBe("owner_live_barge_in");
+    });
+
     it("recordPlaybackEnd is a no-op when nothing is playing", () => {
       const api = loadModule("?ownerContinuousVoiceV0=1");
       expect(api.recordPlaybackEnd("natural").recorded).toBe(false);
+    });
+
+    it("audio artifact readiness alone is not treated as played", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-ready");
+      api.recordPlaybackReady({
+        turnId: "turn-ready",
+        generation: 1,
+        audioUri: "/audio/tts-audio/s/turn-ready.wav",
+        assistantText: "reply",
+      });
+      expect(api.getPlaybackRecords()).toHaveLength(0);
+      expect(api.recordPlaybackEnd("natural").recorded).toBe(false);
+      expect(events(api)).toContain("audio_artifact_ready");
+      expect(events(api)).not.toContain("playback_end_natural");
+    });
+
+    it("successful owner autoplay creates a truthful played record with start and end times", async () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.armPlayback({ source: "test" });
+      api.registerVoiceTurn("turn-play");
+      api.recordPlaybackReady({
+        turnId: "turn-play",
+        generation: 1,
+        audioUri: "/audio/tts-audio/s/turn-play.wav",
+        assistantText: "reply",
+      });
+      const audio = { play: vi.fn(() => Promise.resolve()) };
+      const result = await api.attemptAutoplay(audio, { turnId: "turn-play", generation: 1 });
+      expect(result.played).toBe(true);
+      expect(events(api)).toContain("playback_autoplay_attempt");
+      expect(events(api)).toContain("playback_record_start");
+      api.recordPlaybackEnd("natural");
+      const rec = api.getPlaybackRecords()[0];
+      expect(rec.audioUri).toBe("/audio/tts-audio/s/turn-play.wav");
+      expect(rec.played).toBe(true);
+      expect(typeof rec.startedAt).toBe("number");
+      expect(typeof rec.endedAt).toBe("number");
+      expect(rec.playbackEndReason).toBe("playback_end_natural");
+    });
+
+    it("rejected owner autoplay is logged and never marked as played", async () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.armPlayback({ source: "test" });
+      api.registerVoiceTurn("turn-blocked");
+      api.recordPlaybackReady({
+        turnId: "turn-blocked",
+        generation: 1,
+        audioUri: "/audio/tts-audio/s/turn-blocked.wav",
+        assistantText: "reply",
+      });
+      const audio = { play: vi.fn(() => Promise.reject(new Error("NotAllowedError"))) };
+      const result = await api.attemptAutoplay(audio, { turnId: "turn-blocked", generation: 1 });
+      expect(result.played).toBe(false);
+      expect(result.reason).toBe("play_rejected");
+      expect(events(api)).toContain("playback_autoplay_rejected");
+      expect(events(api)).not.toContain("playback_record_start");
+      expect(events(api)).not.toContain("playback_end_natural");
+      const rec = api.getPlaybackRecords()[0];
+      expect(rec.played).toBe(false);
+      expect(rec.playbackEndReason).toBe("autoplay_rejected");
+      expect(rec.rejectReason).toBe("play_rejected");
+      expect(rec.rejectionMessage).toContain("NotAllowedError");
+      expect(rec.startedAt).toBeUndefined();
+      expect(rec.endedAt).toBeUndefined();
+    });
+
+    it("Start mic arms owner autoplay when the browser permits it", async () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      const stream = fakeStream();
+      const getUserMedia = vi.fn(() => Promise.resolve(stream));
+      await api.start({
+        win: { location: { search: "?ownerContinuousVoiceV0=1" }, URLSearchParams },
+        mediaDevices: { getUserMedia },
+      });
+      expect(api.isPlaybackArmed()).toBe(true);
+      expect(api.getState().playbackArmed).toBe(true);
+      expect(events(api)).toContain("playback_armed");
     });
 
     it("exported log carries playbackRecords and NO audio payload", () => {
@@ -614,11 +700,13 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       // playback still happens through the SAME guarded call site
       expect(body).toContain("updateAudioWidget(msg.sessionId, msg.payload.turnId);");
     });
-    it("guards updateAudioWidget with the active-turn / supersede logic and records playback", () => {
+    it("guards updateAudioWidget with active-turn logic and separates artifact-ready from playback-start", () => {
       expect(body).toContain("voice.evaluatePlaybackTurnGuard(capturedGeneration)");
       expect(body).toContain("voice.recordPlaybackStale(");
       expect(body).toContain('voice.recordPlaybackEnd("newer_turn_superseded")');
-      expect(body).toContain("voice.recordPlaybackStart(");
+      expect(body).toContain("voice.recordPlaybackReady(");
+      expect(body).toContain("voice.attemptAutoplay(");
+      expect(body).not.toContain("Record the observable playback start (assistantText / ttsRequestText");
     });
     it("records distinct playback-end reasons for natural end vs interrupt", () => {
       expect(body).toContain('onPlaybackEnd("natural")');
@@ -628,6 +716,18 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(body).toContain('onPlaybackEnd(isAtNaturalEnd() ? "natural" : "owner_live_barge_in")');
       expect(body).toContain("const isAtNaturalEnd = () => {");
       expect(body).toContain("if (audio.ended) return true;");
+    });
+    it("renders Main Voice as a waveform rather than visible native audio controls", () => {
+      expect(body).toContain('id="mainVoiceWaveform"');
+      expect(body).toContain('voice-waveform--idle');
+      expect(body).toContain('voice-waveform--speaking');
+      expect(body).toContain('voice-waveform--blocked');
+      expect(body).toContain('setMainVoiceWaveformState("arming"');
+      expect(body).toContain('setMainVoiceWaveformState("speaking"');
+      expect(body).toContain('setMainVoiceWaveformState(reason === "natural" ? "completed" : "interrupted"');
+      expect(body).toContain('setMainVoiceWaveformState("blocked"');
+      const audioTag = body.match(/<audio[\s\S]*?id="turnAudio"[\s\S]*?><\/audio>/);
+      expect(audioTag && audioTag[0]).not.toContain("controls");
     });
     it("does not smuggle a forbidden audio url literal", () => {
       expect(body).not.toContain("audioUrl");

@@ -619,6 +619,9 @@
     playingGeneration: null,
     playingTurnId: null,
     currentRecord: null,
+    pendingPlayback: null,
+    playbackArmed: false,
+    lastPlaybackFailure: null,
     // ---- Live-Mic PTT Capture-Integrity Baseline (Docs/194) ----
     // When pttBaselineMode is true the session forces push-to-talk and
     // SUPPRESSES playback/barge-in so mic capture is diagnosed in isolation.
@@ -827,6 +830,11 @@
     logs.length = 0;
     playbackRecords.length = 0;
     turnTranscripts.length = 0;
+    state.currentRecord = null;
+    state.pendingPlayback = null;
+    state.lastPlaybackFailure = null;
+    state.playingGeneration = null;
+    state.playingTurnId = null;
   }
 
   function setMode(mode) {
@@ -1052,6 +1060,100 @@
     return { discarded: true };
   }
 
+  function playbackInfoFrom(info) {
+    var base = state.pendingPlayback || {};
+    info = info || {};
+    return {
+      turnId: info.turnId || base.turnId || state.activeTurnId || null,
+      generation: typeof info.generation === "number"
+        ? info.generation
+        : (typeof base.generation === "number" ? base.generation : state.activeGeneration),
+      audioUri: info.audioUri || base.audioUri || null,
+      assistantText: typeof info.assistantText === "string" ? info.assistantText : (typeof base.assistantText === "string" ? base.assistantText : ""),
+      ttsRequestText: typeof info.ttsRequestText === "string" ? info.ttsRequestText : (typeof base.ttsRequestText === "string" ? base.ttsRequestText : ""),
+    };
+  }
+
+  function armPlayback(info) {
+    var source = info && typeof info.source === "string" ? info.source : "owner_gesture";
+    if (!state.playbackArmed) {
+      log("playback_armed", { source: source });
+    }
+    state.playbackArmed = true;
+    return { armed: true, source: source };
+  }
+
+  function isPlaybackArmed() {
+    return state.playbackArmed === true;
+  }
+
+  function recordPlaybackReady(info) {
+    var rec = playbackInfoFrom(info);
+    rec.played = false;
+    rec.playbackStartTurnId = null;
+    rec.playbackEndReason = null;
+    rec.artifactReadyAt = Date.now();
+    state.pendingPlayback = rec;
+    state.lastPlaybackFailure = null;
+    log("audio_artifact_ready", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      audioUri: rec.audioUri,
+      assistantTextLength: rec.assistantText.length,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function recordPlaybackRejected(reason, info) {
+    var rec = playbackInfoFrom(info);
+    var rejectReason = reason || "play_rejected";
+    var rejectionMessage = info && typeof info.rejectionMessage === "string" ? info.rejectionMessage : "";
+    rec.played = false;
+    rec.playbackStartTurnId = null;
+    rec.playbackEndReason = "autoplay_rejected";
+    rec.rejectReason = rejectReason;
+    if (rejectionMessage) rec.rejectionMessage = rejectionMessage;
+    rec.rejectedAt = Date.now();
+    playbackRecords.push(rec);
+    if (playbackRecords.length > 500) playbackRecords.shift();
+    state.pendingPlayback = null;
+    state.lastPlaybackFailure = { reason: rejectReason, message: rejectionMessage, turnId: rec.turnId, generation: rec.generation, at: rec.rejectedAt };
+    log("playback_autoplay_rejected", { turnId: rec.turnId, generation: rec.generation, reason: rejectReason, message: rejectionMessage });
+    log("playback_stop", { reason: "autoplay_rejected" });
+    return { played: false, reason: rejectReason };
+  }
+
+  function attemptAutoplay(audio, info, win) {
+    if (!isEnabled(win || globalScope)) {
+      log("playback_autoplay_blocked", { reason: "flag_off" });
+      return Promise.resolve({ played: false, reason: "flag_off" });
+    }
+    if (!isPlaybackArmed()) {
+      log("playback_autoplay_blocked", { reason: "not_armed" });
+      return Promise.resolve({ played: false, reason: "not_armed" });
+    }
+    if (!audio || typeof audio.play !== "function") {
+      return Promise.resolve(recordPlaybackRejected("no_audio_element", info));
+    }
+    var rec = playbackInfoFrom(info);
+    log("playback_autoplay_attempt", { turnId: rec.turnId, generation: rec.generation, audioUri: rec.audioUri });
+    try {
+      var maybePromise = audio.play();
+      return Promise.resolve(maybePromise).then(function () {
+        recordPlaybackStart(rec);
+        return { played: true, reason: "autoplayed" };
+      }).catch(function (err) {
+        return recordPlaybackRejected("play_rejected", Object.assign({}, rec, {
+          rejectionMessage: String(err && err.message ? err.message : err),
+        }));
+      });
+    } catch (err) {
+      return Promise.resolve(recordPlaybackRejected("play_rejected", Object.assign({}, rec, {
+        rejectionMessage: String(err && err.message ? err.message : err),
+      })));
+    }
+  }
+
   /**
    * Record (and log) the start of playback for the active turn. Captures the
    * observable fields (assistantText / ttsRequestText / audioUri /
@@ -1059,16 +1161,19 @@
    * inspectable.
    */
   function recordPlaybackStart(info) {
-    var generation = info && typeof info.generation === "number" ? info.generation : state.activeGeneration;
-    var turnId = info && info.turnId ? info.turnId : state.activeTurnId;
+    info = playbackInfoFrom(info);
+    var generation = typeof info.generation === "number" ? info.generation : state.activeGeneration;
+    var turnId = info.turnId || state.activeTurnId;
     state.playingGeneration = generation;
     state.playingTurnId = turnId;
+    state.pendingPlayback = null;
+    state.lastPlaybackFailure = null;
     state.currentRecord = {
       turnId: turnId,
       generation: generation,
-      audioUri: info && info.audioUri ? info.audioUri : null,
-      assistantText: info && typeof info.assistantText === "string" ? info.assistantText : "",
-      ttsRequestText: info && typeof info.ttsRequestText === "string" ? info.ttsRequestText : "",
+      audioUri: info.audioUri || null,
+      assistantText: typeof info.assistantText === "string" ? info.assistantText : "",
+      ttsRequestText: typeof info.ttsRequestText === "string" ? info.ttsRequestText : "",
       playbackStartTurnId: turnId,
       playbackEndReason: null,
       played: true,
@@ -1712,6 +1817,9 @@
       captureDuplicateSuspect: state.captureDuplicateSuspect,
       audioContextSampleRate: state.audioContextSampleRate,
       micTrackSampleRate: state.micTrackSampleRate,
+      playbackArmed: state.playbackArmed,
+      pendingPlayback: state.pendingPlayback ? Object.assign({}, state.pendingPlayback) : null,
+      lastPlaybackFailure: state.lastPlaybackFailure ? Object.assign({}, state.lastPlaybackFailure) : null,
     };
   }
 
@@ -1982,6 +2090,7 @@
           log("audio_context_error", { message: String(err && err.message ? err.message : err) });
         }
       }
+      armPlayback({ source: "start_mic" });
       log("mic_start", { effectiveConstraints: state.effectiveConstraints, mode: state.mode });
       return { started: true, reason: "capturing", effectiveConstraints: state.effectiveConstraints };
     }).catch(function (err) {
@@ -2054,8 +2163,13 @@
     registerVoiceTurn: registerVoiceTurn,
     evaluatePlaybackTurnGuard: evaluatePlaybackTurnGuard,
     recordPlaybackStale: recordPlaybackStale,
+    armPlayback: armPlayback,
+    isPlaybackArmed: isPlaybackArmed,
+    recordPlaybackReady: recordPlaybackReady,
     recordPlaybackStart: recordPlaybackStart,
     recordPlaybackEnd: recordPlaybackEnd,
+    recordPlaybackRejected: recordPlaybackRejected,
+    attemptAutoplay: attemptAutoplay,
     evaluateMinContent: evaluateMinContent,
     getPlaybackRecords: function () { return playbackRecords.slice(); },
     getTurnTranscripts: getTurnTranscripts,

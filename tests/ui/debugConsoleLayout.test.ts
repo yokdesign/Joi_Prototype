@@ -2101,16 +2101,20 @@ describe("DEC-079 / A3 — Main Voice audio transport over existing artifact rou
     expect(body).not.toContain("audio_url");
   });
 
-  it("keeps Main Voice playback explicit: controls are visible only after an artifact probe and no autoplay attribute is added", () => {
+  it("keeps Main Voice playback explicit through waveform UI without native visible controls or autoplay attribute", () => {
     const body = readDebugHtml();
     expect(body).toContain("主声线回放 · Main Voice Audio Playback");
+    expect(body).toContain('id="mainVoiceWaveform"');
+    expect(body).toContain('voice-waveform--idle');
+    expect(body).toContain('voice-waveform--speaking');
+    expect(body).toContain('voice-waveform--blocked');
     const audioIdx = body.indexOf('id="turnAudio"');
     expect(audioIdx).toBeGreaterThan(-1);
     const tagStart = body.lastIndexOf("<audio", audioIdx);
     const tagEnd = body.indexOf("</audio>", audioIdx);
     const audioBlock = body.slice(tagStart, tagEnd);
-    expect(audioBlock).toContain("controls");
     expect(audioBlock).toContain('style="display: none;"');
+    expect(audioBlock).not.toContain("controls");
     expect(audioBlock).not.toContain("autoplay");
   });
 });
