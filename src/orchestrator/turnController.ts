@@ -52,6 +52,7 @@ type PendingDeferredFinal = {
   turnId: string;
   pendingTranscript: CurrentTurnTranscript;
   deadlineAt: number;
+  minFinalizeAt: number;
   resolved?: CurrentTurnTranscript;
   speechEndRms: number;
   pauseDurationMs: number;
@@ -61,6 +62,12 @@ type PendingDeferredFinal = {
 const DEFAULT_ASR_DEFERRED_FINAL_TIMEOUT_MS = (() => {
   const raw = Number(process.env.JOI_ASR_DEFERRED_FINAL_TIMEOUT_MS);
   return Number.isFinite(raw) && raw > 0 ? raw : 2000;
+})();
+
+const DEFAULT_ASR_FINAL_CONTINUATION_GRACE_MS = (() => {
+  const raw = Number(process.env.JOI_ASR_FINAL_CONTINUATION_GRACE_MS);
+  if (!Number.isFinite(raw)) return 2500;
+  return Math.min(3000, Math.max(0, Math.round(raw)));
 })();
 
 function asrDeferredFinalBridge(asr: unknown): AsrDeferredFinalBridge | undefined {
@@ -75,6 +82,7 @@ export class TurnController {
   /** DEC-121: per-session in-flight deferred ASR final (async provider only). */
   private readonly pendingFinalBySession = new Map<string, PendingDeferredFinal>();
   private readonly deferredFinalTimeoutMs: number;
+  private readonly asrFinalContinuationGraceMs: number;
   /**
    * DEC-133 / Doc 211: per-session ring buffer of recent PRE-ONSET frames (no
    * active turn, not yet pushed to ASR). On the `speech_started` commit these
@@ -89,10 +97,12 @@ export class TurnController {
     private readonly sessions: SessionManager,
     private readonly stateMachine: DuplexStateMachine,
     private readonly asr: StreamingASRProvider,
-    options: { deferredFinalTimeoutMs?: number; onsetPreRollMs?: number } = {}
+    options: { deferredFinalTimeoutMs?: number; onsetPreRollMs?: number; asrFinalContinuationGraceMs?: number } = {}
   ) {
     this.deferredFinalTimeoutMs =
       options.deferredFinalTimeoutMs ?? DEFAULT_ASR_DEFERRED_FINAL_TIMEOUT_MS;
+    this.asrFinalContinuationGraceMs =
+      options.asrFinalContinuationGraceMs ?? DEFAULT_ASR_FINAL_CONTINUATION_GRACE_MS;
     this.onsetPreRollMs = clampOnsetPreRollMs(
       options.onsetPreRollMs ?? resolveOnsetPreRollMs()
     );
@@ -126,9 +136,10 @@ export class TurnController {
         // re-flushes); fall through to the regular branches below.
         pendingFinal.aborted = true;
         this.pendingFinalBySession.delete(frame.sessionId);
-      } else if (pendingFinal.resolved || now >= pendingFinal.deadlineAt) {
-        // Real final arrived within the budget, or the bounded deadline elapsed:
-        // finalize with the real final, else the best-effort fallback.
+      } else if ((pendingFinal.resolved || now >= pendingFinal.deadlineAt) && now >= pendingFinal.minFinalizeAt) {
+        // Real final arrived within the budget, or the bounded deadline elapsed,
+        // and the post-ASR continuation grace has passed: finalize with the real
+        // final, else the best-effort fallback.
         const finalTranscript = pendingFinal.resolved ?? pendingFinal.pendingTranscript;
         // Mark aborted so a still-in-flight awaitFinal resolution is ignored.
         pendingFinal.aborted = true;
@@ -331,6 +342,7 @@ export class TurnController {
           turnId,
           pendingTranscript: transcript,
           deadlineAt: now + budget + 250,
+          minFinalizeAt: now + this.asrFinalContinuationGraceMs,
           resolved: undefined,
           speechEndRms: detection.rms,
           pauseDurationMs: detection.pauseDurationMs,
@@ -382,6 +394,7 @@ export class TurnController {
     session: ReturnType<SessionManager["ensure"]>,
     actions: TurnControllerAction[]
   ): void {
+    transcript = preferMoreCompleteFinalTranscript(transcript);
     const userTurnState = this.sessions.updateUserTurnState(sessionId, {
       turn_id: turn.turnId,
       confidence: 0.9,
@@ -427,6 +440,7 @@ export class TurnController {
       emotionHypothesis,
       sessionSummary
     });
+    this.asr.reset(sessionId, turn.turnId);
   }
 
   private getVad(sessionId: string, config: (typeof PHASE1_PRESETS)["pilot"]["vad"]): RMSVAD {
@@ -436,6 +450,21 @@ export class TurnController {
     this.vadBySession.set(sessionId, vad);
     return vad;
   }
+}
+
+function preferMoreCompleteFinalTranscript(transcript: CurrentTurnTranscript): CurrentTurnTranscript {
+  const finalText = transcript.text_final.trim();
+  const partialText = transcript.text_partial.trim();
+  if (!partialText) return transcript;
+  if (!finalText || (partialText.length > finalText.length && partialText.startsWith(finalText))) {
+    return {
+      ...transcript,
+      text_partial: partialText,
+      text_final: partialText,
+      is_final: true,
+    };
+  }
+  return transcript;
 }
 
 function estimateSpeakingRate(startedAt: number, text: string): number {

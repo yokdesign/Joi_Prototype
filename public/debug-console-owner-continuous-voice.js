@@ -709,6 +709,21 @@
     };
   }
 
+  function preferMoreCompleteTranscriptText(finalText, userText, partialText) {
+    finalText = stringOrEmpty(finalText);
+    userText = stringOrEmpty(userText);
+    partialText = stringOrEmpty(partialText);
+    var best = finalText || userText || partialText;
+    var candidates = [userText, partialText];
+    for (var i = 0; i < candidates.length; i += 1) {
+      var candidate = candidates[i];
+      if (candidate && (!best || (candidate.length > best.length && candidate.indexOf(best) === 0))) {
+        best = candidate;
+      }
+    }
+    return best;
+  }
+
   function transcriptEntryFromTurn(turn) {
     turn = turn || {};
     var transcript = turn.transcript || {};
@@ -726,7 +741,7 @@
       startedAt: nullableNumber(turn.startedAt !== undefined ? turn.startedAt : turn.started_at),
       finishedAt: nullableNumber(turn.finishedAt !== undefined ? turn.finishedAt : turn.finished_at),
       userText: userText,
-      transcriptTextFinal: stringOrEmpty(transcript.text_final) || userText || transcriptTextPartial,
+      transcriptTextFinal: preferMoreCompleteTranscriptText(transcript.text_final, userText, transcriptTextPartial),
       transcriptTextPartial: transcriptTextPartial,
       assistantText: firstStringValue(
         turn.assistantText,
@@ -757,7 +772,7 @@
       startedAt: nullableNumber(payload.startedAt !== undefined ? payload.startedAt : payload.started_at),
       finishedAt: nullableNumber(payload.finishedAt !== undefined ? payload.finishedAt : payload.finished_at),
       userText: userText,
-      transcriptTextFinal: stringOrEmpty(transcript.text_final) || userText || transcriptTextPartial,
+      transcriptTextFinal: preferMoreCompleteTranscriptText(transcript.text_final, userText, transcriptTextPartial),
       transcriptTextPartial: transcriptTextPartial,
       assistantText: stringOrEmpty(payload.assistantText),
       playbackEndReason: playback.playbackEndReason,
@@ -775,8 +790,12 @@
       startedAt: next.startedAt !== null ? next.startedAt : previous.startedAt,
       finishedAt: next.finishedAt !== null ? next.finishedAt : previous.finishedAt,
       userText: nextLooksLikeLightSummary ? (previous.userText || next.userText) : (next.userText || previous.userText),
-      transcriptTextFinal: nextLooksLikeLightSummary ? (previous.transcriptTextFinal || next.transcriptTextFinal) : (next.transcriptTextFinal || previous.transcriptTextFinal),
-      transcriptTextPartial: nextLooksLikeLightSummary ? (previous.transcriptTextPartial || next.transcriptTextPartial) : (next.transcriptTextPartial || previous.transcriptTextPartial),
+      transcriptTextFinal: nextLooksLikeLightSummary
+        ? preferMoreCompleteTranscriptText(previous.transcriptTextFinal, previous.userText, next.transcriptTextPartial || previous.transcriptTextPartial || next.transcriptTextFinal)
+        : preferMoreCompleteTranscriptText(next.transcriptTextFinal || previous.transcriptTextFinal, next.userText || previous.userText, next.transcriptTextPartial || previous.transcriptTextPartial),
+      transcriptTextPartial: nextLooksLikeLightSummary
+        ? (next.transcriptTextPartial || previous.transcriptTextPartial)
+        : (next.transcriptTextPartial || previous.transcriptTextPartial),
       assistantText: next.assistantText || previous.assistantText,
       playbackEndReason: next.playbackEndReason || previous.playbackEndReason,
       status: next.status || previous.status,

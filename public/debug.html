@@ -4253,8 +4253,12 @@
           // not touch the frozen server VAD / turn lifecycle.
           let minContentSuppressed = false;
           {
-            const userFinal = (msg.payload && msg.payload.transcript && typeof msg.payload.transcript.text_final === "string")
-              ? msg.payload.transcript.text_final
+            const transcript = (msg.payload && msg.payload.transcript) ? msg.payload.transcript : {};
+            const userFinal = (typeof transcript.text_final === "string" && transcript.text_final)
+              ? transcript.text_final
+              : (typeof transcript.text_partial === "string" ? transcript.text_partial : "");
+            const assistantText = (msg.payload && typeof msg.payload.assistantText === "string")
+              ? msg.payload.assistantText
               : "";
             // Stash the latest ASR final so the Live-Mic PTT Baseline (Docs/194)
             // "Record ASR result" can annotate it against the expected phrase.
@@ -4268,7 +4272,7 @@
               if (typeof updatePttBaselineStatus === "function") updatePttBaselineStatus();
             }
             if (voiceMod && typeof voiceMod.evaluateMinContent === "function") {
-              minContentSuppressed = voiceMod.evaluateMinContent(userFinal).suppress;
+              minContentSuppressed = !assistantText && voiceMod.evaluateMinContent(userFinal).suppress;
             }
           }
           if (!minContentSuppressed) {

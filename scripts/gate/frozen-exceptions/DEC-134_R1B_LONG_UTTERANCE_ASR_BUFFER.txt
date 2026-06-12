@@ -1,0 +1,3 @@
+# WP-VOICE-R1B-LONG-UTTERANCE-TAIL-ONLY-CAPTURE-FIX
+# Allow TurnController to reset the retained async ASR buffer only after a real turn final is accepted.
+src/orchestrator/turnController.ts

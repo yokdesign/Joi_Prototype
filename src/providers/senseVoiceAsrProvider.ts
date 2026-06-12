@@ -149,6 +149,13 @@ export class SenseVoiceAsrProvider {
   private readonly startTs = new Map<string, number>();
   /** Per-turn async holder; only populated when the recognizer is asynchronous. */
   private readonly pending = new Map<string, PendingRecognition>();
+  /**
+   * Same-turn recognized text accumulator for async interim flushes. SenseVoice
+   * may return only the newest segment after a natural long pause even when the
+   * audio buffer still contains the full turn; merging resolved interim text
+   * keeps the exported/LLM transcript from collapsing to the tail phrase.
+   */
+  private readonly accumulatedText = new Map<string, string>();
   private readonly sampleRate: number;
   private readonly stripTags: boolean;
   private readonly timeoutMs: number;
@@ -195,15 +202,17 @@ export class SenseVoiceAsrProvider {
     const key = `${sessionId}:${turnId}`;
     const chunks = this.buf.get(key) ?? [];
     const start = this.startTs.get(key) ?? Math.max(0, timestamp - 1000);
-    this.buf.delete(key);
-    this.startTs.delete(key);
 
     // No audio captured: deterministic empty final, recognizer untouched.
     if (chunks.length === 0) {
+      this.buf.delete(key);
+      this.startTs.delete(key);
       return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, "", start, timestamp));
     }
     const pcm16 = concatInt16(chunks);
     if (pcm16.length === 0) {
+      this.buf.delete(key);
+      this.startTs.delete(key);
       return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, "", start, timestamp));
     }
 
@@ -211,12 +220,17 @@ export class SenseVoiceAsrProvider {
 
     // Synchronous recognizer: resolve inline (legacy behavior, no event-loop block).
     if (!isPromise(result)) {
+      this.buf.delete(key);
+      this.startTs.delete(key);
       const text = this.normalize(result.text);
       return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, text, start, timestamp));
     }
 
-    // Asynchronous recognizer: never block. Return a best-effort pending transcript
-    // now; resolve the true final in the background into the per-turn holder.
+    // Asynchronous recognizer: never block. Keep the same-turn audio buffer until
+    // TurnController accepts a real final and calls reset(). A mid-utterance
+    // speech_end may be abandoned when the Owner resumes speaking; retaining the
+    // buffer lets the next flush recognize the full utterance instead of only the
+    // resumed tail segment.
     const record: PendingRecognition = {
       aborted: false,
       done: false,
@@ -224,7 +238,8 @@ export class SenseVoiceAsrProvider {
     };
     (record as { settled: Promise<CurrentTurnTranscript> }).settled = result
       .then((res) => {
-        const finalT = this.buildFinal(sessionId, turnId, this.normalize(res.text), start, timestamp);
+        const finalText = this.mergeAccumulatedText(key, this.normalize(res.text));
+        const finalT = this.buildFinal(sessionId, turnId, finalText, start, timestamp);
         if (!record.aborted) {
           record.final = finalT;
           record.done = true;
@@ -232,7 +247,8 @@ export class SenseVoiceAsrProvider {
         return finalT;
       })
       .catch(() => {
-        const empty = this.buildFinal(sessionId, turnId, "", start, timestamp);
+        const fallbackText = this.accumulatedText.get(key) ?? "";
+        const empty = this.buildFinal(sessionId, turnId, fallbackText, start, timestamp);
         if (!record.aborted) {
           record.final = empty;
           record.done = true;
@@ -282,7 +298,7 @@ export class SenseVoiceAsrProvider {
             this.buildTranscript({
               sessionId,
               turnId,
-              text: record.final?.text_final ?? "",
+              text: record.final?.text_final ?? this.accumulatedText.get(key) ?? "",
               isFinal: false,
               timestamp: Date.now(),
               start: Math.max(0, Date.now() - 1000),
@@ -303,6 +319,7 @@ export class SenseVoiceAsrProvider {
     const key = `${sessionId}:${turnId}`;
     this.buf.delete(key);
     this.startTs.delete(key);
+    this.accumulatedText.delete(key);
     const record = this.pending.get(key);
     if (record) {
       // Invalidate any in-flight async recognition so a late resolution is ignored.
@@ -313,6 +330,13 @@ export class SenseVoiceAsrProvider {
 
   private normalize(text: string): string {
     return this.stripTags ? stripSenseVoiceTags(text) : text.trim();
+  }
+
+  private mergeAccumulatedText(key: string, nextText: string): string {
+    const previousText = this.accumulatedText.get(key) ?? "";
+    const merged = mergeRecognizedText(previousText, nextText);
+    if (merged) this.accumulatedText.set(key, merged);
+    return merged;
   }
 
   private setPending(key: string, record: PendingRecognition): void {
@@ -374,6 +398,36 @@ export class SenseVoiceAsrProvider {
       source_type: "voice",
     };
   }
+}
+
+function mergeRecognizedText(previous: string, next: string): string {
+  const prev = previous.trim();
+  const cur = next.trim();
+  if (!prev) return cur;
+  if (!cur) return prev;
+  if (cur.includes(prev)) return cur;
+  if (prev.includes(cur)) return prev;
+
+  const prevBoundary = stripTrailingBoundaryPunctuation(prev);
+  const curBoundary = stripTrailingBoundaryPunctuation(cur);
+  if (prevBoundary && cur.startsWith(prevBoundary)) return cur;
+  if (curBoundary && prev.startsWith(curBoundary)) return prev;
+
+  const overlap = longestSuffixPrefixOverlap(prev, cur);
+  if (overlap > 0) return `${prev}${cur.slice(overlap)}`;
+  return `${prev}${cur}`;
+}
+
+function stripTrailingBoundaryPunctuation(text: string): string {
+  return text.replace(/[\s。！？!?，,、；;：:]+$/u, "").trim();
+}
+
+function longestSuffixPrefixOverlap(left: string, right: string): number {
+  const max = Math.min(left.length, right.length);
+  for (let size = max; size >= 4; size -= 1) {
+    if (left.slice(-size) === right.slice(0, size)) return size;
+  }
+  return 0;
 }
 
 function isPromise<T>(value: T | Promise<T>): value is Promise<T> {

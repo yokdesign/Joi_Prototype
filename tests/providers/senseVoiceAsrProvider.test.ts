@@ -143,6 +143,68 @@ describe("SenseVoiceAsrProvider non-blocking async recognition (DEC-118)", () =>
     expect(fin.confidence).toBeGreaterThan(0);
   });
 
+  it("keeps same-turn audio across an async interim flush when speech resumes", async () => {
+    const seenLengths: number[] = [];
+    const recognizer: SenseVoiceAsrRecognizer = async (pcm16) => {
+      seenLengths.push(pcm16.length);
+      return { text: pcm16.length >= 5 ? "前半句。后半句。" : "前半句。" };
+    };
+    const provider = new SenseVoiceAsrProvider({ recognizer, stripTags: false });
+
+    provider.pushFrame("s1", "t1", frame([1, 1, 1], 100, 0));
+    provider.flushFinal("s1", "t1", 200);
+
+    provider.pushFrame("s1", "t1", frame([2, 2], 300, 1));
+    provider.flushFinal("s1", "t1", 400);
+
+    const fin = await provider.awaitFinal("s1", "t1");
+    expect(fin.text_final).toBe("前半句。后半句。");
+    expect(seenLengths).toContain(3);
+    expect(seenLengths).toContain(5);
+  });
+
+  it("merges same-turn async interim text segments when recognizer returns tail-only text", async () => {
+    const recognitions = ["如果我在这里停一下。", "然后继续说系统应该知道我还没说完。"];
+    const recognizer: SenseVoiceAsrRecognizer = async () => ({ text: recognitions.shift() ?? "" });
+    const provider = new SenseVoiceAsrProvider({ recognizer, stripTags: false });
+
+    provider.pushFrame("s1", "t1", frame([1, 1, 1], 100, 0));
+    provider.flushFinal("s1", "t1", 200);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    provider.pushFrame("s1", "t1", frame([2, 2], 300, 1));
+    provider.flushFinal("s1", "t1", 400);
+
+    const fin = await provider.awaitFinal("s1", "t1");
+    expect(fin.text_final).toBe("如果我在这里停一下。然后继续说系统应该知道我还没说完。");
+  });
+
+  it("deduplicates cumulative async text when punctuation changes at the continuation boundary", async () => {
+    const recognitions = [
+      "现在我说一个稍长一点的句子。",
+      "现在我说一个稍长一点的句子，中间会有一些停顿。",
+      "现在我说一个稍长一点的句子，中间会有一些停顿，它不应该被切成两轮。",
+    ];
+    const recognizer: SenseVoiceAsrRecognizer = async () => ({ text: recognitions.shift() ?? "" });
+    const provider = new SenseVoiceAsrProvider({ recognizer, stripTags: false });
+
+    provider.pushFrame("s1", "t1", frame([1], 100, 0));
+    provider.flushFinal("s1", "t1", 200);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    provider.pushFrame("s1", "t1", frame([2], 300, 1));
+    provider.flushFinal("s1", "t1", 400);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    provider.pushFrame("s1", "t1", frame([3], 500, 2));
+    provider.flushFinal("s1", "t1", 600);
+
+    const fin = await provider.awaitFinal("s1", "t1");
+    expect(fin.text_final).toBe(
+      "现在我说一个稍长一点的句子，中间会有一些停顿，它不应该被切成两轮。"
+    );
+  });
+
   it("awaitFinal returns the sync final immediately for a synchronous recognizer", async () => {
     const provider = new SenseVoiceAsrProvider({ recognizer: () => ({ text: "在。" }) });
     provider.pushFrame("s1", "t1", frame([1], 100, 0));

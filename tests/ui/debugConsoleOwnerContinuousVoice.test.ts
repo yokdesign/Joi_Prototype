@@ -610,6 +610,26 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(parsed.turnTranscripts[0].transcriptTextFinal).toBe("现在我说一个稍长一点的句子。");
     });
 
+    it("uses a longer partial as the exported final when final text is a prefix", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.onServerMessage({
+        type: "turn_finished",
+        payload: {
+          turnId: "turn-prefix-final",
+          userText: "好的，这一轮就到",
+          transcript: {
+            text_final: "好的，这一轮就到",
+            text_partial: "好的，这一轮就到这里。",
+          },
+          assistantText: "assistant reply",
+          status: "completed",
+        },
+      });
+      const parsed = JSON.parse(api.exportTranscriptLog());
+      expect(parsed.turnTranscripts[0].transcriptTextFinal).toBe("好的，这一轮就到这里。");
+      expect(parsed.turnTranscripts[0].transcriptTextPartial).toBe("好的，这一轮就到这里。");
+    });
+
     it("does not let a windowed lightweight snapshot overwrite an existing full transcript ledger entry", () => {
       const api = loadModule("?ownerContinuousVoiceV0=1");
       api.onServerMessage({
@@ -1446,6 +1466,17 @@ describe("WP-VOICE-R1-D-AUTO-EXPORT-BUNDLE-FOR-WORKER debug.html wiring", () => 
     expect(body).toContain("auto_export_failed");
     expect(body).toContain("window.__joiOwnerContinuousAutoExport__");
     expect(body).toContain('postOwnerContinuousExportBundle("auto_export_success"');
+  });
+
+  it("does not let the client min-content gate skip playback when server already produced assistant text", () => {
+    expect(body).toContain('const assistantText = (msg.payload && typeof msg.payload.assistantText === "string")');
+    expect(body).toContain('minContentSuppressed = !assistantText && voiceMod.evaluateMinContent(userFinal).suppress');
+  });
+
+  it("uses transcript partial fallback for the client min-content playback gate", () => {
+    expect(body).toContain('const transcript = (msg.payload && msg.payload.transcript) ? msg.payload.transcript : {}');
+    expect(body).toContain('typeof transcript.text_final === "string" && transcript.text_final');
+    expect(body).toContain('typeof transcript.text_partial === "string" ? transcript.text_partial : ""');
   });
 
   it("schedules auto-export after turn finish, playback completion, stop mic, and page lifecycle flush", () => {

@@ -83,6 +83,12 @@ class FakeAsyncAsr {
     if (r) r(mkTranscript(sessionId, turnId, true, text));
   }
 
+  /** Test hook: deliver a custom final transcript for edge-case fields. */
+  resolveTranscript(sessionId: string, turnId: string, transcript: CurrentTurnTranscript): void {
+    const r = this.resolvers.get(`${sessionId}:${turnId}`);
+    if (r) r(transcript);
+  }
+
   hasPending(sessionId: string, turnId: string): boolean {
     return this.resolvers.has(`${sessionId}:${turnId}`);
   }
@@ -153,8 +159,8 @@ describe("DEC-121 TurnController deferred ASR final integration", () => {
     stateMachine = new DuplexStateMachine(sessions);
   });
 
-  function makeController(asr: unknown, deferredFinalTimeoutMs = 40): TurnController {
-    return new TurnController(sessions, stateMachine, asr as never, { deferredFinalTimeoutMs });
+  function makeController(asr: unknown, deferredFinalTimeoutMs = 40, asrFinalContinuationGraceMs = 0): TurnController {
+    return new TurnController(sessions, stateMachine, asr as never, { deferredFinalTimeoutMs, asrFinalContinuationGraceMs });
   }
 
   it("MockASRProvider path is unchanged: synchronous final on the speech_end frame", () => {
@@ -199,6 +205,27 @@ describe("DEC-121 TurnController deferred ASR final integration", () => {
     expect(f).toHaveLength(1);
     expect(f[0].transcript.text_final).toBe("你好 Joi");
     expect(f[0].turnId).toBe(turnId);
+    expect(asr.resetCalls).toContainEqual({ sessionId: "s1", turnId });
+  });
+
+  it("prefers a longer partial when the async final is a prefix of the partial", async () => {
+    sessions.setMode("s1", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = makeController(asr, 5000, 0);
+
+    driveToSpeechEnd(tc, "s1");
+    const turnId = sessions.getActiveTurn("s1")!.turnId;
+    asr.resolveTranscript("s1", turnId, {
+      ...mkTranscript("s1", turnId, true, "好的，这一轮就到"),
+      text_partial: "好的，这一轮就到这里。",
+    });
+    await tick();
+
+    const after = feed(tc, "s1", SILENCE_AMP, 1);
+    const f = finals(after);
+    expect(f).toHaveLength(1);
+    expect(f[0].transcript.text_final).toBe("好的，这一轮就到这里。");
+    expect(f[0].transcript.text_partial).toBe("好的，这一轮就到这里。");
   });
 
   it("timeout: bounded fallback to best-effort, no hang", async () => {
@@ -273,6 +300,22 @@ describe("DEC-121 TurnController deferred ASR final integration", () => {
     expect(fb).toHaveLength(1);
     expect(fa[0].transcript.text_final).toBe("alpha");
     expect(fb[0].transcript.text_final).toBe("bravo");
+  });
+
+  it("user resuming after a fast async final but before continuation grace keeps the turn open", async () => {
+    sessions.setMode("s1", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = makeController(asr, 5000, 1000);
+
+    driveToSpeechEnd(tc, "s1");
+    const turnId = sessions.getActiveTurn("s1")!.turnId;
+    asr.resolveFinal("s1", turnId, "premature first segment");
+    await tick();
+
+    const resumeActions = feed(tc, "s1", SPEECH_AMP, 8);
+    expect(finals(resumeActions)).toHaveLength(0);
+    expect(sessions.getActiveTurn("s1")!.turnId).toBe(turnId);
+    expect((tc as unknown as { pendingFinalBySession: Map<string, unknown> }).pendingFinalBySession.size).toBe(0);
   });
 
   it("user resuming speech within the wait window abandons the deferred final", async () => {
