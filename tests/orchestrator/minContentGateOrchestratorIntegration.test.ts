@@ -39,6 +39,26 @@ class StubAsr {
   reset(): void { /* no-op */ }
 }
 
+class PartialOnlyFinalAsr extends StubAsr {
+  override flushFinal(sessionId: string, turnId: string): CurrentTurnTranscript {
+    return mk(sessionId, turnId, false, this.finalText);
+  }
+}
+
+class SlowInterruptibleTts {
+  readonly providerVersion = "slow-interruptible-tts";
+  readonly stopped = new Set<string>();
+  async streamSpeak(sessionId: string, turnId: string, text: string, onChunk?: (chunk: string, isFinal: boolean, timestamp: number) => void): Promise<void> {
+    const key = `${sessionId}:${turnId}`;
+    onChunk?.(text, false, Date.now());
+    await new Promise((r) => setTimeout(r, 500));
+    if (!this.stopped.has(key)) onChunk?.("", true, Date.now());
+  }
+  stop(sessionId: string, turnId: string): void {
+    this.stopped.add(`${sessionId}:${turnId}`);
+  }
+}
+
 function mk(sessionId: string, turnId: string, isFinal: boolean, text: string): CurrentTurnTranscript {
   return {
     schema_version: "1.0",
@@ -139,6 +159,104 @@ describe("DEC-131 r8 orchestrator min-content gate", () => {
     orch.startSession("w", "dev");
     await driveOneTurn(orch, "w");
     expect(suppressedMarkerPresent(orch, "w")).toBe(false);
+  });
+
+  it("normalizes a partial-only final before turn_finished so exports do not see an empty final", async () => {
+    const orch = new DuplexOrchestrator(bus, sessions, (m) => sent.push(m), undefined, {
+      asr: new PartialOnlyFinalAsr("现在我说一个稍长一点的句子。") as never,
+    });
+    orch.startSession("partial", "dev");
+    await driveOneTurn(orch, "partial", 1200);
+    const finishes = turnFinished(sent);
+    expect(finishes.length).toBeGreaterThan(0);
+    const last = finishes[finishes.length - 1];
+    expect(last.payload.transcript.text_final).toBe("现在我说一个稍长一点的句子。");
+    expect(last.payload.transcript.is_final).toBe(true);
+  });
+
+  it("does not let an LLM chunk transcript overwrite the ASR final transcript", async () => {
+    const emptyTranscriptLlm = {
+      providerVersion: "empty-transcript-llm",
+      async *streamReply(input: any) {
+        yield {
+          strategyPlan: {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.8,
+            session_id: input.sessionId,
+            turn_id: input.turnId,
+            primary_goal: "test",
+            secondary_goal: "test",
+            tone: "soft",
+            intrusiveness: 0.1,
+            response_pattern: "short",
+            memory_call: "none",
+          },
+          responsePayload: {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.8,
+            session_id: input.sessionId,
+            turn_id: input.turnId,
+            response_id: `${input.turnId}-resp`,
+            text: "我听到了。",
+            sentence_segments: ["我听到了。"],
+            delivery_style: "soft",
+            interruptible: true,
+            is_backchannel_candidate: false,
+          },
+          avatarIntent: {
+            schema_version: "1.0",
+            timestamp_ms: Date.now(),
+            confidence: 0.8,
+            session_id: input.sessionId,
+            turn_id: input.turnId,
+            gaze_mode: "speaking_engage",
+            expression_preset: "gentle_warmth",
+            gesture_preset: "speaking_micro_motion",
+            intensity: 0.2,
+            safe_mode_cap: "full",
+            notes: "",
+          },
+          transcript: mk(input.sessionId, input.turnId, false, ""),
+        };
+      },
+      abort() { /* no-op */ },
+    };
+    const orch = new DuplexOrchestrator(bus, sessions, (m) => sent.push(m), undefined, {
+      asr: new StubAsr("ASR final should survive") as never,
+      llm: emptyTranscriptLlm as never,
+    });
+    orch.startSession("llm-empty", "dev");
+    await driveOneTurn(orch, "llm-empty", 1200);
+    const finishes = turnFinished(sent);
+    expect(finishes.length).toBeGreaterThan(0);
+    const last = finishes[finishes.length - 1];
+    expect(last.payload.transcript.text_final).toBe("ASR final should survive");
+  });
+
+  it("preempts an existing speaking turn as interrupted when a new voice turn starts", async () => {
+    const slowTts = new SlowInterruptibleTts();
+    const orch = new DuplexOrchestrator(bus, sessions, (m) => sent.push(m), undefined, {
+      tts: slowTts as never,
+    });
+    orch.startSession("preempt", "dev");
+    orch.injectTextTurn("preempt", "请慢慢讲一个故事");
+    await new Promise((r) => setTimeout(r, 180));
+    const oldTurnId = sessions.snapshot("preempt").turns[0]?.turnId;
+    expect(oldTurnId).toBeTruthy();
+
+    for (let i = 0; i < 8; i++) orch.ingestAudio(frame("preempt", SPEECH_AMP));
+
+    const oldTurn = sessions.getTurn("preempt", oldTurnId!);
+    const eventNames = sent
+      .filter((m): m is Extract<ServerMessage, { type: "event" }> => m.type === "event")
+      .map((m) => m.payload.event_name);
+    expect(oldTurn?.status).toBe("interrupted");
+    expect(oldTurn?.finishedAt).toBeTypeOf("number");
+    expect(eventNames).toContain("interrupt_candidate");
+    expect(eventNames).toContain("interrupt_commit");
+    expect(turnFinished(sent).some((m) => m.payload.turnId === oldTurnId && m.payload.status === "interrupted")).toBe(true);
   });
 
   it("kill-switch JOI_MIN_CONTENT_GATE=off lets a lone 。 run the normal path", async () => {

@@ -6,6 +6,7 @@ import type { SessionRecord, TurnRecord } from "../../src/types.js";
 import {
   SNAPSHOT_PUSH_FULL_DETAIL_TURNS,
   SNAPSHOT_PUSH_MAX_EVENTS,
+  SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS,
   windowSessionForPush,
 } from "../../src/orchestrator/snapshotWindow.js";
 
@@ -14,10 +15,24 @@ function turn(id: string, visemeLen: number): TurnRecord {
     turnId: id,
     traceId: `t:${id}`,
     status: "completed",
-    userText: "u",
-    assistantText: "a",
+    userText: "u".repeat(120),
+    assistantText: "a".repeat(400),
     startedAt: 0,
     finishedAt: 1,
+    transcript: {
+      schema_version: "1.0",
+      timestamp_ms: 0,
+      confidence: 0.8,
+      session_id: "s",
+      turn_id: id,
+      text_partial: "u".repeat(120),
+      text_final: "u".repeat(120),
+      is_final: true,
+      language: "zh-CN",
+      segment_start_ms: 0,
+      segment_end_ms: 1,
+      source_type: "voice",
+    },
     avatarControlPacket: {
       schema_version: "1.0",
       timestamp_ms: 0,
@@ -31,6 +46,20 @@ function turn(id: string, visemeLen: number): TurnRecord {
       gesture: { preset: "p", weight: 0 },
       speech: { viseme_stream: Array(visemeLen).fill("MID"), energy: 0.5 },
     },
+    responsePayload: {
+      schema_version: "1.0",
+      timestamp_ms: 0,
+      confidence: 0.8,
+      session_id: "s",
+      turn_id: id,
+      response_id: `${id}-response`,
+      text: "reply".repeat(200),
+      sentence_segments: Array(40).fill("segment"),
+      delivery_style: "soft",
+      interruptible: true,
+      is_backchannel_candidate: false,
+    },
+    metrics: {},
   } as unknown as TurnRecord;
 }
 
@@ -74,13 +103,15 @@ describe("windowSessionForPush (pure)", () => {
     expect(w.events.length).toBe(10);
   });
 
-  it("empties viseme_stream on older turns but keeps it on the latest N", () => {
+  it("summarizes older turns but keeps full runtime detail on the latest N", () => {
     const turns = [turn("a", 80), turn("b", 80), turn("c", 80), turn("d", 80), turn("e", 80)];
     const w = windowSessionForPush(turns ? session(turns, 5) : session([], 0));
-    // older turns (a,b) trimmed; latest 3 (c,d,e) full
+    // older turns (a,b) are lightweight summaries; latest 3 (c,d,e) stay full.
+    expect((w.turns[0] as any).avatarControlPacket).toBeUndefined();
+    expect((w.turns[0] as any).responsePayload).toBeUndefined();
+    expect(w.turns[0].assistantText).toBe("");
+    expect(w.turns[0].userText.length).toBeLessThanOrEqual(SNAPSHOT_PUSH_TURN_TEXT_PREVIEW_CHARS);
     const v = (t: TurnRecord) => (t as any).avatarControlPacket.speech.viseme_stream.length;
-    expect(v(w.turns[0])).toBe(0); // a trimmed
-    expect(v(w.turns[1])).toBe(0); // b trimmed
     expect(v(w.turns[2])).toBe(80); // c kept (within last 3)
     expect(v(w.turns[3])).toBe(80); // d kept
     expect(v(w.turns[4])).toBe(80); // e kept
@@ -103,10 +134,19 @@ describe("windowSessionForPush (pure)", () => {
     const turns = [turn("a", 80), turn("b", 80), turn("c", 80)];
     const w = windowSessionForPush(session(turns, 100), { maxEvents: 5, fullDetailTurns: 1 });
     expect(w.events.length).toBe(5);
+    expect((w.turns[0] as any).avatarControlPacket).toBeUndefined();
+    expect((w.turns[1] as any).avatarControlPacket).toBeUndefined();
     const v = (t: TurnRecord) => (t as any).avatarControlPacket.speech.viseme_stream.length;
-    expect(v(w.turns[0])).toBe(0); // a trimmed
-    expect(v(w.turns[1])).toBe(0); // b trimmed
     expect(v(w.turns[2])).toBe(80); // only last 1 kept
+  });
+
+  it("materially reduces serialized bytes for aged pushed snapshots", () => {
+    const turns = Array.from({ length: 18 }, (_, i) => turn(`t${i}`, 240));
+    const full = session(turns, 200);
+    const windowed = windowSessionForPush(full);
+    const fullBytes = Buffer.byteLength(JSON.stringify(full));
+    const windowedBytes = Buffer.byteLength(JSON.stringify(windowed));
+    expect(windowedBytes / fullBytes).toBeLessThan(0.3);
   });
 
   it("the default full-detail-turns constant is small", () => {

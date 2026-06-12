@@ -1,0 +1,29 @@
+# DEC-131_132_R1_FOLLOWUP — frozen-exception allowlist
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-132 (pushed-snapshot size boundary) + DEC-131 rules 8/9
+#   -> Doc 213 R1-A/R1-B
+#   -> Owner handoff: Continue R1-A/R1-B Follow-up Fix.
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-131_132_R1_FOLLOWUP
+#
+# Authorized work:
+#   - Tighten proactively-pushed debug_snapshot windowing so older turns become
+#     lightweight summaries while explicit getSnapshot remains FULL.
+#   - Preserve/normalize ASR transcript finals used by completed turns and
+#     prevent LLM chunk transcript metadata from overwriting the ASR transcript.
+#   - Reuse the existing interrupt finalization path when a speaking turn is
+#     preempted by a new voice turn, avoiding stale active turns.
+#
+# Scope rules:
+#   - Each non-comment line below is an exact path.
+#   - No src/types.ts, protocol.ts, provider, registry, endpoint, or WS schema.
+#   - No OPC / AudioWorklet / Unity / R1-C calibration.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-131_132_R1_FOLLOWUP npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts
+src/orchestrator/snapshotWindow.ts

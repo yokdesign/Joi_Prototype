@@ -155,6 +155,31 @@ type MicroResponseRuntimeLiveHookSourceEvent = NonNullable<MicroResponseRuntimeL
 type MicroResponseRuntimeMainVoiceState = NonNullable<MicroResponseRuntimeLiveHookInput["main_voice_state"]>;
 type MicroResponseRuntimeSafetyMode = NonNullable<MicroResponseRuntimeLiveHookInput["safety_mode"]>;
 
+function normalizeTranscriptForTurnFinal(transcript: CurrentTurnTranscript): CurrentTurnTranscript {
+  if (transcript.text_final || !transcript.text_partial) return transcript;
+  return {
+    ...transcript,
+    text_final: transcript.text_partial,
+    is_final: true,
+  };
+}
+
+function isPreemptableAssistantTurnState(state: DuplexStateName): boolean {
+  return state === "speaking" || state === "speaking_yielding";
+}
+
+function isTurnAlreadyClosed(turn: TurnRecord | undefined): boolean {
+  return !turn || turn.status === "completed" || turn.status === "interrupted" || turn.status === "failed";
+}
+
+function isChunkTranscriptWorthReplacingTurnTranscript(
+  current: CurrentTurnTranscript,
+  candidate: CurrentTurnTranscript,
+): boolean {
+  if (current.text_final || current.text_partial) return false;
+  return Boolean(candidate.text_final || candidate.text_partial);
+}
+
 function isMicroResponseRuntimeLiveHookRequiredGateChainEnabled(
   envLike: Readonly<Record<string, string | undefined | null>> = process.env,
 ): boolean {
@@ -635,10 +660,11 @@ export class DuplexOrchestrator {
     for (const action of actions) {
       switch (action.type) {
         case "barge_in": {
-          const phase = this.interruptionManager.getPhase(sessionId);
-          if (phase === "none") {
+          const interruptedTurn = this.sessions.getTurn(sessionId, action.interruptedTurnId);
+          const currentState = this.stateMachine.getState(sessionId);
+          if (!isTurnAlreadyClosed(interruptedTurn) && isPreemptableAssistantTurnState(currentState)) {
+            this.interruptionManager.reset(sessionId);
             this.interruptionManager.triggerCandidate(sessionId, action.interruptedTurnId);
-          } else if (phase === "candidate") {
             this.interruptionManager.commit(sessionId, action.interruptedTurnId);
           }
           break;
@@ -690,18 +716,19 @@ export class DuplexOrchestrator {
           // full LLM+TTS reply. Suppressed turns finalize lightly with a
           // `min_content_suppressed` event marker. Disabled by
           // JOI_MIN_CONTENT_GATE=off.
-          const finalText = action.transcript.text_final || action.transcript.text_partial;
+          const normalizedTranscript = normalizeTranscriptForTurnFinal(action.transcript);
+          const finalText = normalizedTranscript.text_final || normalizedTranscript.text_partial;
           if (isMinContentGateEnabled(process.env)) {
             const gate = evaluateMinContentGate(finalText);
             if (gate.suppress) {
-              this.finalizeMinContentSuppressedTurn(sessionId, action.turnId, action.transcript, gate);
+              this.finalizeMinContentSuppressedTurn(sessionId, action.turnId, normalizedTranscript, gate);
               break;
             }
           }
           void this.runAssistantTurn(
             sessionId,
             action.turnId,
-            action.transcript,
+            normalizedTranscript,
             action.userStateVector,
             action.emotionHypothesis,
             action.sessionSummary
@@ -1073,12 +1100,15 @@ export class DuplexOrchestrator {
           text: chunk.responsePayload.text,
           safety: this.sessions.snapshot(sessionId).safetyFallbackState
         });
+        const currentTurn = this.sessions.getTurn(sessionId, turnId);
         this.sessions.updateTurnArtifacts(sessionId, turnId, {
           strategyPlan: chunk.strategyPlan,
           responsePayload: chunk.responsePayload,
           avatarIntent: chunk.avatarIntent,
           avatarControlPacket,
-          transcript: chunk.transcript
+          transcript: currentTurn && isChunkTranscriptWorthReplacingTurnTranscript(currentTurn.transcript, chunk.transcript)
+            ? normalizeTranscriptForTurnFinal(chunk.transcript)
+            : currentTurn?.transcript ?? transcript
         });
         this.sessions.updateSessionSummary(sessionId, {
           summary_text: chunk.avatarIntent.notes,

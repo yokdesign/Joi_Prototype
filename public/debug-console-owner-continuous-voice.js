@@ -709,6 +709,8 @@
     var turnId = turnIdOf(turn);
     var playback = playbackInfoForTurn(turnId);
     var generation = nullableNumber(turn.generation);
+    var userText = stringOrEmpty(turn.userText);
+    var transcriptTextPartial = stringOrEmpty(transcript.text_partial);
     if (generation === null) generation = nullableNumber(turn.voiceGeneration);
     if (generation === null) generation = playback.generation;
     return {
@@ -716,9 +718,9 @@
       generation: generation,
       startedAt: nullableNumber(turn.startedAt !== undefined ? turn.startedAt : turn.started_at),
       finishedAt: nullableNumber(turn.finishedAt !== undefined ? turn.finishedAt : turn.finished_at),
-      userText: stringOrEmpty(turn.userText),
-      transcriptTextFinal: stringOrEmpty(transcript.text_final),
-      transcriptTextPartial: stringOrEmpty(transcript.text_partial),
+      userText: userText,
+      transcriptTextFinal: stringOrEmpty(transcript.text_final) || userText || transcriptTextPartial,
+      transcriptTextPartial: transcriptTextPartial,
       assistantText: firstStringValue(
         turn.assistantText,
         turn.ttsRequestText,
@@ -740,17 +742,37 @@
     var transcript = payload.transcript || {};
     var turnId = stringOrEmpty(payload.turnId || payload.turn_id || msg.turnId || msg.turn_id);
     var playback = playbackInfoForTurn(turnId);
+    var userText = stringOrEmpty(payload.userText) || stringOrEmpty(transcript.text_final) || stringOrEmpty(transcript.text_partial);
+    var transcriptTextPartial = stringOrEmpty(transcript.text_partial);
     return {
       turnId: turnId,
       generation: playback.generation,
       startedAt: nullableNumber(payload.startedAt !== undefined ? payload.startedAt : payload.started_at),
       finishedAt: nullableNumber(payload.finishedAt !== undefined ? payload.finishedAt : payload.finished_at),
-      userText: stringOrEmpty(payload.userText),
-      transcriptTextFinal: stringOrEmpty(transcript.text_final),
-      transcriptTextPartial: stringOrEmpty(transcript.text_partial),
+      userText: userText,
+      transcriptTextFinal: stringOrEmpty(transcript.text_final) || userText || transcriptTextPartial,
+      transcriptTextPartial: transcriptTextPartial,
       assistantText: stringOrEmpty(payload.assistantText),
       playbackEndReason: playback.playbackEndReason,
       status: stringOrEmpty(payload.status || "completed"),
+    };
+  }
+
+  function mergeTurnTranscriptEntry(previous, next) {
+    if (!previous) return next;
+    if (!next) return previous;
+    var nextLooksLikeLightSummary = !next.assistantText && !!previous.assistantText;
+    return {
+      turnId: next.turnId || previous.turnId,
+      generation: next.generation !== null ? next.generation : previous.generation,
+      startedAt: next.startedAt !== null ? next.startedAt : previous.startedAt,
+      finishedAt: next.finishedAt !== null ? next.finishedAt : previous.finishedAt,
+      userText: nextLooksLikeLightSummary ? (previous.userText || next.userText) : (next.userText || previous.userText),
+      transcriptTextFinal: nextLooksLikeLightSummary ? (previous.transcriptTextFinal || next.transcriptTextFinal) : (next.transcriptTextFinal || previous.transcriptTextFinal),
+      transcriptTextPartial: nextLooksLikeLightSummary ? (previous.transcriptTextPartial || next.transcriptTextPartial) : (next.transcriptTextPartial || previous.transcriptTextPartial),
+      assistantText: next.assistantText || previous.assistantText,
+      playbackEndReason: next.playbackEndReason || previous.playbackEndReason,
+      status: next.status || previous.status,
     };
   }
 
@@ -758,8 +780,8 @@
     if (!entry || !entry.turnId) return null;
     for (var i = turnTranscripts.length - 1; i >= 0; i--) {
       if (turnTranscripts[i] && turnTranscripts[i].turnId === entry.turnId) {
-        turnTranscripts[i] = entry;
-        return entry;
+        turnTranscripts[i] = mergeTurnTranscriptEntry(turnTranscripts[i], entry);
+        return turnTranscripts[i];
       }
     }
     turnTranscripts.push(entry);
@@ -772,7 +794,7 @@
       ? msg.payload.session.turns
       : null;
     if (!turns) return { updated: false, count: turnTranscripts.length };
-    turnTranscripts = turns.map(transcriptEntryFromTurn).filter(function (entry) { return !!entry.turnId; });
+    turns.map(transcriptEntryFromTurn).filter(function (entry) { return !!entry.turnId; }).forEach(upsertTurnTranscript);
     return { updated: true, count: turnTranscripts.length };
   }
 

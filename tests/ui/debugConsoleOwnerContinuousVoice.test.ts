@@ -490,6 +490,60 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(parsed.turnTranscripts[0].assistantText).toBe("assistant reply");
     });
 
+    it("exports a diagnostic final fallback when snapshot userText is non-empty but text_final is empty", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.onServerMessage({
+        type: "debug_snapshot",
+        payload: {
+          session: {
+            turns: [{
+              turnId: "turn-fallback",
+              startedAt: 10,
+              finishedAt: 20,
+              userText: "现在我说一个稍长一点的句子。",
+              transcript: { text_final: "", text_partial: "" },
+              assistantText: "assistant reply",
+              status: "completed",
+            }],
+          },
+        },
+      });
+      const parsed = JSON.parse(api.exportTranscriptLog());
+      expect(parsed.turnTranscripts[0].transcriptTextFinal).toBe("现在我说一个稍长一点的句子。");
+    });
+
+    it("does not let a windowed lightweight snapshot overwrite an existing full transcript ledger entry", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.onServerMessage({
+        type: "turn_finished",
+        payload: {
+          turnId: "turn-windowed",
+          userText: "full user text",
+          transcript: { text_final: "full ASR final", text_partial: "full ASR" },
+          assistantText: "full assistant reply",
+          status: "completed",
+        },
+      });
+      api.onServerMessage({
+        type: "debug_snapshot",
+        payload: {
+          session: {
+            turns: [{
+              turnId: "turn-windowed",
+              userText: "summary user text",
+              transcript: { text_final: "", text_partial: "summary partial" },
+              assistantText: "",
+              status: "completed",
+            }],
+          },
+        },
+      });
+      const parsed = JSON.parse(api.exportLog());
+      expect(parsed.turnTranscripts[0].userText).toBe("full user text");
+      expect(parsed.turnTranscripts[0].transcriptTextFinal).toBe("full ASR final");
+      expect(parsed.turnTranscripts[0].assistantText).toBe("full assistant reply");
+    });
+
     it("merges playback end reason into transcript exports and keeps transcript-only export free of audio/base64 payloads", () => {
       const api = loadModule("?ownerContinuousVoiceV0=1");
       api.registerVoiceTurn("turn-3");
