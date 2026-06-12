@@ -14,6 +14,42 @@ function okWavResponse(bytes: Uint8Array = WAV_BYTES): Response {
   });
 }
 
+function pcm16Wav(samples: number[]): Uint8Array {
+  const dataBytes = samples.length * 2;
+  const bytes = new Uint8Array(44 + dataBytes);
+  const view = new DataView(bytes.buffer);
+  const writeAscii = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) bytes[offset + i] = value.charCodeAt(i);
+  };
+  writeAscii(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeAscii(8, "WAVE");
+  writeAscii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24000, true);
+  view.setUint32(28, 24000 * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, "data");
+  view.setUint32(40, dataBytes, true);
+  for (let i = 0; i < samples.length; i += 1) {
+    view.setInt16(44 + i * 2, samples[i], true);
+  }
+  return bytes;
+}
+
+function wavDataByteLength(bytes: Uint8Array): number {
+  for (let offset = 12; offset + 8 <= bytes.byteLength;) {
+    const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+    const size = new DataView(bytes.buffer, bytes.byteOffset + offset + 4, 4).getUint32(0, true);
+    if (id === "data") return size;
+    offset += 8 + size + (size % 2);
+  }
+  return 0;
+}
+
 describe("CosyVoiceTtsProvider", () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   let tmpRoot: string;
@@ -115,22 +151,62 @@ describe("CosyVoiceTtsProvider", () => {
     logSpy.mockRestore();
   });
 
-  it("truncates long text before sending to OPC", async () => {
-    fetchSpy.mockResolvedValue(okWavResponse());
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("chunks long text above the single-call max and writes one merged wav artifact", async () => {
+    const requestedTexts: string[] = [];
+    fetchSpy.mockImplementation((_url, init) => {
+      const body = JSON.parse(String((init as RequestInit).body));
+      requestedTexts.push(body.text);
+      return Promise.resolve(okWavResponse(pcm16Wav([requestedTexts.length, requestedTexts.length + 10])));
+    });
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const provider = new CosyVoiceTtsProvider({ audioRootDir: tmpRoot, maxCharsPerCall: 5 });
+    const observations: MainVoiceAudioArtifactObservation[] = [];
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      maxCharsPerCall: 18,
+      artifactLifecycleObserver: (observation) => observations.push(observation),
+    });
+    const text = "第一段很温柔。第二段继续说明，中间停顿一下。第三段收尾。";
 
-    await provider.streamSpeak("s1", "t1", "abcdefgh", () => {});
+    await provider.streamSpeak("s1", "t-long", text, () => {});
 
-    const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
-    expect(body.text).toBe("abcde");
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("text truncated"));
-    warnSpy.mockRestore();
+    expect(fetchSpy.mock.calls.length).toBeGreaterThan(1);
+    expect(requestedTexts.every((chunk) => chunk.length <= 18)).toBe(true);
+    expect(requestedTexts.join("")).toBe(text);
+    const written = await readFile(join(tmpRoot, "s1", "t-long.wav"));
+    expect(wavDataByteLength(new Uint8Array(written))).toBe(requestedTexts.length * 4);
+    expect(observations).toHaveLength(1);
+    expect(observations[0]).toMatchObject({
+      state: "completed",
+      artifact_url: "/audio/tts-audio/s1/t-long.wav",
+      text_length: text.length,
+      total_audio_chunks: 1,
+    });
+    expect(observations[0].byte_length).toBe(written.byteLength);
     logSpy.mockRestore();
   });
 
-  it("falls back to mock-like text chunks when OPC is unreachable", async () => {
+  it("uses conservative default chunk sizes for long Chinese replies", async () => {
+    const requestedTexts: string[] = [];
+    fetchSpy.mockImplementation((_url, init) => {
+      const body = JSON.parse(String((init as RequestInit).body));
+      requestedTexts.push(body.text);
+      return Promise.resolve(okWavResponse(pcm16Wav([requestedTexts.length])));
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({ audioRootDir: tmpRoot });
+    const text = "这是一段用于长回复合成验证的中文内容，需要保持完整并且不能因为单段太长而超时。".repeat(10);
+
+    await provider.streamSpeak("s1", "t-default-long", text, () => {});
+
+    expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(requestedTexts.every((chunk) => chunk.length <= 80)).toBe(true);
+    expect(requestedTexts.join("")).toBe(text);
+    const written = await readFile(join(tmpRoot, "s1", "t-default-long.wav"));
+    expect(wavDataByteLength(new Uint8Array(written))).toBe(requestedTexts.length * 2);
+    logSpy.mockRestore();
+  });
+
+  it("records a failure observation when OPC synthesis falls back to text chunks", async () => {
     fetchSpy.mockRejectedValue(new Error("connection refused"));
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const observations: MainVoiceAudioArtifactObservation[] = [];
@@ -147,8 +223,14 @@ describe("CosyVoiceTtsProvider", () => {
 
     expect(chunks.map((chunk) => chunk.text).join("")).toBe("fallback text");
     expect(chunks[chunks.length - 1].isFinal).toBe(true);
-    expect(observations).toEqual([]);
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("falling back to text chunks"));
+    expect(observations).toHaveLength(1);
+    expect(observations[0]).toMatchObject({
+      state: "failed",
+      error_code: "provider_unreachable",
+      text_length: "fallback text".length,
+    });
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("audio artifact unavailable"));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("chunk=1/1"));
     warnSpy.mockRestore();
   });
 });

@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-R1-D-R1A-R1B-ADJUST-02` |
-| 名称 / Name | R1-A/R1-B Adjustment After Failed Formal R1-D |
+| ID | `WP-VOICE-R1-D-COSYVOICE-LONG-RESPONSE-ARTIFACT-FIX` |
+| 名称 / Name | CosyVoice Long Response Artifact Fix + Current Turn Expand |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `6a8519e`（= `origin/main` at kickoff） |
+| 基线 commit / Baseline | `7ce2d97`（= `origin/main` at kickoff） |
 | 启动时间 / Started | 2026-06-12（UTC+8） |
-| 状态 / Status | **IN PROGRESS（local; validation running; not pushed）**：根据 formal R1-D 失败证据调整 R1-A/R1-B。R1-A：主动推送 `debug_snapshot` 改为更低频、更轻量（高频推送 2500ms cadence、2 条 event tail、所有 turns summary-only、8 字符预览、仅最后 turn 保留 assistant 预览）；显式 `getSnapshot` 仍 FULL，`JOI_SNAPSHOT_PUSH_FULL=1` 仍可恢复 full pushed snapshots。R1-B：dev/pilot 中文 END-side endpointing 默认 `silenceMsToEnd=1200ms`，dev `longPauseMinMs=1500ms`，覆盖 1.1s 句中停顿不切 turn。已新增/调整 targeted tests，targeted + adjacent regression passing；build、full unit、after:verify(with DEC-132 frozen exception) passed；local commit created; not pushed。无 provider / ASR / TTS / LLM / registry / WebSocket schema / endpoint / `.env` / OPC / tunnel / AudioWorklet / Unity 改动；Walla WEM untouched。 |
+| 状态 / Status | **IN PROGRESS（local; not pushed）**：Owner 授权窄口径 CosyVoice TTS provider-internal fix。已确认第 18 轮长回复缺声根因是 CosyVoice provider 超长/超时后静默 text fallback，未生成 WAV artifact；实现方向为标点感知分块、顺序合成、合并为单一现有 `/audio/tts-audio/<session>/<turn>.wav` artifact，失败时记录显式 lifecycle/log 诊断。Debug Console Current Turn 长 transcript / assistant text 默认展开新长文本，刷新时保持手动展开/折叠状态，并提供 Show full / Collapse + Copy full text；missing artifact 记录 `audio_artifact_missing` 且不伪造 `played:true`。Targeted tests、build、after:verify 已通过；runtime smoke 发现 376 字长回复在旧 15s timeout 下缺 artifact，已调整默认单段 80 字与 30s timeout；rerun validation、本地 commit 待执行。无 TTS provider 替换、provider routing/config、ASR / LLM / registry / WebSocket schema / endpoint / `.env` / OPC / tunnel / AudioWorklet / Unity 改动；Walla WEM untouched。 |
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
 | 字段 / Field | 值 / Value |

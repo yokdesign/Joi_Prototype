@@ -32,8 +32,8 @@
  *   COSYVOICE_TTS_BASE_URL    (default: http://127.0.0.1:8897 — canonical OPC service port; set explicitly for tunneled/remote)
  *   COSYVOICE_TTS_ENDPOINT_PATH (default: /synthesize)
  *   COSYVOICE_TTS_SPEED       (default: 1)
- *   COSYVOICE_TTS_MAX_CHARS   (default: 240)
- *   COSYVOICE_TTS_TIMEOUT_MS  (default: 15000)
+ *   COSYVOICE_TTS_MAX_CHARS   (default: 80)
+ *   COSYVOICE_TTS_TIMEOUT_MS  (default: 30000)
  *   COSYVOICE_TTS_AUDIO_ROOT  (default: artifacts/tts-audio)
  */
 

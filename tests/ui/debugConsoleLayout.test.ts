@@ -2117,6 +2117,24 @@ describe("DEC-079 / A3 — Main Voice audio transport over existing artifact rou
     expect(audioBlock).not.toContain("controls");
     expect(audioBlock).not.toContain("autoplay");
   });
+
+  it("keeps Current Turn long transcript and assistant text expandable and copyable", () => {
+    const body = readDebugHtml();
+    expect(body).toContain('data-turn-text-role="transcript"');
+    expect(body).toContain('data-turn-text-role="assistant"');
+    expect(body).toContain('data-turn-text-toggle="workspaceTranscriptText"');
+    expect(body).toContain('data-turn-text-toggle="workspaceAssistantText"');
+    expect(body).toContain('data-turn-text-copy="workspaceTranscriptText"');
+    expect(body).toContain('data-turn-text-copy="workspaceAssistantText"');
+    expect(body).toContain("function renderExpandableTurnText(");
+    expect(body).toContain('renderExpandableTurnText("workspaceTranscriptText"');
+    expect(body).toContain('renderExpandableTurnText("workspaceAssistantText"');
+    expect(body).toContain("turn-text-preview");
+    expect(body).toContain("Current Turn full text copy");
+    expect(body).toContain('const wasExpanded = node.dataset.expanded === "true"');
+    expect(body).toContain("const isNewText = node.dataset.fullText !== fullText");
+    expect(body).toContain("const expanded = needsExpansion && (wasExpanded || isNewText)");
+  });
 });
 
 

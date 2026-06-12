@@ -448,6 +448,26 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(events(api)).not.toContain("playback_end_natural");
     });
 
+    it("logs missing audio artifact without pretending playback occurred", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-missing");
+      api.recordPlaybackArtifactMissing({
+        turnId: "turn-missing",
+        generation: 1,
+        reason: "HEAD 404 wav",
+        assistantText: "long reply",
+      });
+      const parsed = JSON.parse(api.exportLog());
+      expect(parsed.logs.map((entry: any) => entry.event)).toContain("audio_artifact_missing");
+      expect(parsed.logs.find((entry: any) => entry.event === "audio_artifact_missing").data).toMatchObject({
+        turnId: "turn-missing",
+        generation: 1,
+        reason: "HEAD 404 wav",
+        assistantTextLength: "long reply".length,
+      });
+      expect(api.getPlaybackRecords()).toHaveLength(0);
+    });
+
     it("successful owner autoplay creates a truthful played record with start and end times", async () => {
       const api = loadModule("?ownerContinuousVoiceV0=1");
       api.armPlayback({ source: "test" });

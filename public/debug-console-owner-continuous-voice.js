@@ -1127,6 +1127,20 @@
     return Object.assign({}, rec);
   }
 
+  function recordPlaybackArtifactMissing(info) {
+    var rec = playbackInfoFrom(info);
+    var reason = info && typeof info.reason === "string" ? info.reason : "artifact_route_missing";
+    state.pendingPlayback = null;
+    state.lastPlaybackFailure = { reason: reason, turnId: rec.turnId, generation: rec.generation, at: Date.now() };
+    log("audio_artifact_missing", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      reason: reason,
+      assistantTextLength: rec.assistantText.length,
+    });
+    return { missing: true, reason: reason, turnId: rec.turnId, generation: rec.generation };
+  }
+
   function recordPlaybackRejected(reason, info) {
     var rec = playbackInfoFrom(info);
     var rejectReason = reason || "play_rejected";
@@ -2189,6 +2203,7 @@
     armPlayback: armPlayback,
     isPlaybackArmed: isPlaybackArmed,
     recordPlaybackReady: recordPlaybackReady,
+    recordPlaybackArtifactMissing: recordPlaybackArtifactMissing,
     recordPlaybackStart: recordPlaybackStart,
     recordPlaybackEnd: recordPlaybackEnd,
     recordPlaybackRejected: recordPlaybackRejected,

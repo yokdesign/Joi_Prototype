@@ -387,6 +387,31 @@
         color: var(--text);
       }
       .value.sm { font-size: 13px; font-weight: 500; }
+      .turn-text-shell {
+        display: grid;
+        gap: 8px;
+      }
+      .turn-text-preview {
+        white-space: pre-wrap;
+        line-height: 1.55;
+        max-height: 5.1em;
+        overflow: hidden;
+      }
+      .turn-text-preview[data-expanded="true"] {
+        max-height: none;
+      }
+      .turn-text-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .turn-text-actions button {
+        padding: 4px 9px;
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .turn-text-actions button[hidden] { display: none; }
       .mono {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-size: 12px;
@@ -2126,8 +2151,8 @@
           </div>
           <div class="debug-current-turn">
             <div class="debug-current-line"><div class="label">Turn ID</div><div class="value sm mono" id="workspaceTurnId">-</div></div>
-            <div class="debug-current-line"><div class="label">Transcript · 用户转写</div><div class="value" id="workspaceTranscriptText">等待 debug_snapshot · waiting for snapshot</div></div>
-            <div class="debug-current-line"><div class="label">Assistant · JOI 回应</div><div class="value" id="workspaceAssistantText">等待 turn 完成 · waiting for turn</div></div>
+            <div class="debug-current-line" data-turn-text-role="transcript"><div class="label">Transcript · 用户转写</div><div class="turn-text-shell"><div class="value turn-text-preview" id="workspaceTranscriptText" data-expanded="false">等待 debug_snapshot · waiting for snapshot</div><div class="turn-text-actions" aria-label="Current Turn full text copy"><button type="button" data-turn-text-toggle="workspaceTranscriptText" hidden>Show full</button><button type="button" data-turn-text-copy="workspaceTranscriptText" hidden>Copy full text</button></div></div></div>
+            <div class="debug-current-line" data-turn-text-role="assistant"><div class="label">Assistant · JOI 回应</div><div class="turn-text-shell"><div class="value turn-text-preview" id="workspaceAssistantText" data-expanded="false">等待 turn 完成 · waiting for turn</div><div class="turn-text-actions" aria-label="Current Turn full text copy"><button type="button" data-turn-text-toggle="workspaceAssistantText" hidden>Show full</button><button type="button" data-turn-text-copy="workspaceAssistantText" hidden>Copy full text</button></div></div></div>
             <div class="debug-current-line"><div class="label">Safety / Playback</div><div class="value sm" id="workspaceSafetyText">-</div></div>
           </div>
         </div>
@@ -3411,7 +3436,17 @@
           hint.textContent = `本轮无 Main Voice 音频产物（mock TTS 或未落盘）· No Main Voice audio artifact for this turn`;
           hint.style.color = "var(--meta)";
           card.setAttribute("data-state", "missing");
-          setMainVoiceWaveformState("missing", { turnId });
+          const missReason = err && err.message ? err.message : "audio artifact missing";
+          if (voice && typeof voice.recordPlaybackArtifactMissing === "function") {
+            voice.recordPlaybackArtifactMissing({
+              turnId,
+              generation: capturedGeneration,
+              reason: missReason,
+              assistantText: capturedAssistantText,
+              ttsRequestText: capturedAssistantText,
+            });
+          }
+          setMainVoiceWaveformState("missing", { turnId, reason: missReason });
         }
       }
 
@@ -3478,6 +3513,56 @@
         return "";
       }
 
+      const TURN_TEXT_PREVIEW_CHARS = 140;
+
+      function renderExpandableTurnText(id, value, placeholder) {
+        const node = document.getElementById(id);
+        if (!node) return;
+        const fullText = value && value.trim ? value.trim() : (value ? String(value) : placeholder);
+        const needsExpansion = fullText.length > TURN_TEXT_PREVIEW_CHARS || /\n/.test(fullText);
+        const wasExpanded = node.dataset.expanded === "true";
+        const isNewText = node.dataset.fullText !== fullText;
+        const expanded = needsExpansion && (wasExpanded || isNewText);
+        node.dataset.expanded = expanded ? "true" : "false";
+        node.dataset.fullText = fullText;
+        node.textContent = needsExpansion && !expanded
+          ? `${fullText.slice(0, TURN_TEXT_PREVIEW_CHARS)}…`
+          : fullText;
+        node.classList.toggle("is-collapsed", needsExpansion && !expanded);
+        const toggle = document.querySelector(`[data-turn-text-toggle="${id}"]`);
+        if (toggle) {
+          toggle.hidden = !needsExpansion;
+          toggle.textContent = expanded ? "Collapse" : "Show full";
+          toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+        }
+        const copy = document.querySelector(`[data-turn-text-copy="${id}"]`);
+        if (copy) copy.hidden = !fullText.trim();
+      }
+
+      function wireCurrentTurnTextControls() {
+        document.addEventListener("click", async (evt) => {
+          const target = evt.target;
+          if (!(target instanceof HTMLElement)) return;
+          const toggle = target.closest("[data-turn-text-toggle]");
+          if (toggle) {
+            const id = toggle.getAttribute("data-turn-text-toggle");
+            const node = id ? document.getElementById(id) : null;
+            if (!node) return;
+            node.dataset.expanded = node.dataset.expanded === "true" ? "false" : "true";
+            renderExpandableTurnText(id, node.dataset.fullText || node.textContent || "", "");
+            return;
+          }
+          const copy = target.closest("[data-turn-text-copy]");
+          if (copy) {
+            const id = copy.getAttribute("data-turn-text-copy");
+            const node = id ? document.getElementById(id) : null;
+            if (!node) return;
+            const ok = await copyTextToClipboard(node.dataset.fullText || node.textContent || "");
+            flashCopyBtn(copy, ok ? "Copied" : "Copy failed", ok ? "copied" : "error");
+          }
+        });
+      }
+
       function renderWorkspaceCurrentTurn(latestTurn, session) {
         const transcript = latestTurn?.transcript || {};
         const response = latestTurn?.responsePayload || {};
@@ -3492,8 +3577,8 @@
         );
         const assistantText = firstString(assistant, response.final_text, response.speech_text);
         setText("workspaceTurnId", latestTurn?.id || latestTurn?.turnId || "-");
-        setText("workspaceTranscriptText", transcriptText || "等待用户转写 · waiting for transcript");
-        setText("workspaceAssistantText", assistantText || "等待 JOI 回应 · waiting for assistant text");
+        renderExpandableTurnText("workspaceTranscriptText", transcriptText, "等待用户转写 · waiting for transcript");
+        renderExpandableTurnText("workspaceAssistantText", assistantText, "等待 JOI 回应 · waiting for assistant text");
         setText("workspaceSafetyText", `${session.safetyFallbackState.safety_mode} / playback=${session.speechPlaybackState.state} / ${session.speechPlaybackState.stop_reason || "-"}`);
       }
 
@@ -3958,6 +4043,7 @@
       // Wire copy buttons onto every output pane (GAP-04 usability addition).
       // Safe to call before WebSocket connects — DOM is already parsed.
       wireCopyButtons();
+      wireCurrentTurnTextControls();
 
       // Low-render / compact mode toggle (downlink-lag WP). Initial state comes
       // from ?lowRenderV0=1; the checkbox flips it at runtime. The downlink-lag
