@@ -36,6 +36,41 @@ export interface SenseVoiceAsrRecognizeResult {
   readonly inferMs?: number;
 }
 
+export interface SenseVoiceAsrTiming {
+  readonly version: "server-asr-timing-v1";
+  readonly speechEndedAt: number;
+  readonly asrRequestStartedAt: number | null;
+  readonly asrRequestEndedAt: number | null;
+  readonly asrRequestDurationMs: number | null;
+  readonly speechEndToAsrRequestStartMs: number | null;
+  readonly asrRequestStartToFinalMs: number | null;
+  readonly asrRequestTimingStatus: "observed" | "request_pending" | "not_available_no_audio";
+  readonly asrProviderQueuedAt: number | null;
+  readonly asrProviderStartedAt: number | null;
+  readonly asrProviderEndedAt: number | null;
+  readonly asrProviderDurationMs: number | null;
+  readonly asrProviderTimingStatus:
+    | "observed_provider_infer_ms_only"
+    | "not_observed_provider_black_box"
+    | "not_available_no_audio";
+  readonly asrFinalReceivedAt: number | null;
+  readonly transcriptFinalMergedAt: number | null;
+  readonly finalMergeSource:
+    | "provider_final"
+    | "provider_accumulated_merge"
+    | "provider_accumulated_fallback"
+    | "provider_empty_fallback"
+    | "pending"
+    | "not_available_no_audio";
+  readonly finalMergeDurationMs: number | null;
+  readonly partialCountAtFinal: number;
+  readonly finalTextPreview: string;
+}
+
+type TimedCurrentTurnTranscript = CurrentTurnTranscript & {
+  readonly asrTiming?: SenseVoiceAsrTiming;
+};
+
 /**
  * A recognizer may be synchronous (deterministic, no I/O — e.g. tests) or
  * asynchronous (the real default `fetch` path). Both are supported so that the
@@ -92,6 +127,97 @@ function concatInt16(chunks: readonly Int16Array[]): Int16Array {
     offset += c.length;
   }
   return out;
+}
+
+function finiteDuration(start: number | null, end: number | null): number | null {
+  if (typeof start !== "number" || typeof end !== "number") return null;
+  const value = end - start;
+  return Number.isFinite(value) ? value : null;
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function previewText(text: string, maxChars = 120): string {
+  return text.length > maxChars ? text.slice(0, maxChars) : text;
+}
+
+function buildUnavailableAsrTiming(speechEndedAt: number): SenseVoiceAsrTiming {
+  return {
+    version: "server-asr-timing-v1",
+    speechEndedAt,
+    asrRequestStartedAt: null,
+    asrRequestEndedAt: null,
+    asrRequestDurationMs: null,
+    speechEndToAsrRequestStartMs: null,
+    asrRequestStartToFinalMs: null,
+    asrRequestTimingStatus: "not_available_no_audio",
+    asrProviderQueuedAt: null,
+    asrProviderStartedAt: null,
+    asrProviderEndedAt: null,
+    asrProviderDurationMs: null,
+    asrProviderTimingStatus: "not_available_no_audio",
+    asrFinalReceivedAt: null,
+    transcriptFinalMergedAt: null,
+    finalMergeSource: "not_available_no_audio",
+    finalMergeDurationMs: null,
+    partialCountAtFinal: 0,
+    finalTextPreview: "",
+  };
+}
+
+function buildPendingAsrTiming(speechEndedAt: number, asrRequestStartedAt: number): SenseVoiceAsrTiming {
+  return {
+    version: "server-asr-timing-v1",
+    speechEndedAt,
+    asrRequestStartedAt,
+    asrRequestEndedAt: null,
+    asrRequestDurationMs: null,
+    speechEndToAsrRequestStartMs: finiteDuration(speechEndedAt, asrRequestStartedAt),
+    asrRequestStartToFinalMs: null,
+    asrRequestTimingStatus: "request_pending",
+    asrProviderQueuedAt: null,
+    asrProviderStartedAt: null,
+    asrProviderEndedAt: null,
+    asrProviderDurationMs: null,
+    asrProviderTimingStatus: "not_observed_provider_black_box",
+    asrFinalReceivedAt: null,
+    transcriptFinalMergedAt: null,
+    finalMergeSource: "pending",
+    finalMergeDurationMs: null,
+    partialCountAtFinal: 0,
+    finalTextPreview: "",
+  };
+}
+
+function completeAsrTiming(params: {
+  pending: SenseVoiceAsrTiming;
+  result?: SenseVoiceAsrRecognizeResult;
+  finalText: string;
+  requestEndedAt: number;
+  finalMergeSource: SenseVoiceAsrTiming["finalMergeSource"];
+  finalMergeDurationMs?: number;
+}): SenseVoiceAsrTiming {
+  const { pending, result, finalText, requestEndedAt, finalMergeSource } = params;
+  const inferMs = finiteNumber(result?.inferMs);
+  return {
+    ...pending,
+    asrRequestEndedAt: requestEndedAt,
+    asrRequestDurationMs: finiteDuration(pending.asrRequestStartedAt, requestEndedAt),
+    asrRequestStartToFinalMs: finiteDuration(pending.asrRequestStartedAt, requestEndedAt),
+    asrRequestTimingStatus: "observed",
+    asrProviderDurationMs: inferMs,
+    asrProviderTimingStatus: inferMs !== null
+      ? "observed_provider_infer_ms_only"
+      : "not_observed_provider_black_box",
+    asrFinalReceivedAt: requestEndedAt,
+    transcriptFinalMergedAt: requestEndedAt,
+    finalMergeSource,
+    finalMergeDurationMs: params.finalMergeDurationMs ?? 0,
+    partialCountAtFinal: 0,
+    finalTextPreview: previewText(finalText),
+  };
 }
 
 /**
@@ -207,23 +333,39 @@ export class SenseVoiceAsrProvider {
     if (chunks.length === 0) {
       this.buf.delete(key);
       this.startTs.delete(key);
-      return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, "", start, timestamp));
+      return this.recordPendingFinal(
+        key,
+        this.buildFinal(sessionId, turnId, "", start, timestamp, buildUnavailableAsrTiming(timestamp)),
+      );
     }
     const pcm16 = concatInt16(chunks);
     if (pcm16.length === 0) {
       this.buf.delete(key);
       this.startTs.delete(key);
-      return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, "", start, timestamp));
+      return this.recordPendingFinal(
+        key,
+        this.buildFinal(sessionId, turnId, "", start, timestamp, buildUnavailableAsrTiming(timestamp)),
+      );
     }
 
+    const requestStartedAt = Date.now();
+    const pendingTiming = buildPendingAsrTiming(timestamp, requestStartedAt);
     const result = this.recognizer(pcm16, this.sampleRate);
 
     // Synchronous recognizer: resolve inline (legacy behavior, no event-loop block).
     if (!isPromise(result)) {
+      const requestEndedAt = Date.now();
       this.buf.delete(key);
       this.startTs.delete(key);
       const text = this.normalize(result.text);
-      return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, text, start, timestamp));
+      const timing = completeAsrTiming({
+        pending: pendingTiming,
+        result,
+        finalText: text,
+        requestEndedAt,
+        finalMergeSource: "provider_final",
+      });
+      return this.recordPendingFinal(key, this.buildFinal(sessionId, turnId, text, start, timestamp, timing));
     }
 
     // Asynchronous recognizer: never block. Keep the same-turn audio buffer until
@@ -238,8 +380,20 @@ export class SenseVoiceAsrProvider {
     };
     (record as { settled: Promise<CurrentTurnTranscript> }).settled = result
       .then((res) => {
-        const finalText = this.mergeAccumulatedText(key, this.normalize(res.text));
-        const finalT = this.buildFinal(sessionId, turnId, finalText, start, timestamp);
+        const requestEndedAt = Date.now();
+        const normalizedText = this.normalize(res.text);
+        const previousText = this.accumulatedText.get(key) ?? "";
+        const finalText = this.mergeAccumulatedText(key, normalizedText);
+        const timing = completeAsrTiming({
+          pending: pendingTiming,
+          result: res,
+          finalText,
+          requestEndedAt,
+          finalMergeSource: previousText && finalText !== normalizedText
+            ? "provider_accumulated_merge"
+            : "provider_final",
+        });
+        const finalT = this.buildFinal(sessionId, turnId, finalText, start, timestamp, timing);
         if (!record.aborted) {
           record.final = finalT;
           record.done = true;
@@ -247,8 +401,15 @@ export class SenseVoiceAsrProvider {
         return finalT;
       })
       .catch(() => {
+        const requestEndedAt = Date.now();
         const fallbackText = this.accumulatedText.get(key) ?? "";
-        const empty = this.buildFinal(sessionId, turnId, fallbackText, start, timestamp);
+        const timing = completeAsrTiming({
+          pending: pendingTiming,
+          finalText: fallbackText,
+          requestEndedAt,
+          finalMergeSource: fallbackText ? "provider_accumulated_fallback" : "provider_empty_fallback",
+        });
+        const empty = this.buildFinal(sessionId, turnId, fallbackText, start, timestamp, timing);
         if (!record.aborted) {
           record.final = empty;
           record.done = true;
@@ -266,6 +427,7 @@ export class SenseVoiceAsrProvider {
       timestamp,
       start,
       end: timestamp,
+      asrTiming: pendingTiming,
     });
   }
 
@@ -361,6 +523,7 @@ export class SenseVoiceAsrProvider {
     text: string,
     start: number,
     timestamp: number,
+    asrTiming?: SenseVoiceAsrTiming,
   ): CurrentTurnTranscript {
     return this.buildTranscript({
       sessionId,
@@ -370,6 +533,7 @@ export class SenseVoiceAsrProvider {
       timestamp,
       start,
       end: timestamp,
+      asrTiming,
     });
   }
 
@@ -381,9 +545,10 @@ export class SenseVoiceAsrProvider {
     timestamp: number;
     start: number;
     end: number;
+    asrTiming?: SenseVoiceAsrTiming;
   }): CurrentTurnTranscript {
-    const { sessionId, turnId, text, isFinal, timestamp, start, end } = params;
-    return {
+    const { sessionId, turnId, text, isFinal, timestamp, start, end, asrTiming } = params;
+    const transcript: TimedCurrentTurnTranscript = {
       schema_version: "1.0",
       timestamp_ms: timestamp,
       confidence: text.length > 0 ? 0.9 : 0,
@@ -396,7 +561,9 @@ export class SenseVoiceAsrProvider {
       segment_start_ms: start,
       segment_end_ms: end,
       source_type: "voice",
+      ...(asrTiming ? { asrTiming } : {}),
     };
+    return transcript;
   }
 }
 

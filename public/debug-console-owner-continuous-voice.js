@@ -437,16 +437,24 @@
         firstAudioFrameAt: markAt(audioFirst),
         lastAudioFrameAt: markAt(audioLast),
         speechDurationMs: (audioFirst && audioLast && isFinite(audioLast.t - audioFirst.t)) ? (audioLast.t - audioFirst.t) : null,
-        asrRequestStartedAt: null,
-        asrRequestEndedAt: null,
-        asrProviderQueuedAt: null,
-        asrProviderStartedAt: null,
-        asrProviderEndedAt: null,
-        asrProviderDurationMs: null,
-        speechEndToAsrRequestStartMs: null,
-        asrRequestDurationMs: null,
-        asrRequestTimingStatus: "not_observed_client_only_no_server_provider_timestamps",
-        asrFinalAt: markAt(asrFinal),
+        asrRequestStartedAt: nullableNumber(diag.asrRequestStartedAt),
+        asrRequestEndedAt: nullableNumber(diag.asrRequestEndedAt),
+        asrProviderQueuedAt: nullableNumber(diag.asrProviderQueuedAt),
+        asrProviderStartedAt: nullableNumber(diag.asrProviderStartedAt),
+        asrProviderEndedAt: nullableNumber(diag.asrProviderEndedAt),
+        asrProviderDurationMs: nullableNumber(diag.asrProviderDurationMs),
+        speechEndToAsrRequestStartMs: nullableNumber(diag.speechEndToAsrRequestStartMs),
+        asrRequestDurationMs: nullableNumber(diag.asrRequestDurationMs),
+        asrRequestStartToFinalMs: nullableNumber(diag.asrRequestStartToFinalMs),
+        asrRequestTimingStatus: diag.asrRequestTimingStatus || "not_observed_client_only_no_server_provider_timestamps",
+        asrProviderTimingStatus: diag.asrProviderTimingStatus || "not_observed_provider_black_box",
+        asrFinalAt: nullableNumber(diag.asrFinalReceivedAt) || markAt(asrFinal),
+        asrFinalReceivedAt: nullableNumber(diag.asrFinalReceivedAt),
+        transcriptFinalMergedAt: nullableNumber(diag.transcriptFinalMergedAt),
+        asrFinalMergeSource: diag.asrFinalMergeSource || null,
+        finalMergeDurationMs: nullableNumber(diag.finalMergeDurationMs),
+        partialCountAtFinal: nullableNumber(diag.partialCountAtFinal),
+        asrFinalTextPreview: diag.asrFinalTextPreview || "",
         speechEndToAsrFinalMs: derived.speechEndToAsrFinalMs === undefined ? null : derived.speechEndToAsrFinalMs,
         firstTranscriptPartialAt: nullableNumber(diag.firstTranscriptPartialAt),
         lastTranscriptPartialAt: nullableNumber(diag.lastTranscriptPartialAt),
@@ -960,11 +968,56 @@
     }
   }
 
+  function applyAsrTimingToDiagnostic(diag, asrTiming) {
+    if (!diag || !asrTiming || typeof asrTiming !== "object") return;
+    var speechEndedAt = nullableNumber(asrTiming.speechEndedAt);
+    if (speechEndedAt !== null) diag.speechEndedAt = speechEndedAt;
+    var requestStartedAt = nullableNumber(asrTiming.asrRequestStartedAt);
+    if (requestStartedAt !== null) diag.asrRequestStartedAt = requestStartedAt;
+    var requestEndedAt = nullableNumber(asrTiming.asrRequestEndedAt);
+    if (requestEndedAt !== null) diag.asrRequestEndedAt = requestEndedAt;
+    var requestDurationMs = nullableNumber(asrTiming.asrRequestDurationMs);
+    if (requestDurationMs !== null) diag.asrRequestDurationMs = requestDurationMs;
+    var speechEndToRequestStartMs = nullableNumber(asrTiming.speechEndToAsrRequestStartMs);
+    if (speechEndToRequestStartMs !== null) diag.speechEndToAsrRequestStartMs = speechEndToRequestStartMs;
+    var requestStartToFinalMs = nullableNumber(asrTiming.asrRequestStartToFinalMs);
+    if (requestStartToFinalMs !== null) diag.asrRequestStartToFinalMs = requestStartToFinalMs;
+    var providerDurationMs = nullableNumber(asrTiming.asrProviderDurationMs);
+    if (providerDurationMs !== null) diag.asrProviderDurationMs = providerDurationMs;
+    var providerQueuedAt = nullableNumber(asrTiming.asrProviderQueuedAt);
+    if (providerQueuedAt !== null) diag.asrProviderQueuedAt = providerQueuedAt;
+    var providerStartedAt = nullableNumber(asrTiming.asrProviderStartedAt);
+    if (providerStartedAt !== null) diag.asrProviderStartedAt = providerStartedAt;
+    var providerEndedAt = nullableNumber(asrTiming.asrProviderEndedAt);
+    if (providerEndedAt !== null) diag.asrProviderEndedAt = providerEndedAt;
+    var finalReceivedAt = nullableNumber(asrTiming.asrFinalReceivedAt);
+    if (finalReceivedAt !== null) diag.asrFinalReceivedAt = finalReceivedAt;
+    var transcriptMergedAt = nullableNumber(asrTiming.transcriptFinalMergedAt);
+    if (transcriptMergedAt !== null) diag.transcriptFinalMergedAt = transcriptMergedAt;
+    var finalMergeDurationMs = nullableNumber(asrTiming.finalMergeDurationMs);
+    if (finalMergeDurationMs !== null) diag.finalMergeDurationMs = finalMergeDurationMs;
+    var partialCountAtFinal = nullableNumber(asrTiming.partialCountAtFinal);
+    if (partialCountAtFinal !== null) diag.partialCountAtFinal = partialCountAtFinal;
+    if (typeof asrTiming.asrRequestTimingStatus === "string" && asrTiming.asrRequestTimingStatus) {
+      diag.asrRequestTimingStatus = asrTiming.asrRequestTimingStatus;
+    }
+    if (typeof asrTiming.asrProviderTimingStatus === "string" && asrTiming.asrProviderTimingStatus) {
+      diag.asrProviderTimingStatus = asrTiming.asrProviderTimingStatus;
+    }
+    if (typeof asrTiming.finalMergeSource === "string" && asrTiming.finalMergeSource) {
+      diag.asrFinalMergeSource = asrTiming.finalMergeSource;
+    }
+    if (typeof asrTiming.finalTextPreview === "string" && asrTiming.finalTextPreview) {
+      diag.asrFinalTextPreview = previewText(asrTiming.finalTextPreview);
+    }
+  }
+
   function updateTurnDiagnosticFromFields(turnId, fields, observedAt, opts) {
     var diag = ensureTurnDiagnostic(turnId);
     if (!diag) return null;
     fields = fields || {};
     opts = opts || {};
+    applyAsrTimingToDiagnostic(diag, fields.asrTiming);
     var generation = nullableNumber(fields.generation);
     if (generation !== null) diag.generation = generation;
     var startedAt = nullableNumber(fields.startedAt);
@@ -999,6 +1052,7 @@
       userText: turn.userText,
       finalText: transcript.text_final,
       partialText: transcript.text_partial,
+      asrTiming: transcript.asrTiming,
       status: turn.status || turn.state,
     }, observedAt, { finalObserved: !!(transcript.text_final || turn.userText || turn.finishedAt || turn.finished_at) });
   }
@@ -1016,6 +1070,7 @@
       userText: payload.userText,
       finalText: transcript.text_final,
       partialText: transcript.text_partial,
+      asrTiming: transcript.asrTiming,
       status: payload.status || "completed",
     }, timestampFromMessage(msg), { finalObserved: true });
   }

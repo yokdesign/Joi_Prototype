@@ -73,6 +73,34 @@ describe("SenseVoiceAsrProvider", () => {
     expect(provider.flushFinal("s1", "t1", 200).text_final).toBe("<|zh|>你好。");
   });
 
+  it("attaches bounded server ASR timing diagnostics to synchronous finals", () => {
+    const recognizer: SenseVoiceAsrRecognizer = () => ({ text: "你好。", inferMs: 42 });
+    const provider = new SenseVoiceAsrProvider({ recognizer, stripTags: false });
+    provider.pushFrame("s1", "t1", frame([1], 1000, 0));
+
+    const nowSpy = vi.spyOn(Date, "now");
+    nowSpy.mockReturnValueOnce(2100).mockReturnValueOnce(2142);
+
+    const final = provider.flushFinal("s1", "t1", 2000) as ReturnType<SenseVoiceAsrProvider["flushFinal"]> & {
+      asrTiming?: Record<string, unknown>;
+    };
+
+    expect(final.text_final).toBe("你好。");
+    expect(final.asrTiming).toMatchObject({
+      speechEndedAt: 2000,
+      asrRequestStartedAt: 2100,
+      asrRequestEndedAt: 2142,
+      asrRequestDurationMs: 42,
+      speechEndToAsrRequestStartMs: 100,
+      asrRequestStartToFinalMs: 42,
+      asrProviderDurationMs: 42,
+      asrProviderTimingStatus: "observed_provider_infer_ms_only",
+      finalMergeSource: "provider_final",
+      partialCountAtFinal: 0,
+    });
+    expect(JSON.stringify(final.asrTiming)).not.toMatch(/audio_b64|pcm16Base64|audioBase64|rawAudio|audioBlob/);
+  });
+
   it("returns empty final text and does not call recognizer when no frames were pushed", () => {
     const recognizer = vi.fn<SenseVoiceAsrRecognizer>(() => ({ text: "should-not-run" }));
     const provider = new SenseVoiceAsrProvider({ recognizer });
@@ -141,6 +169,49 @@ describe("SenseVoiceAsrProvider non-blocking async recognition (DEC-118)", () =>
     expect(fin.is_final).toBe(true);
     expect(fin.text_final).toBe("你好。");
     expect(fin.confidence).toBeGreaterThan(0);
+  });
+
+  it("carries server ASR timing diagnostics through async awaitFinal", async () => {
+    let settle: ((value: SenseVoiceAsrRecognizeResult) => void) | undefined;
+    const recognizer: SenseVoiceAsrRecognizer = () =>
+      new Promise<SenseVoiceAsrRecognizeResult>((resolve) => {
+        settle = resolve;
+      });
+    const provider = new SenseVoiceAsrProvider({ recognizer, stripTags: false });
+    provider.pushFrame("s1", "t1", frame([1, 2, 3], 1000, 0));
+
+    let now = 2100;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+
+    const pending = provider.flushFinal("s1", "t1", 2000) as ReturnType<SenseVoiceAsrProvider["flushFinal"]> & {
+      asrTiming?: Record<string, unknown>;
+    };
+    expect(pending.is_final).toBe(false);
+    expect(pending.asrTiming).toMatchObject({
+      speechEndedAt: 2000,
+      asrRequestStartedAt: 2100,
+      asrRequestEndedAt: null,
+      asrRequestTimingStatus: "request_pending",
+      asrProviderTimingStatus: "not_observed_provider_black_box",
+    });
+
+    now = 2190;
+    settle?.({ text: "你好。", inferMs: 75 });
+    const final = await provider.awaitFinal("s1", "t1") as Awaited<ReturnType<SenseVoiceAsrProvider["awaitFinal"]>> & {
+      asrTiming?: Record<string, unknown>;
+    };
+
+    expect(final.text_final).toBe("你好。");
+    expect(final.asrTiming).toMatchObject({
+      asrRequestStartedAt: 2100,
+      asrRequestEndedAt: 2190,
+      asrRequestDurationMs: 90,
+      speechEndToAsrRequestStartMs: 100,
+      asrRequestStartToFinalMs: 90,
+      asrProviderDurationMs: 75,
+      asrRequestTimingStatus: "observed",
+      asrProviderTimingStatus: "observed_provider_infer_ms_only",
+    });
   });
 
   it("keeps same-turn audio across an async interim flush when speech resumes", async () => {

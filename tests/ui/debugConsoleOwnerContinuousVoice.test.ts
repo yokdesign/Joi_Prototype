@@ -1050,7 +1050,27 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
           startedAt: 1_000,
           finishedAt: 1_600,
           userText: "这一句用于测试中途停顿，我先说前半句。这一句用于测试中途停顿，我先说前半句，然后停一下，再继续说后半句。",
-          transcript: { text_final: "", text_partial: "这一句用于测试中途停顿，我先说前半句。" },
+          transcript: {
+            text_final: "",
+            text_partial: "这一句用于测试中途停顿，我先说前半句。",
+            asrTiming: {
+              speechEndedAt: 900,
+              asrRequestStartedAt: 940,
+              asrRequestEndedAt: 1_500,
+              asrRequestDurationMs: 560,
+              speechEndToAsrRequestStartMs: 40,
+              asrRequestStartToFinalMs: 560,
+              asrProviderDurationMs: 88,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "observed_provider_infer_ms_only",
+              asrFinalReceivedAt: 1_500,
+              transcriptFinalMergedAt: 1_510,
+              finalMergeSource: "provider_final",
+              finalMergeDurationMs: 10,
+              partialCountAtFinal: 2,
+              finalTextPreview: "这一句用于测试中途停顿，我先说前半句。",
+            },
+          },
           assistantText: "我听到了。",
           status: "completed",
         },
@@ -1071,8 +1091,19 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.generation).toBe(1);
       expect(timeline.speechDurationMs).toBe(800);
       expect(timeline.speechEndToAsrFinalMs).toBe(600);
-      expect(timeline.asrRequestStartedAt).toBeNull();
-      expect(timeline.asrRequestTimingStatus).toContain("not_observed");
+      expect(timeline.asrRequestStartedAt).toBe(940);
+      expect(timeline.asrRequestEndedAt).toBe(1_500);
+      expect(timeline.asrRequestDurationMs).toBe(560);
+      expect(timeline.speechEndToAsrRequestStartMs).toBe(40);
+      expect(timeline.asrRequestStartToFinalMs).toBe(560);
+      expect(timeline.asrProviderDurationMs).toBe(88);
+      expect(timeline.asrRequestTimingStatus).toBe("observed");
+      expect(timeline.asrProviderTimingStatus).toBe("observed_provider_infer_ms_only");
+      expect(timeline.asrFinalReceivedAt).toBe(1_500);
+      expect(timeline.transcriptFinalMergedAt).toBe(1_510);
+      expect(timeline.asrFinalMergeSource).toBe("provider_final");
+      expect(timeline.finalMergeDurationMs).toBe(10);
+      expect(timeline.partialCountAtFinal).toBe(2);
       expect(timeline.partialCount).toBe(2);
       expect(timeline.partialSequencePreview.length).toBeLessThanOrEqual(8);
       expect(timeline.partialSequencePreview.every((p: string) => p.length <= 120)).toBe(true);
