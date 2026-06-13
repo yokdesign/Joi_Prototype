@@ -13,12 +13,24 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-SERVER-LLM-TTS-PROVIDER-TIMING-INSTRUMENTATION-01` |
+| 名称 / Name | Server LLM/TTS Provider Timing Attribution |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `33a4841` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-14（UTC+8） |
+| 状态 / Status | **COMPLETED（implementation + DEC-137 frozen exception + tests + short smoke evidence; local commit pending）**：在既有 `turn_finished.payload.transcript` 中附加 bounded debug-only `responseTiming` metadata，让 Owner Continuous `latency.turnTimelines[]` 能优先使用服务端 LLM/TTS provider timing evidence。短测 session `debug-1525u0` 证明 server LLM/TTS timing fields 可见，`audio_artifact_missing=0`，raw audio/base64 absent；同时拆出三个后续问题：Turn 3 LLM 文本在进入 TTS 前已截断、长回复 dominant bucket 为 `tts_synthesis`、generation 5 有一次 `owner_live_barge_in` 停止短回复。未改变 ASR/TTS/LLM/provider behavior、endpointing、registry、WebSocket schema、playback semantics、R2、AudioWorklet、Unity、Memory runtime 或 no-headset gate；Walla WEM untouched。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01（Doc 221;commit 33a4841 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01` |
 | 名称 / Name | Post-ASR LLM/TTS First-audio Timing Attribution |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `093144e` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-13（UTC+8） |
-| 状态 / Status | **COMPLETED（implementation + tests + short smoke evidence; local commit pending Owner push authorization）**：在 Owner Continuous latency export 的 `turnTimelines[]` 中补齐 post-ASR 归因字段：ASR final -> LLM request/text-ready、LLM timing status、assistant text ready、TTS request -> WAV artifact ready、artifact -> playback start、dominant post-ASR bucket 与 first-token/first-chunk 未观测 warning。修正 browser performance marks 与 server wall-clock ASR timing 混算，并按 generation 合并跨 cycle marks。Owner 5 句短测反馈：5/5 自动出声，waveform UI 可见，无明显识别错误、无拆轮、无无声，第三句明显更慢；latest pre-fix bundle `debug-xwvyvx` 暴露巨大 TTS attribution 与跨 cycle nulls，本轮用回归测试锁定修复。未改 runtime 行为、ASR/TTS/LLM/provider/schema/endpointing/artifact playback；不触 Walla WEM。下一步建议刷新浏览器后重跑 5-turn post-ASR timing smoke。 |
+| 基线 commit / Baseline | `093144e` |
+| 状态 / Status | **COMPLETED（implementation + short smoke evidence;commit `33a4841` pushed）**：Owner Continuous latency export 已补 browser-side post-ASR attribution 字段，并修正 wall-clock / performance mark 混算与跨 cycle mark 合并。该轮未改变 runtime behavior、provider、schema、endpointing 或 playback semantics；Walla WEM untouched。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 

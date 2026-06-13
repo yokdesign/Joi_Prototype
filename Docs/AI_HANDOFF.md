@@ -75,6 +75,28 @@ The latest Owner five-turn short-smoke feedback was that all five turns autoplay
 
 The recommended next step is `VERIFY-VOICE-POST-ASR-TIMING-5TURN-REFRESHED-SMOKE`: refresh the browser page, rerun the same five turns, read the latest auto-export, confirm `turnTimelines[]` no longer has huge wall/performance mixed values, and use the slower third turn's dominant bucket as the entry point for the next implementation WP.
 
+## Server LLM/TTS Provider Timing Attribution / 服务端 LLM/TTS Provider 计时归因
+
+`WP-VOICE-SERVER-LLM-TTS-PROVIDER-TIMING-INSTRUMENTATION-01` 在 Doc 221 的 browser-side post-ASR attribution 之上继续补服务端 provider timing。DEC-137 授权极小 frozen exception，只允许 `src/orchestrator/duplexOrchestrator.ts` 在既有 `turn_finished.payload.transcript` 中附加 bounded debug-only `responseTiming` metadata。
+
+`WP-VOICE-SERVER-LLM-TTS-PROVIDER-TIMING-INSTRUMENTATION-01` extends Doc 221 browser-side post-ASR attribution with server-side provider timing. DEC-137 authorizes a minimal frozen exception that only allows `src/orchestrator/duplexOrchestrator.ts` to attach bounded debug-only `responseTiming` metadata inside the existing `turn_finished.payload.transcript`.
+
+Owner Continuous latency export now prefers server evidence for LLM request start/end, LLM first chunk when observable, assistant text readiness, TTS request start/end, first audio chunk when observable, chunk duration summary, audio artifact readiness, dominant post-ASR bucket, warning, and completeness. The fallback browser-side approximation remains available when server evidence is incomplete.
+
+Owner Continuous latency export 现在优先使用服务端 evidence：LLM request start/end、可观测时的 LLM first chunk、assistant text ready、TTS request start/end、可观测时的 first audio chunk、chunk duration summary、audio artifact ready、dominant post-ASR bucket、warning 和 completeness。服务端 evidence 不完整时，仍保留 browser-side 近似 fallback。
+
+This is dev/debug instrumentation only. It changes no WebSocket schema, `ServerMessage` / `ClientMessage`, provider interface, ASR/TTS/LLM behavior, endpointing, registry, playback semantics, R2 streaming, AudioWorklet, Unity, Memory runtime, no-headset behavior, OPC, or raw-audio export.
+
+这只是 dev/debug instrumentation。它不改变 WebSocket schema、`ServerMessage` / `ClientMessage`、provider interface、ASR/TTS/LLM behavior、endpointing、registry、playback semantics、R2 streaming、AudioWorklet、Unity、Memory runtime、no-headset behavior、OPC 或 raw-audio export。
+
+短测 session `debug-1525u0` 已证明 server LLM/TTS timing fields 可见：6 个 playable turns 均有 observed LLM/TTS timing，`audio_artifact_missing=0`，raw audio/base64 absent。Root-cause evidence：Turn 3 长回复在进入 TTS 前已由 LLM 文本截断（停在 `- 播放缓冲:`），且长回复 dominant bucket 为 `tts_synthesis`（TTS 约 44.85s，首音频约 42.19s）；generation 5 有一次 `owner_live_barge_in` 停止短回复，两个 punctuation-only `。` turn 被 min-content suppressed。
+
+Smoke session `debug-1525u0` proved the server LLM/TTS timing fields are visible: all six playable turns had observed LLM/TTS timing, `audio_artifact_missing=0`, and raw audio/base64 absent. Root-cause evidence: the long Turn 3 reply was already truncated in LLM text before TTS (ending at `- 播放缓冲:`), and its dominant bucket was `tts_synthesis` (about 44.85s TTS, about 42.19s to first audio); generation 5 had one `owner_live_barge_in` that stopped a short reply, and two punctuation-only `。` turns were min-content suppressed.
+
+推荐下一步不是继续调 ASR，而是分两条：一条补 LLM finish_reason / token-usage / output-truncation diagnostics，另一条进入 `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01` 分析 CosyVoice long-response first-audio / chunking / artifact route；barge-in transient/click 需单独做 calibration diagnostics，不能从四件套证明真实声源。
+
+The recommended next step is not more ASR tuning. Split follow-up into two tracks: add LLM finish-reason / token-usage / output-truncation diagnostics, and start `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01` for CosyVoice long-response first-audio / chunking / artifact-route analysis; barge-in transient/click cases need separate calibration diagnostics because the four-file bundle cannot prove the raw sound source.
+
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 
 `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 已标记为 pending / not started。它必须先以 docs-only plan 启动；本标记不授权任何实现。

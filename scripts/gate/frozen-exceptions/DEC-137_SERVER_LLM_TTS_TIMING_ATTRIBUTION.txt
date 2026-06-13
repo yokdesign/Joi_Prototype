@@ -1,0 +1,35 @@
+# DEC-137_SERVER_LLM_TTS_TIMING_ATTRIBUTION — frozen-exception allowlist
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-137 -> WP-VOICE-SERVER-LLM-TTS-PROVIDER-TIMING-INSTRUMENTATION-01
+#   Baseline: 33a4841 (= origin/main at kickoff).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-137_SERVER_LLM_TTS_TIMING_ATTRIBUTION
+#
+# Authorized work (server timing attribution ONLY):
+#   Attach bounded, debug-only responseTiming metadata to the existing
+#   turn_finished transcript payload so Owner Continuous latency exports can
+#   attribute post-ASR latency to LLM generation, TTS synthesis, artifact
+#   readiness, and playback start. The WebSocket envelope, ServerMessage /
+#   ClientMessage type definitions, provider interfaces, ASR/TTS/LLM behavior,
+#   endpointing, registry, runtime flags, and audio transport semantics stay
+#   unchanged.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - WebSocket schema changes or protocol.ts / src/types.ts edits.
+#   - Provider replacement or provider interface changes.
+#   - ASR endpointing, min-content, VAD, noise suppression, AEC, or AudioWorklet.
+#   - Runtime playback semantics, registry, Unity, Memory runtime, or R2 streaming.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-137_SERVER_LLM_TTS_TIMING_ATTRIBUTION npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

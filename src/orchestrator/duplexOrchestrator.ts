@@ -180,6 +180,229 @@ function isChunkTranscriptWorthReplacingTurnTranscript(
   return Boolean(candidate.text_final || candidate.text_partial);
 }
 
+
+type ServerResponseTimingStatus =
+  | "observed"
+  | "not_observed_non_streaming"
+  | "not_observed_provider_black_box"
+  | "artifact_observed_first_chunk_not_observed"
+  | "not_available";
+
+type ServerResponseTimingCompleteness =
+  | "complete"
+  | "partial_llm"
+  | "partial_tts"
+  | "client_only"
+  | "incomplete";
+
+type ServerResponseTiming = {
+  version: "server-response-timing-v1";
+  asrFinalReceivedAt: number | null;
+  llmRequestStartedAt: number | null;
+  llmFirstTokenAt: number | null;
+  llmRequestEndedAt: number | null;
+  llmRequestDurationMs: number | null;
+  llmStartToFirstTokenMs: number | null;
+  llmFirstTokenToCompleteMs: number | null;
+  llmTimingStatus: ServerResponseTimingStatus;
+  assistantTextReadyAt: number | null;
+  assistantTextLength: number;
+  assistantTextPreview: string;
+  asrFinalToLlmRequestStartMs: number | null;
+  asrFinalToAssistantTextReadyMs: number | null;
+  ttsRequestStartedAt: number | null;
+  ttsFirstChunkStartedAt: number | null;
+  ttsFirstChunkCompletedAt: number | null;
+  ttsRequestEndedAt: number | null;
+  ttsRequestDurationMs: number | null;
+  llmCompleteToTtsRequestStartMs: number | null;
+  ttsRequestToFirstChunkMs: number | null;
+  ttsFirstChunkToCompleteMs: number | null;
+  ttsChunkCount: number | null;
+  ttsChunkDurationsMs: { count: number; p50: number | null; max: number | null } | null;
+  ttsMergeStartedAt: number | null;
+  ttsMergeCompletedAt: number | null;
+  ttsMergeDurationMs: number | null;
+  ttsCompletedAt: number | null;
+  audioArtifactReadyAt: number | null;
+  ttsCompleteToArtifactReadyMs: number | null;
+  asrFinalToArtifactReadyMs: number | null;
+  ttsTimingStatus: ServerResponseTimingStatus;
+  dominantPostAsrLatencyBucket:
+    | "llm_wait"
+    | "llm_generation"
+    | "tts_wait"
+    | "tts_first_chunk"
+    | "tts_synthesis"
+    | "tts_merge"
+    | "artifact_ready"
+    | "playback_start"
+    | "unknown";
+  dominantPostAsrLatencyMs: number | null;
+  postAsrLatencyWarning: string | null;
+  postAsrTimingCompleteness: ServerResponseTimingCompleteness;
+};
+
+type ResponseTimedTranscript = CurrentTurnTranscript & {
+  readonly responseTiming?: ServerResponseTiming;
+  readonly asrTiming?: {
+    readonly asrFinalReceivedAt?: unknown;
+    readonly transcriptFinalMergedAt?: unknown;
+  };
+};
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function finiteDurationMs(start: unknown, end: unknown): number | null {
+  const s = finiteNumber(start);
+  const e = finiteNumber(end);
+  if (s === null || e === null) return null;
+  const value = e - s;
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function previewResponseText(text: string, maxChars = 120): string {
+  return text.length > maxChars ? text.slice(0, maxChars) : text;
+}
+
+function responseTimingAsrFinalAt(transcript: CurrentTurnTranscript): number | null {
+  const timed = transcript as ResponseTimedTranscript;
+  return finiteNumber(timed.asrTiming?.asrFinalReceivedAt)
+    ?? finiteNumber(timed.asrTiming?.transcriptFinalMergedAt)
+    ?? finiteNumber(transcript.timestamp_ms);
+}
+
+function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): ServerResponseTiming {
+  return {
+    version: "server-response-timing-v1",
+    asrFinalReceivedAt: responseTimingAsrFinalAt(transcript),
+    llmRequestStartedAt: null,
+    llmFirstTokenAt: null,
+    llmRequestEndedAt: null,
+    llmRequestDurationMs: null,
+    llmStartToFirstTokenMs: null,
+    llmFirstTokenToCompleteMs: null,
+    llmTimingStatus: "not_available",
+    assistantTextReadyAt: null,
+    assistantTextLength: 0,
+    assistantTextPreview: "",
+    asrFinalToLlmRequestStartMs: null,
+    asrFinalToAssistantTextReadyMs: null,
+    ttsRequestStartedAt: null,
+    ttsFirstChunkStartedAt: null,
+    ttsFirstChunkCompletedAt: null,
+    ttsRequestEndedAt: null,
+    ttsRequestDurationMs: null,
+    llmCompleteToTtsRequestStartMs: null,
+    ttsRequestToFirstChunkMs: null,
+    ttsFirstChunkToCompleteMs: null,
+    ttsChunkCount: null,
+    ttsChunkDurationsMs: null,
+    ttsMergeStartedAt: null,
+    ttsMergeCompletedAt: null,
+    ttsMergeDurationMs: null,
+    ttsCompletedAt: null,
+    audioArtifactReadyAt: null,
+    ttsCompleteToArtifactReadyMs: null,
+    asrFinalToArtifactReadyMs: null,
+    ttsTimingStatus: "not_available",
+    dominantPostAsrLatencyBucket: "unknown",
+    dominantPostAsrLatencyMs: null,
+    postAsrLatencyWarning: null,
+    postAsrTimingCompleteness: "incomplete",
+  };
+}
+
+function summarizeDurations(values: readonly number[]): ServerResponseTiming["ttsChunkDurationsMs"] {
+  const sorted = values.filter((value) => Number.isFinite(value) && value >= 0).slice().sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  return {
+    count: sorted.length,
+    p50: sorted[Math.floor((sorted.length - 1) / 2)] ?? null,
+    max: sorted[sorted.length - 1] ?? null,
+  };
+}
+
+function setDominantPostAsrLatency(timing: ServerResponseTiming): void {
+  const candidates: Array<[ServerResponseTiming["dominantPostAsrLatencyBucket"], number | null]> = [
+    ["llm_wait", timing.asrFinalToLlmRequestStartMs],
+    ["llm_generation", timing.llmRequestDurationMs],
+    ["tts_wait", timing.llmCompleteToTtsRequestStartMs],
+    ["tts_first_chunk", timing.ttsRequestToFirstChunkMs],
+    ["tts_synthesis", timing.ttsRequestDurationMs],
+    ["tts_merge", timing.ttsMergeDurationMs],
+    ["artifact_ready", timing.ttsCompleteToArtifactReadyMs],
+  ];
+  let bestBucket: ServerResponseTiming["dominantPostAsrLatencyBucket"] = "unknown";
+  let bestValue: number | null = null;
+  for (const [bucket, value] of candidates) {
+    if (value === null || value < 0) continue;
+    if (bestValue === null || value > bestValue) {
+      bestBucket = bucket;
+      bestValue = value;
+    }
+  }
+  timing.dominantPostAsrLatencyBucket = bestBucket;
+  timing.dominantPostAsrLatencyMs = bestValue;
+}
+
+function setResponseTimingCompleteness(timing: ServerResponseTiming): void {
+  if (timing.llmTimingStatus === "observed" && timing.ttsTimingStatus === "observed") {
+    timing.postAsrTimingCompleteness = "complete";
+  } else if (timing.llmTimingStatus !== "observed" && timing.ttsTimingStatus === "observed") {
+    timing.postAsrTimingCompleteness = "partial_llm";
+  } else if (timing.llmTimingStatus === "observed" && timing.ttsTimingStatus !== "observed") {
+    timing.postAsrTimingCompleteness = "partial_tts";
+  } else {
+    timing.postAsrTimingCompleteness = "incomplete";
+  }
+}
+
+function finalizeServerResponseTiming(timing: ServerResponseTiming): ServerResponseTiming {
+  timing.llmRequestDurationMs = finiteDurationMs(timing.llmRequestStartedAt, timing.llmRequestEndedAt);
+  timing.llmStartToFirstTokenMs = finiteDurationMs(timing.llmRequestStartedAt, timing.llmFirstTokenAt);
+  timing.llmFirstTokenToCompleteMs = finiteDurationMs(timing.llmFirstTokenAt, timing.llmRequestEndedAt);
+  timing.asrFinalToLlmRequestStartMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.llmRequestStartedAt);
+  timing.asrFinalToAssistantTextReadyMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.assistantTextReadyAt);
+  timing.llmCompleteToTtsRequestStartMs = finiteDurationMs(timing.llmRequestEndedAt, timing.ttsRequestStartedAt);
+  timing.ttsRequestDurationMs = finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsRequestEndedAt);
+  timing.ttsRequestToFirstChunkMs = finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkStartedAt);
+  timing.ttsFirstChunkToCompleteMs = finiteDurationMs(timing.ttsFirstChunkStartedAt ?? timing.ttsFirstChunkCompletedAt, timing.ttsRequestEndedAt);
+  timing.ttsCompletedAt = timing.ttsRequestEndedAt;
+  if (timing.audioArtifactReadyAt === null) timing.audioArtifactReadyAt = timing.ttsFirstChunkStartedAt ?? timing.ttsRequestEndedAt;
+  timing.ttsCompleteToArtifactReadyMs = finiteDurationMs(timing.ttsCompletedAt, timing.audioArtifactReadyAt);
+  if (timing.ttsCompleteToArtifactReadyMs === null && timing.ttsCompletedAt !== null && timing.audioArtifactReadyAt !== null) {
+    timing.ttsCompleteToArtifactReadyMs = 0;
+  }
+  timing.asrFinalToArtifactReadyMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.audioArtifactReadyAt);
+  timing.llmTimingStatus = timing.llmRequestEndedAt !== null
+    ? (timing.llmFirstTokenAt !== null ? "observed" : "not_observed_non_streaming")
+    : "not_available";
+  timing.ttsTimingStatus = timing.ttsRequestEndedAt !== null
+    ? (timing.ttsFirstChunkStartedAt !== null ? "observed" : "artifact_observed_first_chunk_not_observed")
+    : "not_available";
+  const warnings: string[] = [];
+  if (timing.llmRequestEndedAt !== null && timing.llmFirstTokenAt === null) warnings.push("llm_first_token_not_observed");
+  if (timing.ttsRequestEndedAt !== null && timing.ttsFirstChunkStartedAt === null) warnings.push("tts_first_chunk_not_observed");
+  if (timing.ttsRequestEndedAt === null && timing.llmRequestEndedAt !== null) warnings.push("tts_request_not_observed");
+  timing.postAsrLatencyWarning = warnings.length ? warnings.join(";") : null;
+  setDominantPostAsrLatency(timing);
+  setResponseTimingCompleteness(timing);
+  return timing;
+}
+
+function attachServerResponseTiming(
+  transcript: CurrentTurnTranscript,
+  timing: ServerResponseTiming,
+): CurrentTurnTranscript {
+  return {
+    ...(transcript as ResponseTimedTranscript),
+    responseTiming: finalizeServerResponseTiming(timing),
+  } as CurrentTurnTranscript;
+}
+
 function isMicroResponseRuntimeLiveHookRequiredGateChainEnabled(
   envLike: Readonly<Record<string, string | undefined | null>> = process.env,
 ): boolean {
@@ -1051,6 +1274,15 @@ export class DuplexOrchestrator {
       );
     }
 
+    const responseTiming = createEmptyServerResponseTiming(transcript);
+    const attachResponseTimingToTurn = () => {
+      const currentTurn = this.sessions.getTurn(sessionId, turnId);
+      if (!currentTurn) return;
+      this.sessions.updateTurnArtifacts(sessionId, turnId, {
+        transcript: attachServerResponseTiming(currentTurn.transcript, responseTiming),
+      });
+    };
+
     let firstTokenSeen = false;
     let speakingStarted = false;
     let fallbackFromDelay = false;
@@ -1091,8 +1323,11 @@ export class DuplexOrchestrator {
       // loop byte-equivalent so the Presence Console / Unity still flip
       // to the "speaking" visual on the first LLM token.
       let finalPayload: ResponsePayload | undefined;
+      responseTiming.llmRequestStartedAt = Date.now();
       for await (const chunk of this.responsePipeline.streamReplyWith(llm, llmInput)) {
+        const chunkObservedAt = Date.now();
         if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+        if (responseTiming.llmFirstTokenAt === null) responseTiming.llmFirstTokenAt = chunkObservedAt;
         const avatarControlPacket = buildAvatarControlPacket({
           sessionId,
           turnId,
@@ -1147,6 +1382,10 @@ export class DuplexOrchestrator {
 
         finalPayload = chunk.responsePayload as ResponsePayload;
       }
+      responseTiming.llmRequestEndedAt = Date.now();
+      responseTiming.assistantTextReadyAt = responseTiming.llmRequestEndedAt;
+      responseTiming.assistantTextLength = finalPayload?.text.length ?? 0;
+      responseTiming.assistantTextPreview = previewResponseText(finalPayload?.text ?? "");
 
       // DEC-072 / GAP-02-B: single streamSpeak per turn. Zero-chunk
       // edge case (LLM yielded nothing) and post-loop interrupt
@@ -1155,8 +1394,23 @@ export class DuplexOrchestrator {
       if (!finalPayload) return;
       if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
       const tts_finalPayload = finalPayload;
+      responseTiming.ttsRequestStartedAt = Date.now();
+      let ttsChunkCount = 0;
+      let previousTtsChunkAt: number | null = null;
+      const ttsInterChunkDurationsMs: number[] = [];
       await this.responsePipeline.streamSpeak(sessionId, turnId, tts_finalPayload.text, (ttsChunk, isFinal, timestamp) => {
         if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+        const chunkTimestamp = finiteNumber(timestamp) ?? Date.now();
+        ttsChunkCount += 1;
+        if (responseTiming.ttsFirstChunkStartedAt === null) {
+          responseTiming.ttsFirstChunkStartedAt = chunkTimestamp;
+          responseTiming.ttsFirstChunkCompletedAt = chunkTimestamp;
+        }
+        if (previousTtsChunkAt !== null) {
+          const interChunk = finiteDurationMs(previousTtsChunkAt, chunkTimestamp);
+          if (interChunk !== null) ttsInterChunkDurationsMs.push(interChunk);
+        }
+        previousTtsChunkAt = chunkTimestamp;
         this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
         this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
         this.metrics.emit(sessionId, turnId);
@@ -1183,6 +1437,9 @@ export class DuplexOrchestrator {
         });
         this.syncAvatar(sessionId);
       });
+      responseTiming.ttsRequestEndedAt = Date.now();
+      responseTiming.ttsChunkCount = ttsChunkCount;
+      responseTiming.ttsChunkDurationsMs = summarizeDurations(ttsInterChunkDurationsMs);
     };
 
     // DEC-073 / GAP-02-C: the inner try/catch/finally below preserves
@@ -1229,6 +1486,7 @@ export class DuplexOrchestrator {
       // its reply, so writing partial text would pollute downstream
       // surfacing and replay.
       if (this.sessions.isActiveTurn(sessionId, turnId)) {
+        attachResponseTimingToTurn();
         const failedTurn = this.sessions.finishTurn(sessionId, turnId, "failed", Date.now());
         this.duplexPolicy.clearTurn(sessionId, turnId);
         this.sessions.updateSpeechPlaybackState(sessionId, {
@@ -1262,6 +1520,7 @@ export class DuplexOrchestrator {
     }
 
     if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+    attachResponseTimingToTurn();
     const turn = this.sessions.finishTurn(sessionId, turnId, "completed", Date.now());
     this.duplexPolicy.clearTurn(sessionId, turnId);
     this.sessions.updateSpeechPlaybackState(sessionId, {

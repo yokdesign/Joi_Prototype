@@ -1239,6 +1239,125 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       });
     });
 
+
+    it("prefers server LLM/TTS provider timing from turn_finished transcript metadata", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-server-response-timing");
+      L.bumpCycle();
+      L.mark("audio_chunk_first_sent", undefined, 100);
+      L.mark("audio_chunk_last_sent", undefined, 900);
+      L.mark("asr_final_received", undefined, 1_200);
+      L.mark("llm_text_received", undefined, 2_500);
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_781_360_006_300,
+        payload: {
+          turnId: "turn-server-response-timing",
+          startedAt: 1_781_360_000_100,
+          finishedAt: 1_781_360_006_300,
+          userText: "服务端计时归因测试。",
+          transcript: {
+            text_final: "服务端计时归因测试。",
+            text_partial: "",
+            asrTiming: {
+              speechEndedAt: 1_781_360_000_900,
+              asrRequestStartedAt: 1_781_360_000_940,
+              asrRequestEndedAt: 1_781_360_001_200,
+              asrRequestDurationMs: 260,
+              speechEndToAsrRequestStartMs: 40,
+              asrRequestStartToFinalMs: 260,
+              asrProviderDurationMs: 52,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "observed_provider_infer_ms_only",
+              asrFinalReceivedAt: 1_781_360_001_200,
+              transcriptFinalMergedAt: 1_781_360_001_205,
+              finalMergeSource: "provider_final",
+              finalMergeDurationMs: 5,
+              partialCountAtFinal: 1,
+              finalTextPreview: "服务端计时归因测试。",
+            },
+            responseTiming: {
+              version: "server-response-timing-v1",
+              llmRequestStartedAt: 1_781_360_001_250,
+              llmFirstTokenAt: 1_781_360_001_420,
+              llmRequestEndedAt: 1_781_360_002_200,
+              llmRequestDurationMs: 950,
+              llmStartToFirstTokenMs: 170,
+              llmFirstTokenToCompleteMs: 780,
+              llmTimingStatus: "observed",
+              assistantTextReadyAt: 1_781_360_002_200,
+              assistantTextLength: 16,
+              assistantTextPreview: "好的，我会拆开看。",
+              asrFinalToLlmRequestStartMs: 50,
+              asrFinalToAssistantTextReadyMs: 1000,
+              ttsRequestStartedAt: 1_781_360_002_320,
+              ttsFirstChunkStartedAt: 1_781_360_006_100,
+              ttsFirstChunkCompletedAt: 1_781_360_006_100,
+              ttsRequestEndedAt: 1_781_360_006_300,
+              ttsRequestDurationMs: 3980,
+              llmCompleteToTtsRequestStartMs: 120,
+              ttsRequestToFirstChunkMs: 3780,
+              ttsFirstChunkToCompleteMs: 200,
+              ttsChunkCount: 4,
+              ttsChunkDurationsMs: { count: 4, p50: 920, max: 1300 },
+              ttsMergeStartedAt: null,
+              ttsMergeCompletedAt: null,
+              ttsMergeDurationMs: null,
+              ttsCompletedAt: 1_781_360_006_300,
+              audioArtifactReadyAt: 1_781_360_006_100,
+              ttsCompleteToArtifactReadyMs: 0,
+              asrFinalToArtifactReadyMs: 4900,
+              ttsTimingStatus: "observed",
+              dominantPostAsrLatencyBucket: "tts_synthesis",
+              dominantPostAsrLatencyMs: 3980,
+              postAsrTimingCompleteness: "complete",
+            },
+          },
+          assistantText: "好的，我会拆开看。",
+          status: "completed",
+        },
+      });
+      api.recordPlaybackReady({
+        turnId: "turn-server-response-timing",
+        generation: 1,
+        audioUri: "/audio/tts-audio/debug/turn-server-response-timing.wav",
+        assistantText: "好的，我会拆开看。",
+      });
+      L.mark("audio_download_ready", undefined, 6_120);
+      L.mark("playback_start", undefined, 6_220);
+      api.recordPlaybackEnd("natural");
+
+      const json = L["export"]();
+      const timeline = JSON.parse(json).turnTimelines[0];
+      expect(timeline.llmRequestStartedAt).toBe(1_781_360_001_250);
+      expect(timeline.llmFirstTokenAt).toBe(1_781_360_001_420);
+      expect(timeline.llmCompletedAt).toBe(1_781_360_002_200);
+      expect(timeline.llmTimingStatus).toBe("observed");
+      expect(timeline.llmRequestDurationMs).toBe(950);
+      expect(timeline.asrFinalToLlmRequestStartMs).toBe(50);
+      expect(timeline.asrFinalToAssistantTextReadyMs).toBe(1000);
+      expect(timeline.ttsRequestStartedAt).toBe(1_781_360_002_320);
+      expect(timeline.ttsFirstChunkStartedAt).toBe(1_781_360_006_100);
+      expect(timeline.ttsCompletedAt).toBe(1_781_360_006_300);
+      expect(timeline.ttsRequestDurationMs).toBe(3980);
+      expect(timeline.llmCompleteToTtsRequestStartMs).toBe(120);
+      expect(timeline.ttsRequestToFirstChunkMs).toBe(3780);
+      expect(timeline.ttsChunkCount).toBe(4);
+      expect(timeline.ttsChunkDurationsMs).toEqual({ count: 4, p50: 920, max: 1300 });
+      expect(timeline.serverAudioArtifactReadyAt).toBe(1_781_360_006_100);
+      expect(timeline.asrFinalToArtifactReadyMs).toBe(4900);
+      expect(timeline.ttsTimingStatus).toBe("observed");
+      expect(timeline.dominantPostAsrLatencyBucket).toBe("tts_synthesis");
+      expect(timeline.dominantPostAsrLatencyMs).toBe(3980);
+      expect(timeline.postAsrTimingCompleteness).toBe("complete");
+      expect(timeline.evidenceStatus).toBe("server_response_timing_with_client_playback");
+      expect(json).not.toContain("pcm16Base64");
+      expect(json).not.toContain("audioBase64");
+      expect(json).not.toContain("rawAudio");
+      expect(json).not.toContain("audioBlob");
+    });
+
     it("joins post-ASR artifact marks that land in the next cycle under the same generation", () => {
       const api = withLatency();
       const L = api.latency;
