@@ -2074,17 +2074,17 @@ describe("DEC-071 / C4-E2 — non-behavioural slice invariants", () => {
 
 
 describe("DEC-079 / A3 — Main Voice audio transport over existing artifact route", () => {
-  it("derives Main Voice audio URLs from existing sessionId + turnId and probes WAV before legacy MP3/OPUS", () => {
+  it("derives Main Voice audio URLs from existing sessionId + turnId and probes only canonical WAV", () => {
     const body = readDebugHtml();
     expect(body).toContain("function safeAudioRouteSegment(value, fallback)");
     expect(body).toContain("function audioArtifactCandidates(sessionId, turnId)");
     expect(body).toContain("/audio/tts-audio/${encodeURIComponent(safeSessionId)}/${encodeURIComponent(safeTurnId)}");
-    expect(body).toContain('{ format: "wav", url: `${base}.wav` }');
-    expect(body).toContain('{ format: "mp3", url: `${base}.mp3` }');
-    expect(body).toContain('{ format: "opus", url: `${base}.opus` }');
-    expect(body.indexOf('{ format: "wav", url: `${base}.wav` }')).toBeLessThan(
-      body.indexOf('{ format: "mp3", url: `${base}.mp3` }'),
-    );
+    const candidatesStart = body.indexOf("function audioArtifactCandidates(sessionId, turnId)");
+    const candidatesEnd = body.indexOf("function setMainVoiceWaveformState", candidatesStart);
+    const candidatesFn = body.slice(candidatesStart, candidatesEnd);
+    expect(candidatesFn).toContain('{ format: "wav", url: `${base}.wav` }');
+    expect(candidatesFn).not.toContain('{ format: "mp3", url: `${base}.mp3` }');
+    expect(candidatesFn).not.toContain('{ format: "opus", url: `${base}.opus` }');
     expect(body).toContain('fetch(candidate.url, { method: "HEAD" })');
     expect(body).toContain("updateAudioWidget(msg.sessionId, msg.payload.turnId);");
     expect(body).toContain('msg.type === "turn_finished"');

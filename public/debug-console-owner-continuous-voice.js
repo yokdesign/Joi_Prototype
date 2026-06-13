@@ -1141,6 +1141,26 @@
     return { missing: true, reason: reason, turnId: rec.turnId, generation: rec.generation };
   }
 
+  function recordPlaybackArtifactNotExpected(info) {
+    var rec = playbackInfoFrom(info);
+    var reason = info && typeof info.reason === "string" ? info.reason : "artifact_not_expected";
+    state.pendingPlayback = null;
+    state.lastPlaybackFailure = {
+      reason: reason,
+      turnId: rec.turnId,
+      generation: rec.generation,
+      at: Date.now(),
+      notExpected: true,
+    };
+    log("audio_artifact_not_expected", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      reason: reason,
+      assistantTextLength: rec.assistantText.length,
+    });
+    return { notExpected: true, reason: reason, turnId: rec.turnId, generation: rec.generation };
+  }
+
   function recordPlaybackRejected(reason, info) {
     var rec = playbackInfoFrom(info);
     var rejectReason = reason || "play_rejected";
@@ -2204,6 +2224,7 @@
     isPlaybackArmed: isPlaybackArmed,
     recordPlaybackReady: recordPlaybackReady,
     recordPlaybackArtifactMissing: recordPlaybackArtifactMissing,
+    recordPlaybackArtifactNotExpected: recordPlaybackArtifactNotExpected,
     recordPlaybackStart: recordPlaybackStart,
     recordPlaybackEnd: recordPlaybackEnd,
     recordPlaybackRejected: recordPlaybackRejected,

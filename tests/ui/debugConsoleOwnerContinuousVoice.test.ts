@@ -468,6 +468,28 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(api.getPlaybackRecords()).toHaveLength(0);
     });
 
+    it("logs interrupted artifacts as not expected without pretending playback occurred", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1");
+      api.registerVoiceTurn("turn-interrupted-long");
+      api.recordPlaybackArtifactNotExpected({
+        turnId: "turn-interrupted-long",
+        generation: 1,
+        reason: "audio_artifact_not_expected_interrupted",
+        assistantText: "long reply canceled by owner interruption",
+      });
+      const parsed = JSON.parse(api.exportLog());
+      const names = parsed.logs.map((entry: any) => entry.event);
+      expect(names).toContain("audio_artifact_not_expected");
+      expect(names).not.toContain("audio_artifact_missing");
+      expect(parsed.logs.find((entry: any) => entry.event === "audio_artifact_not_expected").data).toMatchObject({
+        turnId: "turn-interrupted-long",
+        generation: 1,
+        reason: "audio_artifact_not_expected_interrupted",
+        assistantTextLength: "long reply canceled by owner interruption".length,
+      });
+      expect(api.getPlaybackRecords()).toHaveLength(0);
+    });
+
     it("successful owner autoplay creates a truthful played record with start and end times", async () => {
       const api = loadModule("?ownerContinuousVoiceV0=1");
       api.armPlayback({ source: "test" });
@@ -749,8 +771,15 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
     it("registers the active voice turn and applies the min-content gate on turn_finished", () => {
       expect(body).toContain("voiceMod.registerVoiceTurn(msg.payload.turnId)");
       expect(body).toContain("voiceMod.evaluateMinContent(userFinal)");
-      // playback still happens through the SAME guarded call site
+      // playback still happens through the SAME guarded call site for completed turns
       expect(body).toContain("updateAudioWidget(msg.sessionId, msg.payload.turnId);");
+    });
+
+    it("does not probe Main Voice artifacts for interrupted turns", () => {
+      expect(body).toContain('turnStatus === "interrupted"');
+      expect(body).toContain("voiceMod.recordPlaybackArtifactNotExpected");
+      expect(body).toContain("audio_artifact_not_expected_interrupted");
+      expect(body).toContain("!minContentSuppressed && !artifactNotExpected");
     });
     it("guards updateAudioWidget with active-turn logic and separates artifact-ready from playback-start", () => {
       expect(body).toContain("voice.evaluatePlaybackTurnGuard(capturedGeneration)");

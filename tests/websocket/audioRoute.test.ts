@@ -97,12 +97,14 @@ let tmpRoot: string;
 let audioRoot: string;
 const SESSION_ID = "doc27-s3-1-1234567890";
 const GOOD_FILE = "abc123-def.mp3";
+const GOOD_WAV_FILE = "turn-ready.wav";
 
 beforeEach(async () => {
   tmpRoot = await mkdtemp(join(tmpdir(), "joi-audio-test-"));
   audioRoot = join(tmpRoot, "tts-audio");
   await mkdir(join(audioRoot, SESSION_ID), { recursive: true });
   await writeFile(join(audioRoot, SESSION_ID, GOOD_FILE), Buffer.from([0xff, 0xfb, 0x90, 0x00]));
+  await writeFile(join(audioRoot, SESSION_ID, GOOD_WAV_FILE), Buffer.from([0x52, 0x49, 0x46, 0x46]));
   // Also plant a file OUTSIDE the audio root to prove we never reach it.
   await writeFile(join(tmpRoot, "secret.txt"), "SECRET");
 });
@@ -264,6 +266,28 @@ describe("handleAudioRequest", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toBe("audio/mpeg");
     expect(res.body.length).toBe(0);
+  });
+
+  it("serves the same existing wav artifact over HEAD and GET", async () => {
+    const wavRoute = `${AUDIO_ROUTE_PREFIX}${SESSION_ID}/${GOOD_WAV_FILE}`;
+
+    const headReq = makeMockReq(wavRoute, "HEAD");
+    const headRes = makeMockRes();
+    await handleAudioRequest(headReq, headRes.res, audioRoot);
+    await headRes.done;
+
+    const getReq = makeMockReq(wavRoute, "GET");
+    const getRes = makeMockRes();
+    await handleAudioRequest(getReq, getRes.res, audioRoot);
+    await getRes.done;
+
+    expect(headRes.statusCode).toBe(200);
+    expect(getRes.statusCode).toBe(200);
+    expect(headRes.headers["content-type"]).toBe("audio/wav");
+    expect(getRes.headers["content-type"]).toBe("audio/wav");
+    expect(headRes.headers["content-length"]).toBe(getRes.headers["content-length"]);
+    expect(headRes.body.length).toBe(0);
+    expect(getRes.body.length).toBe(4);
   });
 
   it("405 on POST", async () => {

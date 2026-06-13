@@ -2045,7 +2045,7 @@
           <!--
             Main Voice audio playback widget (GAP-04 / DEC-079 A3). Populated
             after turn_finished by probing the existing read-only artifact route:
-            /audio/tts-audio/{sessionId}/{turnId}.{wav|mp3|opus}. No endpoint
+            /audio/tts-audio/{sessionId}/{turnId}.wav. No endpoint
             or WebSocket schema field is added here.
           -->
           <div id="audioCard" class="audio-widget" role="region" aria-label="Main Voice TTS playback">
@@ -2069,7 +2069,7 @@
               id="turnAudio"
               preload="metadata"
               style="display: none;"
-              title="Hidden Main Voice artifact player; waveform UI shows playback state while existing artifact route supplies WAV/MP3/OPUS"></audio>
+              title="Hidden Main Voice artifact player; waveform UI shows playback state while existing artifact route supplies WAV"></audio>
             <!--
               Realtime Duplex Dev Loop v0 (DEC-127 / Docs/176-177). Dev-only.
               The Arm button is a one-time user gesture so the browser allows
@@ -3268,8 +3268,6 @@
         const base = `/audio/tts-audio/${encodeURIComponent(safeSessionId)}/${encodeURIComponent(safeTurnId)}`;
         return [
           { format: "wav", url: `${base}.wav` },
-          { format: "mp3", url: `${base}.mp3` },
-          { format: "opus", url: `${base}.opus` },
         ];
       }
 
@@ -4305,6 +4303,7 @@
           // active turn (bumps the generation) and stash the full assistant text
           // for the playback record, BEFORE the async artifact lookup.
           const voiceMod = window.__joiOwnerContinuousVoice__;
+          const turnStatus = (msg.payload && typeof msg.payload.status === "string") ? msg.payload.status : "";
           if (voiceMod && typeof voiceMod.registerVoiceTurn === "function") {
             const reg = voiceMod.registerVoiceTurn(msg.payload.turnId);
             ownerVoiceTurn.generation = reg.generation;
@@ -4338,6 +4337,7 @@
           // (在吗/等一下/继续/讲故事) are NOT suppressed. Client-only: this does
           // not touch the frozen server VAD / turn lifecycle.
           let minContentSuppressed = false;
+          let artifactNotExpected = false;
           {
             const transcript = (msg.payload && msg.payload.transcript) ? msg.payload.transcript : {};
             const userFinal = (typeof transcript.text_final === "string" && transcript.text_final)
@@ -4360,8 +4360,20 @@
             if (voiceMod && typeof voiceMod.evaluateMinContent === "function") {
               minContentSuppressed = !assistantText && voiceMod.evaluateMinContent(userFinal).suppress;
             }
+            if (turnStatus === "interrupted") {
+              artifactNotExpected = true;
+              if (voiceMod && typeof voiceMod.recordPlaybackArtifactNotExpected === "function") {
+                voiceMod.recordPlaybackArtifactNotExpected({
+                  turnId: msg.payload.turnId,
+                  generation: typeof ownerVoiceTurn.generation === "number" ? ownerVoiceTurn.generation : null,
+                  reason: "audio_artifact_not_expected_interrupted",
+                  assistantText: assistantText,
+                  ttsRequestText: assistantText,
+                });
+              }
+            }
           }
-          if (!minContentSuppressed) {
+          if (!minContentSuppressed && !artifactNotExpected) {
             updateAudioWidget(msg.sessionId, msg.payload.turnId);
           }
         }
