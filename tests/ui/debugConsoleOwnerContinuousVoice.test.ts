@@ -1004,6 +1004,91 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(json).not.toContain("pcm16Base64");
     });
 
+    it("exports bounded per-turn ASR pause timelines without raw audio payloads", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-latency");
+      L.bumpCycle();
+      L.mark("audio_chunk_first_sent", undefined, 100);
+      L.mark("audio_chunk_last_sent", undefined, 900);
+      api.onServerMessage({
+        type: "debug_snapshot",
+        timestamp: 1_100,
+        payload: {
+          session: {
+            turns: [{
+              id: "turn-latency",
+              generation: 1,
+              startedAt: 1_000,
+              transcript: { text_partial: "这一句用于测试中途停顿，我先说前半句。" },
+              status: "listening",
+            }],
+          },
+        },
+      });
+      api.onServerMessage({
+        type: "debug_snapshot",
+        timestamp: 1_200,
+        payload: {
+          session: {
+            turns: [{
+              id: "turn-latency",
+              generation: 1,
+              transcript: { text_partial: "这一句用于测试中途停顿，我先说前半句，然后停一下。" },
+              status: "listening",
+            }],
+          },
+        },
+      });
+      L.mark("asr_final_received", undefined, 1_500);
+      L.mark("llm_text_received", undefined, 1_550);
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_600,
+        payload: {
+          turnId: "turn-latency",
+          startedAt: 1_000,
+          finishedAt: 1_600,
+          userText: "这一句用于测试中途停顿，我先说前半句。这一句用于测试中途停顿，我先说前半句，然后停一下，再继续说后半句。",
+          transcript: { text_final: "", text_partial: "这一句用于测试中途停顿，我先说前半句。" },
+          assistantText: "我听到了。",
+          status: "completed",
+        },
+      });
+      L.mark("tts_audio_uri_received", undefined, 1_900);
+      api.recordPlaybackReady({ turnId: "turn-latency", generation: 1, audioUri: "/audio/tts-audio/debug/turn-latency.wav", assistantText: "我听到了。" });
+      L.mark("audio_download_ready", undefined, 1_900);
+      api.recordPlaybackStart({ turnId: "turn-latency", generation: 1, audioUri: "/audio/tts-audio/debug/turn-latency.wav", assistantText: "我听到了。" });
+      L.mark("playback_start", undefined, 2_000);
+      api.recordPlaybackEnd("natural");
+      L.mark("playback_end", undefined, 4_000);
+
+      const json = L["export"]();
+      const parsed = JSON.parse(json);
+      expect(parsed.turnTimelines).toHaveLength(1);
+      const timeline = parsed.turnTimelines[0];
+      expect(timeline.turnId).toBe("turn-latency");
+      expect(timeline.generation).toBe(1);
+      expect(timeline.speechDurationMs).toBe(800);
+      expect(timeline.speechEndToAsrFinalMs).toBe(600);
+      expect(timeline.asrRequestStartedAt).toBeNull();
+      expect(timeline.asrRequestTimingStatus).toContain("not_observed");
+      expect(timeline.partialCount).toBe(2);
+      expect(timeline.partialSequencePreview.length).toBeLessThanOrEqual(8);
+      expect(timeline.partialSequencePreview.every((p: string) => p.length <= 120)).toBe(true);
+      expect(timeline.finalMergeSource).toBe("user_text_fallback");
+      expect(timeline.finalMergeChangedText).toBe(true);
+      expect(timeline.duplicatePhraseDetected).toBe(true);
+      expect(timeline.playbackEndReason).toBe("playback_end_natural");
+      expect(typeof timeline.audioArtifactReadyAt).toBe("number");
+      expect(typeof timeline.playbackStartedAt).toBe("number");
+      expect(typeof timeline.playbackEndedAt).toBe("number");
+      expect(json).not.toContain("pcm16Base64");
+      expect(json).not.toContain("audioBase64");
+      expect(json).not.toContain("rawAudio");
+      expect(json).not.toContain("audioBlob");
+    });
+
     it("reset clears marks and the cycle counter", () => {
       const api = withLatency();
       const L = api.latency;

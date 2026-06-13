@@ -356,6 +356,147 @@
    * timestamps + cycle/generation tags), the global derived durations, and a
    * per-cycle breakdown. Contains NO audio payload by construction.
    */
+  function firstMark(marks, name) {
+    for (var i = 0; i < marks.length; i += 1) {
+      if (marks[i] && marks[i].name === name) return marks[i];
+    }
+    return null;
+  }
+
+  function lastMarkIn(marks, name) {
+    for (var i = marks.length - 1; i >= 0; i -= 1) {
+      if (marks[i] && marks[i].name === name) return marks[i];
+    }
+    return null;
+  }
+
+  function markAt(mark) {
+    return mark ? (nullableNumber(mark.wall) || nullableNumber(mark.t)) : null;
+  }
+
+  function groupLatencyMarksByCycle() {
+    var order = [];
+    var groups = {};
+    for (var i = 0; i < latencyMarks.length; i += 1) {
+      var mark = latencyMarks[i];
+      if (!mark) continue;
+      var key = typeof mark.cycle === "number" ? String(mark.cycle) : "null";
+      if (!groups[key]) { groups[key] = []; order.push(key); }
+      groups[key].push(mark);
+    }
+    return order.map(function (key) {
+      var bucket = groups[key] || [];
+      var generation = null;
+      for (var i = 0; i < bucket.length; i += 1) {
+        if (typeof bucket[i].generation === "number") generation = bucket[i].generation;
+      }
+      return {
+        cycle: key === "null" ? null : Number(key),
+        generation: generation,
+        marks: bucket,
+        derived: latencyDeriveForMarks(bucket),
+      };
+    });
+  }
+
+  function buildLatencyTurnTimelines() {
+    var cycles = groupLatencyMarksByCycle();
+    var out = [];
+    var transcripts = getTurnTranscripts();
+    for (var i = 0; i < transcripts.length; i += 1) {
+      var entry = transcripts[i];
+      if (!entry || !entry.turnId) continue;
+      var diag = turnDiagnosticsByTurnId[entry.turnId] || {};
+      var generation = nullableNumber(entry.generation);
+      if (generation === null) generation = nullableNumber(diag.generation);
+      var cycle = null;
+      for (var c = cycles.length - 1; c >= 0; c -= 1) {
+        if (generation !== null && cycles[c].generation === generation) { cycle = cycles[c]; break; }
+      }
+      var marks = cycle ? cycle.marks : [];
+      var derived = cycle ? cycle.derived : {};
+      var audioFirst = firstMark(marks, "audio_chunk_first_sent");
+      var audioLast = lastMarkIn(marks, "audio_chunk_last_sent") || lastMarkIn(marks, "owner_speech_candidate_end");
+      var asrFinal = lastMarkIn(marks, "asr_final_received");
+      var llmText = lastMarkIn(marks, "llm_text_received");
+      var ttsReady = lastMarkIn(marks, "tts_audio_uri_received");
+      var downloadStart = lastMarkIn(marks, "audio_download_start");
+      var downloadReady = lastMarkIn(marks, "audio_download_ready");
+      var playbackStart = lastMarkIn(marks, "playback_start");
+      var playbackEnd = lastMarkIn(marks, "playback_end");
+      var turnFinishedAt = nullableNumber(entry.finishedAt) || nullableNumber(diag.turnFinishedAt);
+      var audioArtifactReadyAt = nullableNumber(diag.audioArtifactReadyAt) || markAt(ttsReady);
+      var playbackStartedAt = nullableNumber(diag.playbackStartedAt) || markAt(playbackStart);
+      var playbackEndedAt = nullableNumber(diag.playbackEndedAt) || markAt(playbackEnd);
+      out.push({
+        turnId: entry.turnId,
+        generation: generation,
+        cycle: cycle ? cycle.cycle : null,
+        speechStartedAt: nullableNumber(diag.speechStartedAt),
+        speechEndedAt: nullableNumber(diag.speechEndedAt),
+        firstAudioFrameAt: markAt(audioFirst),
+        lastAudioFrameAt: markAt(audioLast),
+        speechDurationMs: (audioFirst && audioLast && isFinite(audioLast.t - audioFirst.t)) ? (audioLast.t - audioFirst.t) : null,
+        asrRequestStartedAt: null,
+        asrRequestEndedAt: null,
+        asrProviderQueuedAt: null,
+        asrProviderStartedAt: null,
+        asrProviderEndedAt: null,
+        asrProviderDurationMs: null,
+        speechEndToAsrRequestStartMs: null,
+        asrRequestDurationMs: null,
+        asrRequestTimingStatus: "not_observed_client_only_no_server_provider_timestamps",
+        asrFinalAt: markAt(asrFinal),
+        speechEndToAsrFinalMs: derived.speechEndToAsrFinalMs === undefined ? null : derived.speechEndToAsrFinalMs,
+        firstTranscriptPartialAt: nullableNumber(diag.firstTranscriptPartialAt),
+        lastTranscriptPartialAt: nullableNumber(diag.lastTranscriptPartialAt),
+        transcriptFinalAt: nullableNumber(diag.transcriptFinalAt),
+        partialCount: diag.partialCount || 0,
+        partialSequencePreview: (diag.partialSequencePreview || []).slice(),
+        firstTranscriptPartialPreview: diag.firstTranscriptPartialPreview || "",
+        lastTranscriptPartialPreview: diag.lastTranscriptPartialPreview || "",
+        finalTextPreview: diag.finalTextPreview || previewText(entry.transcriptTextFinal),
+        finalMergeSource: diag.finalMergeSource || "unknown",
+        finalMergeChangedText: diag.finalMergeChangedText === true,
+        exportSelectedFullerText: diag.exportSelectedFullerText === true,
+        userTextDiffersFromRawFinal: diag.userTextDiffersFromRawFinal === true,
+        duplicatePhraseDetected: diag.duplicatePhraseDetected === true,
+        turnStartedAt: nullableNumber(entry.startedAt) || nullableNumber(diag.turnStartedAt),
+        turnFinishedAt: turnFinishedAt,
+        turnStatus: entry.status || diag.turnStatus || "",
+        interruptedAt: nullableNumber(diag.interruptedAt),
+        canceledAt: nullableNumber(diag.canceledAt),
+        llmRequestStartedAt: null,
+        llmFirstTokenAt: null,
+        llmCompletedAt: markAt(llmText),
+        asrFinalToLlmStartMs: null,
+        llmStartToFirstTokenMs: null,
+        llmDurationMs: null,
+        ttsRequestStartedAt: null,
+        ttsFirstChunkStartedAt: null,
+        ttsCompletedAt: audioArtifactReadyAt,
+        audioArtifactReadyAt: audioArtifactReadyAt,
+        turnFinishedToAudioArtifactReadyMs: (turnFinishedAt !== null && audioArtifactReadyAt !== null) ? (audioArtifactReadyAt - turnFinishedAt) : null,
+        ttsDurationMs: null,
+        audioDownloadStartedAt: markAt(downloadStart),
+        audioDownloadReadyAt: markAt(downloadReady),
+        audioDownloadMs: derived.audioDownloadMs === undefined ? null : derived.audioDownloadMs,
+        playbackAutoplayAttemptAt: nullableNumber(diag.playbackAutoplayAttemptAt),
+        playbackStartedAt: playbackStartedAt,
+        audioArtifactReadyToPlaybackStartMs: (audioArtifactReadyAt !== null && playbackStartedAt !== null) ? (playbackStartedAt - audioArtifactReadyAt) : null,
+        playbackEndedAt: playbackEndedAt,
+        playbackEndReason: entry.playbackEndReason || diag.playbackEndReason || null,
+        playbackDurationMs: derived.playbackDurationMs === undefined ? null : derived.playbackDurationMs,
+        snapshotBytesRatio: null,
+        debugSnapshotCount: diag.debugSnapshotCount || 0,
+        shortPauseCount: diag.shortPauseCount || 0,
+        longPauseCount: diag.longPauseCount || 0,
+        evidenceStatus: "client_observed_export_only",
+      });
+    }
+    return out;
+  }
+
   function latencyExport() {
     return JSON.stringify({
       version: VERSION,
@@ -363,6 +504,7 @@
       marks: latencyMarks.slice(),
       derived: latencyDerive(),
       byCycle: latencyDeriveByCycle(),
+      turnTimelines: buildLatencyTurnTimelines(),
     }, null, 2);
   }
 
@@ -664,6 +806,11 @@
   var playbackRecords = [];
   // Light transcript ledger derived from existing debug_snapshot / turn_finished.
   var turnTranscripts = [];
+  // Dev-only per-turn latency/pause evidence. Metadata and bounded text previews
+  // only; no raw audio, PCM, base64, or full partial history.
+  var turnDiagnosticsByTurnId = {};
+  var TURN_TIMELINE_TEXT_PREVIEW_CHARS = 120;
+  var TURN_TIMELINE_PARTIAL_PREVIEW_LIMIT = 8;
 
   var logs = [];
   function log(event, data) {
@@ -696,6 +843,78 @@
     return stringOrEmpty(turn && (turn.turnId || turn.id || turn.turn_id));
   }
 
+  function previewText(value) {
+    var text = stringOrEmpty(value);
+    return text.length > TURN_TIMELINE_TEXT_PREVIEW_CHARS
+      ? text.slice(0, TURN_TIMELINE_TEXT_PREVIEW_CHARS)
+      : text;
+  }
+
+  function normalizeDiagnosticText(value) {
+    return stringOrEmpty(value)
+      .replace(/\s+/g, "")
+      .replace(/[!-\/:-@\[-`{-~　-〿＀-￯]/g, "");
+  }
+
+  function detectDuplicatePhrase(value) {
+    var text = normalizeDiagnosticText(value);
+    if (text.length < 12) return false;
+    var maxLen = Math.min(32, Math.floor(text.length / 2));
+    for (var size = 6; size <= maxLen; size++) {
+      for (var i = 0; i + size <= text.length; i++) {
+        var phrase = text.slice(i, i + size);
+        if (text.indexOf(phrase, i + size) >= 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function timestampFromMessage(msg) {
+    return nullableNumber(msg && msg.timestamp) || Date.now();
+  }
+
+  function ensureTurnDiagnostic(turnId) {
+    turnId = stringOrEmpty(turnId);
+    if (!turnId) return null;
+    if (!turnDiagnosticsByTurnId[turnId]) {
+      turnDiagnosticsByTurnId[turnId] = {
+        turnId: turnId,
+        generation: null,
+        partialCount: 0,
+        partialSequencePreview: [],
+        debugSnapshotCount: 0,
+        duplicatePhraseDetected: false,
+      };
+    }
+    return turnDiagnosticsByTurnId[turnId];
+  }
+
+  function selectTranscriptTextInfo(finalText, userText, partialText) {
+    finalText = stringOrEmpty(finalText);
+    userText = stringOrEmpty(userText);
+    partialText = stringOrEmpty(partialText);
+    var selected = finalText || userText || partialText;
+    var source = finalText ? "final" : (userText ? "user_text_fallback" : (partialText ? "partial_fallback" : "empty"));
+    var candidates = [
+      { text: userText, source: "user_text_fallback" },
+      { text: partialText, source: "partial_fallback" },
+    ];
+    for (var i = 0; i < candidates.length; i += 1) {
+      var candidate = candidates[i];
+      if (candidate.text && (!selected || (candidate.text.length > selected.length && candidate.text.indexOf(selected) === 0))) {
+        selected = candidate.text;
+        source = candidate.source;
+      }
+    }
+    return {
+      text: selected,
+      source: source,
+      changed: selected !== finalText,
+      selectedFuller: !!finalText && selected !== finalText && selected.length > finalText.length,
+      userTextDiffersFromRawFinal: !!finalText && !!userText && userText !== finalText,
+    };
+  }
+
   function playbackInfoForTurn(turnId) {
     if (!turnId) return { generation: null, playbackEndReason: null };
     var rec = null;
@@ -710,18 +929,110 @@
   }
 
   function preferMoreCompleteTranscriptText(finalText, userText, partialText) {
-    finalText = stringOrEmpty(finalText);
-    userText = stringOrEmpty(userText);
-    partialText = stringOrEmpty(partialText);
-    var best = finalText || userText || partialText;
-    var candidates = [userText, partialText];
-    for (var i = 0; i < candidates.length; i += 1) {
-      var candidate = candidates[i];
-      if (candidate && (!best || (candidate.length > best.length && candidate.indexOf(best) === 0))) {
-        best = candidate;
+    return selectTranscriptTextInfo(finalText, userText, partialText).text;
+  }
+
+  function recordPartialPreview(diag, partialText, observedAt) {
+    if (!diag) return;
+    var preview = previewText(partialText);
+    if (!preview) return;
+    if (diag.lastTranscriptPartialPreview === preview) return;
+    if (diag.lastTranscriptPartialPreview) {
+      var normalizedLast = normalizeDiagnosticText(diag.lastTranscriptPartialPreview);
+      var normalizedPreview = normalizeDiagnosticText(preview);
+      if (
+        normalizedLast.indexOf(normalizedPreview) === 0 &&
+        normalizedPreview.length < normalizedLast.length
+      ) {
+        return;
       }
     }
-    return best;
+    diag.partialCount += 1;
+    if (!diag.firstTranscriptPartialPreview) {
+      diag.firstTranscriptPartialPreview = preview;
+      diag.firstTranscriptPartialAt = nullableNumber(observedAt);
+    }
+    diag.lastTranscriptPartialPreview = preview;
+    diag.lastTranscriptPartialAt = nullableNumber(observedAt);
+    diag.partialSequencePreview.push(preview);
+    while (diag.partialSequencePreview.length > TURN_TIMELINE_PARTIAL_PREVIEW_LIMIT) {
+      diag.partialSequencePreview.shift();
+    }
+  }
+
+  function updateTurnDiagnosticFromFields(turnId, fields, observedAt, opts) {
+    var diag = ensureTurnDiagnostic(turnId);
+    if (!diag) return null;
+    fields = fields || {};
+    opts = opts || {};
+    var generation = nullableNumber(fields.generation);
+    if (generation !== null) diag.generation = generation;
+    var startedAt = nullableNumber(fields.startedAt);
+    if (startedAt !== null) diag.turnStartedAt = startedAt;
+    var finishedAt = nullableNumber(fields.finishedAt);
+    if (finishedAt !== null) diag.turnFinishedAt = finishedAt;
+    if (fields.status) diag.turnStatus = stringOrEmpty(fields.status);
+    var partialText = stringOrEmpty(fields.partialText);
+    if (partialText) recordPartialPreview(diag, partialText, observedAt);
+    var finalText = stringOrEmpty(fields.finalText);
+    var userText = stringOrEmpty(fields.userText);
+    var merge = selectTranscriptTextInfo(finalText, userText, partialText);
+    if (opts.finalObserved || finalText || userText) {
+      diag.transcriptFinalAt = nullableNumber(observedAt);
+      diag.finalTextPreview = previewText(merge.text);
+      diag.finalMergeSource = merge.source;
+      diag.finalMergeChangedText = merge.changed;
+      diag.exportSelectedFullerText = merge.selectedFuller;
+      diag.userTextDiffersFromRawFinal = merge.userTextDiffersFromRawFinal;
+      diag.duplicatePhraseDetected = detectDuplicatePhrase(merge.text || userText || partialText);
+    }
+    return diag;
+  }
+
+  function updateTurnDiagnosticFromTurn(turn, observedAt) {
+    turn = turn || {};
+    var transcript = turn.transcript || {};
+    return updateTurnDiagnosticFromFields(turnIdOf(turn), {
+      generation: nullableNumber(turn.generation) !== null ? turn.generation : turn.voiceGeneration,
+      startedAt: turn.startedAt !== undefined ? turn.startedAt : turn.started_at,
+      finishedAt: turn.finishedAt !== undefined ? turn.finishedAt : turn.finished_at,
+      userText: turn.userText,
+      finalText: transcript.text_final,
+      partialText: transcript.text_partial,
+      status: turn.status || turn.state,
+    }, observedAt, { finalObserved: !!(transcript.text_final || turn.userText || turn.finishedAt || turn.finished_at) });
+  }
+
+  function updateTurnDiagnosticFromTurnFinishedMessage(msg) {
+    msg = msg || {};
+    var payload = msg.payload || {};
+    var transcript = payload.transcript || {};
+    var turnId = stringOrEmpty(payload.turnId || payload.turn_id || msg.turnId || msg.turn_id);
+    var playback = playbackInfoForTurn(turnId);
+    return updateTurnDiagnosticFromFields(turnId, {
+      generation: playback.generation,
+      startedAt: payload.startedAt !== undefined ? payload.startedAt : payload.started_at,
+      finishedAt: payload.finishedAt !== undefined ? payload.finishedAt : payload.finished_at,
+      userText: payload.userText,
+      finalText: transcript.text_final,
+      partialText: transcript.text_partial,
+      status: payload.status || "completed",
+    }, timestampFromMessage(msg), { finalObserved: true });
+  }
+
+  function updateTurnDiagnosticFromEventMessage(msg) {
+    msg = msg || {};
+    var payload = msg.payload || {};
+    var eventName = stringOrEmpty(payload.event_name || payload.eventName);
+    var turnId = stringOrEmpty(payload.turn_id || payload.turnId || msg.turnId || msg.turn_id);
+    var diag = ensureTurnDiagnostic(turnId);
+    if (!diag) return null;
+    var eventAt = nullableNumber(payload.timestamp_ms) || nullableNumber(payload.clock_ms) || timestampFromMessage(msg);
+    if (eventName === "speech_started") diag.speechStartedAt = eventAt;
+    if (eventName === "speech_ended") diag.speechEndedAt = eventAt;
+    if (eventName === "short_pause") diag.shortPauseCount = (diag.shortPauseCount || 0) + 1;
+    if (eventName === "long_pause") diag.longPauseCount = (diag.longPauseCount || 0) + 1;
+    return diag;
   }
 
   function transcriptEntryFromTurn(turn) {
@@ -820,7 +1131,14 @@
       ? msg.payload.session.turns
       : null;
     if (!turns) return { updated: false, count: turnTranscripts.length };
-    turns.map(transcriptEntryFromTurn).filter(function (entry) { return !!entry.turnId; }).forEach(upsertTurnTranscript);
+    var observedAt = timestampFromMessage(msg);
+    for (var i = 0; i < turns.length; i += 1) {
+      var turn = turns[i];
+      var diag = updateTurnDiagnosticFromTurn(turn, observedAt);
+      if (diag) diag.debugSnapshotCount = (diag.debugSnapshotCount || 0) + 1;
+      var entry = transcriptEntryFromTurn(turn);
+      if (entry && entry.turnId) upsertTurnTranscript(entry);
+    }
     return { updated: true, count: turnTranscripts.length };
   }
 
@@ -853,6 +1171,7 @@
     logs.length = 0;
     playbackRecords.length = 0;
     turnTranscripts.length = 0;
+    turnDiagnosticsByTurnId = {};
     state.currentRecord = null;
     state.pendingPlayback = null;
     state.lastPlaybackFailure = null;
@@ -1118,6 +1437,11 @@
     rec.artifactReadyAt = Date.now();
     state.pendingPlayback = rec;
     state.lastPlaybackFailure = null;
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.generation = rec.generation;
+      diag.audioArtifactReadyAt = rec.artifactReadyAt;
+    }
     log("audio_artifact_ready", {
       turnId: rec.turnId,
       generation: rec.generation,
@@ -1193,6 +1517,11 @@
       return Promise.resolve(recordPlaybackRejected("no_audio_element", info));
     }
     var rec = playbackInfoFrom(info);
+    var attemptDiag = ensureTurnDiagnostic(rec.turnId);
+    if (attemptDiag) {
+      attemptDiag.generation = rec.generation;
+      attemptDiag.playbackAutoplayAttemptAt = Date.now();
+    }
     log("playback_autoplay_attempt", { turnId: rec.turnId, generation: rec.generation, audioUri: rec.audioUri });
     try {
       var maybePromise = audio.play();
@@ -1236,6 +1565,11 @@
       played: true,
       startedAt: Date.now(),
     };
+    var startDiag = ensureTurnDiagnostic(turnId);
+    if (startDiag) {
+      startDiag.generation = generation;
+      startDiag.playbackStartedAt = state.currentRecord.startedAt;
+    }
     log("playback_record_start", {
       turnId: turnId,
       generation: generation,
@@ -1262,6 +1596,12 @@
     if (state.currentRecord) {
       state.currentRecord.playbackEndReason = endReason;
       state.currentRecord.endedAt = Date.now();
+      var endDiag = ensureTurnDiagnostic(state.currentRecord.turnId);
+      if (endDiag) {
+        endDiag.generation = state.currentRecord.generation;
+        endDiag.playbackEndedAt = state.currentRecord.endedAt;
+        endDiag.playbackEndReason = endReason;
+      }
       playbackRecords.push(state.currentRecord);
       if (playbackRecords.length > 500) playbackRecords.shift();
       state.currentRecord = null;
@@ -1891,7 +2231,11 @@
       return { handled: snapshotResult.updated, transcriptCount: snapshotResult.count, reason: "debug_snapshot" };
     }
     if (msg.type === "turn_finished") {
+      updateTurnDiagnosticFromTurnFinishedMessage(msg);
       upsertTurnTranscript(transcriptEntryFromTurnFinishedMessage(msg));
+    }
+    if (msg.type === "event") {
+      updateTurnDiagnosticFromEventMessage(msg);
     }
     if (msg.type === "state_changed") {
       var to = msg.payload && msg.payload.to ? msg.payload.to : null;
@@ -2232,6 +2576,7 @@
     evaluateMinContent: evaluateMinContent,
     getPlaybackRecords: function () { return playbackRecords.slice(); },
     getTurnTranscripts: getTurnTranscripts,
+    getLatencyTurnTimelines: buildLatencyTurnTimelines,
     exportLog: exportLog,
     exportTranscriptLog: exportTranscriptLog,
     recordDebugEvent: recordDebugEvent,
