@@ -10,9 +10,9 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
-当前 canonical repo 基线为 `12a2861 docs(voice): accept R1-D headphone debug baseline`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
+当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
 
-The current canonical repo baseline is `12a2861 docs(voice): accept R1-D headphone debug baseline`. The current voice-debug evidence baseline remains `f6f188674a230d32e6cdd11da397d732df71f7f2` (`f6f1886 fix(voice): align audio artifact probe semantics`). The formal R1-D 25-turn browser retest is archived in Doc 218 / DEC-136; the decision is that the R1-D headphone debug baseline is accepted, while product-grade realtime voice is not accepted.
+The current canonical repo baseline is `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`. The current voice-debug evidence baseline remains `f6f188674a230d32e6cdd11da397d732df71f7f2` (`f6f1886 fix(voice): align audio artifact probe semantics`). The formal R1-D 25-turn browser retest is archived in Doc 218 / DEC-136; the decision is that the R1-D headphone debug baseline is accepted, while product-grade realtime voice is not accepted.
 
 接受范围仅限耳机调试模式下的 artifact / playback / autoplay / auto-export correctness。关键证据为 session `debug-2fx716`：turn count 27，playbackRecords 25，playable 25/25，`audio_artifact_missing=0`，`HEAD 404 opus=0`，`autoplay_rejected=0`，raw audio / PCM / base64 / blob absent。
 
@@ -32,9 +32,19 @@ Doc 219 归档了 Post R1-D 到低延迟实时全双工的治理路线图。它�
 
 Doc 219 archives the governance roadmap from post-R1-D toward low-latency realtime full-duplex. It separates the current headphone debug baseline, stable realtime voice baseline, product-grade no-headset / hands-free voice, R2 streaming duplex, memory/co-presence, and Unity expression integration into distinct stages; the roadmap authorizes no implementation.
 
-下一推荐动作是先做 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01`，解释 ASR-final latency、pause/repetition、snapshot/downlink 关系；随后做 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`，在不实现降噪的前提下建立噪声与浏览器麦克风诊断面。
+Doc 220 已完成 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` 的第一轮 docs-only 诊断闭环：正式 R1-D 的 ASR-final p50/p95 仍高，最新 instrumentation smoke 显示 ASR provider infer 只有几十毫秒，因此下一步应做带 `turnTimelines[]` 的正式 20-30 turn latency retest，重点归因 speech-end / ASR finalization / turn orchestration。随后可做 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`，在不实现降噪的前提下建立噪声与浏览器麦克风诊断面。
 
-The next recommended action is `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` first, to explain ASR-final latency, pause/repetition, and snapshot/downlink relationships; then `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`, to establish noise and browser microphone diagnostics without implementing denoising.
+Doc 220 has completed the first docs-only diagnostic closure for `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01`: the formal R1-D ASR-final p50/p95 remains high, while the latest instrumentation smoke shows ASR provider inference in tens of milliseconds. The next step should be a formal 20-30 turn latency retest with `turnTimelines[]`, focused on attributing speech-end / ASR finalization / turn orchestration. After that, `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER` can establish noise and browser microphone diagnostics without implementing denoising.
+
+## Latency / ASR Pause Diagnostics Round 1 / 延迟与 ASR 停顿诊断第一轮
+
+Doc 220 归档了低延迟路线图后的第一轮诊断记录。它不授权实现，但给出一个关键方向：最新短测中 SenseVoice provider infer 约 `42.9-54.4ms`，而 `speechEndToAsrFinalMs` 仍为 `2142.4-4946.6ms`，所以优先排查 speech-end / ASR finalization / turn orchestration，而不是优先替换 ASR provider。
+
+Doc 220 archives the first diagnostic record after the low-latency roadmap. It authorizes no implementation, but gives one key direction: in the latest short smoke, SenseVoice provider inference was about `42.9-54.4ms`, while `speechEndToAsrFinalMs` remained `2142.4-4946.6ms`, so prioritize speech-end / ASR finalization / turn orchestration before replacing the ASR provider.
+
+下一步应是 `VERIFY-VOICE-LATENCY-ASR-PAUSE-FORMAL-RETEST-WITH-TIMELINES`：安静环境、耳机模式、20-30 turn、auto-export 四件套、读取 `latency.turnTimelines[]`、ASR provider timing、partial/final sequence、downlink ratio 与 min-content suppression evidence。
+
+The next step should be `VERIFY-VOICE-LATENCY-ASR-PAUSE-FORMAL-RETEST-WITH-TIMELINES`: quiet environment, headphone mode, 20-30 turns, the four-file auto-export bundle, and review of `latency.turnTimelines[]`, ASR provider timing, partial/final sequence, downlink ratio, and min-content suppression evidence.
 
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 

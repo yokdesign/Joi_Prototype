@@ -405,7 +405,8 @@
     "Docs/216_VOICE_R1D_State_Freeze_27c8c4a_zh.md",
     "Docs/217_VOICE_No_Headset_Handsfree_Product_Gate_zh.md",
     "Docs/218_VOICE_R1D_Headphone_Debug_Baseline_Acceptance_f6f1886_zh.md",
-    "Docs/219_VOICE_Low_Latency_Realtime_Fullduplex_Roadmap_zh.md"
+    "Docs/219_VOICE_Low_Latency_Realtime_Fullduplex_Roadmap_zh.md",
+    "Docs/220_VOICE_Latency_ASR_Pause_Diagnostics_Round1_zh.md"
   ],
   "historical_docs": [
     {

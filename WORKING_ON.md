@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-GOV-VOICE-MIN-CONTENT-BACKCHANNEL-PENDING-MARK` |
-| 名称 / Name | Mark Context-aware Min-content Backchannel WP Pending |
+| ID | `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` |
+| 名称 / Name | Latency / ASR Pause Diagnostics Round 1 |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `700a7aa`（= `origin/main` at kickoff; full `700a7aaaef0288b79a48aaaf35df2b62e2bcbbc4`） |
+| 基线 commit / Baseline | `07ac5a2`（= `origin/main`; full `07ac5a20cdab3a3d334e553403e3a54479e92890`） |
 | 启动时间 / Started | 2026-06-13（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only; local commit pending Owner push authorization）**：将 `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 标记为 pending backlog，不进入实现。该待处理 WP 必须先做 docs-only plan，审计当前 min-content gate 如何处理独立 `嗯/好/对/可以`，并区分 pure filler acknowledgement、answer-to-question、emotional hesitation、playback backchannel 与 true barge-in。非目标：不改 runtime / ASR / TTS / provider / LLM / memory / registry / WebSocket schema，不跑 smoke，不重启 8894 / OPC / tunnel / provider services，不触 Walla WEM。 |
+| 状态 / Status | **COMPLETED（docs-only; local commit pending Owner push authorization）**：新增 Doc 220，完成低延迟路线图后的第一轮 latency / ASR pause diagnostics。正式 R1-D 证据仍显示 `speechEndToAsrFinalMs` p50 `4476.6ms` / p95 `19541.8ms`；最新 5-turn instrumentation smoke 显示 ASR provider infer 约 `42.9-54.4ms`，而 `speechEndToAsrFinalMs` 为 `2142.4-4946.6ms`，因此初步归因指向 speech-end / ASR finalization / turn orchestration，而不是 SenseVoice provider compute。本 WP 不改 runtime / ASR / TTS / provider / LLM / memory / registry / WebSocket schema，不跑 smoke，不重启 8894 / OPC / tunnel / provider services，不触 Walla WEM。上一项 `07ac5a2` min-content pending mark 已 push 到 `origin/main`。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
