@@ -1099,6 +1099,11 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(["number", "object"]).toContain(typeof timeline.captureReadyToSpeechStartMs);
       expect(timeline.speechDurationMs).toBe(800);
       expect(timeline.speechEndToAsrFinalMs).toBe(600);
+      expect(timeline.clientSpeechEndToAsrFinalMs).toBe(600);
+      expect(timeline.serverSpeechEndToAsrFinalMs).toBe(600);
+      expect(timeline.speechEndToAsrFinalSource).toBe("server_asr_timing");
+      expect(timeline.speechEndToAsrFinalConflictMs).toBe(0);
+      expect(timeline.latencyAttributionWarning).toBeNull();
       expect(timeline.asrRequestStartedAt).toBe(940);
       expect(timeline.asrRequestEndedAt).toBe(1_500);
       expect(timeline.asrRequestDurationMs).toBe(560);
@@ -1126,6 +1131,74 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(json).not.toContain("audioBase64");
       expect(json).not.toContain("rawAudio");
       expect(json).not.toContain("audioBlob");
+    });
+
+    it("prefers server ASR timing when client speech-end markers conflict", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-conflict");
+      L.bumpCycle();
+      L.mark("audio_chunk_first_sent", undefined, 0);
+      L.mark("audio_chunk_last_sent", undefined, 100);
+      L.mark("asr_final_received", undefined, 10_100);
+      api.onServerMessage({
+        type: "debug_snapshot",
+        timestamp: 150,
+        payload: {
+          session: {
+            turns: [{
+              id: "turn-conflict",
+              generation: 1,
+              startedAt: 0,
+              transcript: { text_partial: "我现在说一个短句。" },
+              status: "listening",
+            }],
+          },
+        },
+      });
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 700,
+        payload: {
+          turnId: "turn-conflict",
+          startedAt: 0,
+          finishedAt: 700,
+          userText: "我现在说一个短句。",
+          transcript: {
+            text_final: "我现在说一个短句。",
+            text_partial: "",
+            asrTiming: {
+              speechEndedAt: 100,
+              asrRequestStartedAt: 120,
+              asrRequestEndedAt: 650,
+              asrRequestDurationMs: 530,
+              speechEndToAsrRequestStartMs: 20,
+              asrRequestStartToFinalMs: 530,
+              asrProviderDurationMs: 44,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "observed_provider_infer_ms_only",
+              asrFinalReceivedAt: 650,
+              transcriptFinalMergedAt: 650,
+              finalMergeSource: "provider_final",
+              finalMergeDurationMs: 0,
+              partialCountAtFinal: 1,
+              finalTextPreview: "我现在说一个短句。",
+            },
+          },
+          assistantText: "我听到了。",
+          status: "completed",
+        },
+      });
+
+      const parsed = JSON.parse(L["export"]());
+      expect(parsed.turnTimelines).toHaveLength(1);
+      const timeline = parsed.turnTimelines[0];
+      expect(timeline.clientSpeechEndToAsrFinalMs).toBe(10_000);
+      expect(timeline.serverSpeechEndToAsrFinalMs).toBe(550);
+      expect(timeline.speechEndToAsrFinalMs).toBe(550);
+      expect(timeline.speechEndToAsrFinalSource).toBe("server_asr_timing");
+      expect(timeline.speechEndToAsrFinalConflictMs).toBe(9_450);
+      expect(timeline.latencyAttributionWarning).toBe("client_server_speech_end_conflict");
     });
 
     it("records first-utterance min-content suppression reason in the turn timeline", () => {

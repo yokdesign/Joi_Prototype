@@ -42,9 +42,19 @@ Doc 220 归档了低延迟路线图后的第一轮诊断记录。它不授权实
 
 Doc 220 archives the first diagnostic record after the low-latency roadmap. It authorizes no implementation, but gives one key direction: in the latest short smoke, SenseVoice provider inference was about `42.9-54.4ms`, while `speechEndToAsrFinalMs` remained `2142.4-4946.6ms`, so prioritize speech-end / ASR finalization / turn orchestration before replacing the ASR provider.
 
-下一步应是 `VERIFY-VOICE-LATENCY-ASR-PAUSE-FORMAL-RETEST-WITH-TIMELINES`：安静环境、耳机模式、20-30 turn、auto-export 四件套、读取 `latency.turnTimelines[]`、ASR provider timing、partial/final sequence、downlink ratio 与 min-content suppression evidence。
+`WP-VOICE-LOW-LATENCY-AUTONOMOUS-ROUND-01` 在 Doc 220 之后继续推进 attribution instrumentation：`turnTimelines[]` 现在会区分 client-derived ASR-final timing 与 server-observed ASR timing，并在两者冲突时标记 `client_server_speech_end_conflict`。该变更只影响 dev/debug latency export，不改变 runtime 行为。
 
-The next step should be `VERIFY-VOICE-LATENCY-ASR-PAUSE-FORMAL-RETEST-WITH-TIMELINES`: quiet environment, headphone mode, 20-30 turns, the four-file auto-export bundle, and review of `latency.turnTimelines[]`, ASR provider timing, partial/final sequence, downlink ratio, and min-content suppression evidence.
+`WP-VOICE-LOW-LATENCY-AUTONOMOUS-ROUND-01` continued after Doc 220 with attribution instrumentation: `turnTimelines[]` now separates client-derived ASR-final timing from server-observed ASR timing and marks `client_server_speech_end_conflict` when they disagree. This change affects only dev/debug latency export and changes no runtime behavior.
+
+下一步应是短 smoke 或 formal retest：安静环境、耳机模式、auto-export 四件套、读取 `latency.turnTimelines[]`、ASR provider timing、partial/final sequence、downlink ratio、min-content suppression evidence，以及新增的 client/server ASR-final conflict fields。
+
+The next step should be a short smoke or formal retest: quiet environment, headphone mode, the four-file auto-export bundle, and review of `latency.turnTimelines[]`, ASR provider timing, partial/final sequence, downlink ratio, min-content suppression evidence, and the new client/server ASR-final conflict fields.
+
+
+
+Round 01 short smoke `debug-31rnc8` confirmed the new attribution fields in real auto-export. All five turns autoplayed and had `audio_artifact_missing=0`; server-observed `speechEndToAsrFinalMs` was `362-1164ms`, while 4/5 turns flagged `client_server_speech_end_conflict` because client-derived values were materially inflated. Treat remaining Owner-perceived latency as a post-ASR attribution problem next: LLM / TTS / first-audio / playback-start timing is still insufficiently populated and should be instrumented before endpointing tuning.
+
+Round 01 短测 `debug-31rnc8` 已确认新 attribution 字段真实写入 auto-export。5 个 turn 全部自动出声且 `audio_artifact_missing=0`；server-observed `speechEndToAsrFinalMs` 为 `362-1164ms`，同时 4/5 个 turn 标记 `client_server_speech_end_conflict`，因为 client-derived 值明显虚高。剩余 Owner 体感延迟下一步应视为 post-ASR attribution 问题：LLM / TTS / first-audio / playback-start timing 仍不够完整，应先补 instrumentation，再考虑 endpointing tuning。
 
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 

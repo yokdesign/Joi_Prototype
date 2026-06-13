@@ -2,7 +2,7 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| Status / 状态 | Diagnostics Record · Docs-only · Non-frozen |
+| Status / 状态 | Diagnostics Record + Attribution Instrumentation · Non-frozen |
 | WP / 工作包 | WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01 |
 | Baseline / 基线 | 07ac5a20cdab3a3d334e553403e3a54479e92890 |
 | Date / 日期 | 2026-06-13（UTC+8） |
@@ -95,3 +95,49 @@ If the formal retest shows `speechEndToAsrFinalMs` has stabilized lower but the 
   Do not replace the ASR provider before formal timeline evidence exists.
 - 不触 Walla WEM，不编辑 Google Drive mirror。
   Do not touch Walla WEM and do not edit the Google Drive mirror.
+
+## 8. Autonomous Round 01 Implementation / 自主第一轮实现
+
+本轮在证据分析后选择 Path B：不调 endpointing 阈值、不降低 `silenceMsToEnd`、不替换 ASR provider，而是修正 latency attribution。原因是 `debug-csdhyx` 的慢 turn 内部出现冲突：server ASR timing 显示 speech-end 到 ASR final 约 `458ms`，但 client-derived `speechEndToAsrFinalMs` 显示 `13945.6ms`，说明 export attribution 会把错配的 client markers 误读为真实 ASR-final 延迟。
+
+After evidence analysis, this round chose Path B: no endpointing threshold tuning, no `silenceMsToEnd` reduction, and no ASR provider replacement. Instead, it fixes latency attribution. The reason is an internal conflict in the slow `debug-csdhyx` turn: server ASR timing shows about `458ms` from speech-end to ASR final, while client-derived `speechEndToAsrFinalMs` shows `13945.6ms`, meaning export attribution can misread mismatched client markers as real ASR-final latency.
+
+实现改动位于 `public/debug-console-owner-continuous-voice.js`，只影响 dev/debug latency export 的 `turnTimelines[]`。当 server `asrTiming` 为 `observed` 时，`speechEndToAsrFinalMs` 优先使用 server-observed timing；同时导出 `clientSpeechEndToAsrFinalMs`、`serverSpeechEndToAsrFinalMs`、`speechEndToAsrFinalSource`、`speechEndToAsrFinalConflictMs` 和 `latencyAttributionWarning`。如果 client/server 差异超过 `500ms`，标记 `client_server_speech_end_conflict`。
+
+The implementation lives in `public/debug-console-owner-continuous-voice.js` and only affects the dev/debug latency export `turnTimelines[]`. When server `asrTiming` is `observed`, `speechEndToAsrFinalMs` prefers server-observed timing. The export also includes `clientSpeechEndToAsrFinalMs`, `serverSpeechEndToAsrFinalMs`, `speechEndToAsrFinalSource`, `speechEndToAsrFinalConflictMs`, and `latencyAttributionWarning`. If the client/server difference is greater than `500ms`, the warning is `client_server_speech_end_conflict`.
+
+这不是 runtime 行为变更。它不改变 ASR、TTS、LLM、provider routing、registry、WebSocket schema、endpointing、min-content gate、playback、artifact readiness 或 autoplay 语义。它只让下一轮短 smoke / formal retest 可以判断“真的慢”还是“client marker 配对导致的虚高”。
+
+This is not a runtime behavior change. It changes no ASR, TTS, LLM, provider routing, registry, WebSocket schema, endpointing, min-content gate, playback, artifact readiness, or autoplay semantics. It only lets the next short smoke / formal retest distinguish real latency from inflated latency caused by client-marker pairing.
+
+## 9. Round 01 Next Smoke / 第一轮后的下一次短测
+
+下一次短测仍使用安静环境 + 耳机 + auto-export 四件套。验收重点不只是 JOI 是否自动出声，而是 `latency.turnTimelines[]` 中是否出现：`speechEndToAsrFinalSource`、client/server 两套 ASR-final timing、冲突差值，以及必要时的 `client_server_speech_end_conflict`。
+
+The next short smoke should still use a quiet environment, headphones, and the four-file auto-export bundle. The acceptance focus is not only whether JOI speaks automatically, but whether `latency.turnTimelines[]` contains `speechEndToAsrFinalSource`, both client and server ASR-final timings, the conflict delta, and `client_server_speech_end_conflict` when needed.
+
+## 10. Round 01 Short Runtime Smoke / 第一轮短 runtime smoke
+
+短测 session 为 `debug-31rnc8`，latest manifest 为 `/tmp/joi-owner-continuous-exports/latest/manifest.json`，实际导出目录为 `/tmp/joi-owner-continuous-exports/debug-31rnc8/1781360499727/`。本轮为安静环境 + 耳机模式 + auto-export 四件套，Owner 报告 5 句均自动出声，整体延迟仍偏大但每句差异不明显；没有明显拆成两轮，没有重复前半句，暂未出现明显识别不完整或错字，waveform UI 可见。
+
+The short smoke session was `debug-31rnc8`, with latest manifest at `/tmp/joi-owner-continuous-exports/latest/manifest.json` and exported files under `/tmp/joi-owner-continuous-exports/debug-31rnc8/1781360499727/`. This was a quiet-environment, headphone-mode, four-file auto-export run. The Owner reported that all five turns autoplayed, overall latency was still high but similar across turns, no turn was obviously split into two, no repeated first half appeared, no obvious incomplete recognition or typo was observed, and the waveform UI was visible.
+
+| Metric / 指标 | Value / 值 |
+| --- | --- |
+| turn count / 回合数 | `5` |
+| playbackRecords / 播放记录 | `5` |
+| `audio_artifact_ready` | `5` |
+| `audio_artifact_missing` | `0` |
+| `audio_artifact_not_expected` | `0` |
+| `autoplay_rejected` | `0` |
+| `min_content_suppressed` | `0` |
+| raw audio / PCM / base64 / blob | absent / 不存在 |
+| `snapshotBytesRatio` | `0.8575473212394907` |
+
+新 attribution 字段已经在真实 auto-export 中出现。5 个 turn 的 `speechEndToAsrFinalSource` 均为 `server_asr_timing`，server-observed `speechEndToAsrFinalMs` 范围为 `362-1164ms`，ASR provider infer 范围约 `49.4-54.9ms`。4/5 个 turn 标记了 `client_server_speech_end_conflict`，旧 client-derived 值范围为约 `3820-10989ms`，明显高于 server-observed timing。
+
+The new attribution fields appeared in the real auto-export. All five turns had `speechEndToAsrFinalSource=server_asr_timing`; server-observed `speechEndToAsrFinalMs` ranged from `362-1164ms`, and ASR provider inference was about `49.4-54.9ms`. Four out of five turns carried `client_server_speech_end_conflict`; the old client-derived values were about `3820-10989ms`, materially higher than the server-observed timing.
+
+本轮结论更新：当前最大可行动瓶颈不是 SenseVoice provider compute，也不是已修正后的 ASR final 本身；更准确地说，旧 latency attribution 把 client marker 配对冲突误读成 ASR-final 慢。修正后，剩余体感延迟应继续向 ASR final 之后的 LLM / TTS / first-audio / playback-start 计时归因推进。当前 export 对 `llmDurationMs`、`ttsDurationMs`、`audioDownloadMs` 仍不够可靠，部分字段为 `null` 或出现负值，因此下一轮不应盲目调 endpointing，而应补 post-ASR timing attribution。
+
+Updated conclusion: the current largest actionable bottleneck is not SenseVoice provider compute, and not ASR final itself after corrected attribution. More precisely, the old latency attribution could misread client-marker pairing conflicts as slow ASR finalization. After the fix, the remaining perceived latency should be attributed further into post-ASR LLM / TTS / first-audio / playback-start timing. The current export still does not reliably populate `llmDurationMs`, `ttsDurationMs`, or `audioDownloadMs`, with some fields `null` or negative, so the next round should not blindly tune endpointing and should instead add post-ASR timing attribution.

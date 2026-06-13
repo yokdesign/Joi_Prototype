@@ -408,6 +408,11 @@
       if (!entry || !entry.turnId) continue;
       var diag = turnDiagnosticsByTurnId[entry.turnId] || {};
       var generation = nullableNumber(entry.generation);
+      var clientSpeechEndToAsrFinalMs = null;
+      var serverSpeechEndToAsrFinalMs = null;
+      var speechEndToAsrFinalSource = "unavailable";
+      var speechEndToAsrFinalConflictMs = null;
+      var latencyAttributionWarning = null;
       if (generation === null) generation = nullableNumber(diag.generation);
       var cycle = null;
       for (var c = cycles.length - 1; c >= 0; c -= 1) {
@@ -415,6 +420,26 @@
       }
       var marks = cycle ? cycle.marks : [];
       var derived = cycle ? cycle.derived : {};
+      if (derived.speechEndToAsrFinalMs !== undefined) {
+        clientSpeechEndToAsrFinalMs = nullableNumber(derived.speechEndToAsrFinalMs);
+      }
+      serverSpeechEndToAsrFinalMs = durationMs(diag.speechEndedAt, diag.asrFinalReceivedAt);
+      if (serverSpeechEndToAsrFinalMs === null) {
+        var speechEndToRequestStart = nullableNumber(diag.speechEndToAsrRequestStartMs);
+        var requestStartToFinal = nullableNumber(diag.asrRequestStartToFinalMs);
+        if (speechEndToRequestStart !== null && requestStartToFinal !== null) {
+          serverSpeechEndToAsrFinalMs = speechEndToRequestStart + requestStartToFinal;
+        }
+      }
+      if (serverSpeechEndToAsrFinalMs !== null && diag.asrRequestTimingStatus === "observed") {
+        speechEndToAsrFinalSource = "server_asr_timing";
+      } else if (clientSpeechEndToAsrFinalMs !== null) {
+        speechEndToAsrFinalSource = "client_marks";
+      }
+      if (clientSpeechEndToAsrFinalMs !== null && serverSpeechEndToAsrFinalMs !== null) {
+        speechEndToAsrFinalConflictMs = Math.abs(clientSpeechEndToAsrFinalMs - serverSpeechEndToAsrFinalMs);
+        if (speechEndToAsrFinalConflictMs > 500) latencyAttributionWarning = "client_server_speech_end_conflict";
+      }
       var audioFirst = firstMark(marks, "audio_chunk_first_sent");
       var audioLast = lastMarkIn(marks, "audio_chunk_last_sent") || lastMarkIn(marks, "owner_speech_candidate_end");
       var asrFinal = lastMarkIn(marks, "asr_final_received");
@@ -461,7 +486,14 @@
         finalMergeDurationMs: nullableNumber(diag.finalMergeDurationMs),
         partialCountAtFinal: nullableNumber(diag.partialCountAtFinal),
         asrFinalTextPreview: diag.asrFinalTextPreview || "",
-        speechEndToAsrFinalMs: derived.speechEndToAsrFinalMs === undefined ? null : derived.speechEndToAsrFinalMs,
+        speechEndToAsrFinalMs: speechEndToAsrFinalSource === "server_asr_timing"
+          ? serverSpeechEndToAsrFinalMs
+          : clientSpeechEndToAsrFinalMs,
+        clientSpeechEndToAsrFinalMs: clientSpeechEndToAsrFinalMs,
+        serverSpeechEndToAsrFinalMs: serverSpeechEndToAsrFinalMs,
+        speechEndToAsrFinalSource: speechEndToAsrFinalSource,
+        speechEndToAsrFinalConflictMs: speechEndToAsrFinalConflictMs,
+        latencyAttributionWarning: latencyAttributionWarning,
         firstTranscriptPartialAt: nullableNumber(diag.firstTranscriptPartialAt),
         lastTranscriptPartialAt: nullableNumber(diag.lastTranscriptPartialAt),
         transcriptFinalAt: nullableNumber(diag.transcriptFinalAt),
