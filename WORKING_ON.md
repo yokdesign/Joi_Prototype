@@ -13,12 +13,13 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-GOV-VOICE-R1D-STATE-FREEZE-01` |
-| 名称 / Name | Docs-only Governance Freeze for Voice R1-D State |
+| ID | `WP-GOV-VOICE-R1D-DEBUG-BASELINE-ACCEPTANCE-01` |
+| 名称 / Name | Archive R1-D Headphone Debug Baseline Retest |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `27c8c4a`（= `origin/main` at kickoff） |
+| 基线 commit / Baseline | `f6f1886`（= `origin/main` at kickoff; full `f6f188674a230d32e6cdd11da397d732df71f7f2`） |
 | 启动时间 / Started | 2026-06-13（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only; pushed to origin/main as 22a23d4; runtime paused）**：冻结 27c8c4a 时点 R1-D 语音链路事实、阶段判断、未关闭风险和后续 gate。当前裁定：R1-A/R1-B 接受为 current baseline；CosyVoice long-response fix 已 push；post-push short smoke 暂停等待 Owner 授权；no-headset gate 未启动；禁止继续编码或 runtime 测试，除非 Owner 另行 kickoff。下一队列：`VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A`、full R1-D retest、no-headset plan、memory effectiveness audit；R2 streaming 仅在 R1-D gates 稳定后进入。Walla WEM untouched。 |
+| 状态 / Status | **COMPLETED（docs-only; push pending Owner authorization）**：归档 formal R1-D 25-turn retest 并落地 Doc 218 / DEC-136。当前裁定：R1-D headphone debug baseline accepted；product-grade realtime voice not accepted。证据 session `debug-2fx716`: turn count 27, playbackRecords 25, playable 25/25, `audio_artifact_missing=0`, `HEAD 404 opus=0`, `autoplay_rejected=0`, raw audio/base64 absent。仍未关闭：no-headset / hands-free、noisy-room robustness、latency SLO、memory/co-presence、Unity、R2 streaming。下一推荐 WP：`WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` 或 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`。Walla WEM untouched。 |
+
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
 | 字段 / Field | 值 / Value |

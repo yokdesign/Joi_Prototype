@@ -8,15 +8,23 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
-## Current Voice R1-D Governance Freeze / 当前语音 R1-D 治理冻结
+## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
-当前语音基线为 27c8c4a21592a0f3935abec421ecea28893d7120。R1-A snapshot reduction 和 R1-B long-utterance / endpointing follow-up 已接受为当前 baseline；CosyVoice long-response artifact fix 已 push；post-push short smoke 暂停等待 Owner 明确授权；no-headset / hands-free gate 尚未启动。
+当前语音调试基线为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
 
-The current voice baseline is 27c8c4a21592a0f3935abec421ecea28893d7120. R1-A snapshot reduction and R1-B long-utterance / endpointing follow-up are accepted as the current baseline; the CosyVoice long-response artifact fix has been pushed; the post-push short smoke is paused pending explicit Owner authorization; the no-headset / hands-free gate has not started.
+The current voice debug baseline is `f6f188674a230d32e6cdd11da397d732df71f7f2` (`f6f1886 fix(voice): align audio artifact probe semantics`). The formal R1-D 25-turn browser retest is archived in Doc 218 / DEC-136; the decision is that the R1-D headphone debug baseline is accepted, while product-grade realtime voice is not accepted.
 
-严格下一步是：除非 Owner 明确授权，不要继续编码；下一次 runtime action 应仅为 VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A 短 smoke。正式 25-turn R1-D retest、no-headset plan、memory effectiveness audit 和 R2 streaming 都必须各自等待独立 kickoff。
+接受范围仅限耳机调试模式下的 artifact / playback / autoplay / auto-export correctness。关键证据为 session `debug-2fx716`：turn count 27，playbackRecords 25，playable 25/25，`audio_artifact_missing=0`，`HEAD 404 opus=0`，`autoplay_rejected=0`，raw audio / PCM / base64 / blob absent。
 
-The strict next step is: do not continue coding unless the Owner explicitly authorizes it; the next runtime action should only be the VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A short smoke. The formal 25-turn R1-D retest, no-headset plan, memory effectiveness audit, and R2 streaming must each wait for their own kickoff.
+The accepted scope is limited to artifact / playback / autoplay / auto-export correctness in headphone debug mode. Key evidence is session `debug-2fx716`: turn count 27, playbackRecords 25, playable 25/25, `audio_artifact_missing=0`, `HEAD 404 opus=0`, `autoplay_rejected=0`, and raw audio / PCM / base64 / blob absent.
+
+不得把当前状态称为 product-grade voice pass。no-headset / hands-free、noisy-room robustness、latency SLO、memory/co-presence、Unity 和 R2 streaming 均未接受，必须等待各自独立 kickoff。
+
+Do not describe the current state as a product-grade voice pass. No-headset / hands-free, noisy-room robustness, latency SLO, memory/co-presence, Unity, and R2 streaming are not accepted and must wait for their own independent kickoffs.
+
+推荐下一步是 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` 或 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`。若继续 voice runtime 工作，必须从 Doc 218 / DEC-136 的边界重新 kickoff。
+
+The recommended next step is `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` or `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`. Any further voice runtime work must be kicked off again from the boundaries in Doc 218 / DEC-136.
 
 ## Current Priority
 

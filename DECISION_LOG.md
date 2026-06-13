@@ -3883,3 +3883,19 @@ Next recommended WP: `WP-VOICE-DUPLEX-10J-MICRO-RESPONSE-MANUAL-REVIEW-DESCRIPTO
   Redlines: docs-only; no code change; no runtime run; no 8894 / OPC / tunnel / provider-service restart; no .env edit; Walla WEM untouched; no direct Google Drive mirror edit; no roadshow signal.
 - 验收：Docs 216/217、AI_HANDOFF、WORKING_ON、CHANGELOG、DOC_MANIFEST 与本 DEC 落地；JSON parse 与 diff check 通过；git status 只剩允许的 Walla WEM 未跟踪报告；不 push，除非 Owner 另行授权。
   Acceptance: Docs 216/217, AI_HANDOFF, WORKING_ON, CHANGELOG, DOC_MANIFEST, and this DEC land; JSON parse and diff check pass; git status has only the allowed Walla WEM untracked report; no push unless separately authorized by Owner.
+
+## DEC-136 — JOI Voice R1-D Headphone Debug Baseline Acceptance (WP-GOV-VOICE-R1D-DEBUG-BASELINE-ACCEPTANCE-01)
+
+- 日期：2026-06-13
+- 背景：`f6f1886` 已普通 push 并修复 Main Voice artifact probe 语义；之后完成 formal R1-D browser retest。Owner 使用耳机完成超过 25 轮的测试，主观确认 JOI 均能自动回复，主要剩余问题为延迟偏高、第 21 句 ASR 重复/识别异常、最后“我在这儿”语调不对。
+  Background: `f6f1886` has been pushed normally and fixed Main Voice artifact-probe semantics; a formal R1-D browser retest was then completed. The Owner used headphones for more than 25 turns and subjectively confirmed that JOI auto-replied throughout; the remaining issues were high latency, the turn-21 ASR repetition/recognition issue, and incorrect final “我在这儿” prosody.
+- 决策：接受 R1-D headphone debug baseline。接受范围仅限耳机调试模式下的 artifact / playback / autoplay / auto-export correctness；不接受 product-grade realtime voice。
+  Decision: accept the R1-D headphone debug baseline. The accepted scope is limited to artifact / playback / autoplay / auto-export correctness in headphone debug mode; product-grade realtime voice is not accepted.
+- 证据：session `debug-2fx716`，turn count 27，playbackRecords 25，playable 25/25，`audio_artifact_ready=25`，`audio_artifact_missing=0`，`audio_artifact_not_expected=0`，`HEAD 404 opus=0`，natural playback 22，owner_live_barge_in 3，autoplay rejected 0，stale active 0，false_barge_in_suppressed 1，barge_in_commit 3，punctuation-only turns 1，empty final 0，speechEndToAsrFinalMs p50 4476.6ms / p95 19541.8ms，snapshotBytesRatio 0.9270；exported transcript/log/latency/downlink are valid JSON and contain no raw audio / PCM / base64 / blob.
+  Evidence: session `debug-2fx716`, turn count 27, playbackRecords 25, playable 25/25, `audio_artifact_ready=25`, `audio_artifact_missing=0`, `audio_artifact_not_expected=0`, `HEAD 404 opus=0`, natural playback 22, owner_live_barge_in 3, autoplay rejected 0, stale active 0, false_barge_in_suppressed 1, barge_in_commit 3, punctuation-only turns 1, empty final 0, speechEndToAsrFinalMs p50 4476.6ms / p95 19541.8ms, snapshotBytesRatio 0.9270; exported transcript/log/latency/downlink are valid JSON and contain no raw audio / PCM / base64 / blob.
+- 后果：后续 voice work 可把 `f6f1886` 视为 R1-D 耳机调试基线；checkpoint 不得把它写成产品级 voice pass。下一阶段应优先进入 latency / ASR pause / snapshot diagnostics 或 noise diagnostics。
+  Consequence: future voice work may treat `f6f1886` as the R1-D headphone debug baseline; checkpoints must not describe it as a product-grade voice pass. The next stage should prioritize latency / ASR pause / snapshot diagnostics or noise diagnostics.
+- 非决策：本 DEC 不授权 no-headset / hands-free、noise suppression、AEC、mixer、AudioWorklet、provider 替换、ASR/TTS/LLM/registry 修改、WebSocket schema 修改、Memory runtime、Unity、R2 streaming、OPC 执行、runtime smoke、8894 重启或 `.env` 修改。
+  Non-decision: this DEC authorizes no no-headset / hands-free work, noise suppression, AEC, mixer, AudioWorklet, provider replacement, ASR/TTS/LLM/registry modification, WebSocket schema change, Memory runtime, Unity, R2 streaming, OPC execution, runtime smoke, 8894 restart, or `.env` edit.
+- Redlines：docs-only；不改代码；不跑 runtime；不触 Walla WEM；不直接编辑 Google Drive mirror；不 push，除非 Owner 另行授权。
+  Redlines: docs-only; no code change; no runtime run; Walla WEM untouched; no direct Google Drive mirror edit; no push unless separately authorized by Owner.

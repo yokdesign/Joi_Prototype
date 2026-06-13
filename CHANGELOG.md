@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(voice): accept the R1-D headphone debug baseline at f6f1886. Adds Doc 218 and DEC-136 to archive the formal 25-turn browser retest: 27 turns, 25 playback records, 25/25 playable records, `audio_artifact_missing=0`, `HEAD 404 opus=0`, `autoplay_rejected=0`, and raw audio/base64 absent. The decision accepts artifact/playback/autoplay/export correctness for headphone debug mode only; product-grade realtime voice, no-headset, noisy-room robustness, latency SLO, memory/co-presence, Unity, and R2 remain future gates. Docs-only; no runtime/code/provider/schema/OPC/8894/AudioWorklet/Unity work; Walla WEM untouched.
+
 - docs(governance): resolve voice DEC numbering drift. Preserves DEC-134 for the R1-B long-utterance ASR buffer frozen exception and renumbers the R1-D state freeze / no-headset product gate decision to DEC-135; also corrects the WORKING_ON pushed-status wording. Docs-only; no runtime, code, provider, schema, OPC, 8894, or frozen-exception file change; Walla WEM untouched.
 
 - docs(voice): freeze the R1-D state at 27c8c4a and define the future no-headset hands-free product gate. Adds Docs 216/217 and DEC-135 to clarify that R1-A/R1-B are accepted as the current baseline, CosyVoice long-response playback has short-smoke evidence, but full R1-D final pass, post-push smoke, no-headset validation, memory quality, and latency tuning remain open. Docs-only; no code/runtime/provider/schema/OPC/8894/AudioWorklet/Unity work; Walla WEM untouched.
