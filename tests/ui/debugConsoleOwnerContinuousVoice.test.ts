@@ -1007,6 +1007,9 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
     it("exports bounded per-turn ASR pause timelines without raw audio payloads", () => {
       const api = withLatency();
       const L = api.latency;
+      api.recordDebugEvent("mic_start_request", { constraints: { audio: { echoCancellation: true } } });
+      api.recordDebugEvent("capture_session_start", { captureSessionId: "ptt-test" });
+      api.recordDebugEvent("mic_start", { effectiveConstraints: { sampleRate: 48000 }, mode: "continuous" });
       api.registerVoiceTurn("turn-latency");
       L.bumpCycle();
       L.mark("audio_chunk_first_sent", undefined, 100);
@@ -1089,6 +1092,11 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       const timeline = parsed.turnTimelines[0];
       expect(timeline.turnId).toBe("turn-latency");
       expect(timeline.generation).toBe(1);
+      expect(typeof timeline.micStartRequestedAt).toBe("number");
+      expect(typeof timeline.captureSessionStartedAt).toBe("number");
+      expect(typeof timeline.micStartedAt).toBe("number");
+      expect(["number", "object"]).toContain(typeof timeline.micReadyToSpeechStartMs);
+      expect(["number", "object"]).toContain(typeof timeline.captureReadyToSpeechStartMs);
       expect(timeline.speechDurationMs).toBe(800);
       expect(timeline.speechEndToAsrFinalMs).toBe(600);
       expect(timeline.asrRequestStartedAt).toBe(940);
@@ -1114,6 +1122,74 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(typeof timeline.audioArtifactReadyAt).toBe("number");
       expect(typeof timeline.playbackStartedAt).toBe("number");
       expect(typeof timeline.playbackEndedAt).toBe("number");
+      expect(json).not.toContain("pcm16Base64");
+      expect(json).not.toContain("audioBase64");
+      expect(json).not.toContain("rawAudio");
+      expect(json).not.toContain("audioBlob");
+    });
+
+    it("records first-utterance min-content suppression reason in the turn timeline", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.recordDebugEvent("mic_start_request", { constraints: { audio: { echoCancellation: true } } });
+      api.recordDebugEvent("capture_session_start", { captureSessionId: "ptt-first" });
+      api.recordDebugEvent("mic_start", { effectiveConstraints: { sampleRate: 48000 }, mode: "continuous" });
+      api.registerVoiceTurn("turn-empty");
+      api.onServerMessage({
+        type: "event",
+        timestamp: 1_100,
+        payload: {
+          event_name: "speech_started",
+          turn_id: "turn-empty",
+          timestamp_ms: 1_100,
+        },
+      });
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_900,
+        payload: {
+          turnId: "turn-empty",
+          startedAt: 1_000,
+          finishedAt: 1_900,
+          transcript: {
+            text_final: "",
+            text_partial: "",
+            asrTiming: {
+              speechEndedAt: 1_880,
+              asrRequestStartedAt: null,
+              asrRequestEndedAt: null,
+              asrRequestDurationMs: null,
+              speechEndToAsrRequestStartMs: null,
+              asrRequestStartToFinalMs: null,
+              asrProviderDurationMs: null,
+              asrRequestTimingStatus: "not_available_no_audio",
+              asrProviderTimingStatus: "not_available_no_audio",
+              asrFinalReceivedAt: null,
+              transcriptFinalMergedAt: null,
+              finalMergeSource: "not_available_no_audio",
+              finalMergeDurationMs: null,
+              partialCountAtFinal: 0,
+              finalTextPreview: "",
+            },
+          },
+          status: "completed",
+        },
+      });
+      api.recordDebugEvent("min_content_suppressed", { turnId: "turn-empty", generation: 1, reason: "empty", length: 0 });
+
+      const json = L["export"]();
+      const parsed = JSON.parse(json);
+      expect(parsed.turnTimelines).toHaveLength(1);
+      const timeline = parsed.turnTimelines[0];
+      expect(timeline.turnId).toBe("turn-empty");
+      expect(timeline.minContentSuppressed).toBe(true);
+      expect(timeline.minContentSuppressionReason).toBe("empty");
+      expect(timeline.minContentLength).toBe(0);
+      expect(timeline.asrRequestTimingStatus).toBe("not_available_no_audio");
+      expect(timeline.asrProviderTimingStatus).toBe("not_available_no_audio");
+      expect(timeline.asrFinalMergeSource).toBe("not_available_no_audio");
+      expect(typeof timeline.micStartedAt).toBe("number");
+      expect(typeof timeline.micReadyToSpeechStartMs).toBe("number");
       expect(json).not.toContain("pcm16Base64");
       expect(json).not.toContain("audioBase64");
       expect(json).not.toContain("rawAudio");

@@ -428,11 +428,17 @@
       var audioArtifactReadyAt = nullableNumber(diag.audioArtifactReadyAt) || markAt(ttsReady);
       var playbackStartedAt = nullableNumber(diag.playbackStartedAt) || markAt(playbackStart);
       var playbackEndedAt = nullableNumber(diag.playbackEndedAt) || markAt(playbackEnd);
+      var speechStartedAt = nullableNumber(diag.speechStartedAt);
       out.push({
         turnId: entry.turnId,
         generation: generation,
         cycle: cycle ? cycle.cycle : null,
-        speechStartedAt: nullableNumber(diag.speechStartedAt),
+        micStartRequestedAt: nullableNumber(ownerVoiceCaptureReadiness.micStartRequestedAt),
+        captureSessionStartedAt: nullableNumber(ownerVoiceCaptureReadiness.captureSessionStartedAt),
+        micStartedAt: nullableNumber(ownerVoiceCaptureReadiness.micStartedAt),
+        micReadyToSpeechStartMs: durationMs(ownerVoiceCaptureReadiness.micStartedAt, speechStartedAt),
+        captureReadyToSpeechStartMs: durationMs(ownerVoiceCaptureReadiness.captureSessionStartedAt, speechStartedAt),
+        speechStartedAt: speechStartedAt,
         speechEndedAt: nullableNumber(diag.speechEndedAt),
         firstAudioFrameAt: markAt(audioFirst),
         lastAudioFrameAt: markAt(audioLast),
@@ -469,6 +475,11 @@
         exportSelectedFullerText: diag.exportSelectedFullerText === true,
         userTextDiffersFromRawFinal: diag.userTextDiffersFromRawFinal === true,
         duplicatePhraseDetected: diag.duplicatePhraseDetected === true,
+        minContentSuppressed: diag.minContentSuppressed === true,
+        minContentSuppressedAt: nullableNumber(diag.minContentSuppressedAt),
+        minContentSuppressionReason: diag.minContentSuppressionReason || null,
+        minContentLength: nullableNumber(diag.minContentLength),
+        minContentCoreLength: nullableNumber(diag.minContentCoreLength),
         turnStartedAt: nullableNumber(entry.startedAt) || nullableNumber(diag.turnStartedAt),
         turnFinishedAt: turnFinishedAt,
         turnStatus: entry.status || diag.turnStatus || "",
@@ -817,6 +828,11 @@
   // Dev-only per-turn latency/pause evidence. Metadata and bounded text previews
   // only; no raw audio, PCM, base64, or full partial history.
   var turnDiagnosticsByTurnId = {};
+  var ownerVoiceCaptureReadiness = {
+    micStartRequestedAt: null,
+    captureSessionStartedAt: null,
+    micStartedAt: null,
+  };
   var TURN_TIMELINE_TEXT_PREVIEW_CHARS = 120;
   var TURN_TIMELINE_PARTIAL_PREVIEW_LIMIT = 8;
 
@@ -825,6 +841,7 @@
     var entry = { t: Date.now(), event: event };
     if (data) entry.data = data;
     logs.push(entry);
+    updateDiagnosticsFromLog(entry);
     if (logs.length > 5000) logs.shift();
     return entry;
   }
@@ -845,6 +862,12 @@
 
   function nullableNumber(value) {
     return (typeof value === "number" && isFinite(value)) ? value : null;
+  }
+
+  function durationMs(start, end) {
+    start = nullableNumber(start);
+    end = nullableNumber(end);
+    return start !== null && end !== null && isFinite(end - start) ? end - start : null;
   }
 
   function turnIdOf(turn) {
@@ -895,6 +918,35 @@
       };
     }
     return turnDiagnosticsByTurnId[turnId];
+  }
+
+  function recordMinContentDiagnostic(turnId, data, observedAt) {
+    turnId = stringOrEmpty(turnId);
+    if (!turnId) return;
+    data = data || {};
+    var diag = ensureTurnDiagnostic(turnId);
+    if (!diag) return;
+    diag.minContentSuppressed = true;
+    diag.minContentSuppressedAt = nullableNumber(observedAt);
+    diag.minContentSuppressionReason = stringOrEmpty(data.reason || data.min_content_reason);
+    var length = nullableNumber(data.length);
+    if (length === null) length = nullableNumber(data.normalized_length);
+    if (length !== null) diag.minContentLength = length;
+    var coreLength = nullableNumber(data.core_length);
+    if (coreLength !== null) diag.minContentCoreLength = coreLength;
+    var generation = nullableNumber(data.generation);
+    if (generation !== null) diag.generation = generation;
+  }
+
+  function updateDiagnosticsFromLog(entry) {
+    if (!entry || !entry.event) return;
+    var data = entry.data || {};
+    if (entry.event === "mic_start_request") ownerVoiceCaptureReadiness.micStartRequestedAt = entry.t;
+    if (entry.event === "capture_session_start") ownerVoiceCaptureReadiness.captureSessionStartedAt = entry.t;
+    if (entry.event === "mic_start") ownerVoiceCaptureReadiness.micStartedAt = entry.t;
+    if (entry.event === "min_content_suppressed") {
+      recordMinContentDiagnostic(data.turnId || data.turn_id || state.activeTurnId, data, entry.t);
+    }
   }
 
   function selectTranscriptTextInfo(finalText, userText, partialText) {
@@ -2288,6 +2340,18 @@
     if (msg.type === "turn_finished") {
       updateTurnDiagnosticFromTurnFinishedMessage(msg);
       upsertTurnTranscript(transcriptEntryFromTurnFinishedMessage(msg));
+      var payload = msg.payload || {};
+      var transcript = payload.transcript || {};
+      var userFinal = stringOrEmpty(transcript.text_final) || stringOrEmpty(transcript.text_partial) || stringOrEmpty(payload.userText);
+      var assistantText = stringOrEmpty(payload.assistantText);
+      var gate = evaluateMinContentGatePure(userFinal);
+      if (!assistantText && gate.suppress) {
+        recordMinContentDiagnostic(payload.turnId || payload.turn_id || msg.turnId || msg.turn_id, {
+          reason: gate.reason,
+          length: gate.normalized.length,
+          core_length: gate.core.length,
+        }, timestampFromMessage(msg));
+      }
     }
     if (msg.type === "event") {
       updateTurnDiagnosticFromEventMessage(msg);
