@@ -56,6 +56,25 @@ Round 01 short smoke `debug-31rnc8` confirmed the new attribution fields in real
 
 Round 01 短测 `debug-31rnc8` 已确认新 attribution 字段真实写入 auto-export。5 个 turn 全部自动出声且 `audio_artifact_missing=0`；server-observed `speechEndToAsrFinalMs` 为 `362-1164ms`，同时 4/5 个 turn 标记 `client_server_speech_end_conflict`，因为 client-derived 值明显虚高。剩余 Owner 体感延迟下一步应视为 post-ASR attribution 问题：LLM / TTS / first-audio / playback-start timing 仍不够完整，应先补 instrumentation，再考虑 endpointing tuning。
 
+
+## Post-ASR LLM/TTS First-audio Timing Attribution / 后 ASR LLM/TTS 首音频计时归因
+
+Doc 221 归档了 `WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01`。Owner Continuous latency export 现在会在 `turnTimelines[]` 中拆出 ASR-final -> LLM request/text-ready、LLM timing status、assistant text ready、TTS request -> WAV artifact ready、artifact -> playback start、dominant post-ASR bucket 和 unobserved first-token / first-chunk warning。
+
+Doc 221 archives `WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01`. Owner Continuous latency export now decomposes ASR-final -> LLM request/text-ready, LLM timing status, assistant-text readiness, TTS request -> WAV artifact readiness, artifact -> playback start, dominant post-ASR bucket, and unobserved first-token / first-chunk warnings in `turnTimelines[]`.
+
+本实现修正两个 attribution 陷阱：post-ASR duration 不再混用 server wall-clock ASR timestamps 与 browser performance marks；同一 generation 的 artifact/playback marks 即使落在下一 latency cycle，也会合并到同一个 turn timeline。这是 dev/debug instrumentation only，不改变 ASR、endpointing、TTS、LLM、provider routing、registry、WebSocket schema、runtime behavior 或 artifact playback semantics。
+
+The implementation fixes two attribution traps: post-ASR durations no longer mix server wall-clock ASR timestamps with browser performance marks, and artifact/playback marks for the same generation are joined into the same turn timeline even when they land in the next latency cycle. This is dev/debug instrumentation only and changes no ASR, endpointing, TTS, LLM, provider routing, registry, WebSocket schema, runtime behavior, or artifact playback semantics.
+
+Owner 最新 5 句短测反馈：五句均自动出声，waveform UI 可见，没有明显识别错误、拆轮或无声；第三句明显最慢，整体延迟仍偏高。latest pre-fix bundle `debug-xwvyvx` 有 5 个 playback records、`audio_artifact_missing=0`、`autoplay_rejected=0`，但暴露巨大 TTS attribution 与跨 cycle nulls；这正是 Doc 221 回归测试覆盖的修复点。
+
+The latest Owner five-turn short-smoke feedback was that all five turns autoplayed, the waveform UI was visible, and there was no obvious recognition error, split turn, or silence; the third turn was clearly the slowest and overall latency remains high. The latest pre-fix bundle `debug-xwvyvx` had five playback records, `audio_artifact_missing=0`, and `autoplay_rejected=0`, but exposed huge TTS attribution and cross-cycle nulls; those are exactly the fix points covered by Doc 221 regression tests.
+
+推荐下一步是 `VERIFY-VOICE-POST-ASR-TIMING-5TURN-REFRESHED-SMOKE`：刷新浏览器页面后重跑相同 5 句，读取最新 auto-export，确认 `turnTimelines[]` 不再出现巨大 wall/performance 混算值，并把第三句慢的 dominant bucket 作为下一实现 WP 的入口。
+
+The recommended next step is `VERIFY-VOICE-POST-ASR-TIMING-5TURN-REFRESHED-SMOKE`: refresh the browser page, rerun the same five turns, read the latest auto-export, confirm `turnTimelines[]` no longer has huge wall/performance mixed values, and use the slower third turn's dominant bucket as the entry point for the next implementation WP.
+
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 
 `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 已标记为 pending / not started。它必须先以 docs-only plan 启动；本标记不授权任何实现。

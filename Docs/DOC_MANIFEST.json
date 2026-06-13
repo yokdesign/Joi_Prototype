@@ -406,7 +406,8 @@
     "Docs/217_VOICE_No_Headset_Handsfree_Product_Gate_zh.md",
     "Docs/218_VOICE_R1D_Headphone_Debug_Baseline_Acceptance_f6f1886_zh.md",
     "Docs/219_VOICE_Low_Latency_Realtime_Fullduplex_Roadmap_zh.md",
-    "Docs/220_VOICE_Latency_ASR_Pause_Diagnostics_Round1_zh.md"
+    "Docs/220_VOICE_Latency_ASR_Pause_Diagnostics_Round1_zh.md",
+    "Docs/221_VOICE_Post_ASR_LLM_TTS_First_Audio_Timing_Attribution_zh.md"
   ],
   "historical_docs": [
     {

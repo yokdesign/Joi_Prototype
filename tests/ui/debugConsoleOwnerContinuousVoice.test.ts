@@ -1133,6 +1133,229 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(json).not.toContain("audioBlob");
     });
 
+    it("exports post-ASR LLM/TTS/first-audio timing attribution without raw audio", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-post-asr");
+      L.bumpCycle();
+      L.mark("audio_chunk_first_sent", undefined, 100);
+      L.mark("audio_chunk_last_sent", undefined, 900);
+      L.mark("asr_final_received", undefined, 1_200);
+      L.mark("llm_text_received", undefined, 2_500);
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 2_600,
+        payload: {
+          turnId: "turn-post-asr",
+          startedAt: 100,
+          finishedAt: 2_600,
+          userText: "我现在测试后 ASR 延迟归因。",
+          transcript: {
+            text_final: "我现在测试后 ASR 延迟归因。",
+            text_partial: "",
+            asrTiming: {
+              speechEndedAt: 900,
+              asrRequestStartedAt: 940,
+              asrRequestEndedAt: 1_200,
+              asrRequestDurationMs: 260,
+              speechEndToAsrRequestStartMs: 40,
+              asrRequestStartToFinalMs: 260,
+              asrProviderDurationMs: 52,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "observed_provider_infer_ms_only",
+              asrFinalReceivedAt: 1_200,
+              transcriptFinalMergedAt: 1_205,
+              finalMergeSource: "provider_final",
+              finalMergeDurationMs: 5,
+              partialCountAtFinal: 1,
+              finalTextPreview: "我现在测试后 ASR 延迟归因。",
+            },
+          },
+          assistantText: "我听到了，我们现在把后 ASR 的等待拆开看。",
+          status: "completed",
+        },
+      });
+      L.mark("tts_audio_uri_received", undefined, 7_600);
+      api.recordPlaybackReady({
+        turnId: "turn-post-asr",
+        generation: 1,
+        audioUri: "/audio/tts-audio/debug/turn-post-asr.wav",
+        assistantText: "我听到了，我们现在把后 ASR 的等待拆开看。",
+        ttsRequestText: "我听到了，我们现在把后 ASR 的等待拆开看。",
+      });
+      L.mark("audio_download_start", undefined, 7_620);
+      L.mark("audio_download_ready", undefined, 7_740);
+      api.armPlayback({ source: "owner_start_mic" });
+      const audio = { play: vi.fn(() => Promise.resolve()) };
+      return api.attemptAutoplay(audio, {
+        turnId: "turn-post-asr",
+        generation: 1,
+        audioUri: "/audio/tts-audio/debug/turn-post-asr.wav",
+        assistantText: "我听到了，我们现在把后 ASR 的等待拆开看。",
+        ttsRequestText: "我听到了，我们现在把后 ASR 的等待拆开看。",
+      }).then(() => {
+        L.mark("playback_start", undefined, 7_900);
+        api.recordPlaybackEnd("natural");
+        L.mark("playback_end", undefined, 9_500);
+
+        const json = L["export"]();
+        const parsed = JSON.parse(json);
+        expect(parsed.turnTimelines).toHaveLength(1);
+        const timeline = parsed.turnTimelines[0];
+        expect(timeline.asrFinalToLlmRequestStartMs).toBe(0);
+        expect(timeline.llmRequestStartedAt).toBe(1_200);
+        expect(timeline.llmFirstTokenAt).toBeNull();
+        expect(timeline.llmCompletedAt).toBe(2_500);
+        expect(timeline.llmRequestDurationMs).toBe(1_300);
+        expect(timeline.llmTimingStatus).toBe("not_observed_non_streaming");
+        expect(timeline.assistantTextReadyAt).toBe(2_500);
+        expect(timeline.asrFinalToAssistantTextReadyMs).toBe(1_300);
+        expect(timeline.assistantTextPreview.length).toBeLessThanOrEqual(120);
+        expect(timeline.ttsRequestStartedAt).toBe(2_500);
+        expect(timeline.ttsFirstChunkStartedAt).toBeNull();
+        expect(timeline.ttsFirstChunkCompletedAt).toBeNull();
+        expect(timeline.ttsCompletedAt).toBe(7_600);
+        expect(timeline.ttsRequestDurationMs).toBe(5_100);
+        expect(timeline.ttsRequestToFirstChunkMs).toBeNull();
+        expect(timeline.ttsFirstChunkToCompleteMs).toBeNull();
+        expect(timeline.ttsChunkCount).toBe(1);
+        expect(timeline.ttsMergeStartedAt).toBeNull();
+        expect(timeline.ttsMergeCompletedAt).toBe(7_600);
+        expect(timeline.ttsMergeDurationMs).toBeNull();
+        expect(timeline.ttsTimingStatus).toBe("artifact_observed_first_chunk_not_observed");
+        expect(timeline.ttsCompleteToArtifactReadyMs).toBe(0);
+        expect(timeline.asrFinalToArtifactReadyMs).toBe(6_400);
+        expect(timeline.playbackAutoplayAttemptAt).toBeGreaterThanOrEqual(timeline.audioArtifactReadyAt);
+        expect(timeline.audioArtifactReadyToPlaybackStartMs).toBeGreaterThanOrEqual(0);
+        expect(timeline.asrFinalToPlaybackStartMs).toBeGreaterThanOrEqual(0);
+        expect(timeline.playbackEndReason).toBe("playback_end_natural");
+        expect(timeline.dominantPostAsrLatencyBucket).toBe("tts_synthesis");
+        expect(timeline.postAsrLatencyWarning).toContain("llm_first_token_not_observed");
+        expect(timeline.postAsrLatencyWarning).toContain("tts_first_chunk_not_observed");
+        expect(json).not.toContain("pcm16Base64");
+        expect(json).not.toContain("audioBase64");
+        expect(json).not.toContain("rawAudio");
+        expect(json).not.toContain("audioBlob");
+      });
+    });
+
+    it("joins post-ASR artifact marks that land in the next cycle under the same generation", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-cross-cycle");
+      L.bumpCycle();
+      L.mark("audio_chunk_last_sent", undefined, 900);
+      L.mark("asr_final_received", undefined, 1_200);
+      L.mark("llm_text_received", undefined, 2_500);
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 2_600,
+        payload: {
+          turnId: "turn-cross-cycle",
+          startedAt: 100,
+          finishedAt: 2_600,
+          userText: "跨 cycle 归因测试。",
+          transcript: {
+            text_final: "跨 cycle 归因测试。",
+            asrTiming: {
+              speechEndedAt: 900,
+              asrRequestStartedAt: 950,
+              asrRequestEndedAt: 1_200,
+              asrRequestDurationMs: 250,
+              speechEndToAsrRequestStartMs: 50,
+              asrRequestStartToFinalMs: 250,
+              asrProviderDurationMs: 50,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "observed_provider_infer_ms_only",
+              asrFinalReceivedAt: 1_200,
+              transcriptFinalMergedAt: 1_205,
+              finalMergeSource: "provider_final",
+              finalMergeDurationMs: 5,
+              partialCountAtFinal: 1,
+            },
+          },
+          assistantText: "好的。",
+          status: "completed",
+        },
+      });
+      L.bumpCycle();
+      L.mark("audio_chunk_first_sent", undefined, 2_650);
+      L.mark("tts_audio_uri_received", undefined, 7_600);
+      api.recordPlaybackReady({
+        turnId: "turn-cross-cycle",
+        generation: 1,
+        audioUri: "/audio/tts-audio/debug/turn-cross-cycle.wav",
+        assistantText: "好的。",
+      });
+      L.mark("audio_download_ready", undefined, 7_620);
+      L.mark("playback_start", undefined, 7_900);
+
+      const timeline = JSON.parse(L["export"]()).turnTimelines[0];
+      expect(timeline.llmRequestDurationMs).toBe(1_300);
+      expect(timeline.ttsRequestDurationMs).toBe(5_100);
+      expect(timeline.asrFinalToArtifactReadyMs).toBe(6_400);
+      expect(timeline.asrFinalToPlaybackStartMs).toBe(6_700);
+      expect(timeline.dominantPostAsrLatencyBucket).toBe("tts_synthesis");
+    });
+
+    it("does not mix server wall-clock ASR timing with browser performance marks for post-ASR durations", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-mixed-clock");
+      L.bumpCycle();
+      L.mark("audio_chunk_last_sent", undefined, 100);
+      L.mark("asr_final_received", undefined, 1_000);
+      L.mark("llm_text_received", undefined, 2_400);
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_781_360_000_600,
+        payload: {
+          turnId: "turn-mixed-clock",
+          startedAt: 1_781_359_999_000,
+          finishedAt: 1_781_360_000_600,
+          userText: "混合时间轴测试。",
+          transcript: {
+            text_final: "混合时间轴测试。",
+            asrTiming: {
+              speechEndedAt: 1_781_360_000_000,
+              asrRequestStartedAt: 1_781_360_000_050,
+              asrRequestEndedAt: 1_781_360_000_500,
+              asrRequestDurationMs: 450,
+              speechEndToAsrRequestStartMs: 50,
+              asrRequestStartToFinalMs: 450,
+              asrProviderDurationMs: 55,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "observed_provider_infer_ms_only",
+              asrFinalReceivedAt: 1_781_360_000_500,
+              transcriptFinalMergedAt: 1_781_360_000_505,
+              finalMergeSource: "provider_final",
+              finalMergeDurationMs: 5,
+              partialCountAtFinal: 1,
+            },
+          },
+          assistantText: "好的。",
+          status: "completed",
+        },
+      });
+      L.mark("tts_audio_uri_received", undefined, 6_900);
+      api.recordPlaybackReady({
+        turnId: "turn-mixed-clock",
+        generation: 1,
+        audioUri: "/audio/tts-audio/debug/turn-mixed-clock.wav",
+        assistantText: "好的。",
+      });
+      L.mark("playback_start", undefined, 7_100);
+
+      const timeline = JSON.parse(L["export"]()).turnTimelines[0];
+      expect(timeline.speechEndToAsrFinalMs).toBe(500);
+      expect(timeline.asrFinalToAssistantTextReadyMs).toBe(1_400);
+      expect(timeline.ttsRequestDurationMs).toBe(4_500);
+      expect(timeline.asrFinalToArtifactReadyMs).toBe(5_900);
+      expect(timeline.asrFinalToPlaybackStartMs).toBe(6_100);
+      expect(timeline.ttsRequestDurationMs).toBeLessThan(60_000);
+      expect(timeline.asrFinalToArtifactReadyMs).toBeLessThan(60_000);
+    });
+
     it("prefers server ASR timing when client speech-end markers conflict", () => {
       const api = withLatency();
       const L = api.latency;

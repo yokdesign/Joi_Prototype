@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-LOW-LATENCY-AUTONOMOUS-ROUND-01` |
-| 名称 / Name | Autonomous Low-latency Voice Round 01 |
+| ID | `WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01` |
+| 名称 / Name | Post-ASR LLM/TTS First-audio Timing Attribution |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `3fff638` local / `07ac5a2` origin at kickoff |
+| 基线 commit / Baseline | `093144e` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-13（UTC+8） |
-| 状态 / Status | **COMPLETED（implementation + short smoke; local commit pending Owner push authorization）**：证据分析确认旧 latency attribution 不可信：`debug-csdhyx` 慢 turn 中 server ASR timing 显示 speech-end -> ASR final 约 `458ms`，但 client-derived `speechEndToAsrFinalMs` 显示 `13945.6ms`。本轮选择低风险 instrumentation，不调 `silenceMsToEnd`，不改 runtime 行为。已在 Owner Continuous latency export 的 `turnTimelines[]` 中新增 client/server ASR-final timing 分离、source、conflict delta 与 `client_server_speech_end_conflict` warning。短测 session `debug-31rnc8`：5/5 自动出声，未拆轮，未重复前半句，`audio_artifact_missing=0`，raw audio absent，server-observed `speechEndToAsrFinalMs=362-1164ms`，4/5 标记 client/server timing conflict。剩余体感延迟下一步应归因 post-ASR LLM / TTS / first-audio / playback-start，而不是继续把 ASR final 当成十几秒瓶颈。 |
+| 状态 / Status | **COMPLETED（implementation + tests + short smoke evidence; local commit pending Owner push authorization）**：在 Owner Continuous latency export 的 `turnTimelines[]` 中补齐 post-ASR 归因字段：ASR final -> LLM request/text-ready、LLM timing status、assistant text ready、TTS request -> WAV artifact ready、artifact -> playback start、dominant post-ASR bucket 与 first-token/first-chunk 未观测 warning。修正 browser performance marks 与 server wall-clock ASR timing 混算，并按 generation 合并跨 cycle marks。Owner 5 句短测反馈：5/5 自动出声，waveform UI 可见，无明显识别错误、无拆轮、无无声，第三句明显更慢；latest pre-fix bundle `debug-xwvyvx` 暴露巨大 TTS attribution 与跨 cycle nulls，本轮用回归测试锁定修复。未改 runtime 行为、ASR/TTS/LLM/provider/schema/endpointing/artifact playback；不触 Walla WEM。下一步建议刷新浏览器后重跑 5-turn post-ASR timing smoke。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
