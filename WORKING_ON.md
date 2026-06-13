@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-GOV-VOICE-LOW-LATENCY-ROADMAP-DOC-01` |
-| 名称 / Name | Archive Low-latency Realtime Full-duplex Roadmap |
+| ID | `WP-GOV-VOICE-MIN-CONTENT-BACKCHANNEL-PENDING-MARK` |
+| 名称 / Name | Mark Context-aware Min-content Backchannel WP Pending |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `12a2861`（= `origin/main` at kickoff; full `12a2861af957554da6a7c6fd1c7971c0bbc8bc56`） |
+| 基线 commit / Baseline | `700a7aa`（= `origin/main` at kickoff; full `700a7aaaef0288b79a48aaaf35df2b62e2bcbbc4`） |
 | 启动时间 / Started | 2026-06-13（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only; local commit pending Owner push authorization）**：归档 Post R1-D 到低延迟实时全双工治理路线图并落地 Doc 219；同时修正 `12a2861` 已 push 后的 stale `push pending` wording。当前裁定保持不变：R1-D headphone debug baseline accepted；product-grade realtime voice not accepted。路线图将后续拆为 latency / ASR pause diagnostics、noise diagnostics、TTS first-audio/prosody diagnostics、R1-C barge-in calibration、no-headset gate plan、R2 streaming plan、memory audit、Unity interface reservation。下一推荐 WP：先 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01`，再 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`。Walla WEM untouched。 |
+| 状态 / Status | **COMPLETED（docs-only; local commit pending Owner push authorization）**：将 `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 标记为 pending backlog，不进入实现。该待处理 WP 必须先做 docs-only plan，审计当前 min-content gate 如何处理独立 `嗯/好/对/可以`，并区分 pure filler acknowledgement、answer-to-question、emotional hesitation、playback backchannel 与 true barge-in。非目标：不改 runtime / ASR / TTS / provider / LLM / memory / registry / WebSocket schema，不跑 smoke，不重启 8894 / OPC / tunnel / provider services，不触 Walla WEM。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 
@@ -734,6 +734,7 @@
 
 按 PLAN-01 Route A 推荐顺序 / Per PLAN-01 Route A recommendation：
 
+- **WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN** — P1/P2 pending / not started; docs-only plan first, no implementation authorized. Audit current min-content behavior for standalone `嗯/好/对/可以`; distinguish `suppressed_as_filler`, `acknowledged_no_reply`, `interpreted_as_answer`, `backchannel_during_playback`, and `emotional_signal`; preserve transcript/export evidence; do not make short utterances trigger verbose replies by default; do not mix with R1 latency instrumentation or ASR provider timing work.
 - **VERIFY-VOICE-R1-D-LONG-RESPONSE-PLAYBACK-POST-PUSH-27C8C4A** — next authorized runtime candidate, but only after explicit Owner kickoff; short post-push smoke only, no coding.
 - **Formal R1-D 25-turn retest** — queued after post-push smoke; validation-only.
 - **VOICE_HANDSFREE_NO_HEADSET_GATE plan** — future product-grade no-headset / hands-free validation plan; no AEC/mixer/AudioWorklet implementation authorized yet.

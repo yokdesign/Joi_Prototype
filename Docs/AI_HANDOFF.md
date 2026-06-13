@@ -36,6 +36,24 @@ Doc 219 archives the governance roadmap from post-R1-D toward low-latency realti
 
 The next recommended action is `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` first, to explain ASR-final latency, pause/repetition, and snapshot/downlink relationships; then `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`, to establish noise and browser microphone diagnostics without implementing denoising.
 
+## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
+
+`WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 已标记为 pending / not started。它必须先以 docs-only plan 启动；本标记不授权任何实现。
+
+`WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` is pending and not started. It must begin as a docs-only plan; no implementation is authorized by this marker.
+
+当前 min-content gate 可能把独立 `嗯` / `好` / `对` / `可以` 归类为 filler-only 或短内容信号。当 Owner 只是表示“听到了”时，这是合理的；但如果 JOI 上一轮是问题句、提议句，或上下文需要语义解释，这还不够。
+
+The current min-content gate may classify standalone `嗯` / `好` / `对` / `可以` as filler-only or short-content signals. That is acceptable when the Owner is merely acknowledging that JOI was heard, but it is insufficient when the previous JOI turn was a question, an offer, or a context that requires semantic interpretation.
+
+后续计划必须区分 `suppressed_as_filler`、`acknowledged_no_reply`、`interpreted_as_answer`、`backchannel_during_playback` 和 `emotional_signal`，同时保留 transcript/export 证据，并避免让每个短 utterance 默认触发冗长回复。该计划必须与 R1 latency instrumentation 和 ASR provider timing 工作分离。
+
+The future plan must separate `suppressed_as_filler`, `acknowledged_no_reply`, `interpreted_as_answer`, `backchannel_during_playback`, and `emotional_signal`, while preserving transcript/export evidence and avoiding verbose replies for every short utterance. It must stay separate from R1 latency instrumentation and ASR provider timing work.
+
+推荐优先级为 P1/P2：在 latency / ASR timing diagnostics 之后、product-grade conversation polish 之前。它与 R1-C barge-in/playback boundary 以及 memory/co-presence 相关，但应独立规划。
+
+Recommended priority is P1/P2: after latency / ASR timing diagnostics, before product-grade conversation polish. It is related to R1-C barge-in/playback boundaries and memory/co-presence, but should be planned independently.
+
 ## Current Priority
 
 The current engineering priority is:

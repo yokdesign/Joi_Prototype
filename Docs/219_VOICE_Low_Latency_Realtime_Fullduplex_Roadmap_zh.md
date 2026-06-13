@@ -87,10 +87,37 @@ The Unity expression layer should be reserved only after the voice contract is s
 | `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER` | P0 | 中文：headphone baseline；latency diagnostics 可先行或并行。<br>English: headphone baseline; latency diagnostics may precede or run in parallel. | 中文：mic constraints、actual settings、RMS/noise floor/SNR-like debug meter、环境矩阵。<br>English: mic constraints, actual settings, RMS/noise-floor/SNR-like debug meter, and environment matrix. | 中文：能标记 quiet / normal / noisy room，并证明不记录 raw audio。<br>English: classify quiet / normal / noisy rooms and prove no raw audio is recorded. | 中文：不实现 denoiser、AudioWorklet、RNNoise 或 no-headset suppression。<br>English: no denoiser, AudioWorklet, RNNoise, or no-headset suppression implementation. | Yes / 是 | Yes / 是 | Medium / 中 |
 | `WP-VOICE-TTS-FIRST-AUDIO-AND-PROSODY-DIAGNOSTICS` | P0/P1 | 中文：artifact/playback correctness 已接受。<br>English: artifact/playback correctness accepted. | 中文：CosyVoice request→first audio、chunk/merge latency、prosody oddity review、candidate fixes。<br>English: CosyVoice request-to-first-audio, chunk/merge latency, prosody oddity review, and candidate fixes. | 中文：能解释长回复延迟和怪声/语调问题是否来自分块、合并、provider 或播放。<br>English: explain whether long-response latency and odd prosody come from chunking, merging, provider behavior, or playback. | 中文：不换声音、不做 voice clone、不下载模型。<br>English: no voice replacement, no voice clone, no model download. | Maybe / 可能 | Yes / 是 | Medium / 中 |
 | `WP-VOICE-R1C-BARGE-IN-PLAYBACK-BOUNDARY-CALIBRATION` | P1 | 中文：latency 与 noise 证据。<br>English: latency and noise evidence. | 中文：real barge-in、false barge-in、self-trigger、interrupted TTS event semantics 与 metrics。<br>English: real-barge-in, false-barge-in, self-trigger, interrupted-TTS event semantics and metrics. | 中文：能解释 natural playback、`owner_live_barge_in`、suppressed false barge-in 和 missed barge-in。<br>English: explain natural playback, `owner_live_barge_in`, suppressed false barge-in, and missed barge-in. | 中文：不改 WebSocket schema、不实现 no-headset suppression。<br>English: no WebSocket schema change and no no-headset suppression implementation. | Yes / 是 | Yes / 是 | High / 高 |
+| `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` | P1/P2 | 中文：latency / ASR timing diagnostics 后；需当前 min-content gate 证据。<br>English: after latency / ASR timing diagnostics; requires current min-content-gate evidence. | 中文：docs-only plan，审计短 utterance / backchannel 语义并定义上下文感知分类。<br>English: docs-only plan that audits short-utterance / backchannel semantics and defines context-aware categories. | 中文：区分 pure acknowledgement、answer-to-question、emotional hesitation、playback backchannel 和 true barge-in；不让短 utterance 默认触发冗长回复。<br>English: distinguish pure acknowledgement, answer-to-question, emotional hesitation, playback backchannel, and true barge-in; do not make short utterances trigger verbose replies by default. | 中文：不实现 runtime；不改 ASR/TTS/provider/memory/barge-in calibration/WebSocket schema。<br>English: no runtime implementation; no ASR/TTS/provider/memory/barge-in calibration/WebSocket schema change. | No / 否 | Yes / 是 | Medium / 中 |
 | `WP-VOICE-HANDSFREE-NO-HEADSET-ECHO-SELF-SUPPRESSION-PLAN` | P1 | 中文：noise diagnostics 与 R1-C calibration。<br>English: noise diagnostics and R1-C calibration. | 中文：speaker output + open mic 验证矩阵、self-trigger policy、implementation stages。<br>English: speaker-output plus open-mic validation matrix, self-trigger policy, and implementation stages. | 中文：定义 Owner silent while JOI speaks、Owner interrupt、speaker volume 和 room-noise pass/fail。<br>English: define pass/fail for Owner silent while JOI speaks, Owner interrupt, speaker volume, and room-noise cases. | 中文：计划阶段不实现 AEC、mixer、AudioWorklet、RNNoise。<br>English: plan stage implements no AEC, mixer, AudioWorklet, or RNNoise. | Maybe / 可能 | Yes / 是 | High / 高 |
 | `WP-VOICE-R2-STREAMING-DUPLEX-PLAN` | P1/P2 | 中文：latency bottleneck 已归因；R1-C/no-headset gates 清晰。<br>English: latency bottleneck attributed; R1-C/no-headset gates clear. | 中文：artifact-after-completion 到 first-audio/chunk streaming 的 architecture plan、DEC triggers、contract risks。<br>English: architecture plan, DEC triggers, and contract risks for moving from artifact-after-completion to first-audio/chunk streaming. | 中文：明确 internal lifecycle、chunk metadata、completion semantics、schema/endpoint/provider impact。<br>English: define internal lifecycle, chunk metadata, completion semantics, and schema/endpoint/provider impacts. | 中文：不实现 streaming runtime、不改 schema。<br>English: no streaming runtime implementation and no schema change. | No / 否 | Yes / 是 | High / 高 |
 | `WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-PLAN` | P2 | 中文：voice baseline 稳定。<br>English: stable voice baseline. | 中文：memory written / persisted / retrieved / injected audit，voice-context plan。<br>English: audit of memory written, persisted, retrieved, and injected, plus voice-context plan. | 中文：能判断“没有记忆感”是 memory 写入、检索、排序、注入还是 LLM 行为问题。<br>English: determine whether the “no memory feel” issue comes from memory writing, retrieval, ranking, injection, or LLM behavior. | 中文：不修 Memory runtime。<br>English: no Memory runtime fix. | Maybe / 可能 | Yes / 是 | Medium / 中 |
 | `WP-UNITY-VOICE-EXPRESSION-INTERFACE-RESERVATION-PLAN` | P2 | 中文：voice-state / R2 contract 稳定。<br>English: stable voice-state / R2 contract. | 中文：future voice-state / emotion / viseme handoff interface reservation。<br>English: future voice-state / emotion / viseme handoff interface reservation. | 中文：Unity 只消费稳定 voice-state，不反向定义 runtime/provider。<br>English: Unity consumes stable voice-state only and does not reverse-define runtime/provider behavior. | 中文：不接 Unity、不实现 expression runtime。<br>English: no Unity integration and no expression runtime implementation. | No / 否 | Yes / 是 | Medium / 中 |
+
+## 4.1 Context-aware Min-content Backchannel Pending Plan / 上下文感知最小内容 Backchannel 待处理计划
+
+`WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 现在是 pending backlog item。它的状态是 pending / not started，且必须先以 docs-only plan 启动，之后才可评估是否实现。
+
+`WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` is now a pending backlog item. Its status is pending / not started, and it must begin as a docs-only plan before any implementation is considered.
+
+问题是当前 min-content gate 可能把独立 `嗯` / `好` / `对` / `可以` 归类为 `filler_only`。当 Owner 只是表示“听到了”时，这是合理的；但如果 JOI 上一轮是问题、提议，或对话上下文需要语义解释，这种纯 filler 处理不足。
+
+The problem is that the current min-content gate may classify standalone `嗯` / `好` / `对` / `可以` as `filler_only`. This is acceptable when the Owner is only acknowledging that JOI was heard, but it is not sufficient when JOI's previous turn was a question, an offer, or a conversational context requiring semantic interpretation.
+
+后续计划必须审计当前 min-content 行为，并定义这些上下文感知类别：`suppressed_as_filler`、`acknowledged_no_reply`、`interpreted_as_answer`、`backchannel_during_playback` 和 `emotional_signal`。
+
+The future plan must audit the current min-content behavior and define these context-aware categories: `suppressed_as_filler`, `acknowledged_no_reply`, `interpreted_as_answer`, `backchannel_during_playback`, and `emotional_signal`.
+
+该计划必须保留 transcript/export 证据，避免让短 utterance 默认触发冗长回复，避免破坏 `嗯` / `好` / `对` 的短回复处理，并与 R1 latency instrumentation 或 ASR provider timing 工作保持分离。
+
+The plan must preserve transcript/export evidence, avoid making short utterances trigger verbose replies by default, avoid breaking `嗯` / `好` / `对` short-response handling, and stay separate from R1 latency instrumentation or ASR provider timing work.
+
+非目标明确：不实现 runtime，不改 ASR/TTS/provider，不改 Memory runtime，不实现 barge-in calibration，不改 WebSocket schema。
+
+Non-goals are explicit: no runtime implementation, no ASR/TTS/provider change, no Memory runtime change, no barge-in calibration implementation, and no WebSocket schema change.
+
+推荐优先级是 P1/P2，位于 latency / ASR timing diagnostics 之后、product-grade conversation polish 之前。它与 R1-C barge-in/playback boundary 和 memory/co-presence 相关，但应保持为独立规划 WP。
+
+Recommended priority is P1/P2 after latency / ASR timing diagnostics and before product-grade conversation polish. The topic is related to R1-C barge-in/playback boundaries and memory/co-presence, but it should remain a separately planned WP.
 
 ## 5. 推荐执行顺序 / Recommended Order
 
@@ -102,10 +129,11 @@ The recommended order starts with the most critical latency and input-quality di
 2. `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`
 3. `WP-VOICE-TTS-FIRST-AUDIO-AND-PROSODY-DIAGNOSTICS`
 4. `WP-VOICE-R1C-BARGE-IN-PLAYBACK-BOUNDARY-CALIBRATION`
-5. `WP-VOICE-HANDSFREE-NO-HEADSET-ECHO-SELF-SUPPRESSION-PLAN`
-6. `WP-VOICE-R2-STREAMING-DUPLEX-PLAN`
-7. `WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-PLAN`
-8. `WP-UNITY-VOICE-EXPRESSION-INTERFACE-RESERVATION-PLAN`
+5. `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN`
+6. `WP-VOICE-HANDSFREE-NO-HEADSET-ECHO-SELF-SUPPRESSION-PLAN`
+7. `WP-VOICE-R2-STREAMING-DUPLEX-PLAN`
+8. `WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-PLAN`
+9. `WP-UNITY-VOICE-EXPRESSION-INTERFACE-RESERVATION-PLAN`
 
 ## 6. 低延迟目标模型 / Low-latency Target Model
 
