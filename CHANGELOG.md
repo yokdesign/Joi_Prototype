@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs(voice): add the low-latency realtime full-duplex roadmap for the post-R1-D voice track. Adds Doc 219 to separate the accepted headphone debug baseline from stable realtime voice, product-grade hands-free voice, R2 streaming duplex, memory/co-presence, and Unity expression integration; prioritizes latency / ASR pause diagnostics, noise diagnostics, TTS first-audio/prosody diagnostics, R1-C barge-in calibration, no-headset gate planning, R2 streaming planning, memory audit, and Unity interface reservation. Docs-only; no runtime/code/provider/schema/OPC/8894/AudioWorklet/Unity work; Walla WEM untouched.
+
 - docs(voice): accept the R1-D headphone debug baseline at f6f1886. Adds Doc 218 and DEC-136 to archive the formal 25-turn browser retest: 27 turns, 25 playback records, 25/25 playable records, `audio_artifact_missing=0`, `HEAD 404 opus=0`, `autoplay_rejected=0`, and raw audio/base64 absent. The decision accepts artifact/playback/autoplay/export correctness for headphone debug mode only; product-grade realtime voice, no-headset, noisy-room robustness, latency SLO, memory/co-presence, Unity, and R2 remain future gates. Docs-only; no runtime/code/provider/schema/OPC/8894/AudioWorklet/Unity work; Walla WEM untouched.
 
 - docs(governance): resolve voice DEC numbering drift. Preserves DEC-134 for the R1-B long-utterance ASR buffer frozen exception and renumbers the R1-D state freeze / no-headset product gate decision to DEC-135; also corrects the WORKING_ON pushed-status wording. Docs-only; no runtime, code, provider, schema, OPC, 8894, or frozen-exception file change; Walla WEM untouched.

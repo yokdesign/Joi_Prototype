@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-GOV-VOICE-R1D-DEBUG-BASELINE-ACCEPTANCE-01` |
-| 名称 / Name | Archive R1-D Headphone Debug Baseline Retest |
+| ID | `WP-GOV-VOICE-LOW-LATENCY-ROADMAP-DOC-01` |
+| 名称 / Name | Archive Low-latency Realtime Full-duplex Roadmap |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `f6f1886`（= `origin/main` at kickoff; full `f6f188674a230d32e6cdd11da397d732df71f7f2`） |
+| 基线 commit / Baseline | `12a2861`（= `origin/main` at kickoff; full `12a2861af957554da6a7c6fd1c7971c0bbc8bc56`） |
 | 启动时间 / Started | 2026-06-13（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only; push pending Owner authorization）**：归档 formal R1-D 25-turn retest 并落地 Doc 218 / DEC-136。当前裁定：R1-D headphone debug baseline accepted；product-grade realtime voice not accepted。证据 session `debug-2fx716`: turn count 27, playbackRecords 25, playable 25/25, `audio_artifact_missing=0`, `HEAD 404 opus=0`, `autoplay_rejected=0`, raw audio/base64 absent。仍未关闭：no-headset / hands-free、noisy-room robustness、latency SLO、memory/co-presence、Unity、R2 streaming。下一推荐 WP：`WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` 或 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`。Walla WEM untouched。 |
+| 状态 / Status | **COMPLETED（docs-only; local commit pending Owner push authorization）**：归档 Post R1-D 到低延迟实时全双工治理路线图并落地 Doc 219；同时修正 `12a2861` 已 push 后的 stale `push pending` wording。当前裁定保持不变：R1-D headphone debug baseline accepted；product-grade realtime voice not accepted。路线图将后续拆为 latency / ASR pause diagnostics、noise diagnostics、TTS first-audio/prosody diagnostics、R1-C barge-in calibration、no-headset gate plan、R2 streaming plan、memory audit、Unity interface reservation。下一推荐 WP：先 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01`，再 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`。Walla WEM untouched。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-REALTIME-DUPLEX-CONTINUOUS-ONSET-PRESERVATION-P1-IMPLEMENT（Doc 212;现场验证 5/6 通过;commits cab28ab/14b12cf 已 push origin/main）</summary>
 

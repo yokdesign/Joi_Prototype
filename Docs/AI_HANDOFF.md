@@ -10,9 +10,9 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
-当前语音调试基线为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
+当前 canonical repo 基线为 `12a2861 docs(voice): accept R1-D headphone debug baseline`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
 
-The current voice debug baseline is `f6f188674a230d32e6cdd11da397d732df71f7f2` (`f6f1886 fix(voice): align audio artifact probe semantics`). The formal R1-D 25-turn browser retest is archived in Doc 218 / DEC-136; the decision is that the R1-D headphone debug baseline is accepted, while product-grade realtime voice is not accepted.
+The current canonical repo baseline is `12a2861 docs(voice): accept R1-D headphone debug baseline`. The current voice-debug evidence baseline remains `f6f188674a230d32e6cdd11da397d732df71f7f2` (`f6f1886 fix(voice): align audio artifact probe semantics`). The formal R1-D 25-turn browser retest is archived in Doc 218 / DEC-136; the decision is that the R1-D headphone debug baseline is accepted, while product-grade realtime voice is not accepted.
 
 接受范围仅限耳机调试模式下的 artifact / playback / autoplay / auto-export correctness。关键证据为 session `debug-2fx716`：turn count 27，playbackRecords 25，playable 25/25，`audio_artifact_missing=0`，`HEAD 404 opus=0`，`autoplay_rejected=0`，raw audio / PCM / base64 / blob absent。
 
@@ -25,6 +25,16 @@ Do not describe the current state as a product-grade voice pass. No-headset / ha
 推荐下一步是 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` 或 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`。若继续 voice runtime 工作，必须从 Doc 218 / DEC-136 的边界重新 kickoff。
 
 The recommended next step is `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` or `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`. Any further voice runtime work must be kicked off again from the boundaries in Doc 218 / DEC-136.
+
+## Low-latency Realtime Duplex Roadmap / 低延迟实时全双工路线图
+
+Doc 219 归档了 Post R1-D 到低延迟实时全双工的治理路线图。它把当前耳机调试基线、稳定实时语音基线、产品级 no-headset / hands-free voice、R2 streaming duplex、memory/co-presence 和 Unity expression integration 分层处理；该路线图不授权任何实现。
+
+Doc 219 archives the governance roadmap from post-R1-D toward low-latency realtime full-duplex. It separates the current headphone debug baseline, stable realtime voice baseline, product-grade no-headset / hands-free voice, R2 streaming duplex, memory/co-presence, and Unity expression integration into distinct stages; the roadmap authorizes no implementation.
+
+下一推荐动作是先做 `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01`，解释 ASR-final latency、pause/repetition、snapshot/downlink 关系；随后做 `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`，在不实现降噪的前提下建立噪声与浏览器麦克风诊断面。
+
+The next recommended action is `WP-VOICE-LATENCY-ASR-PAUSE-DIAGNOSTICS-01` first, to explain ASR-final latency, pause/repetition, and snapshot/downlink relationships; then `WP-VOICE-NOISE-DIAGNOSTICS-DEBUG-METER`, to establish noise and browser microphone diagnostics without implementing denoising.
 
 ## Current Priority
 
