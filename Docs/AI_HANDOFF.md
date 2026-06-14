@@ -97,6 +97,21 @@ Smoke session `debug-1525u0` proved the server LLM/TTS timing fields are visible
 
 The recommended next step is not more ASR tuning. Split follow-up into two tracks: add LLM finish-reason / token-usage / output-truncation diagnostics, and start `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01` for CosyVoice long-response first-audio / chunking / artifact-route analysis; barge-in transient/click cases need separate calibration diagnostics because the four-file bundle cannot prove the raw sound source.
 
+
+## LLM Finish Reason / Token Truncation Diagnostics / LLM 完成原因与 token 截断诊断
+
+`WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01` has implemented bounded debug-only LLM completion metadata on top of `72a5a02`. It adds provider finish reason, token usage status, max-output-token visibility, bounded output previews, truncation heuristics, and assistant-vs-TTS handoff equality into the existing `turn_finished.payload.transcript.responseTiming`, then maps those fields into Owner Continuous `latency.turnTimelines[]`.
+
+`WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01` 已在 `72a5a02` 之上实现有界 debug-only LLM completion metadata。它把 provider finish reason、token usage status、max-output-token visibility、有界输出预览、truncation heuristic，以及 assistant-vs-TTS handoff equality 写入既有 `turn_finished.payload.transcript.responseTiming`，并映射到 Owner Continuous `latency.turnTimelines[]`。
+
+This is diagnostics-only. It changes no prompt, memory, routing policy, provider interface, WebSocket schema, ASR/TTS/LLM behavior, playback semantics, R2 streaming, AudioWorklet, Unity, Memory runtime, no-headset behavior, or raw-audio export. DEC-138 authorizes only the narrow frozen exception for `src/orchestrator/duplexOrchestrator.ts`.
+
+这是 diagnostics-only。它不改变 prompt、memory、routing policy、provider interface、WebSocket schema、ASR/TTS/LLM behavior、playback semantics、R2 streaming、AudioWorklet、Unity、Memory runtime、no-headset behavior 或 raw-audio export。DEC-138 只授权 `src/orchestrator/duplexOrchestrator.ts` 的窄 frozen exception。
+
+Runtime smoke is deferred because the Owner environment is currently unsuitable for voice testing. The next required step is a quiet-room headphone browser smoke that reads the auto-export bundle and confirms the new fields are visible before any LLM output-cap diagnostics or `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`.
+
+运行时 smoke 因 Owner 当前环境不适合语音测试而延期。下一步必须在安静环境、耳机模式下做 browser smoke，读取 auto-export 四件套并确认新增字段可见，然后再决定是否进入 LLM output-cap diagnostics 或 `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`。
+
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 
 `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 已标记为 pending / not started。它必须先以 docs-only plan 启动；本标记不授权任何实现。

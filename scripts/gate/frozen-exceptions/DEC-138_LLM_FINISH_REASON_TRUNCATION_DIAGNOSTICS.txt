@@ -1,0 +1,40 @@
+# DEC-138_LLM_FINISH_REASON_TRUNCATION_DIAGNOSTICS — frozen-exception allowlist
+# -----------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-138 -> WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01
+#   Baseline: 72a5a02 (= origin/main at kickoff).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-138_LLM_FINISH_REASON_TRUNCATION_DIAGNOSTICS
+#
+# Authorized work (debug-only LLM completion diagnostics ONLY):
+#   Attach bounded, debug-only LLM finish reason / token usage / output
+#   truncation / TTS handoff metadata to the existing turn_finished transcript
+#   responseTiming payload so Owner Continuous latency exports can distinguish
+#   provider token caps, stream cutoff, local truncation heuristics, and TTS
+#   handoff equality. The WebSocket envelope, ServerMessage / ClientMessage type
+#   definitions, provider interfaces, prompt/routing policy, ASR/TTS behavior,
+#   endpointing, registry, runtime flags, playback semantics, and audio transport
+#   stay unchanged.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - WebSocket schema changes or protocol.ts / src/types.ts edits.
+#   - Provider interface changes or provider replacement.
+#   - LLM prompt, memory, routing policy, temperature, or behavior changes.
+#   - ASR endpointing, min-content, VAD, noise suppression, AEC, or AudioWorklet.
+#   - TTS provider behavior, runtime playback semantics, registry, Unity,
+#     Memory runtime, R2 streaming, or no-headset behavior.
+#   - Raw prompt, raw provider request body, secret, token, raw audio, PCM,
+#     base64 audio, or audio blob export.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-138_LLM_FINISH_REASON_TRUNCATION_DIAGNOSTICS npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

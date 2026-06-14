@@ -195,6 +195,17 @@ type ServerResponseTimingCompleteness =
   | "client_only"
   | "incomplete";
 
+type LlmUsageStatus = "observed" | "not_observed_provider_black_box" | "not_available";
+
+type LlmOutputTruncationReason =
+  | "finish_reason_length"
+  | "max_tokens_reached"
+  | "stop_sequence"
+  | "timeout"
+  | "local_truncation"
+  | "unknown"
+  | "not_truncated";
+
 type ServerResponseTiming = {
   version: "server-response-timing-v1";
   asrFinalReceivedAt: number | null;
@@ -205,11 +216,34 @@ type ServerResponseTiming = {
   llmStartToFirstTokenMs: number | null;
   llmFirstTokenToCompleteMs: number | null;
   llmTimingStatus: ServerResponseTimingStatus;
+  llmProvider: string | null;
+  llmModel: string | null;
+  llmRoute: string | null;
+  llmMaxOutputTokens: number | null;
+  llmTimeoutMs: number | null;
+  llmFinishReason: string | null;
+  llmStopReason: string | null;
+  llmStopSequence: string | null;
+  llmUsageInputTokens: number | null;
+  llmUsageOutputTokens: number | null;
+  llmUsageTotalTokens: number | null;
+  llmUsageStatus: LlmUsageStatus;
+  llmOutputCharLength: number;
+  llmOutputPreview: string;
+  llmOutputEndingPreview: string;
+  llmOutputLooksTruncated: boolean;
+  llmOutputTruncationReason: LlmOutputTruncationReason;
   assistantTextReadyAt: number | null;
   assistantTextLength: number;
   assistantTextPreview: string;
+  assistantTextCharLength: number;
   asrFinalToLlmRequestStartMs: number | null;
   asrFinalToAssistantTextReadyMs: number | null;
+  ttsRequestTextCharLength: number;
+  ttsRequestTextPreview: string;
+  assistantTextEqualsTtsRequestText: boolean;
+  llmToTtsTextChanged: boolean;
+  llmToTtsTextChangeReason: "none" | "sanitized" | "trimmed" | "unknown";
   ttsRequestStartedAt: number | null;
   ttsFirstChunkStartedAt: number | null;
   ttsFirstChunkCompletedAt: number | null;
@@ -251,6 +285,26 @@ type ResponseTimedTranscript = CurrentTurnTranscript & {
   };
 };
 
+type LlmProviderCompletionDiagnostics = {
+  readonly provider?: unknown;
+  readonly model?: unknown;
+  readonly route?: unknown;
+  readonly maxOutputTokens?: unknown;
+  readonly timeoutMs?: unknown;
+  readonly finishReason?: unknown;
+  readonly stopReason?: unknown;
+  readonly stopSequence?: unknown;
+  readonly usage?: {
+    readonly inputTokens?: unknown;
+    readonly outputTokens?: unknown;
+    readonly totalTokens?: unknown;
+  } | null;
+};
+
+type LlmDiagnosticsReadableProvider = StreamingLLMProvider & {
+  getLastCompletionDiagnostics?: (sessionId: string, turnId: string) => unknown;
+};
+
 function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -265,6 +319,123 @@ function finiteDurationMs(start: unknown, end: unknown): number | null {
 
 function previewResponseText(text: string, maxChars = 120): string {
   return text.length > maxChars ? text.slice(0, maxChars) : text;
+}
+
+function previewEndingText(text: string, maxChars = 120): string {
+  return text.length > maxChars ? text.slice(-maxChars) : text;
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function finiteEnvNumber(key: string): number | null {
+  const raw = process.env[key];
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function resolveLlmModelForRole(role: RoutedModelRole): string | null {
+  const primary = process.env.LLM_MODEL ?? "gpt-4o";
+  if (role === "escalation_dialogue") return process.env.ESCALATION_MODEL ?? primary;
+  if (role === "memory_utility" || role === "evaluation") return process.env.UTILITY_MODEL ?? "gpt-4o-mini";
+  return primary;
+}
+
+function readLlmProviderCompletionDiagnostics(
+  provider: StreamingLLMProvider,
+  sessionId: string,
+  turnId: string,
+): LlmProviderCompletionDiagnostics | null {
+  const maybeReadable = provider as LlmDiagnosticsReadableProvider;
+  if (typeof maybeReadable.getLastCompletionDiagnostics !== "function") return null;
+  const diagnostics = maybeReadable.getLastCompletionDiagnostics(sessionId, turnId);
+  return diagnostics && typeof diagnostics === "object" ? diagnostics as LlmProviderCompletionDiagnostics : null;
+}
+
+function applyLlmProviderIdentity(
+  timing: ServerResponseTiming,
+  provider: StreamingLLMProvider,
+  role: RoutedModelRole,
+): void {
+  timing.llmProvider = provider.providerVersion ?? null;
+  timing.llmRoute = role;
+  timing.llmModel = resolveLlmModelForRole(role);
+  timing.llmMaxOutputTokens = finiteEnvNumber("LLM_MAX_TOKENS") ?? 512;
+  timing.llmTimeoutMs = finiteEnvNumber("LLM_TIMEOUT_MS");
+}
+
+function applyLlmCompletionDiagnostics(
+  timing: ServerResponseTiming,
+  diagnostics: LlmProviderCompletionDiagnostics | null,
+): void {
+  if (!diagnostics) {
+    timing.llmUsageStatus = "not_available";
+    return;
+  }
+  timing.llmProvider = stringOrNull(diagnostics.provider) ?? timing.llmProvider;
+  timing.llmModel = stringOrNull(diagnostics.model) ?? timing.llmModel;
+  timing.llmRoute = stringOrNull(diagnostics.route) ?? timing.llmRoute;
+  timing.llmMaxOutputTokens = finiteNumber(diagnostics.maxOutputTokens) ?? timing.llmMaxOutputTokens;
+  timing.llmTimeoutMs = finiteNumber(diagnostics.timeoutMs) ?? timing.llmTimeoutMs;
+  timing.llmFinishReason = stringOrNull(diagnostics.finishReason);
+  timing.llmStopReason = stringOrNull(diagnostics.stopReason);
+  timing.llmStopSequence = stringOrNull(diagnostics.stopSequence);
+  const usage = diagnostics.usage;
+  if (usage && typeof usage === "object") {
+    timing.llmUsageInputTokens = finiteNumber(usage.inputTokens);
+    timing.llmUsageOutputTokens = finiteNumber(usage.outputTokens);
+    timing.llmUsageTotalTokens = finiteNumber(usage.totalTokens);
+  }
+  timing.llmUsageStatus = timing.llmUsageInputTokens !== null || timing.llmUsageOutputTokens !== null || timing.llmUsageTotalTokens !== null
+    ? "observed"
+    : "not_observed_provider_black_box";
+}
+
+function looksLikeUnfinishedLlmOutput(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (/[：:，,、；;（(\-]$/u.test(trimmed)) return true;
+  if (/(如下|包括|分别是|主要是|几个环节|播放缓冲)$/u.test(trimmed)) return true;
+  if (/(^|\n)\s*(?:[-*•]|\d+[.、])\s*[^。！？.!?]*$/u.test(trimmed)) return true;
+  return false;
+}
+
+function applyLlmOutputDiagnostics(timing: ServerResponseTiming, text: string): void {
+  timing.llmOutputCharLength = text.length;
+  timing.llmOutputPreview = previewResponseText(text);
+  timing.llmOutputEndingPreview = previewEndingText(text);
+  const finishReason = timing.llmFinishReason?.toLowerCase() ?? "";
+  const stopReason = timing.llmStopReason?.toLowerCase() ?? "";
+  const usageNearMax = timing.llmUsageOutputTokens !== null && timing.llmMaxOutputTokens !== null
+    ? timing.llmUsageOutputTokens >= Math.max(1, Math.floor(timing.llmMaxOutputTokens * 0.95))
+    : false;
+  if (finishReason === "length" || finishReason === "max_tokens" || stopReason === "max_tokens") {
+    timing.llmOutputLooksTruncated = true;
+    timing.llmOutputTruncationReason = "finish_reason_length";
+  } else if (usageNearMax && looksLikeUnfinishedLlmOutput(text)) {
+    timing.llmOutputLooksTruncated = true;
+    timing.llmOutputTruncationReason = "max_tokens_reached";
+  } else if (timing.llmStopSequence && looksLikeUnfinishedLlmOutput(text)) {
+    timing.llmOutputLooksTruncated = true;
+    timing.llmOutputTruncationReason = "stop_sequence";
+  } else if (looksLikeUnfinishedLlmOutput(text)) {
+    timing.llmOutputLooksTruncated = true;
+    timing.llmOutputTruncationReason = "local_truncation";
+  } else {
+    timing.llmOutputLooksTruncated = false;
+    timing.llmOutputTruncationReason = "not_truncated";
+  }
+}
+
+function applyTtsHandoffDiagnostics(timing: ServerResponseTiming, assistantText: string, ttsRequestText: string): void {
+  timing.assistantTextCharLength = assistantText.length;
+  timing.ttsRequestTextCharLength = ttsRequestText.length;
+  timing.ttsRequestTextPreview = previewResponseText(ttsRequestText);
+  timing.assistantTextEqualsTtsRequestText = assistantText === ttsRequestText;
+  timing.llmToTtsTextChanged = assistantText !== ttsRequestText;
+  timing.llmToTtsTextChangeReason = timing.llmToTtsTextChanged ? "unknown" : "none";
 }
 
 function responseTimingAsrFinalAt(transcript: CurrentTurnTranscript): number | null {
@@ -285,11 +456,34 @@ function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): Ser
     llmStartToFirstTokenMs: null,
     llmFirstTokenToCompleteMs: null,
     llmTimingStatus: "not_available",
+    llmProvider: null,
+    llmModel: null,
+    llmRoute: null,
+    llmMaxOutputTokens: null,
+    llmTimeoutMs: null,
+    llmFinishReason: null,
+    llmStopReason: null,
+    llmStopSequence: null,
+    llmUsageInputTokens: null,
+    llmUsageOutputTokens: null,
+    llmUsageTotalTokens: null,
+    llmUsageStatus: "not_available",
+    llmOutputCharLength: 0,
+    llmOutputPreview: "",
+    llmOutputEndingPreview: "",
+    llmOutputLooksTruncated: false,
+    llmOutputTruncationReason: "not_truncated",
     assistantTextReadyAt: null,
     assistantTextLength: 0,
     assistantTextPreview: "",
+    assistantTextCharLength: 0,
     asrFinalToLlmRequestStartMs: null,
     asrFinalToAssistantTextReadyMs: null,
+    ttsRequestTextCharLength: 0,
+    ttsRequestTextPreview: "",
+    assistantTextEqualsTtsRequestText: false,
+    llmToTtsTextChanged: false,
+    llmToTtsTextChangeReason: "none",
     ttsRequestStartedAt: null,
     ttsFirstChunkStartedAt: null,
     ttsFirstChunkCompletedAt: null,
@@ -1323,6 +1517,7 @@ export class DuplexOrchestrator {
       // loop byte-equivalent so the Presence Console / Unity still flip
       // to the "speaking" visual on the first LLM token.
       let finalPayload: ResponsePayload | undefined;
+      applyLlmProviderIdentity(responseTiming, llm, activeRole);
       responseTiming.llmRequestStartedAt = Date.now();
       for await (const chunk of this.responsePipeline.streamReplyWith(llm, llmInput)) {
         const chunkObservedAt = Date.now();
@@ -1383,9 +1578,11 @@ export class DuplexOrchestrator {
         finalPayload = chunk.responsePayload as ResponsePayload;
       }
       responseTiming.llmRequestEndedAt = Date.now();
+      applyLlmCompletionDiagnostics(responseTiming, readLlmProviderCompletionDiagnostics(llm, sessionId, turnId));
       responseTiming.assistantTextReadyAt = responseTiming.llmRequestEndedAt;
       responseTiming.assistantTextLength = finalPayload?.text.length ?? 0;
       responseTiming.assistantTextPreview = previewResponseText(finalPayload?.text ?? "");
+      applyLlmOutputDiagnostics(responseTiming, finalPayload?.text ?? "");
 
       // DEC-072 / GAP-02-B: single streamSpeak per turn. Zero-chunk
       // edge case (LLM yielded nothing) and post-loop interrupt
@@ -1394,6 +1591,7 @@ export class DuplexOrchestrator {
       if (!finalPayload) return;
       if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
       const tts_finalPayload = finalPayload;
+      applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, tts_finalPayload.text);
       responseTiming.ttsRequestStartedAt = Date.now();
       let ttsChunkCount = 0;
       let previousTtsChunkAt: number | null = null;

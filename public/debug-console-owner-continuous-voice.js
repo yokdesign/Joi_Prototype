@@ -1293,8 +1293,16 @@
       "llmRequestDurationMs",
       "llmStartToFirstTokenMs",
       "llmFirstTokenToCompleteMs",
+      "llmMaxOutputTokens",
+      "llmTimeoutMs",
+      "llmUsageInputTokens",
+      "llmUsageOutputTokens",
+      "llmUsageTotalTokens",
+      "llmOutputCharLength",
       "assistantTextReadyAt",
       "assistantTextLength",
+      "assistantTextCharLength",
+      "ttsRequestTextCharLength",
       "asrFinalToLlmRequestStartMs",
       "asrFinalToAssistantTextReadyMs",
       "ttsRequestStartedAt",
@@ -1323,6 +1331,15 @@
     if (serverArtifactReadyAt !== null) diag.serverAudioArtifactReadyAt = serverArtifactReadyAt;
     var stringFields = [
       "llmTimingStatus",
+      "llmProvider",
+      "llmModel",
+      "llmRoute",
+      "llmFinishReason",
+      "llmStopReason",
+      "llmStopSequence",
+      "llmUsageStatus",
+      "llmOutputTruncationReason",
+      "llmToTtsTextChangeReason",
       "ttsTimingStatus",
       "dominantPostAsrLatencyBucket",
       "postAsrLatencyWarning",
@@ -1334,6 +1351,24 @@
     }
     if (typeof responseTiming.assistantTextPreview === "string" && responseTiming.assistantTextPreview) {
       diag.assistantTextPreview = previewText(responseTiming.assistantTextPreview);
+    }
+    if (typeof responseTiming.llmOutputPreview === "string" && responseTiming.llmOutputPreview) {
+      diag.llmOutputPreview = previewText(responseTiming.llmOutputPreview);
+    }
+    if (typeof responseTiming.llmOutputEndingPreview === "string" && responseTiming.llmOutputEndingPreview) {
+      diag.llmOutputEndingPreview = previewText(responseTiming.llmOutputEndingPreview);
+    }
+    if (typeof responseTiming.ttsRequestTextPreview === "string" && responseTiming.ttsRequestTextPreview) {
+      diag.ttsRequestTextPreview = previewText(responseTiming.ttsRequestTextPreview);
+    }
+    if (typeof responseTiming.llmOutputLooksTruncated === "boolean") {
+      diag.llmOutputLooksTruncated = responseTiming.llmOutputLooksTruncated;
+    }
+    if (typeof responseTiming.assistantTextEqualsTtsRequestText === "boolean") {
+      diag.assistantTextEqualsTtsRequestText = responseTiming.assistantTextEqualsTtsRequestText;
+    }
+    if (typeof responseTiming.llmToTtsTextChanged === "boolean") {
+      diag.llmToTtsTextChanged = responseTiming.llmToTtsTextChanged;
     }
     var chunkSummary = cloneTimingSummary(responseTiming.ttsChunkDurationsMs);
     if (chunkSummary) diag.ttsChunkDurationsMs = chunkSummary;

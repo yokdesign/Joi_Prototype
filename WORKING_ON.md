@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-SERVER-LLM-TTS-PROVIDER-TIMING-INSTRUMENTATION-01` |
-| 名称 / Name | Server LLM/TTS Provider Timing Attribution |
+| ID | `WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01` |
+| 名称 / Name | LLM Finish Reason / Token Truncation Diagnostics |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `33a4841` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `72a5a02` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **COMPLETED（implementation + DEC-137 frozen exception + tests + short smoke evidence; local commit pending）**：在既有 `turn_finished.payload.transcript` 中附加 bounded debug-only `responseTiming` metadata，让 Owner Continuous `latency.turnTimelines[]` 能优先使用服务端 LLM/TTS provider timing evidence。短测 session `debug-1525u0` 证明 server LLM/TTS timing fields 可见，`audio_artifact_missing=0`，raw audio/base64 absent；同时拆出三个后续问题：Turn 3 LLM 文本在进入 TTS 前已截断、长回复 dominant bucket 为 `tts_synthesis`、generation 5 有一次 `owner_live_barge_in` 停止短回复。未改变 ASR/TTS/LLM/provider behavior、endpointing、registry、WebSocket schema、playback semantics、R2、AudioWorklet、Unity、Memory runtime 或 no-headset gate；Walla WEM untouched。 |
+| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify completed; runtime smoke deferred）**：在既有 `turn_finished.payload.transcript.responseTiming` 中追加 bounded debug-only LLM completion diagnostics，并映射到 Owner Continuous `latency.turnTimelines[]`。本轮因 Owner 当前环境不适合语音测试，不运行 browser voice smoke；运行时验证留给后续 quiet-room browser smoke。目标是区分 provider finish reason、token usage/max-token pressure、local truncation heuristic 与 assistant-vs-TTS handoff equality。不得改变 prompt、memory、routing、provider interface、WebSocket schema、ASR/TTS/LLM behavior、endpointing、registry、playback semantics、R2、AudioWorklet、Unity、Memory runtime、no-headset gate 或 raw-audio export；Walla WEM untouched。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01（Doc 221;commit 33a4841 已 push origin/main）</summary>
 

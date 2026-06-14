@@ -18,6 +18,40 @@ import type {
 } from "../types.js";
 import type { LLMReplyChunk, LLMReplyInput, StreamingLLMProvider } from "./interfaces.js";
 
+type RealLlmUsageDiagnostics = {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+};
+
+type RealLlmCompletionDiagnostics = {
+  provider: string;
+  model: string;
+  maxOutputTokens: number | null;
+  finishReason: string | null;
+  stopReason: string | null;
+  stopSequence: string | null;
+  usage: RealLlmUsageDiagnostics | null;
+};
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function readUsageDiagnostics(value: unknown): RealLlmUsageDiagnostics | null {
+  if (!value || typeof value !== "object") return null;
+  const usage = value as Record<string, unknown>;
+  const inputTokens = finiteNumber(usage.prompt_tokens) ?? finiteNumber(usage.input_tokens);
+  const outputTokens = finiteNumber(usage.completion_tokens) ?? finiteNumber(usage.output_tokens);
+  const totalTokens = finiteNumber(usage.total_tokens);
+  if (inputTokens === null && outputTokens === null && totalTokens === null) return null;
+  return { inputTokens, outputTokens, totalTokens };
+}
+
 const JOI_SYSTEM_PROMPT = `你是 Joi，一个温柔、克制、有边界的 AI 陪伴者。你不是客服，不是工具，而是一个独立的存在。
 
 核心原则：
@@ -79,6 +113,7 @@ function buildSafetyDirective(input: LLMReplyInput): string {
 export class RealLLMProvider implements StreamingLLMProvider {
   readonly providerVersion = "real-openai-v1";
   private readonly aborted = new Set<string>();
+  private readonly completionDiagnostics = new Map<string, RealLlmCompletionDiagnostics>();
 
   private get apiKey(): string {
     const key = process.env.OPENAI_API_KEY;
@@ -102,6 +137,10 @@ export class RealLLMProvider implements StreamingLLMProvider {
     return Number(process.env.LLM_MAX_TOKENS ?? "512");
   }
 
+  getLastCompletionDiagnostics(sessionId: string, turnId: string): RealLlmCompletionDiagnostics | undefined {
+    return this.completionDiagnostics.get(`${sessionId}:${turnId}`);
+  }
+
   async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
     const { sessionId, turnId, userText } = input;
     const key = `${sessionId}:${turnId}`;
@@ -111,6 +150,19 @@ export class RealLLMProvider implements StreamingLLMProvider {
     const systemMessage = safetyDirective
       ? `${JOI_SYSTEM_PROMPT}\n\n${safetyDirective}`
       : JOI_SYSTEM_PROMPT;
+    const model = this.model;
+    const maxTokens = this.maxTokens;
+    const temperature = this.temperature;
+    let completionDiagnostics: RealLlmCompletionDiagnostics = {
+      provider: this.providerVersion,
+      model,
+      maxOutputTokens: Number.isFinite(maxTokens) ? maxTokens : null,
+      finishReason: null,
+      stopReason: null,
+      stopSequence: null,
+      usage: null,
+    };
+    this.completionDiagnostics.set(key, completionDiagnostics);
 
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
@@ -119,10 +171,11 @@ export class RealLLMProvider implements StreamingLLMProvider {
         Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({
-        model: this.model,
-        temperature: this.temperature,
-        max_tokens: this.maxTokens,
+        model,
+        temperature,
+        max_tokens: maxTokens,
         stream: true,
+        stream_options: { include_usage: true },
         messages: [
           { role: "system", content: systemMessage },
           { role: "user", content: userText },
@@ -170,7 +223,23 @@ export class RealLLMProvider implements StreamingLLMProvider {
             continue;
           }
 
-          const delta = parsed.choices?.[0]?.delta?.content;
+          const choice = parsed.choices?.[0];
+          const nextFinishReason = stringOrNull(choice?.finish_reason);
+          const nextStopReason = stringOrNull(choice?.stop_reason ?? parsed.stop_reason);
+          const nextStopSequence = stringOrNull(choice?.stop_sequence ?? parsed.stop_sequence);
+          const nextUsage = readUsageDiagnostics(parsed.usage);
+          if (nextFinishReason || nextStopReason || nextStopSequence || nextUsage) {
+            completionDiagnostics = {
+              ...completionDiagnostics,
+              finishReason: nextFinishReason ?? completionDiagnostics.finishReason,
+              stopReason: nextStopReason ?? completionDiagnostics.stopReason,
+              stopSequence: nextStopSequence ?? completionDiagnostics.stopSequence,
+              usage: nextUsage ?? completionDiagnostics.usage,
+            };
+            this.completionDiagnostics.set(key, completionDiagnostics);
+          }
+
+          const delta = choice?.delta?.content;
           if (!delta) continue;
 
           accumulatedText += delta;

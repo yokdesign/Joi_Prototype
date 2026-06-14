@@ -85,6 +85,36 @@ class TwoChunkLlm implements StreamingLLMProvider {
   abort(): void { /* no-op */ }
 }
 
+class DiagnosticLlm implements StreamingLLMProvider {
+  private readonly diagnostics = new Map<string, Record<string, unknown>>();
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await sleep(5);
+    yield chunk(input, "下面是几个关键点：\n- 识别完成。\n- 播放缓冲:");
+    this.diagnostics.set(`${input.sessionId}:${input.turnId}`, {
+      provider: "real-openai-v1",
+      model: "gpt-4o-mini",
+      route: "primary_dialogue",
+      maxOutputTokens: 512,
+      timeoutMs: null,
+      finishReason: "length",
+      stopReason: null,
+      stopSequence: null,
+      usage: {
+        inputTokens: 41,
+        outputTokens: 512,
+        totalTokens: 553,
+      },
+    });
+  }
+
+  getLastCompletionDiagnostics(sessionId: string, turnId: string): Record<string, unknown> | undefined {
+    return this.diagnostics.get(`${sessionId}:${turnId}`);
+  }
+
+  abort(): void { /* no-op */ }
+}
+
 class DelayedTts implements StreamingTTSProvider {
   async streamSpeak(
     _sessionId: string,
@@ -154,5 +184,50 @@ describe("server LLM/TTS response timing attribution", () => {
     expect(timing?.assistantTextLength).toBe("第一段。第二段。 ".length);
     expect(timing?.ttsChunkCount).toBe(2);
     expect(JSON.stringify(timing)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|OPENAI_API_KEY|Bearer|prompt/i);
+  });
+
+  it("exports bounded LLM finish, usage, truncation, and TTS handoff diagnostics", async () => {
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(
+      new EventBus(),
+      new SessionManager(),
+      (message) => sent.push(message),
+      undefined,
+      { llm: new DiagnosticLlm(), tts: new DelayedTts() },
+    );
+
+    orchestrator.startSession("llm-diagnostics-session", "dev");
+    orchestrator.injectTextTurn("llm-diagnostics-session", "测试 LLM 输出完整性诊断");
+    await sleep(900);
+
+    const finished = sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    expect(finished).toBeDefined();
+    const timing = (finished!.payload.transcript as CurrentTurnTranscript & { responseTiming?: Record<string, unknown> }).responseTiming;
+    const text = "下面是几个关键点：\n- 识别完成。\n- 播放缓冲:";
+    expect(timing).toMatchObject({
+      llmProvider: "real-openai-v1",
+      llmModel: "gpt-4o-mini",
+      llmRoute: "primary_dialogue",
+      llmMaxOutputTokens: 512,
+      llmFinishReason: "length",
+      llmUsageInputTokens: 41,
+      llmUsageOutputTokens: 512,
+      llmUsageTotalTokens: 553,
+      llmUsageStatus: "observed",
+      llmOutputCharLength: text.length,
+      llmOutputLooksTruncated: true,
+      llmOutputTruncationReason: "finish_reason_length",
+      assistantTextCharLength: text.length,
+      ttsRequestTextCharLength: text.length,
+      assistantTextEqualsTtsRequestText: true,
+      llmToTtsTextChanged: false,
+      llmToTtsTextChangeReason: "none",
+    });
+    expect(timing?.llmOutputPreview).toContain("下面是几个关键点");
+    expect(timing?.llmOutputEndingPreview).toContain("播放缓冲:");
+    expect(timing?.ttsRequestTextPreview).toContain("播放缓冲:");
+    expect(JSON.stringify(timing)).not.toMatch(/OPENAI_API_KEY|Bearer|sk-|prompt|messages|rawAudio|audioBase64|pcm16Base64|audioBlob/i);
   });
 });
