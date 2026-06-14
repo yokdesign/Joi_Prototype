@@ -23,6 +23,21 @@ Next recommended step: `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01` in a qu
 下一步推荐：在安静耳机环境中执行 `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01`。该 smoke 只验证字段可见性；不得称为 memory quality pass 或 prompt-injection pass。
 
 
+## Voice Memory Context Assembly Audit / 语音记忆上下文组装审计
+
+Doc 226 archives `WP-JOI-VOICE-MEMORY-CONTEXT-ASSEMBLY-AUDIT-01`. The current `MemoryContextForLLM` shape is four unlabeled string buckets: `recentTurns`, `episodicRecalls`, `profileFacts`, and optional `handoffSummary`. The orchestrator builds it before provider routing, but `RealLlmProvider` still sends only the system prompt and current user text to the OpenAI-compatible request.
+
+Doc 226 归档 `WP-JOI-VOICE-MEMORY-CONTEXT-ASSEMBLY-AUDIT-01`。当前 `MemoryContextForLLM` 形态是四个未带标签的 string bucket：`recentTurns`、`episodicRecalls`、`profileFacts` 和可选 `handoffSummary`。orchestrator 会在 provider routing 前构造它，但 `RealLlmProvider` 仍只把 system prompt 和当前 user text 发给 OpenAI-compatible request。
+
+Do not directly inject all `memoryContext` into prompt. The current assembly lacks per-item source labels, confidence, sensitivity, freshness, selection reason, exclusion reason, and a token budget. Any future prompt-injection WP must first pass evidence, retrieval quality, context assembly, privacy, and voice latency gates.
+
+不要直接把全部 `memoryContext` 注入 prompt。当前 assembly 缺少逐项 source label、confidence、sensitivity、freshness、selected reason、excluded reason 和 token budget。任何后续 prompt-injection WP 必须先通过 evidence、retrieval quality、context assembly、privacy 与 voice latency gates。
+
+Recommended next sequence: run memory evidence export visibility smoke, add text-only retrieval quality fixtures, then open a DEC / design WP for a typed prompt memory assembler before the minimal provider prompt-use implementation.
+
+推荐下一步顺序：先做 memory evidence export 可见性 smoke，再补 text-only retrieval quality fixtures，然后为 typed prompt memory assembler 开 DEC / design WP，最后才进入最小 provider prompt-use 实现。
+
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
