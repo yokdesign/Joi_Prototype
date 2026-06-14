@@ -11,7 +11,7 @@
 | Worktree / 工作树 | `/home/agent/Joi_Prototype_workerB_macbook_memory_context_audit` |
 | Branch / 分支 | `worker/macbook/memory-context-assembly-audit-01` |
 | Decision class / 决策类别 | Audit record · Prompt injection not authorized |
-| Related docs / 相关文档 | Docs/219, Docs/224, Docs/225 |
+| Related docs / 相关文档 | Docs/219, Docs/224, Docs/225, Docs/226 |
 
 ## 1. Purpose / 目的
 
@@ -174,9 +174,9 @@ Before these gates pass, JOI must not be marked as a memory/co-presence product 
 
 This WP changes no `src/**`, `public/**`, `tests/**`, provider, registry, ASR, TTS, LLM, WebSocket schema, endpoint, `.env`, runtime service, OPC, R2, AudioWorklet, Unity, no-headset, or noise suppression.
 
-本 WP 不读取、不复制、不 stage、不修改、不删除 Walla WEM report；不直接编辑 Google Drive mirror；不 merge main；不 push main；不声明 memory quality pass；不声明 product-grade co-presence pass。
+本 WP 不读取、不复制、不 stage、不修改、不删除 Walla WEM report；不直接编辑 Google Drive mirror；不 merge 进 main；不 push main；不声明 memory quality pass；不声明 product-grade co-presence pass。
 
-This WP does not read, copy, stage, modify, or delete the Walla WEM report; does not directly edit the Google Drive mirror; does not merge main; does not push main; does not claim memory quality pass; and does not claim product-grade co-presence pass.
+This WP does not read, copy, stage, modify, or delete the Walla WEM report; does not directly edit the Google Drive mirror; does not merge into main; does not push main; does not claim memory quality pass; and does not claim product-grade co-presence pass.
 
 本 WP 不要求现在修改 `DECISION_LOG.md`。后续如果要改变 provider prompt behavior、引入 typed assembler、扩展 evidence contract 或触及 frozen path，才应由 Owner 另行授权 DEC / gate / tests。
 

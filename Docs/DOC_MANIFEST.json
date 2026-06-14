@@ -412,7 +412,8 @@
     "Docs/223_VOICE_LLM_Finish_Reason_Token_Truncation_Diagnostics_zh.md",
     "Docs/224_JOI_Memory_Effectiveness_Audit_And_Walla_WEM_Comparison_zh.md",
     "Docs/225_JOI_Memory_Evidence_Instrumentation_zh.md",
-    "Docs/226_JOI_Voice_Memory_Context_Assembly_Audit_zh.md"
+    "Docs/226_VOICE_TTS_First_Audio_Latency_Diagnostics_zh.md",
+    "Docs/227_JOI_Voice_Memory_Context_Assembly_Audit_zh.md"
   ],
   "historical_docs": [
     {
