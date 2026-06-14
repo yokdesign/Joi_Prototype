@@ -664,6 +664,34 @@
         exportSelectedFullerText: diag.exportSelectedFullerText === true,
         userTextDiffersFromRawFinal: diag.userTextDiffersFromRawFinal === true,
         duplicatePhraseDetected: diag.duplicatePhraseDetected === true,
+        memoryWriteAttempted: diag.memoryWriteAttempted === true,
+        memoryWriteSucceeded: diag.memoryWriteSucceeded === true,
+        memoryWriteStatus: diag.memoryWriteStatus || null,
+        memoryWriteTypes: Array.isArray(diag.memoryWriteTypes) ? diag.memoryWriteTypes.slice() : [],
+        memoryWriteCount: nullableNumber(diag.memoryWriteCount),
+        memoryWriteErrorType: diag.memoryWriteErrorType || null,
+        memoryRetrieveAttempted: diag.memoryRetrieveAttempted === true,
+        memoryRetrieveStartedAt: nullableNumber(diag.memoryRetrieveStartedAt),
+        memoryRetrieveCompletedAt: nullableNumber(diag.memoryRetrieveCompletedAt),
+        memoryRetrieveDurationMs: nullableNumber(diag.memoryRetrieveDurationMs),
+        memoryRetrieveStatus: diag.memoryRetrieveStatus || null,
+        memoryRetrieveErrorType: diag.memoryRetrieveErrorType || null,
+        memoryRetrievedRecentTurnCount: nullableNumber(diag.memoryRetrievedRecentTurnCount),
+        memoryRetrievedEpisodicCount: nullableNumber(diag.memoryRetrievedEpisodicCount),
+        memoryRetrievedProfileFactCount: nullableNumber(diag.memoryRetrievedProfileFactCount),
+        memoryHandoffSummaryPresent: diag.memoryHandoffSummaryPresent === true,
+        memoryContextBuilt: diag.memoryContextBuilt === true,
+        memoryContextCharLength: nullableNumber(diag.memoryContextCharLength),
+        memoryContextRecentTurnsCount: nullableNumber(diag.memoryContextRecentTurnsCount),
+        memoryContextEpisodicRecallsCount: nullableNumber(diag.memoryContextEpisodicRecallsCount),
+        memoryContextProfileFactsCount: nullableNumber(diag.memoryContextProfileFactsCount),
+        memoryContextHandoffSummaryPresent: diag.memoryContextHandoffSummaryPresent === true,
+        memoryTopPreview: previewText(diag.memoryTopPreview || "", 80),
+        providerReceivedMemoryContext: diag.providerReceivedMemoryContext === true,
+        providerMemoryContextCharLength: nullableNumber(diag.providerMemoryContextCharLength),
+        providerMemoryContextUsedInPrompt: diag.providerMemoryContextUsedInPrompt === true,
+        providerMemoryInjectionStatus: diag.providerMemoryInjectionStatus || null,
+        providerMemoryInjectionReason: diag.providerMemoryInjectionReason || null,
         minContentSuppressed: diag.minContentSuppressed === true,
         minContentSuppressedAt: nullableNumber(diag.minContentSuppressedAt),
         minContentSuppressionReason: diag.minContentSuppressionReason || null,
@@ -1320,7 +1348,19 @@
       "ttsCompletedAt",
       "ttsCompleteToArtifactReadyMs",
       "asrFinalToArtifactReadyMs",
-      "dominantPostAsrLatencyMs"
+      "dominantPostAsrLatencyMs",
+      "memoryWriteCount",
+      "memoryRetrieveStartedAt",
+      "memoryRetrieveCompletedAt",
+      "memoryRetrieveDurationMs",
+      "memoryRetrievedRecentTurnCount",
+      "memoryRetrievedEpisodicCount",
+      "memoryRetrievedProfileFactCount",
+      "memoryContextCharLength",
+      "memoryContextRecentTurnsCount",
+      "memoryContextEpisodicRecallsCount",
+      "memoryContextProfileFactsCount",
+      "providerMemoryContextCharLength"
     ];
     for (var i = 0; i < directNumberFields.length; i += 1) {
       var key = directNumberFields[i];
@@ -1340,6 +1380,12 @@
       "llmUsageStatus",
       "llmOutputTruncationReason",
       "llmToTtsTextChangeReason",
+      "memoryWriteStatus",
+      "memoryWriteErrorType",
+      "memoryRetrieveStatus",
+      "memoryRetrieveErrorType",
+      "providerMemoryInjectionStatus",
+      "providerMemoryInjectionReason",
       "ttsTimingStatus",
       "dominantPostAsrLatencyBucket",
       "postAsrLatencyWarning",
@@ -1369,6 +1415,36 @@
     }
     if (typeof responseTiming.llmToTtsTextChanged === "boolean") {
       diag.llmToTtsTextChanged = responseTiming.llmToTtsTextChanged;
+    }
+    if (typeof responseTiming.memoryWriteAttempted === "boolean") {
+      diag.memoryWriteAttempted = responseTiming.memoryWriteAttempted;
+    }
+    if (typeof responseTiming.memoryWriteSucceeded === "boolean") {
+      diag.memoryWriteSucceeded = responseTiming.memoryWriteSucceeded;
+    }
+    if (Array.isArray(responseTiming.memoryWriteTypes)) {
+      diag.memoryWriteTypes = responseTiming.memoryWriteTypes.slice();
+    }
+    if (typeof responseTiming.memoryRetrieveAttempted === "boolean") {
+      diag.memoryRetrieveAttempted = responseTiming.memoryRetrieveAttempted;
+    }
+    if (typeof responseTiming.memoryHandoffSummaryPresent === "boolean") {
+      diag.memoryHandoffSummaryPresent = responseTiming.memoryHandoffSummaryPresent;
+    }
+    if (typeof responseTiming.memoryContextBuilt === "boolean") {
+      diag.memoryContextBuilt = responseTiming.memoryContextBuilt;
+    }
+    if (typeof responseTiming.memoryContextHandoffSummaryPresent === "boolean") {
+      diag.memoryContextHandoffSummaryPresent = responseTiming.memoryContextHandoffSummaryPresent;
+    }
+    if (typeof responseTiming.memoryTopPreview === "string") {
+      diag.memoryTopPreview = previewText(responseTiming.memoryTopPreview, 80);
+    }
+    if (typeof responseTiming.providerReceivedMemoryContext === "boolean") {
+      diag.providerReceivedMemoryContext = responseTiming.providerReceivedMemoryContext;
+    }
+    if (typeof responseTiming.providerMemoryContextUsedInPrompt === "boolean") {
+      diag.providerMemoryContextUsedInPrompt = responseTiming.providerMemoryContextUsedInPrompt;
     }
     var chunkSummary = cloneTimingSummary(responseTiming.ttsChunkDurationsMs);
     if (chunkSummary) diag.ttsChunkDurationsMs = chunkSummary;

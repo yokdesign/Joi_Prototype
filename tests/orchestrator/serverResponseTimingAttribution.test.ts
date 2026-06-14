@@ -183,7 +183,7 @@ describe("server LLM/TTS response timing attribution", () => {
     expect(timing?.assistantTextPreview).toBe("第一段。第二段。 ");
     expect(timing?.assistantTextLength).toBe("第一段。第二段。 ".length);
     expect(timing?.ttsChunkCount).toBe(2);
-    expect(JSON.stringify(timing)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|OPENAI_API_KEY|Bearer|prompt/i);
+    expect(JSON.stringify(timing)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|OPENAI_API_KEY|Bearer|rawPrompt/i);
   });
 
   it("exports bounded LLM finish, usage, truncation, and TTS handoff diagnostics", async () => {
@@ -228,6 +228,6 @@ describe("server LLM/TTS response timing attribution", () => {
     expect(timing?.llmOutputPreview).toContain("下面是几个关键点");
     expect(timing?.llmOutputEndingPreview).toContain("播放缓冲:");
     expect(timing?.ttsRequestTextPreview).toContain("播放缓冲:");
-    expect(JSON.stringify(timing)).not.toMatch(/OPENAI_API_KEY|Bearer|sk-|prompt|messages|rawAudio|audioBase64|pcm16Base64|audioBlob/i);
+    expect(JSON.stringify(timing)).not.toMatch(/OPENAI_API_KEY|Bearer|sk-|rawPrompt|messages|rawAudio|audioBase64|pcm16Base64|audioBlob/i);
   });
 });

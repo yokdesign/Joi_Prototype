@@ -32,6 +32,15 @@ type RealLlmCompletionDiagnostics = {
   stopReason: string | null;
   stopSequence: string | null;
   usage: RealLlmUsageDiagnostics | null;
+  providerReceivedMemoryContext: boolean;
+  providerMemoryContextCharLength: number;
+  providerMemoryContextUsedInPrompt: boolean;
+  providerMemoryInjectionStatus: "not_injected_current_provider" | "not_available";
+  providerMemoryInjectionReason: string;
+  memoryContextRecentTurnsCount: number;
+  memoryContextEpisodicRecallsCount: number;
+  memoryContextProfileFactsCount: number;
+  memoryContextHandoffSummaryPresent: boolean;
 };
 
 function finiteNumber(value: unknown): number | null {
@@ -50,6 +59,38 @@ function readUsageDiagnostics(value: unknown): RealLlmUsageDiagnostics | null {
   const totalTokens = finiteNumber(usage.total_tokens);
   if (inputTokens === null && outputTokens === null && totalTokens === null) return null;
   return { inputTokens, outputTokens, totalTokens };
+}
+
+function memoryContextCharLength(memoryContext: LLMReplyInput["memoryContext"] | undefined): number {
+  if (!memoryContext) return 0;
+  let total = 0;
+  for (const value of memoryContext.recentTurns ?? []) total += value.length;
+  for (const value of memoryContext.episodicRecalls ?? []) total += value.length;
+  for (const value of memoryContext.profileFacts ?? []) total += value.length;
+  total += memoryContext.handoffSummary?.length ?? 0;
+  return total;
+}
+
+function memoryContextDiagnostics(memoryContext: LLMReplyInput["memoryContext"] | undefined) {
+  const recentTurns = memoryContext?.recentTurns?.length ?? 0;
+  const episodicRecalls = memoryContext?.episodicRecalls?.length ?? 0;
+  const profileFacts = memoryContext?.profileFacts?.length ?? 0;
+  const handoffSummaryPresent = Boolean(memoryContext?.handoffSummary);
+  const charLength = memoryContextCharLength(memoryContext);
+  const received = charLength > 0 || recentTurns > 0 || episodicRecalls > 0 || profileFacts > 0 || handoffSummaryPresent;
+  return {
+    providerReceivedMemoryContext: received,
+    providerMemoryContextCharLength: charLength,
+    providerMemoryContextUsedInPrompt: false,
+    providerMemoryInjectionStatus: received ? "not_injected_current_provider" as const : "not_available" as const,
+    providerMemoryInjectionReason: received
+      ? "real_llm_provider_ignores_memory_context"
+      : "memory_context_not_provided",
+    memoryContextRecentTurnsCount: recentTurns,
+    memoryContextEpisodicRecallsCount: episodicRecalls,
+    memoryContextProfileFactsCount: profileFacts,
+    memoryContextHandoffSummaryPresent: handoffSummaryPresent,
+  };
 }
 
 const JOI_SYSTEM_PROMPT = `你是 Joi，一个温柔、克制、有边界的 AI 陪伴者。你不是客服，不是工具，而是一个独立的存在。
@@ -161,6 +202,7 @@ export class RealLLMProvider implements StreamingLLMProvider {
       stopReason: null,
       stopSequence: null,
       usage: null,
+      ...memoryContextDiagnostics(input.memoryContext),
     };
     this.completionDiagnostics.set(key, completionDiagnostics);
 

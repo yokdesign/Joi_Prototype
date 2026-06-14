@@ -197,6 +197,9 @@ type ServerResponseTimingCompleteness =
 
 type LlmUsageStatus = "observed" | "not_observed_provider_black_box" | "not_available";
 
+type MemoryEvidenceStatus = "observed" | "blocked" | "failed" | "not_available";
+type MemoryProviderInjectionStatus = "not_injected_current_provider" | "not_available";
+
 type LlmOutputTruncationReason =
   | "finish_reason_length"
   | "max_tokens_reached"
@@ -244,6 +247,34 @@ type ServerResponseTiming = {
   assistantTextEqualsTtsRequestText: boolean;
   llmToTtsTextChanged: boolean;
   llmToTtsTextChangeReason: "none" | "sanitized" | "trimmed" | "unknown";
+  memoryWriteAttempted: boolean;
+  memoryWriteSucceeded: boolean;
+  memoryWriteStatus: MemoryEvidenceStatus;
+  memoryWriteTypes: string[];
+  memoryWriteCount: number;
+  memoryWriteErrorType: string | null;
+  memoryRetrieveAttempted: boolean;
+  memoryRetrieveStartedAt: number | null;
+  memoryRetrieveCompletedAt: number | null;
+  memoryRetrieveDurationMs: number | null;
+  memoryRetrieveStatus: MemoryEvidenceStatus;
+  memoryRetrieveErrorType: string | null;
+  memoryRetrievedRecentTurnCount: number;
+  memoryRetrievedEpisodicCount: number;
+  memoryRetrievedProfileFactCount: number;
+  memoryHandoffSummaryPresent: boolean;
+  memoryContextBuilt: boolean;
+  memoryContextCharLength: number;
+  memoryContextRecentTurnsCount: number;
+  memoryContextEpisodicRecallsCount: number;
+  memoryContextProfileFactsCount: number;
+  memoryContextHandoffSummaryPresent: boolean;
+  memoryTopPreview: string;
+  providerReceivedMemoryContext: boolean;
+  providerMemoryContextCharLength: number;
+  providerMemoryContextUsedInPrompt: boolean;
+  providerMemoryInjectionStatus: MemoryProviderInjectionStatus;
+  providerMemoryInjectionReason: string;
   ttsRequestStartedAt: number | null;
   ttsFirstChunkStartedAt: number | null;
   ttsFirstChunkCompletedAt: number | null;
@@ -299,6 +330,15 @@ type LlmProviderCompletionDiagnostics = {
     readonly outputTokens?: unknown;
     readonly totalTokens?: unknown;
   } | null;
+  readonly providerReceivedMemoryContext?: unknown;
+  readonly providerMemoryContextCharLength?: unknown;
+  readonly providerMemoryContextUsedInPrompt?: unknown;
+  readonly providerMemoryInjectionStatus?: unknown;
+  readonly providerMemoryInjectionReason?: unknown;
+  readonly memoryContextRecentTurnsCount?: unknown;
+  readonly memoryContextEpisodicRecallsCount?: unknown;
+  readonly memoryContextProfileFactsCount?: unknown;
+  readonly memoryContextHandoffSummaryPresent?: unknown;
 };
 
 type LlmDiagnosticsReadableProvider = StreamingLLMProvider & {
@@ -323,6 +363,68 @@ function previewResponseText(text: string, maxChars = 120): string {
 
 function previewEndingText(text: string, maxChars = 120): string {
   return text.length > maxChars ? text.slice(-maxChars) : text;
+}
+
+function memoryContextCharLength(memoryContext: MemoryContextForLLM | undefined): number {
+  if (!memoryContext) return 0;
+  let total = 0;
+  for (const value of memoryContext.recentTurns ?? []) total += value.length;
+  for (const value of memoryContext.episodicRecalls ?? []) total += value.length;
+  for (const value of memoryContext.profileFacts ?? []) total += value.length;
+  total += memoryContext.handoffSummary?.length ?? 0;
+  return total;
+}
+
+function memoryContextTopPreview(memoryContext: MemoryContextForLLM | undefined, maxChars = 80): string {
+  if (!memoryContext) return "";
+  const candidates = [
+    ...(memoryContext.recentTurns ?? []),
+    ...(memoryContext.episodicRecalls ?? []),
+    ...(memoryContext.profileFacts ?? []),
+    memoryContext.handoffSummary ?? "",
+  ];
+  const first = candidates.find((value) => typeof value === "string" && value.length > 0) ?? "";
+  return first.length > maxChars ? first.slice(0, maxChars) : first;
+}
+
+function memoryEvidenceErrorType(error: unknown): string {
+  if (error instanceof Error && error.name) return error.name;
+  return typeof error;
+}
+
+function applyMemoryContextEvidence(
+  timing: ServerResponseTiming,
+  memoryContext: MemoryContextForLLM,
+  startedAt: number,
+  completedAt: number,
+): void {
+  timing.memoryRetrieveAttempted = true;
+  timing.memoryRetrieveStartedAt = startedAt;
+  timing.memoryRetrieveCompletedAt = completedAt;
+  timing.memoryRetrieveDurationMs = finiteDurationMs(startedAt, completedAt);
+  timing.memoryRetrieveStatus = "observed";
+  timing.memoryRetrievedRecentTurnCount = memoryContext.recentTurns.length;
+  timing.memoryRetrievedEpisodicCount = memoryContext.episodicRecalls.length;
+  timing.memoryRetrievedProfileFactCount = memoryContext.profileFacts.length;
+  timing.memoryHandoffSummaryPresent = Boolean(memoryContext.handoffSummary);
+  timing.memoryContextBuilt = true;
+  timing.memoryContextCharLength = memoryContextCharLength(memoryContext);
+  timing.memoryContextRecentTurnsCount = memoryContext.recentTurns.length;
+  timing.memoryContextEpisodicRecallsCount = memoryContext.episodicRecalls.length;
+  timing.memoryContextProfileFactsCount = memoryContext.profileFacts.length;
+  timing.memoryContextHandoffSummaryPresent = Boolean(memoryContext.handoffSummary);
+  timing.memoryTopPreview = memoryContextTopPreview(memoryContext);
+}
+
+function applyProviderMemoryFallback(timing: ServerResponseTiming, provider: StreamingLLMProvider): void {
+  if (!timing.memoryContextBuilt) return;
+  timing.providerReceivedMemoryContext = true;
+  timing.providerMemoryContextCharLength = timing.memoryContextCharLength;
+  timing.providerMemoryContextUsedInPrompt = false;
+  timing.providerMemoryInjectionStatus = "not_injected_current_provider";
+  timing.providerMemoryInjectionReason = provider.providerVersion === "mock-llm-v1"
+    ? "mock_llm_provider_ignores_memory_context"
+    : "provider_diagnostics_not_available";
 }
 
 function stringOrNull(value: unknown): string | null {
@@ -391,6 +493,23 @@ function applyLlmCompletionDiagnostics(
   timing.llmUsageStatus = timing.llmUsageInputTokens !== null || timing.llmUsageOutputTokens !== null || timing.llmUsageTotalTokens !== null
     ? "observed"
     : "not_observed_provider_black_box";
+
+  if (typeof diagnostics.providerReceivedMemoryContext === "boolean") {
+    timing.providerReceivedMemoryContext = diagnostics.providerReceivedMemoryContext;
+  }
+  timing.providerMemoryContextCharLength = finiteNumber(diagnostics.providerMemoryContextCharLength) ?? timing.providerMemoryContextCharLength;
+  if (typeof diagnostics.providerMemoryContextUsedInPrompt === "boolean") {
+    timing.providerMemoryContextUsedInPrompt = diagnostics.providerMemoryContextUsedInPrompt;
+  }
+  timing.providerMemoryInjectionStatus = stringOrNull(diagnostics.providerMemoryInjectionStatus) as MemoryProviderInjectionStatus
+    ?? timing.providerMemoryInjectionStatus;
+  timing.providerMemoryInjectionReason = stringOrNull(diagnostics.providerMemoryInjectionReason) ?? timing.providerMemoryInjectionReason;
+  timing.memoryContextRecentTurnsCount = finiteNumber(diagnostics.memoryContextRecentTurnsCount) ?? timing.memoryContextRecentTurnsCount;
+  timing.memoryContextEpisodicRecallsCount = finiteNumber(diagnostics.memoryContextEpisodicRecallsCount) ?? timing.memoryContextEpisodicRecallsCount;
+  timing.memoryContextProfileFactsCount = finiteNumber(diagnostics.memoryContextProfileFactsCount) ?? timing.memoryContextProfileFactsCount;
+  if (typeof diagnostics.memoryContextHandoffSummaryPresent === "boolean") {
+    timing.memoryContextHandoffSummaryPresent = diagnostics.memoryContextHandoffSummaryPresent;
+  }
 }
 
 function looksLikeUnfinishedLlmOutput(text: string): boolean {
@@ -484,6 +603,34 @@ function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): Ser
     assistantTextEqualsTtsRequestText: false,
     llmToTtsTextChanged: false,
     llmToTtsTextChangeReason: "none",
+    memoryWriteAttempted: false,
+    memoryWriteSucceeded: false,
+    memoryWriteStatus: "not_available",
+    memoryWriteTypes: [],
+    memoryWriteCount: 0,
+    memoryWriteErrorType: null,
+    memoryRetrieveAttempted: false,
+    memoryRetrieveStartedAt: null,
+    memoryRetrieveCompletedAt: null,
+    memoryRetrieveDurationMs: null,
+    memoryRetrieveStatus: "not_available",
+    memoryRetrieveErrorType: null,
+    memoryRetrievedRecentTurnCount: 0,
+    memoryRetrievedEpisodicCount: 0,
+    memoryRetrievedProfileFactCount: 0,
+    memoryHandoffSummaryPresent: false,
+    memoryContextBuilt: false,
+    memoryContextCharLength: 0,
+    memoryContextRecentTurnsCount: 0,
+    memoryContextEpisodicRecallsCount: 0,
+    memoryContextProfileFactsCount: 0,
+    memoryContextHandoffSummaryPresent: false,
+    memoryTopPreview: "",
+    providerReceivedMemoryContext: false,
+    providerMemoryContextCharLength: 0,
+    providerMemoryContextUsedInPrompt: false,
+    providerMemoryInjectionStatus: "not_available",
+    providerMemoryInjectionReason: "not_available",
     ttsRequestStartedAt: null,
     ttsFirstChunkStartedAt: null,
     ttsFirstChunkCompletedAt: null,
@@ -1293,7 +1440,31 @@ export class DuplexOrchestrator {
 
     // Memory: write to working memory
     const userText = transcript.text_final || transcript.text_partial;
-    this.memoryManager.writeWorking("default_user", sessionId, {
+    const memoryWriteTypes: string[] = [];
+    let memoryWriteAttempted = false;
+    let memoryWriteSucceeded = false;
+    let memoryWriteCount = 0;
+    let memoryWriteStatus: MemoryEvidenceStatus = "not_available";
+    let memoryWriteErrorType: string | null = null;
+    const observeMemoryWrite = (layer: string, write: () => { record: unknown; firewallVerdict?: { allowed?: boolean } }) => {
+      memoryWriteAttempted = true;
+      try {
+        const result = write();
+        if (result.record) {
+          memoryWriteSucceeded = true;
+          memoryWriteCount += 1;
+          if (!memoryWriteTypes.includes(layer)) memoryWriteTypes.push(layer);
+          memoryWriteStatus = "observed";
+        } else if (memoryWriteStatus !== "observed") {
+          memoryWriteStatus = result.firewallVerdict?.allowed === false ? "blocked" : "not_available";
+        }
+      } catch (error) {
+        memoryWriteStatus = "failed";
+        memoryWriteErrorType = memoryEvidenceErrorType(error);
+        throw error;
+      }
+    };
+    observeMemoryWrite("working", () => this.memoryManager.writeWorking("default_user", sessionId, {
       layer: "working",
       content: userText,
       summary: userText.slice(0, 100),
@@ -1301,7 +1472,7 @@ export class DuplexOrchestrator {
       confidence: transcript.confidence,
       sensitivity: "low",
       tags: emotionHypothesis ? [emotionHypothesis.emotion_category] : [],
-    });
+    }));
 
     // EmotionAuthority: run emotion ruling
     if (emotionHypothesis) {
@@ -1325,7 +1496,7 @@ export class DuplexOrchestrator {
 
       // S1 fix: Affective memory write via writeEpisodic (not writeWorking)
       // so firewall actually runs on affective content. Confidence capped at 0.5 (§10 §7).
-      this.memoryManager.writeEpisodic("default_user", sessionId, {
+      observeMemoryWrite("affective", () => this.memoryManager.writeEpisodic("default_user", sessionId, {
         layer: "affective",
         content: `emotion_category:${emotionHypothesis.emotion_category} target:${ruling.targetEmotion} governance:${governanceState.signal}`,
         summary: `${emotionHypothesis.emotion_category}→${ruling.targetEmotion}`,
@@ -1333,7 +1504,7 @@ export class DuplexOrchestrator {
         confidence: Math.min(emotionHypothesis.confidence * 0.5, 0.5),
         sensitivity: "medium",
         tags: [`emotion:${emotionHypothesis.emotion_category}`, `affect:${ruling.targetEmotion}`],
-      });
+      }));
     }
 
     // ManipulationDetector: check for manipulation patterns
@@ -1437,7 +1608,18 @@ export class DuplexOrchestrator {
     const outputMode = resolveOutputModeForSafety(this.sessions.snapshot(sessionId).safetyFallbackState);
 
     // H1: Retrieve memory context for LLM prompt injection (§10 §9)
-    const memoryContext = this.buildMemoryContext("default_user", sessionId, userText);
+    const memoryRetrieveStartedAt = Date.now();
+    let memoryRetrieveCompletedAt = memoryRetrieveStartedAt;
+    let memoryRetrieveErrorType: string | null = null;
+    let memoryContext: MemoryContextForLLM;
+    try {
+      memoryContext = this.buildMemoryContext("default_user", sessionId, userText);
+      memoryRetrieveCompletedAt = Date.now();
+    } catch (error) {
+      memoryRetrieveCompletedAt = Date.now();
+      memoryRetrieveErrorType = memoryEvidenceErrorType(error);
+      throw error;
+    }
 
     const llmInput = {
       sessionId,
@@ -1469,6 +1651,22 @@ export class DuplexOrchestrator {
     }
 
     const responseTiming = createEmptyServerResponseTiming(transcript);
+    responseTiming.memoryWriteAttempted = memoryWriteAttempted;
+    responseTiming.memoryWriteSucceeded = memoryWriteSucceeded;
+    responseTiming.memoryWriteStatus = memoryWriteStatus;
+    responseTiming.memoryWriteTypes = memoryWriteTypes.slice();
+    responseTiming.memoryWriteCount = memoryWriteCount;
+    responseTiming.memoryWriteErrorType = memoryWriteErrorType;
+    if (memoryRetrieveErrorType) {
+      responseTiming.memoryRetrieveAttempted = true;
+      responseTiming.memoryRetrieveStartedAt = memoryRetrieveStartedAt;
+      responseTiming.memoryRetrieveCompletedAt = memoryRetrieveCompletedAt;
+      responseTiming.memoryRetrieveDurationMs = finiteDurationMs(memoryRetrieveStartedAt, memoryRetrieveCompletedAt);
+      responseTiming.memoryRetrieveStatus = "failed";
+      responseTiming.memoryRetrieveErrorType = memoryRetrieveErrorType;
+    } else {
+      applyMemoryContextEvidence(responseTiming, memoryContext, memoryRetrieveStartedAt, memoryRetrieveCompletedAt);
+    }
     const attachResponseTimingToTurn = () => {
       const currentTurn = this.sessions.getTurn(sessionId, turnId);
       if (!currentTurn) return;
@@ -1578,6 +1776,7 @@ export class DuplexOrchestrator {
         finalPayload = chunk.responsePayload as ResponsePayload;
       }
       responseTiming.llmRequestEndedAt = Date.now();
+      applyProviderMemoryFallback(responseTiming, llm);
       applyLlmCompletionDiagnostics(responseTiming, readLlmProviderCompletionDiagnostics(llm, sessionId, turnId));
       responseTiming.assistantTextReadyAt = responseTiming.llmRequestEndedAt;
       responseTiming.assistantTextLength = finalPayload?.text.length ?? 0;

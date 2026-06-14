@@ -1333,6 +1333,32 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               ttsRequestTextPreview: "好的，我会拆开看。- 播放缓冲:",
               llmToTtsTextChanged: false,
               llmToTtsTextChangeReason: "none",
+              memoryWriteAttempted: true,
+              memoryWriteSucceeded: true,
+              memoryWriteStatus: "observed",
+              memoryWriteTypes: ["working"],
+              memoryWriteCount: 1,
+              memoryRetrieveAttempted: true,
+              memoryRetrieveStartedAt: 1_781_360_001_210,
+              memoryRetrieveCompletedAt: 1_781_360_001_230,
+              memoryRetrieveDurationMs: 20,
+              memoryRetrieveStatus: "observed",
+              memoryRetrievedRecentTurnCount: 1,
+              memoryRetrievedEpisodicCount: 1,
+              memoryRetrievedProfileFactCount: 1,
+              memoryHandoffSummaryPresent: true,
+              memoryContextBuilt: true,
+              memoryContextCharLength: 58,
+              memoryContextRecentTurnsCount: 1,
+              memoryContextEpisodicRecallsCount: 1,
+              memoryContextProfileFactsCount: 1,
+              memoryContextHandoffSummaryPresent: true,
+              memoryTopPreview: "用户喜欢安静、慢一点的测试节奏。",
+              providerReceivedMemoryContext: true,
+              providerMemoryContextCharLength: 58,
+              providerMemoryContextUsedInPrompt: false,
+              providerMemoryInjectionStatus: "not_injected_current_provider",
+              providerMemoryInjectionReason: "real_llm_provider_ignores_memory_context",
               postAsrTimingCompleteness: "complete",
             },
           },
@@ -1373,7 +1399,23 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.dominantPostAsrLatencyBucket).toBe("tts_synthesis");
       expect(timeline.dominantPostAsrLatencyMs).toBe(3980);
       expect(timeline.postAsrTimingCompleteness).toBe("complete");
+      expect(timeline.memoryWriteAttempted).toBe(true);
+      expect(timeline.memoryWriteSucceeded).toBe(true);
+      expect(timeline.memoryWriteTypes).toEqual(["working"]);
+      expect(timeline.memoryRetrieveStatus).toBe("observed");
+      expect(timeline.memoryRetrieveDurationMs).toBe(20);
+      expect(timeline.memoryContextBuilt).toBe(true);
+      expect(timeline.memoryContextCharLength).toBe(58);
+      expect(timeline.memoryContextRecentTurnsCount).toBe(1);
+      expect(timeline.memoryTopPreview).toBe("用户喜欢安静、慢一点的测试节奏。");
+      expect(timeline.providerReceivedMemoryContext).toBe(true);
+      expect(timeline.providerMemoryContextUsedInPrompt).toBe(false);
+      expect(timeline.providerMemoryInjectionStatus).toBe("not_injected_current_provider");
+      expect(timeline.providerMemoryInjectionReason).toBe("real_llm_provider_ignores_memory_context");
       expect(timeline.evidenceStatus).toBe("server_response_timing_with_client_playback");
+      expect(json).not.toContain("OPENAI_API_KEY");
+      expect(json).not.toContain("OPENAI_BASE_URL");
+      expect(json).not.toContain("rawPrompt");
       expect(json).not.toContain("pcm16Base64");
       expect(json).not.toContain("audioBase64");
       expect(json).not.toContain("rawAudio");

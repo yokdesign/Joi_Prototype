@@ -1,0 +1,39 @@
+# DEC-139_MEMORY_EVIDENCE_INSTRUMENTATION — frozen-exception allowlist
+# ----------------------------------------------------------------------
+# Authorization chain:
+#   DEC-139 -> WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01
+#   Baseline: 97c789e (= origin/main at kickoff).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-139_MEMORY_EVIDENCE_INSTRUMENTATION
+#
+# Authorized work (debug-only memory evidence ONLY):
+#   Attach bounded memory write / retrieval / context-construction /
+#   provider-handoff metadata to the existing turn_finished transcript
+#   responseTiming payload so Owner Continuous latency exports can prove
+#   whether memory reached the provider boundary. This does NOT inject memory
+#   into prompts and does NOT change memory, provider, ASR, TTS, LLM, routing,
+#   endpointing, registry, playback, or WebSocket behavior.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - Prompt injection of memoryContext or any memory behavior change.
+#   - WebSocket schema changes or protocol.ts / src/types.ts edits.
+#   - Provider interface changes or provider replacement.
+#   - LLM prompt, routing policy, model, temperature, max-token policy changes.
+#   - ASR endpointing, min-content, VAD, noise suppression, AEC, or AudioWorklet.
+#   - TTS provider behavior, runtime playback semantics, registry, Unity,
+#     Memory runtime, R2 streaming, or no-headset behavior.
+#   - Raw prompt, raw provider request body, secret, token, raw audio, PCM,
+#     base64 audio, or audio blob export.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-139_MEMORY_EVIDENCE_INSTRUMENTATION npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

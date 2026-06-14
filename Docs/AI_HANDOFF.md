@@ -8,6 +8,21 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Memory Evidence Instrumentation / 记忆证据埋点
+
+Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.
+
+Doc 225 / DEC-139 归档 `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`。当前 debug 路径现在通过既有 `turn_finished.payload.transcript.responseTiming` 与 `latency.turnTimelines[]` 导出有界证据，覆盖 memory 写入、memory 检索、`MemoryContextForLLM` 构造和 provider handoff。
+
+This is not a memory fix. `RealLlmProvider` explicitly reports that it receives `memoryContext` but does not inject it into prompt messages: `providerMemoryContextUsedInPrompt=false` and `providerMemoryInjectionStatus=not_injected_current_provider`.
+
+这不是 memory 修复。`RealLlmProvider` 会明确报告它收到了 `memoryContext`，但没有把它注入 prompt messages：`providerMemoryContextUsedInPrompt=false` 且 `providerMemoryInjectionStatus=not_injected_current_provider`。
+
+Next recommended step: `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01` in a quiet headphone environment. That smoke should validate field visibility only; it must not be called a memory quality pass or prompt-injection pass.
+
+下一步推荐：在安静耳机环境中执行 `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01`。该 smoke 只验证字段可见性；不得称为 memory quality pass 或 prompt-injection pass。
+
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
@@ -122,9 +137,13 @@ The key finding is that JOI does not lack all memory infrastructure. Working, ep
 
 关键发现是 JOI 并非完全没有记忆基础设施。working、episodic、profile、JSONL persistence、hydrate、consolidation、retrieval 和 voice-path memory writes 都存在。主断点是 `DuplexOrchestrator` 会构造 `MemoryContextForLLM`，但 `RealLlmProvider` 当前没有把 `input.memoryContext` 注入 OpenAI-compatible request messages。
 
-The recommended next WP is `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. It should add bounded debug/export evidence for write, hydrate, retrieve, inject, and provider-used memory metadata without changing prompt behavior, provider routing, LLM model, memory runtime, ASR/TTS, WebSocket schema, or voice playback semantics.
+`WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01` has now been implemented and archived in Doc 225 / DEC-139. It adds bounded debug/export evidence for memory write, retrieve, context construction, and provider handoff without changing prompt behavior, provider routing, LLM model, memory runtime, ASR/TTS, WebSocket schema, or voice playback semantics.
 
-推荐下一 WP 是 `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`。它应只增加 write、hydrate、retrieve、inject 和 provider-used memory metadata 的有界 debug/export 证据，不改变 prompt behavior、provider routing、LLM model、memory runtime、ASR/TTS、WebSocket schema 或 voice playback semantics。
+`WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01` 现已实现并归档到 Doc 225 / DEC-139。它只增加 memory write、retrieve、context construction 和 provider handoff 的有界 debug/export 证据，不改变 prompt behavior、provider routing、LLM model、memory runtime、ASR/TTS、WebSocket schema 或 voice playback semantics。
+
+The recommended next step is `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01` in a quiet headphone environment. That smoke validates field visibility only; it is not a memory quality pass because provider prompt use still reports `providerMemoryContextUsedInPrompt=false`.
+
+推荐下一步是在安静耳机环境中执行 `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01`。该 smoke 只验证字段可见性；它不是 memory quality pass，因为 provider prompt use 仍报告 `providerMemoryContextUsedInPrompt=false`。
 
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 

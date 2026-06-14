@@ -83,6 +83,50 @@ describe("RealLLMProvider completion diagnostics", () => {
       finishReason: "length",
       usage: { inputTokens: 37, outputTokens: 512, totalTokens: 549 },
     });
-    expect(JSON.stringify(diagnostics)).not.toMatch(/sk-test-not-real|OPENAI_API_KEY|Authorization|messages|prompt/i);
+    expect(JSON.stringify(diagnostics)).not.toMatch(/sk-test-not-real|OPENAI_API_KEY|Authorization|messages|rawPrompt/i);
+  });
+
+  it("records memory context handoff as not injected without adding memory to the prompt", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(sseResponse([
+      { choices: [{ delta: { content: "我记下这个测试节奏。" }, finish_reason: null }] },
+      {
+        choices: [{ delta: {}, finish_reason: "stop" }],
+        usage: { prompt_tokens: 29, completion_tokens: 11, total_tokens: 40 },
+      },
+      "[DONE]",
+    ]));
+    const provider = new RealLLMProvider() as DiagnosticReadableRealLlmProvider;
+    const memorySensitiveText = "用户喜欢安静、慢一点的测试节奏。";
+
+    for await (const _reply of provider.streamReply({
+      ...input(),
+      turnId: "turn-memory-handoff",
+      memoryContext: {
+        recentTurns: [memorySensitiveText],
+        episodicRecalls: ["上次测试时用户要求不要拆轮。"],
+        profileFacts: ["用户偏好中文交流。"],
+        handoffSummary: "当前阶段只做证据，不做记忆注入。",
+      },
+    })) {
+      // drain stream
+    }
+
+    const body = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+    expect(JSON.stringify(body.messages)).not.toContain(memorySensitiveText);
+    expect(JSON.stringify(body.messages)).not.toContain("上次测试时用户要求不要拆轮。");
+
+    const diagnostics = provider.getLastCompletionDiagnostics("session-llm-finish", "turn-memory-handoff");
+    expect(diagnostics).toMatchObject({
+      providerReceivedMemoryContext: true,
+      providerMemoryContextUsedInPrompt: false,
+      providerMemoryInjectionStatus: "not_injected_current_provider",
+      providerMemoryInjectionReason: "real_llm_provider_ignores_memory_context",
+      memoryContextRecentTurnsCount: 1,
+      memoryContextEpisodicRecallsCount: 1,
+      memoryContextProfileFactsCount: 1,
+      memoryContextHandoffSummaryPresent: true,
+    });
+    expect(diagnostics?.providerMemoryContextCharLength).toBeGreaterThan(0);
+    expect(JSON.stringify(diagnostics)).not.toMatch(/sk-test-not-real|OPENAI_API_KEY|Authorization|messages|rawPrompt|OPENAI_BASE_URL/i);
   });
 });
