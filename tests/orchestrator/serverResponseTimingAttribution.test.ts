@@ -131,6 +131,50 @@ class DelayedTts implements StreamingTTSProvider {
   stop(): void { /* no-op */ }
 }
 
+class DiagnosticTts extends DelayedTts {
+  getLastSynthesisDiagnostics(_sessionId: string, _turnId: string): Record<string, unknown> {
+    return {
+      ttsProvider: "cosyvoice3-opc-a2-v1",
+      ttsVoice: "default",
+      ttsFormat: "audio/wav",
+      ttsInputCharLength: 96,
+      ttsInputPreview: "这是一段较长的回答，用来诊断 TTS。",
+      ttsChunkingStartedAt: 1_781_420_010_000,
+      ttsChunkingCompletedAt: 1_781_420_010_002,
+      ttsChunkCount: 3,
+      ttsChunkCharLengths: [34, 32, 30],
+      ttsChunkingStrategy: "punctuation_aware",
+      ttsFirstChunkTextPreview: "第一段。",
+      ttsLongestChunkCharLength: 34,
+      ttsFirstChunkStartedAt: 1_781_420_010_010,
+      ttsFirstChunkCompletedAt: 1_781_420_012_010,
+      ttsRequestToFirstChunkStartMs: 10,
+      ttsRequestToFirstChunkCompleteMs: 2010,
+      ttsFirstChunkDurationMs: 2000,
+      ttsChunkDurationsMs: [2000, 7000, 5000],
+      ttsChunkDurationP50Ms: 5000,
+      ttsChunkDurationP95Ms: 7000,
+      ttsChunkDurationMaxMs: 7000,
+      ttsSlowestChunkIndex: 2,
+      ttsSlowestChunkDurationMs: 7000,
+      ttsSlowestChunkCharLength: 32,
+      ttsMergeStartedAt: 1_781_420_024_020,
+      ttsMergeCompletedAt: 1_781_420_024_120,
+      ttsMergeDurationMs: 100,
+      ttsArtifactWriteStartedAt: 1_781_420_024_120,
+      ttsArtifactWriteCompletedAt: 1_781_420_024_170,
+      ttsArtifactWriteDurationMs: 50,
+      audioArtifactReadyAt: 1_781_420_024_170,
+      ttsCompleteToArtifactReadyMs: 150,
+      ttsFirstChunkCompleteToArtifactReadyMs: 12160,
+      ttsRequestToArtifactReadyMs: 14170,
+      dominantTtsLatencyBucket: "artifact_after_completion_architecture",
+      ttsLatencyWarning: "artifact_after_completion_path",
+      ttsFirstAudioAvailableDuringSynthesis: false,
+    };
+  }
+}
+
 describe("server LLM/TTS response timing attribution", () => {
   let prevEnv: Record<string, string | undefined> = {};
 
@@ -229,5 +273,56 @@ describe("server LLM/TTS response timing attribution", () => {
     expect(timing?.llmOutputEndingPreview).toContain("播放缓冲:");
     expect(timing?.ttsRequestTextPreview).toContain("播放缓冲:");
     expect(JSON.stringify(timing)).not.toMatch(/OPENAI_API_KEY|Bearer|sk-|rawPrompt|messages|rawAudio|audioBase64|pcm16Base64|audioBlob/i);
+  });
+
+  it("attaches bounded TTS first-audio, chunk, merge, and artifact diagnostics", async () => {
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(
+      new EventBus(),
+      new SessionManager(),
+      (message) => sent.push(message),
+      undefined,
+      { llm: new TwoChunkLlm(), tts: new DiagnosticTts() },
+    );
+
+    orchestrator.startSession("tts-diagnostics-session", "dev");
+    orchestrator.injectTextTurn("tts-diagnostics-session", "测试 TTS 首音频诊断");
+    await sleep(900);
+
+    const finished = sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    expect(finished).toBeDefined();
+    const timing = (finished!.payload.transcript as CurrentTurnTranscript & { responseTiming?: Record<string, unknown> }).responseTiming;
+    expect(timing).toMatchObject({
+      ttsProvider: "cosyvoice3-opc-a2-v1",
+      ttsVoice: "default",
+      ttsFormat: "audio/wav",
+      ttsInputCharLength: 96,
+      ttsChunkCount: 3,
+      ttsChunkCharLengths: [34, 32, 30],
+      ttsChunkingStrategy: "punctuation_aware",
+      ttsFirstChunkTextPreview: "第一段。",
+      ttsLongestChunkCharLength: 34,
+      ttsFirstChunkStartedAt: 1_781_420_010_010,
+      ttsFirstChunkCompletedAt: 1_781_420_012_010,
+      ttsRequestToFirstChunkStartMs: 10,
+      ttsRequestToFirstChunkCompleteMs: 2010,
+      ttsFirstChunkDurationMs: 2000,
+      ttsChunkDurationP50Ms: 5000,
+      ttsChunkDurationP95Ms: 7000,
+      ttsChunkDurationMaxMs: 7000,
+      ttsSlowestChunkIndex: 2,
+      ttsSlowestChunkDurationMs: 7000,
+      ttsSlowestChunkCharLength: 32,
+      ttsMergeDurationMs: 100,
+      ttsArtifactWriteDurationMs: 50,
+      ttsFirstChunkCompleteToArtifactReadyMs: 12160,
+      ttsRequestToArtifactReadyMs: 14170,
+      dominantTtsLatencyBucket: "artifact_after_completion_architecture",
+      ttsLatencyWarning: "artifact_after_completion_path",
+      ttsFirstAudioAvailableDuringSynthesis: false,
+    });
+    expect(JSON.stringify(timing)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|rawPrompt|OPENAI_API_KEY|Bearer/i);
   });
 });

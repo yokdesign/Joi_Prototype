@@ -182,6 +182,32 @@ describe("CosyVoiceTtsProvider", () => {
       total_audio_chunks: 1,
     });
     expect(observations[0].byte_length).toBe(written.byteLength);
+    const diagnostics = (observations[0] as any).tts_diagnostics;
+    expect(diagnostics).toMatchObject({
+      ttsProvider: "cosyvoice3-opc-a2-v1",
+      ttsFormat: "audio/wav",
+      ttsInputCharLength: text.length,
+      ttsChunkCount: requestedTexts.length,
+      ttsChunkCharLengths: requestedTexts.map((chunk) => chunk.length),
+      ttsChunkingStrategy: "punctuation_aware",
+      ttsLongestChunkCharLength: Math.max(...requestedTexts.map((chunk) => chunk.length)),
+      ttsSlowestChunkIndex: expect.any(Number),
+      ttsSlowestChunkDurationMs: expect.any(Number),
+      ttsFirstAudioAvailableDuringSynthesis: false,
+      dominantTtsLatencyBucket: expect.any(String),
+    });
+    expect(diagnostics.ttsChunkingStartedAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsChunkingCompletedAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsFirstChunkStartedAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsFirstChunkCompletedAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsRequestToFirstChunkStartMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsRequestToFirstChunkCompleteMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsFirstChunkDurationMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsMergeDurationMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsArtifactWriteDurationMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsRequestToArtifactReadyMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsFirstChunkCompleteToArtifactReadyMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(diagnostics)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|artifact_path|prompt|api[_-]?key/i);
     logSpy.mockRestore();
   });
 

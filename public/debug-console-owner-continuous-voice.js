@@ -438,6 +438,33 @@
     return Object.keys(out).length ? out : null;
   }
 
+  function cloneNumberArray(value, maxItems) {
+    if (!Array.isArray(value)) return [];
+    var out = [];
+    var limit = typeof maxItems === "number" && maxItems > 0 ? maxItems : 16;
+    for (var i = 0; i < value.length && out.length < limit; i++) {
+      var n = nullableNumber(value[i]);
+      if (n !== null) out.push(n);
+    }
+    return out;
+  }
+
+  function dominantTtsLatency(values) {
+    var best = { bucket: "unknown", value: null };
+    function consider(bucket, value) {
+      value = nullableNumber(value);
+      if (value === null || value < 0) return;
+      if (best.value === null || value > best.value) best = { bucket: bucket, value: value };
+    }
+    consider("tts_queue", values.ttsRequestToFirstChunkStartMs);
+    consider("first_chunk_synthesis", values.ttsFirstChunkDurationMs);
+    consider("later_chunk_synthesis", values.ttsLaterChunkDurationMs);
+    consider("wav_merge", values.ttsMergeDurationMs);
+    consider("artifact_write", values.ttsArtifactWriteDurationMs);
+    consider("artifact_after_completion_architecture", values.ttsFirstChunkCompleteToArtifactReadyMs);
+    return best;
+  }
+
   function groupLatencyMarksByCycle() {
     var order = [];
     var groups = {};
@@ -546,12 +573,33 @@
       if (ttsCompletedAt === null) ttsCompletedAt = nullableNumber(diag.ttsCompletedAt) || serverAudioArtifactReadyAt || clientAudioArtifactReadyAt;
       var ttsChunkCount = nullableNumber(diag.ttsChunkCount);
       if (ttsChunkCount === null && audioArtifactReadyAt !== null) ttsChunkCount = 1;
+      var ttsProvider = diag.ttsProvider || null;
+      var ttsVoice = diag.ttsVoice || null;
+      var ttsFormat = diag.ttsFormat || null;
+      var ttsInputCharLength = nullableNumber(diag.ttsInputCharLength);
+      var ttsInputPreview = previewText(diag.ttsInputPreview || "");
+      var ttsChunkingStartedAt = nullableNumber(diag.ttsChunkingStartedAt);
+      var ttsChunkingCompletedAt = nullableNumber(diag.ttsChunkingCompletedAt);
+      var ttsChunkCharLengths = cloneNumberArray(diag.ttsChunkCharLengths, 16);
+      var ttsChunkingStrategy = diag.ttsChunkingStrategy || null;
+      var ttsFirstChunkTextPreview = previewText(diag.ttsFirstChunkTextPreview || "");
+      var ttsLongestChunkCharLength = nullableNumber(diag.ttsLongestChunkCharLength);
       var ttsChunkDurationsMs = cloneTimingSummary(diag.ttsChunkDurationsMs);
+      var ttsChunkDurationP50Ms = nullableNumber(diag.ttsChunkDurationP50Ms);
+      var ttsChunkDurationP95Ms = nullableNumber(diag.ttsChunkDurationP95Ms);
+      var ttsChunkDurationMaxMs = nullableNumber(diag.ttsChunkDurationMaxMs);
+      var ttsSlowestChunkIndex = nullableNumber(diag.ttsSlowestChunkIndex);
+      var ttsSlowestChunkDurationMs = nullableNumber(diag.ttsSlowestChunkDurationMs);
+      var ttsSlowestChunkCharLength = nullableNumber(diag.ttsSlowestChunkCharLength);
       var ttsMergeStartedAt = nullableNumber(diag.ttsMergeStartedAt);
       var ttsMergeCompletedAt = nullableNumber(diag.ttsMergeCompletedAt);
       if (ttsMergeCompletedAt === null && !hasServerResponseTiming) ttsMergeCompletedAt = audioArtifactReadyAt;
       var ttsMergeDurationMs = nullableNumber(diag.ttsMergeDurationMs);
       if (ttsMergeDurationMs === null) ttsMergeDurationMs = positiveDurationMs(ttsMergeStartedAt, ttsMergeCompletedAt);
+      var ttsArtifactWriteStartedAt = nullableNumber(diag.ttsArtifactWriteStartedAt);
+      var ttsArtifactWriteCompletedAt = nullableNumber(diag.ttsArtifactWriteCompletedAt);
+      var ttsArtifactWriteDurationMs = nullableNumber(diag.ttsArtifactWriteDurationMs);
+      if (ttsArtifactWriteDurationMs === null) ttsArtifactWriteDurationMs = positiveDurationMs(ttsArtifactWriteStartedAt, ttsArtifactWriteCompletedAt);
       var playbackAutoplayAttemptAt = nullableNumber(diag.playbackAutoplayAttemptAt);
       var playbackStartedAt = markTime(playbackStart) || nullableNumber(diag.playbackStartedAt) || markAt(playbackStart);
       var playbackEndedAt = markTime(playbackEnd) || nullableNumber(diag.playbackEndedAt) || markAt(playbackEnd);
@@ -572,11 +620,21 @@
       if (llmCompleteToTtsRequestStartMs === null) llmCompleteToTtsRequestStartMs = positiveDurationMs(llmCompletedAt, ttsRequestStartedAt);
       var ttsRequestToFirstChunkMs = nullableNumber(diag.ttsRequestToFirstChunkMs);
       if (ttsRequestToFirstChunkMs === null) ttsRequestToFirstChunkMs = positiveDurationMs(ttsRequestStartedAt, ttsFirstChunkStartedAt);
+      var ttsRequestToFirstChunkStartMs = nullableNumber(diag.ttsRequestToFirstChunkStartMs);
+      if (ttsRequestToFirstChunkStartMs === null) ttsRequestToFirstChunkStartMs = positiveDurationMs(ttsRequestStartedAt, ttsFirstChunkStartedAt);
+      var ttsRequestToFirstChunkCompleteMs = nullableNumber(diag.ttsRequestToFirstChunkCompleteMs);
+      if (ttsRequestToFirstChunkCompleteMs === null) ttsRequestToFirstChunkCompleteMs = positiveDurationMs(ttsRequestStartedAt, ttsFirstChunkCompletedAt);
+      var ttsFirstChunkDurationMs = nullableNumber(diag.ttsFirstChunkDurationMs);
+      if (ttsFirstChunkDurationMs === null) ttsFirstChunkDurationMs = positiveDurationMs(ttsFirstChunkStartedAt, ttsFirstChunkCompletedAt);
       var ttsFirstChunkToCompleteMs = nullableNumber(diag.ttsFirstChunkToCompleteMs);
       if (ttsFirstChunkToCompleteMs === null) ttsFirstChunkToCompleteMs = positiveDurationMs(ttsFirstChunkStartedAt || ttsFirstChunkCompletedAt, ttsCompletedAt);
       var ttsCompleteToArtifactReadyMs = nullableNumber(diag.ttsCompleteToArtifactReadyMs);
       if (ttsCompleteToArtifactReadyMs === null) ttsCompleteToArtifactReadyMs = positiveDurationMs(ttsCompletedAt, serverAudioArtifactReadyAt);
       if (ttsCompleteToArtifactReadyMs === null && !hasServerResponseTiming) ttsCompleteToArtifactReadyMs = positiveDurationMs(ttsCompletedAt, audioArtifactReadyAt);
+      var ttsFirstChunkCompleteToArtifactReadyMs = nullableNumber(diag.ttsFirstChunkCompleteToArtifactReadyMs);
+      if (ttsFirstChunkCompleteToArtifactReadyMs === null) ttsFirstChunkCompleteToArtifactReadyMs = positiveDurationMs(ttsFirstChunkCompletedAt, audioArtifactReadyAt);
+      var ttsRequestToArtifactReadyMs = nullableNumber(diag.ttsRequestToArtifactReadyMs);
+      if (ttsRequestToArtifactReadyMs === null) ttsRequestToArtifactReadyMs = positiveDurationMs(ttsRequestStartedAt, audioArtifactReadyAt);
       var asrFinalToArtifactReadyMs = nullableNumber(diag.asrFinalToArtifactReadyMs);
       if (asrFinalToArtifactReadyMs === null) asrFinalToArtifactReadyMs = positiveDurationMs(postAsrTimingAnchorAt, hasServerResponseTiming ? serverAudioArtifactReadyAt : audioArtifactReadyAt);
       var audioArtifactReadyToPlaybackStartMs = positiveDurationMs(audioArtifactReadyAt, playbackStartedAt);
@@ -607,6 +665,23 @@
         ttsCompleteToArtifactReadyMs: ttsCompleteToArtifactReadyMs,
         audioArtifactReadyToPlaybackStartMs: audioArtifactReadyToPlaybackStartMs,
       });
+      var ttsLaterChunkDurationMs = null;
+      if (ttsChunkDurationMaxMs !== null && ttsFirstChunkDurationMs !== null && ttsChunkCount !== null && ttsChunkCount > 1) {
+        ttsLaterChunkDurationMs = Math.max(0, ttsChunkDurationMaxMs);
+      }
+      var dominantTts = dominantTtsLatency({
+        ttsRequestToFirstChunkStartMs: ttsRequestToFirstChunkStartMs,
+        ttsFirstChunkDurationMs: ttsFirstChunkDurationMs,
+        ttsLaterChunkDurationMs: ttsLaterChunkDurationMs,
+        ttsMergeDurationMs: ttsMergeDurationMs,
+        ttsArtifactWriteDurationMs: ttsArtifactWriteDurationMs,
+        ttsFirstChunkCompleteToArtifactReadyMs: ttsFirstChunkCompleteToArtifactReadyMs,
+      });
+      var dominantTtsLatencyBucket = diag.dominantTtsLatencyBucket || dominantTts.bucket;
+      var ttsLatencyWarning = diag.ttsLatencyWarning || null;
+      var ttsFirstAudioAvailableDuringSynthesis = typeof diag.ttsFirstAudioAvailableDuringSynthesis === "boolean"
+        ? diag.ttsFirstAudioAvailableDuringSynthesis
+        : null;
       var dominantBucket = diag.dominantPostAsrLatencyBucket || dominant.bucket;
       var dominantPostAsrLatencyMs = nullableNumber(diag.dominantPostAsrLatencyMs);
       if (dominantPostAsrLatencyMs === null) dominantPostAsrLatencyMs = dominant.value;
@@ -741,6 +816,17 @@
         assistantTextPreview: diag.assistantTextPreview || previewText(entry.assistantText),
         assistantTextLength: nullableNumber(diag.assistantTextLength),
         ttsRequestStartedAt: ttsRequestStartedAt,
+        ttsProvider: ttsProvider,
+        ttsVoice: ttsVoice,
+        ttsFormat: ttsFormat,
+        ttsInputCharLength: ttsInputCharLength,
+        ttsInputPreview: ttsInputPreview,
+        ttsChunkingStartedAt: ttsChunkingStartedAt,
+        ttsChunkingCompletedAt: ttsChunkingCompletedAt,
+        ttsChunkCharLengths: ttsChunkCharLengths,
+        ttsChunkingStrategy: ttsChunkingStrategy,
+        ttsFirstChunkTextPreview: ttsFirstChunkTextPreview,
+        ttsLongestChunkCharLength: ttsLongestChunkCharLength,
         ttsFirstChunkStartedAt: ttsFirstChunkStartedAt,
         ttsFirstChunkCompletedAt: ttsFirstChunkCompletedAt,
         ttsRequestEndedAt: ttsCompletedAt,
@@ -749,17 +835,34 @@
         ttsDurationMs: ttsRequestDurationMs,
         llmCompleteToTtsRequestStartMs: llmCompleteToTtsRequestStartMs,
         ttsRequestToFirstChunkMs: ttsRequestToFirstChunkMs,
+        ttsRequestToFirstChunkStartMs: ttsRequestToFirstChunkStartMs,
+        ttsRequestToFirstChunkCompleteMs: ttsRequestToFirstChunkCompleteMs,
+        ttsFirstChunkDurationMs: ttsFirstChunkDurationMs,
         ttsFirstChunkToCompleteMs: ttsFirstChunkToCompleteMs,
         ttsChunkCount: ttsChunkCount,
         ttsChunkDurationsMs: ttsChunkDurationsMs,
+        ttsChunkDurationP50Ms: ttsChunkDurationP50Ms,
+        ttsChunkDurationP95Ms: ttsChunkDurationP95Ms,
+        ttsChunkDurationMaxMs: ttsChunkDurationMaxMs,
+        ttsSlowestChunkIndex: ttsSlowestChunkIndex,
+        ttsSlowestChunkDurationMs: ttsSlowestChunkDurationMs,
+        ttsSlowestChunkCharLength: ttsSlowestChunkCharLength,
         ttsMergeStartedAt: ttsMergeStartedAt,
         ttsMergeCompletedAt: ttsMergeCompletedAt,
         ttsMergeDurationMs: ttsMergeDurationMs,
+        ttsArtifactWriteStartedAt: ttsArtifactWriteStartedAt,
+        ttsArtifactWriteCompletedAt: ttsArtifactWriteCompletedAt,
+        ttsArtifactWriteDurationMs: ttsArtifactWriteDurationMs,
+        dominantTtsLatencyBucket: dominantTtsLatencyBucket,
+        ttsLatencyWarning: ttsLatencyWarning,
+        ttsFirstAudioAvailableDuringSynthesis: ttsFirstAudioAvailableDuringSynthesis,
         ttsTimingStatus: ttsTimingStatus,
         serverAudioArtifactReadyAt: serverAudioArtifactReadyAt,
         audioArtifactReadyAt: audioArtifactReadyAt,
         turnFinishedToAudioArtifactReadyMs: positiveDurationMs(turnFinishedAt, audioArtifactReadyAt),
         ttsCompleteToArtifactReadyMs: ttsCompleteToArtifactReadyMs,
+        ttsFirstChunkCompleteToArtifactReadyMs: ttsFirstChunkCompleteToArtifactReadyMs,
+        ttsRequestToArtifactReadyMs: ttsRequestToArtifactReadyMs,
         asrFinalToArtifactReadyMs: asrFinalToArtifactReadyMs,
         audioDownloadStartedAt: markTime(downloadStart) || markAt(downloadStart),
         audioDownloadReadyAt: markTime(downloadReady) || markAt(downloadReady),
@@ -1356,6 +1459,10 @@
       "ttsRequestTextCharLength",
       "asrFinalToLlmRequestStartMs",
       "asrFinalToAssistantTextReadyMs",
+      "ttsInputCharLength",
+      "ttsChunkingStartedAt",
+      "ttsChunkingCompletedAt",
+      "ttsLongestChunkCharLength",
       "ttsRequestStartedAt",
       "ttsFirstChunkStartedAt",
       "ttsFirstChunkCompletedAt",
@@ -1363,13 +1470,27 @@
       "ttsRequestDurationMs",
       "llmCompleteToTtsRequestStartMs",
       "ttsRequestToFirstChunkMs",
+      "ttsRequestToFirstChunkStartMs",
+      "ttsRequestToFirstChunkCompleteMs",
+      "ttsFirstChunkDurationMs",
       "ttsFirstChunkToCompleteMs",
       "ttsChunkCount",
+      "ttsChunkDurationP50Ms",
+      "ttsChunkDurationP95Ms",
+      "ttsChunkDurationMaxMs",
+      "ttsSlowestChunkIndex",
+      "ttsSlowestChunkDurationMs",
+      "ttsSlowestChunkCharLength",
       "ttsMergeStartedAt",
       "ttsMergeCompletedAt",
       "ttsMergeDurationMs",
+      "ttsArtifactWriteStartedAt",
+      "ttsArtifactWriteCompletedAt",
+      "ttsArtifactWriteDurationMs",
       "ttsCompletedAt",
       "ttsCompleteToArtifactReadyMs",
+      "ttsFirstChunkCompleteToArtifactReadyMs",
+      "ttsRequestToArtifactReadyMs",
       "asrFinalToArtifactReadyMs",
       "dominantPostAsrLatencyMs",
       "memoryWriteCount",
@@ -1409,7 +1530,13 @@
       "memoryRetrieveErrorType",
       "providerMemoryInjectionStatus",
       "providerMemoryInjectionReason",
+      "ttsProvider",
+      "ttsVoice",
+      "ttsFormat",
+      "ttsChunkingStrategy",
       "ttsTimingStatus",
+      "dominantTtsLatencyBucket",
+      "ttsLatencyWarning",
       "dominantPostAsrLatencyBucket",
       "postAsrLatencyWarning",
       "postAsrTimingCompleteness"
@@ -1430,6 +1557,12 @@
     if (typeof responseTiming.ttsRequestTextPreview === "string" && responseTiming.ttsRequestTextPreview) {
       diag.ttsRequestTextPreview = previewText(responseTiming.ttsRequestTextPreview);
     }
+    if (typeof responseTiming.ttsInputPreview === "string" && responseTiming.ttsInputPreview) {
+      diag.ttsInputPreview = previewText(responseTiming.ttsInputPreview);
+    }
+    if (typeof responseTiming.ttsFirstChunkTextPreview === "string" && responseTiming.ttsFirstChunkTextPreview) {
+      diag.ttsFirstChunkTextPreview = previewText(responseTiming.ttsFirstChunkTextPreview);
+    }
     if (typeof responseTiming.llmOutputLooksTruncated === "boolean") {
       diag.llmOutputLooksTruncated = responseTiming.llmOutputLooksTruncated;
     }
@@ -1438,6 +1571,9 @@
     }
     if (typeof responseTiming.llmToTtsTextChanged === "boolean") {
       diag.llmToTtsTextChanged = responseTiming.llmToTtsTextChanged;
+    }
+    if (typeof responseTiming.ttsFirstAudioAvailableDuringSynthesis === "boolean") {
+      diag.ttsFirstAudioAvailableDuringSynthesis = responseTiming.ttsFirstAudioAvailableDuringSynthesis;
     }
     if (typeof responseTiming.memoryWriteAttempted === "boolean") {
       diag.memoryWriteAttempted = responseTiming.memoryWriteAttempted;
@@ -1471,6 +1607,8 @@
     }
     var chunkSummary = cloneTimingSummary(responseTiming.ttsChunkDurationsMs);
     if (chunkSummary) diag.ttsChunkDurationsMs = chunkSummary;
+    var chunkCharLengths = cloneNumberArray(responseTiming.ttsChunkCharLengths, 16);
+    if (chunkCharLengths.length) diag.ttsChunkCharLengths = chunkCharLengths;
   }
 
   function updateTurnDiagnosticFromFields(turnId, fields, observedAt, opts) {

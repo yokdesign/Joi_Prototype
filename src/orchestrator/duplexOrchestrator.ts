@@ -26,7 +26,7 @@ import { MetricsCollector } from "../metrics/metricsCollector.js";
 import { MockASRProvider } from "../providers/mockAsrProvider.js";
 import { MockLLMProvider } from "../providers/mockLlmProvider.js";
 import { MockTTSProvider } from "../providers/mockTtsProvider.js";
-import type { ProviderSet, StreamingLLMProvider, MemoryContextForLLM } from "../providers/interfaces.js";
+import type { ProviderSet, StreamingLLMProvider, StreamingTTSProvider, MemoryContextForLLM } from "../providers/interfaces.js";
 import { StateAwareRouter } from "../routing/stateAwareRouter.js";
 import { RoutingEventEmitter } from "../routing/routingEventEmitter.js";
 import type { RoutingContext, RoutedModelRole, TurnType, RunProfile, RoutingDecision } from "../routing/routingTypes.js";
@@ -275,6 +275,17 @@ type ServerResponseTiming = {
   providerMemoryContextUsedInPrompt: boolean;
   providerMemoryInjectionStatus: MemoryProviderInjectionStatus;
   providerMemoryInjectionReason: string;
+  ttsProvider: string | null;
+  ttsVoice: string | null;
+  ttsFormat: string | null;
+  ttsInputCharLength: number | null;
+  ttsInputPreview: string;
+  ttsChunkingStartedAt: number | null;
+  ttsChunkingCompletedAt: number | null;
+  ttsChunkCharLengths: number[];
+  ttsChunkingStrategy: string | null;
+  ttsFirstChunkTextPreview: string;
+  ttsLongestChunkCharLength: number | null;
   ttsRequestStartedAt: number | null;
   ttsFirstChunkStartedAt: number | null;
   ttsFirstChunkCompletedAt: number | null;
@@ -282,17 +293,41 @@ type ServerResponseTiming = {
   ttsRequestDurationMs: number | null;
   llmCompleteToTtsRequestStartMs: number | null;
   ttsRequestToFirstChunkMs: number | null;
+  ttsRequestToFirstChunkStartMs: number | null;
+  ttsRequestToFirstChunkCompleteMs: number | null;
+  ttsFirstChunkDurationMs: number | null;
   ttsFirstChunkToCompleteMs: number | null;
   ttsChunkCount: number | null;
   ttsChunkDurationsMs: { count: number; p50: number | null; max: number | null } | null;
+  ttsChunkDurationP50Ms: number | null;
+  ttsChunkDurationP95Ms: number | null;
+  ttsChunkDurationMaxMs: number | null;
+  ttsSlowestChunkIndex: number | null;
+  ttsSlowestChunkDurationMs: number | null;
+  ttsSlowestChunkCharLength: number | null;
   ttsMergeStartedAt: number | null;
   ttsMergeCompletedAt: number | null;
   ttsMergeDurationMs: number | null;
+  ttsArtifactWriteStartedAt: number | null;
+  ttsArtifactWriteCompletedAt: number | null;
+  ttsArtifactWriteDurationMs: number | null;
   ttsCompletedAt: number | null;
   audioArtifactReadyAt: number | null;
   ttsCompleteToArtifactReadyMs: number | null;
+  ttsFirstChunkCompleteToArtifactReadyMs: number | null;
+  ttsRequestToArtifactReadyMs: number | null;
   asrFinalToArtifactReadyMs: number | null;
   ttsTimingStatus: ServerResponseTimingStatus;
+  dominantTtsLatencyBucket:
+    | "tts_queue"
+    | "first_chunk_synthesis"
+    | "later_chunk_synthesis"
+    | "wav_merge"
+    | "artifact_write"
+    | "artifact_after_completion_architecture"
+    | "unknown";
+  ttsLatencyWarning: string | null;
+  ttsFirstAudioAvailableDuringSynthesis: boolean | null;
   dominantPostAsrLatencyBucket:
     | "llm_wait"
     | "llm_generation"
@@ -343,6 +378,14 @@ type LlmProviderCompletionDiagnostics = {
 
 type LlmDiagnosticsReadableProvider = StreamingLLMProvider & {
   getLastCompletionDiagnostics?: (sessionId: string, turnId: string) => unknown;
+};
+
+type TtsSynthesisDiagnostics = {
+  readonly [key: string]: unknown;
+};
+
+type TtsDiagnosticsReadableProvider = StreamingTTSProvider & {
+  getLastSynthesisDiagnostics?: (sessionId: string, turnId: string) => unknown;
 };
 
 function finiteNumber(value: unknown): number | null {
@@ -454,6 +497,82 @@ function readLlmProviderCompletionDiagnostics(
   if (typeof maybeReadable.getLastCompletionDiagnostics !== "function") return null;
   const diagnostics = maybeReadable.getLastCompletionDiagnostics(sessionId, turnId);
   return diagnostics && typeof diagnostics === "object" ? diagnostics as LlmProviderCompletionDiagnostics : null;
+}
+
+function finiteNumberArray(value: unknown, maxItems = 16): number[] {
+  if (!Array.isArray(value)) return [];
+  const out: number[] = [];
+  for (const item of value) {
+    const n = finiteNumber(item);
+    if (n === null) continue;
+    out.push(n);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function readTtsSynthesisDiagnostics(
+  provider: StreamingTTSProvider,
+  sessionId: string,
+  turnId: string,
+): TtsSynthesisDiagnostics | null {
+  const maybeReadable = provider as TtsDiagnosticsReadableProvider;
+  if (typeof maybeReadable.getLastSynthesisDiagnostics !== "function") return null;
+  const diagnostics = maybeReadable.getLastSynthesisDiagnostics(sessionId, turnId);
+  return diagnostics && typeof diagnostics === "object" ? diagnostics as TtsSynthesisDiagnostics : null;
+}
+
+function applyTtsSynthesisDiagnostics(
+  timing: ServerResponseTiming,
+  diagnostics: TtsSynthesisDiagnostics | null,
+): void {
+  if (!diagnostics) return;
+  timing.ttsProvider = stringOrNull(diagnostics.ttsProvider) ?? timing.ttsProvider;
+  timing.ttsVoice = stringOrNull(diagnostics.ttsVoice) ?? timing.ttsVoice;
+  timing.ttsFormat = stringOrNull(diagnostics.ttsFormat) ?? timing.ttsFormat;
+  timing.ttsInputCharLength = finiteNumber(diagnostics.ttsInputCharLength) ?? timing.ttsInputCharLength;
+  timing.ttsInputPreview = previewResponseText(stringOrNull(diagnostics.ttsInputPreview) ?? timing.ttsInputPreview);
+  timing.ttsChunkingStartedAt = finiteNumber(diagnostics.ttsChunkingStartedAt) ?? timing.ttsChunkingStartedAt;
+  timing.ttsChunkingCompletedAt = finiteNumber(diagnostics.ttsChunkingCompletedAt) ?? timing.ttsChunkingCompletedAt;
+  const chunkCharLengths = finiteNumberArray(diagnostics.ttsChunkCharLengths);
+  if (chunkCharLengths.length) timing.ttsChunkCharLengths = chunkCharLengths;
+  timing.ttsChunkingStrategy = stringOrNull(diagnostics.ttsChunkingStrategy) ?? timing.ttsChunkingStrategy;
+  timing.ttsFirstChunkTextPreview = previewResponseText(stringOrNull(diagnostics.ttsFirstChunkTextPreview) ?? timing.ttsFirstChunkTextPreview);
+  timing.ttsLongestChunkCharLength = finiteNumber(diagnostics.ttsLongestChunkCharLength) ?? timing.ttsLongestChunkCharLength;
+  timing.ttsRequestStartedAt = finiteNumber(diagnostics.ttsRequestStartedAt) ?? timing.ttsRequestStartedAt;
+  timing.ttsFirstChunkStartedAt = finiteNumber(diagnostics.ttsFirstChunkStartedAt) ?? timing.ttsFirstChunkStartedAt;
+  timing.ttsFirstChunkCompletedAt = finiteNumber(diagnostics.ttsFirstChunkCompletedAt) ?? timing.ttsFirstChunkCompletedAt;
+  timing.ttsRequestEndedAt = finiteNumber(diagnostics.ttsRequestEndedAt) ?? timing.ttsRequestEndedAt;
+  timing.ttsRequestDurationMs = finiteNumber(diagnostics.ttsRequestDurationMs) ?? timing.ttsRequestDurationMs;
+  timing.ttsRequestToFirstChunkStartMs = finiteNumber(diagnostics.ttsRequestToFirstChunkStartMs) ?? timing.ttsRequestToFirstChunkStartMs;
+  timing.ttsRequestToFirstChunkCompleteMs = finiteNumber(diagnostics.ttsRequestToFirstChunkCompleteMs) ?? timing.ttsRequestToFirstChunkCompleteMs;
+  timing.ttsFirstChunkDurationMs = finiteNumber(diagnostics.ttsFirstChunkDurationMs) ?? timing.ttsFirstChunkDurationMs;
+  timing.ttsChunkCount = finiteNumber(diagnostics.ttsChunkCount) ?? timing.ttsChunkCount;
+  const chunkDurations = finiteNumberArray(diagnostics.ttsChunkDurationsMs);
+  if (chunkDurations.length) timing.ttsChunkDurationsMs = summarizeDurations(chunkDurations);
+  timing.ttsChunkDurationP50Ms = finiteNumber(diagnostics.ttsChunkDurationP50Ms) ?? timing.ttsChunkDurationP50Ms;
+  timing.ttsChunkDurationP95Ms = finiteNumber(diagnostics.ttsChunkDurationP95Ms) ?? timing.ttsChunkDurationP95Ms;
+  timing.ttsChunkDurationMaxMs = finiteNumber(diagnostics.ttsChunkDurationMaxMs) ?? timing.ttsChunkDurationMaxMs;
+  timing.ttsSlowestChunkIndex = finiteNumber(diagnostics.ttsSlowestChunkIndex) ?? timing.ttsSlowestChunkIndex;
+  timing.ttsSlowestChunkDurationMs = finiteNumber(diagnostics.ttsSlowestChunkDurationMs) ?? timing.ttsSlowestChunkDurationMs;
+  timing.ttsSlowestChunkCharLength = finiteNumber(diagnostics.ttsSlowestChunkCharLength) ?? timing.ttsSlowestChunkCharLength;
+  timing.ttsMergeStartedAt = finiteNumber(diagnostics.ttsMergeStartedAt) ?? timing.ttsMergeStartedAt;
+  timing.ttsMergeCompletedAt = finiteNumber(diagnostics.ttsMergeCompletedAt) ?? timing.ttsMergeCompletedAt;
+  timing.ttsMergeDurationMs = finiteNumber(diagnostics.ttsMergeDurationMs) ?? timing.ttsMergeDurationMs;
+  timing.ttsArtifactWriteStartedAt = finiteNumber(diagnostics.ttsArtifactWriteStartedAt) ?? timing.ttsArtifactWriteStartedAt;
+  timing.ttsArtifactWriteCompletedAt = finiteNumber(diagnostics.ttsArtifactWriteCompletedAt) ?? timing.ttsArtifactWriteCompletedAt;
+  timing.ttsArtifactWriteDurationMs = finiteNumber(diagnostics.ttsArtifactWriteDurationMs) ?? timing.ttsArtifactWriteDurationMs;
+  timing.audioArtifactReadyAt = finiteNumber(diagnostics.audioArtifactReadyAt) ?? timing.audioArtifactReadyAt;
+  timing.ttsCompletedAt = finiteNumber(diagnostics.ttsCompletedAt) ?? timing.ttsCompletedAt;
+  timing.ttsCompleteToArtifactReadyMs = finiteNumber(diagnostics.ttsCompleteToArtifactReadyMs) ?? timing.ttsCompleteToArtifactReadyMs;
+  timing.ttsFirstChunkCompleteToArtifactReadyMs = finiteNumber(diagnostics.ttsFirstChunkCompleteToArtifactReadyMs) ?? timing.ttsFirstChunkCompleteToArtifactReadyMs;
+  timing.ttsRequestToArtifactReadyMs = finiteNumber(diagnostics.ttsRequestToArtifactReadyMs) ?? timing.ttsRequestToArtifactReadyMs;
+  timing.dominantTtsLatencyBucket = stringOrNull(diagnostics.dominantTtsLatencyBucket) as ServerResponseTiming["dominantTtsLatencyBucket"]
+    ?? timing.dominantTtsLatencyBucket;
+  timing.ttsLatencyWarning = stringOrNull(diagnostics.ttsLatencyWarning) ?? timing.ttsLatencyWarning;
+  if (typeof diagnostics.ttsFirstAudioAvailableDuringSynthesis === "boolean") {
+    timing.ttsFirstAudioAvailableDuringSynthesis = diagnostics.ttsFirstAudioAvailableDuringSynthesis;
+  }
 }
 
 function applyLlmProviderIdentity(
@@ -631,6 +750,17 @@ function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): Ser
     providerMemoryContextUsedInPrompt: false,
     providerMemoryInjectionStatus: "not_available",
     providerMemoryInjectionReason: "not_available",
+    ttsProvider: null,
+    ttsVoice: null,
+    ttsFormat: null,
+    ttsInputCharLength: null,
+    ttsInputPreview: "",
+    ttsChunkingStartedAt: null,
+    ttsChunkingCompletedAt: null,
+    ttsChunkCharLengths: [],
+    ttsChunkingStrategy: null,
+    ttsFirstChunkTextPreview: "",
+    ttsLongestChunkCharLength: null,
     ttsRequestStartedAt: null,
     ttsFirstChunkStartedAt: null,
     ttsFirstChunkCompletedAt: null,
@@ -638,17 +768,34 @@ function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): Ser
     ttsRequestDurationMs: null,
     llmCompleteToTtsRequestStartMs: null,
     ttsRequestToFirstChunkMs: null,
+    ttsRequestToFirstChunkStartMs: null,
+    ttsRequestToFirstChunkCompleteMs: null,
+    ttsFirstChunkDurationMs: null,
     ttsFirstChunkToCompleteMs: null,
     ttsChunkCount: null,
     ttsChunkDurationsMs: null,
+    ttsChunkDurationP50Ms: null,
+    ttsChunkDurationP95Ms: null,
+    ttsChunkDurationMaxMs: null,
+    ttsSlowestChunkIndex: null,
+    ttsSlowestChunkDurationMs: null,
+    ttsSlowestChunkCharLength: null,
     ttsMergeStartedAt: null,
     ttsMergeCompletedAt: null,
     ttsMergeDurationMs: null,
+    ttsArtifactWriteStartedAt: null,
+    ttsArtifactWriteCompletedAt: null,
+    ttsArtifactWriteDurationMs: null,
     ttsCompletedAt: null,
     audioArtifactReadyAt: null,
     ttsCompleteToArtifactReadyMs: null,
+    ttsFirstChunkCompleteToArtifactReadyMs: null,
+    ttsRequestToArtifactReadyMs: null,
     asrFinalToArtifactReadyMs: null,
     ttsTimingStatus: "not_available",
+    dominantTtsLatencyBucket: "unknown",
+    ttsLatencyWarning: null,
+    ttsFirstAudioAvailableDuringSynthesis: null,
     dominantPostAsrLatencyBucket: "unknown",
     dominantPostAsrLatencyMs: null,
     postAsrLatencyWarning: null,
@@ -708,15 +855,21 @@ function finalizeServerResponseTiming(timing: ServerResponseTiming): ServerRespo
   timing.asrFinalToLlmRequestStartMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.llmRequestStartedAt);
   timing.asrFinalToAssistantTextReadyMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.assistantTextReadyAt);
   timing.llmCompleteToTtsRequestStartMs = finiteDurationMs(timing.llmRequestEndedAt, timing.ttsRequestStartedAt);
-  timing.ttsRequestDurationMs = finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsRequestEndedAt);
-  timing.ttsRequestToFirstChunkMs = finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkStartedAt);
+  timing.ttsRequestDurationMs = timing.ttsRequestDurationMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsRequestEndedAt);
+  timing.ttsRequestToFirstChunkMs = timing.ttsRequestToFirstChunkMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkStartedAt);
+  timing.ttsRequestToFirstChunkStartMs = timing.ttsRequestToFirstChunkStartMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkStartedAt);
+  timing.ttsRequestToFirstChunkCompleteMs = timing.ttsRequestToFirstChunkCompleteMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkCompletedAt);
+  timing.ttsFirstChunkDurationMs = timing.ttsFirstChunkDurationMs ?? finiteDurationMs(timing.ttsFirstChunkStartedAt, timing.ttsFirstChunkCompletedAt);
   timing.ttsFirstChunkToCompleteMs = finiteDurationMs(timing.ttsFirstChunkStartedAt ?? timing.ttsFirstChunkCompletedAt, timing.ttsRequestEndedAt);
-  timing.ttsCompletedAt = timing.ttsRequestEndedAt;
+  timing.ttsCompletedAt = timing.ttsCompletedAt ?? timing.ttsRequestEndedAt;
   if (timing.audioArtifactReadyAt === null) timing.audioArtifactReadyAt = timing.ttsFirstChunkStartedAt ?? timing.ttsRequestEndedAt;
-  timing.ttsCompleteToArtifactReadyMs = finiteDurationMs(timing.ttsCompletedAt, timing.audioArtifactReadyAt);
+  timing.ttsArtifactWriteDurationMs = timing.ttsArtifactWriteDurationMs ?? finiteDurationMs(timing.ttsArtifactWriteStartedAt, timing.ttsArtifactWriteCompletedAt);
+  timing.ttsCompleteToArtifactReadyMs = timing.ttsCompleteToArtifactReadyMs ?? finiteDurationMs(timing.ttsCompletedAt, timing.audioArtifactReadyAt);
   if (timing.ttsCompleteToArtifactReadyMs === null && timing.ttsCompletedAt !== null && timing.audioArtifactReadyAt !== null) {
     timing.ttsCompleteToArtifactReadyMs = 0;
   }
+  timing.ttsFirstChunkCompleteToArtifactReadyMs = timing.ttsFirstChunkCompleteToArtifactReadyMs ?? finiteDurationMs(timing.ttsFirstChunkCompletedAt, timing.audioArtifactReadyAt);
+  timing.ttsRequestToArtifactReadyMs = timing.ttsRequestToArtifactReadyMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.audioArtifactReadyAt);
   timing.asrFinalToArtifactReadyMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.audioArtifactReadyAt);
   timing.llmTimingStatus = timing.llmRequestEndedAt !== null
     ? (timing.llmFirstTokenAt !== null ? "observed" : "not_observed_non_streaming")
@@ -846,6 +999,7 @@ export class DuplexOrchestrator {
   private readonly escalationLlm: StreamingLLMProvider;
   private readonly utilityLlm: StreamingLLMProvider;
   private readonly primaryLlm: StreamingLLMProvider;
+  private readonly ttsProviderForDiagnostics: StreamingTTSProvider;
 
   /** H1: Recovery context from interrupted turns, keyed by sessionId */
   private readonly recoveryContexts = new Map<string, {
@@ -889,6 +1043,7 @@ export class DuplexOrchestrator {
     this.primaryLlm = llm;
     this.escalationLlm = providers?.escalationLlm ?? llm;
     this.utilityLlm = providers?.utilityLlm ?? llm;
+    this.ttsProviderForDiagnostics = tts;
     // TODO(Phase-2): pass DefaultProviderRegistry instance with real providers + HealthChangeCallback
     this.modelRouter = new StateAwareRouter();
     this.routingEvents = new RoutingEventEmitter(
@@ -1834,9 +1989,13 @@ export class DuplexOrchestrator {
         });
         this.syncAvatar(sessionId);
       });
-      responseTiming.ttsRequestEndedAt = Date.now();
-      responseTiming.ttsChunkCount = ttsChunkCount;
-      responseTiming.ttsChunkDurationsMs = summarizeDurations(ttsInterChunkDurationsMs);
+      applyTtsSynthesisDiagnostics(
+        responseTiming,
+        readTtsSynthesisDiagnostics(this.ttsProviderForDiagnostics, sessionId, turnId),
+      );
+      responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
+      responseTiming.ttsChunkCount = responseTiming.ttsChunkCount ?? ttsChunkCount;
+      responseTiming.ttsChunkDurationsMs = responseTiming.ttsChunkDurationsMs ?? summarizeDurations(ttsInterChunkDurationsMs);
     };
 
     // DEC-073 / GAP-02-C: the inner try/catch/finally below preserves

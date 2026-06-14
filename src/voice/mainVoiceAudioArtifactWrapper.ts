@@ -43,6 +43,7 @@ export interface MainVoiceAudioArtifactWrapperInput {
   readonly playable_at_ms?: number;
   readonly first_playable_at_ms?: number;
   readonly fallback_reason?: MainVoiceAudioArtifactFallbackReason;
+  readonly tts_diagnostics?: Record<string, unknown>;
 }
 
 export interface MainVoiceAudioArtifactFailureWrapperInput {
@@ -84,6 +85,7 @@ export interface MainVoiceAudioArtifactObservation {
   readonly text_hash: string;
   readonly metrics: MainVoiceAudioMetrics;
   readonly lifecycle: MainVoiceAudioLifecycleSnapshot;
+  readonly tts_diagnostics?: Record<string, unknown>;
 }
 
 export function wrapMainVoiceAudioArtifactResult(
@@ -117,7 +119,7 @@ export function wrapMainVoiceAudioArtifactResult(
     stop_reason: "artifact_only_completed",
   });
 
-  return toObservation(completed, input.fallback_reason ?? "artifact_route_offline_transport");
+  return toObservation(completed, input.fallback_reason ?? "artifact_route_offline_transport", input.tts_diagnostics);
 }
 
 export function wrapMainVoiceAudioArtifactFailure(
@@ -171,6 +173,7 @@ function createRequest(input: RequestInput, requestedAtMs: number) {
 function toObservation(
   lifecycle: MainVoiceAudioLifecycleSnapshot,
   fallbackReason: MainVoiceAudioArtifactFallbackReason,
+  ttsDiagnostics?: Record<string, unknown>,
 ): MainVoiceAudioArtifactObservation {
   const completed = lifecycle.completed;
   const failed = lifecycle.failed;
@@ -197,6 +200,7 @@ function toObservation(
     text_hash: lifecycle.request.text_hash,
     metrics: lifecycle.metrics,
     lifecycle,
+    tts_diagnostics: ttsDiagnostics,
   });
 }
 

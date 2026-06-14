@@ -1292,21 +1292,49 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               asrFinalToLlmRequestStartMs: 50,
               asrFinalToAssistantTextReadyMs: 1000,
               ttsRequestStartedAt: 1_781_360_002_320,
+              ttsProvider: "cosyvoice3-opc-a2-v1",
+              ttsVoice: "default",
+              ttsFormat: "audio/wav",
+              ttsInputCharLength: 84,
+              ttsInputPreview: "好的，我会拆开看。",
+              ttsChunkingStartedAt: 1_781_360_002_321,
+              ttsChunkingCompletedAt: 1_781_360_002_322,
+              ttsChunkCharLengths: [30, 28, 26],
+              ttsChunkingStrategy: "punctuation_aware",
+              ttsFirstChunkTextPreview: "第一段。",
+              ttsLongestChunkCharLength: 30,
               ttsFirstChunkStartedAt: 1_781_360_006_100,
               ttsFirstChunkCompletedAt: 1_781_360_006_100,
               ttsRequestEndedAt: 1_781_360_006_300,
               ttsRequestDurationMs: 3980,
               llmCompleteToTtsRequestStartMs: 120,
               ttsRequestToFirstChunkMs: 3780,
+              ttsRequestToFirstChunkStartMs: 20,
+              ttsRequestToFirstChunkCompleteMs: 1320,
+              ttsFirstChunkDurationMs: 1300,
               ttsFirstChunkToCompleteMs: 200,
               ttsChunkCount: 4,
               ttsChunkDurationsMs: { count: 4, p50: 920, max: 1300 },
-              ttsMergeStartedAt: null,
-              ttsMergeCompletedAt: null,
-              ttsMergeDurationMs: null,
+              ttsChunkDurationP50Ms: 920,
+              ttsChunkDurationP95Ms: 1300,
+              ttsChunkDurationMaxMs: 1300,
+              ttsSlowestChunkIndex: 1,
+              ttsSlowestChunkDurationMs: 1300,
+              ttsSlowestChunkCharLength: 30,
+              ttsMergeStartedAt: 1_781_360_006_000,
+              ttsMergeCompletedAt: 1_781_360_006_050,
+              ttsMergeDurationMs: 50,
+              ttsArtifactWriteStartedAt: 1_781_360_006_050,
+              ttsArtifactWriteCompletedAt: 1_781_360_006_100,
+              ttsArtifactWriteDurationMs: 50,
               ttsCompletedAt: 1_781_360_006_300,
               audioArtifactReadyAt: 1_781_360_006_100,
               ttsCompleteToArtifactReadyMs: 0,
+              ttsRequestToArtifactReadyMs: 3780,
+              ttsFirstChunkCompleteToArtifactReadyMs: 2480,
+              dominantTtsLatencyBucket: "artifact_after_completion_architecture",
+              ttsLatencyWarning: "artifact_after_completion_path",
+              ttsFirstAudioAvailableDuringSynthesis: false,
               asrFinalToArtifactReadyMs: 4900,
               ttsTimingStatus: "observed",
               dominantPostAsrLatencyBucket: "tts_synthesis",
@@ -1386,14 +1414,44 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.asrFinalToLlmRequestStartMs).toBe(50);
       expect(timeline.asrFinalToAssistantTextReadyMs).toBe(1000);
       expect(timeline.ttsRequestStartedAt).toBe(1_781_360_002_320);
+      expect(timeline.ttsProvider).toBe("cosyvoice3-opc-a2-v1");
+      expect(timeline.ttsVoice).toBe("default");
+      expect(timeline.ttsFormat).toBe("audio/wav");
+      expect(timeline.ttsInputCharLength).toBe(84);
+      expect(timeline.ttsInputPreview).toBe("好的，我会拆开看。");
+      expect(timeline.ttsChunkingStartedAt).toBe(1_781_360_002_321);
+      expect(timeline.ttsChunkingCompletedAt).toBe(1_781_360_002_322);
+      expect(timeline.ttsChunkCharLengths).toEqual([30, 28, 26]);
+      expect(timeline.ttsChunkingStrategy).toBe("punctuation_aware");
+      expect(timeline.ttsFirstChunkTextPreview).toBe("第一段。");
+      expect(timeline.ttsLongestChunkCharLength).toBe(30);
       expect(timeline.ttsFirstChunkStartedAt).toBe(1_781_360_006_100);
+      expect(timeline.ttsFirstChunkCompletedAt).toBe(1_781_360_006_100);
       expect(timeline.ttsCompletedAt).toBe(1_781_360_006_300);
       expect(timeline.ttsRequestDurationMs).toBe(3980);
       expect(timeline.llmCompleteToTtsRequestStartMs).toBe(120);
       expect(timeline.ttsRequestToFirstChunkMs).toBe(3780);
+      expect(timeline.ttsRequestToFirstChunkStartMs).toBe(20);
+      expect(timeline.ttsRequestToFirstChunkCompleteMs).toBe(1320);
+      expect(timeline.ttsFirstChunkDurationMs).toBe(1300);
       expect(timeline.ttsChunkCount).toBe(4);
       expect(timeline.ttsChunkDurationsMs).toEqual({ count: 4, p50: 920, max: 1300 });
+      expect(timeline.ttsChunkDurationP50Ms).toBe(920);
+      expect(timeline.ttsChunkDurationP95Ms).toBe(1300);
+      expect(timeline.ttsChunkDurationMaxMs).toBe(1300);
+      expect(timeline.ttsSlowestChunkIndex).toBe(1);
+      expect(timeline.ttsSlowestChunkDurationMs).toBe(1300);
+      expect(timeline.ttsSlowestChunkCharLength).toBe(30);
+      expect(timeline.ttsMergeDurationMs).toBe(50);
+      expect(timeline.ttsArtifactWriteStartedAt).toBe(1_781_360_006_050);
+      expect(timeline.ttsArtifactWriteCompletedAt).toBe(1_781_360_006_100);
+      expect(timeline.ttsArtifactWriteDurationMs).toBe(50);
       expect(timeline.serverAudioArtifactReadyAt).toBe(1_781_360_006_100);
+      expect(timeline.ttsRequestToArtifactReadyMs).toBe(3780);
+      expect(timeline.ttsFirstChunkCompleteToArtifactReadyMs).toBe(2480);
+      expect(timeline.dominantTtsLatencyBucket).toBe("artifact_after_completion_architecture");
+      expect(timeline.ttsLatencyWarning).toBe("artifact_after_completion_path");
+      expect(timeline.ttsFirstAudioAvailableDuringSynthesis).toBe(false);
       expect(timeline.asrFinalToArtifactReadyMs).toBe(4900);
       expect(timeline.ttsTimingStatus).toBe("observed");
       expect(timeline.dominantPostAsrLatencyBucket).toBe("tts_synthesis");

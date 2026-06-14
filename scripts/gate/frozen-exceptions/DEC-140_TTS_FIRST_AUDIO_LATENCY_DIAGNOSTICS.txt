@@ -1,0 +1,40 @@
+# DEC-140_TTS_FIRST_AUDIO_LATENCY_DIAGNOSTICS — frozen-exception allowlist
+# -------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-140 -> WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01
+#   Baseline: 5c77b89 (= origin/main at kickoff).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-140_TTS_FIRST_AUDIO_LATENCY_DIAGNOSTICS
+#
+# Authorized work (debug-only TTS first-audio latency diagnostics ONLY):
+#   Attach bounded CosyVoice TTS chunk / merge / artifact-write timing metadata
+#   to the existing turn_finished transcript responseTiming payload so Owner
+#   Continuous latency exports can distinguish first chunk synthesis, later
+#   chunk synthesis, WAV merge, artifact write, and the current
+#   artifact-after-completion limitation. This does NOT change CosyVoice
+#   synthesis behavior, chunk size, timeout, voice, format, provider routing,
+#   ASR, LLM, playback, registry, endpointing, or WebSocket behavior.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - WebSocket schema changes or protocol.ts / src/types.ts edits.
+#   - Provider interface changes or provider replacement.
+#   - CosyVoice behavior, chunk-size, timeout, voice, speed, or output-format changes.
+#   - TTS streaming, R2 streaming, or realtime chunk transport implementation.
+#   - LLM prompt, memory, routing policy, temperature, max-token policy changes.
+#   - ASR endpointing, min-content, VAD, noise suppression, AEC, or AudioWorklet.
+#   - Runtime playback semantics, registry, Unity, Memory runtime, or no-headset behavior.
+#   - Raw prompt, raw provider request body, secret, token, raw audio, PCM,
+#     base64 audio, WAV bytes, or audio blob export.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-140_TTS_FIRST_AUDIO_LATENCY_DIAGNOSTICS npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

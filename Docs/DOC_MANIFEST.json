@@ -411,7 +411,8 @@
     "Docs/222_VOICE_Server_LLM_TTS_Timing_Attribution_zh.md",
     "Docs/223_VOICE_LLM_Finish_Reason_Token_Truncation_Diagnostics_zh.md",
     "Docs/224_JOI_Memory_Effectiveness_Audit_And_Walla_WEM_Comparison_zh.md",
-    "Docs/225_JOI_Memory_Evidence_Instrumentation_zh.md"
+    "Docs/225_JOI_Memory_Evidence_Instrumentation_zh.md",
+    "Docs/226_VOICE_TTS_First_Audio_Latency_Diagnostics_zh.md"
   ],
   "historical_docs": [
     {

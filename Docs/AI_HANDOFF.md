@@ -8,6 +8,28 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## TTS First-audio Latency Diagnostics / TTS 首音频延迟诊断
+
+Doc 226 / DEC-140 covers `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`. The current implementation adds bounded CosyVoice TTS diagnostics for first chunk start/completion, chunk duration distribution, slowest chunk, WAV merge, artifact write, artifact readiness, and the artifact-after-completion limitation.
+
+Doc 226 / DEC-140 覆盖 `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`。当前实现新增有界 CosyVoice TTS diagnostics，覆盖 first chunk start/completion、chunk duration distribution、slowest chunk、WAV merge、artifact write、artifact readiness，以及 artifact-after-completion 限制。
+
+This is diagnostics only. It changes no CosyVoice synthesis behavior, chunk size, timeout, speed, voice, output format, provider interface, ASR/LLM behavior, WebSocket schema, playback semantics, TTS streaming, R2 streaming, AudioWorklet, Unity, `.env`, or raw-audio export.
+
+这只是 diagnostics。它不改变 CosyVoice synthesis behavior、chunk size、timeout、speed、voice、output format、provider interface、ASR/LLM behavior、WebSocket schema、playback semantics、TTS streaming、R2 streaming、AudioWorklet、Unity、`.env` 或 raw-audio export。
+
+Runtime smoke `debug-lu6vl7` is complete. The Owner ran the five-line short script in the Win11 local browser with headphones; all five replies autoplayed, waveform UI stayed visible, and there was no silence, truncation, or odd noise. Auto-export produced valid transcript/log/latency/downlink JSON, five truthful playback records, `audio_artifact_missing=0`, `autoplay_rejected=0`, and no raw audio / PCM / base64 / blob fields.
+
+Runtime smoke `debug-lu6vl7` 已完成。Owner 在 Win11 本地浏览器、耳机模式下完成五句短测；五句全部自动出声，waveform UI 可见，没有无声、截断或怪声。Auto-export 产出 valid transcript/log/latency/downlink JSON，5 条真实 playback record，`audio_artifact_missing=0`，`autoplay_rejected=0`，且无 raw audio / PCM / base64 / blob 字段。
+
+The key finding is architectural: Turn 3 took about `11.5s` LLM plus `36.7s` TTS. The first CosyVoice chunk completed at about `5.1s`, but playback could not start until all seven chunks were synthesized, merged, and written as a final WAV artifact. Turn 4 showed the same pattern at a smaller scale, about `8.6s` LLM plus `22.4s` TTS. Treat the next voice-latency step as a TTS first-audio optimization predecision or R2 streaming predecision, not an ASR, endpointing, LLM truncation, or browser playback fix.
+
+关键发现是架构性的：第三句约 `11.5s` LLM 加 `36.7s` TTS。首个 CosyVoice chunk 约 `5.1s` 已完成，但当前路径必须等待 7 个 chunk 全部串行合成、merge 并写成最终 WAV artifact 后才能开始播放。第四句也呈现同一模式，只是规模较小，约 `8.6s` LLM 加 `22.4s` TTS。下一步语音延迟工作应视为 TTS first-audio optimization predecision 或 R2 streaming predecision，而不是 ASR、endpointing、LLM truncation 或浏览器播放修复。
+
+Codex's in-app browser is still not suitable for microphone authorization; browser voice validation must use the Win11 local browser.
+
+Codex 内置浏览器仍不适合麦克风授权；browser voice validation 必须使用 Win11 本地浏览器。
+
 ## Memory Evidence Instrumentation / 记忆证据埋点
 
 Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.

@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-VOICE-LLM-FINISH-DIAGNOSTICS-EXPORT-WIRING-FIX-01` |
-| 名称 / Name | LLM Finish Diagnostics Auto-export Wiring Fix |
+| ID | `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01` |
+| 名称 / Name | TTS First-audio Latency Diagnostics |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `641aa88` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `5c77b89` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify + short browser runtime smoke passed; local commit pending）**：上轮综合 smoke `debug-0gw9gf` 证明 memory 与 TTS timing evidence 已进入 auto-export，但 LLM finish / usage / truncation 字段未出现在 `latency.turnTimelines[]`。根因是客户端 timeline projection 遗漏了既有 `turn_finished.payload.transcript.responseTiming` 中已经存在的 LLM diagnostics。本 WP 只修 export wiring 与回归测试，不改变 LLM prompt、model、routing、provider behavior、ASR/TTS behavior、memory runtime、WebSocket schema、playback semantics 或 raw-audio export；不触 Walla WEM。短 browser smoke `debug-rjpbte` 已确认 5/5 自动出声、`audio_artifact_missing=0`、`autoplay_rejected=0`、LLM finish/usage/truncation 字段真实进入 auto-export；第三句延迟由 long-response TTS synthesis 主导。 |
+| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify + runtime smoke passed; local commit pending）**：本 WP 只补 CosyVoice / TTS 首音频、chunk synthesis、WAV merge、artifact write 与 artifact-after-completion diagnostics。新增字段通过既有 `turn_finished.payload.transcript.responseTiming` 与 Owner Continuous `latency.turnTimelines[]` 导出；runtime smoke `debug-lu6vl7` 证实 5/5 自动播放、`audio_artifact_missing=0`、`autoplay_rejected=0`，第三句慢点为约 `11.5s` LLM + `36.7s` TTS artifact-after-completion。DEC-140 只授权 `src/orchestrator/duplexOrchestrator.ts` 的窄 frozen exception。不得改变 CosyVoice 行为、chunk size、timeout、speed、音色、输出格式、provider interface、ASR/LLM behavior、WebSocket schema、playback semantics、TTS/R2 streaming、AudioWorklet、Unity、`.env` 或 raw-audio export；Walla WEM untouched。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01（Doc 223;commit a2a44f2 已 push origin/main）</summary>
 
