@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01` |
-| 名称 / Name | JOI Memory Evidence Instrumentation |
+| ID | `WP-VOICE-LLM-FINISH-DIAGNOSTICS-EXPORT-WIRING-FIX-01` |
+| 名称 / Name | LLM Finish Diagnostics Auto-export Wiring Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `97c789e` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `641aa88` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify completed; runtime smoke deferred; local commit pending）**：新增 Doc 225 / DEC-139，只把 memory write / retrieval / context construction / provider handoff evidence 写入既有 `turn_finished.payload.transcript.responseTiming` 并映射到 Owner Continuous `latency.turnTimelines[]`。`RealLlmProvider` 明确记录 `providerReceivedMemoryContext=true` 但 `providerMemoryContextUsedInPrompt=false`，不改变 prompt、memory injection、provider behavior、ASR/TTS/LLM behavior、WebSocket schema、endpointing、registry、playback semantics 或 raw-audio export。本轮不跑 browser voice smoke、不重启 8894、不触 OPC；Walla WEM 未读、未改、未 stage。下一步推荐 `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01`（安静环境，仅验证字段可见，不声明 memory quality pass）。 |
+| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify + short browser runtime smoke passed; local commit pending）**：上轮综合 smoke `debug-0gw9gf` 证明 memory 与 TTS timing evidence 已进入 auto-export，但 LLM finish / usage / truncation 字段未出现在 `latency.turnTimelines[]`。根因是客户端 timeline projection 遗漏了既有 `turn_finished.payload.transcript.responseTiming` 中已经存在的 LLM diagnostics。本 WP 只修 export wiring 与回归测试，不改变 LLM prompt、model、routing、provider behavior、ASR/TTS behavior、memory runtime、WebSocket schema、playback semantics 或 raw-audio export；不触 Walla WEM。短 browser smoke `debug-rjpbte` 已确认 5/5 自动出声、`audio_artifact_missing=0`、`autoplay_rejected=0`、LLM finish/usage/truncation 字段真实进入 auto-export；第三句延迟由 long-response TTS synthesis 主导。 |
 
 <details><summary>上一条 Active(已完成):WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01（Doc 223;commit a2a44f2 已 push origin/main）</summary>
 

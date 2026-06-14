@@ -127,6 +127,14 @@ Runtime smoke is deferred because the Owner environment is currently unsuitable 
 
 运行时 smoke 因 Owner 当前环境不适合语音测试而延期。下一步必须在安静环境、耳机模式下做 browser smoke，读取 auto-export 四件套并确认新增字段可见，然后再决定是否进入 LLM output-cap diagnostics 或 `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`。
 
+Combined smoke `debug-0gw9gf` later showed that memory evidence and TTS timing were present in the auto-export bundle, but the LLM finish / usage / truncation fields were absent from `latency.turnTimelines[]`. The root cause is client-side projection: the existing `responseTiming` fields were copied into diagnostics but not emitted by `buildLatencyTurnTimelines()`. `WP-VOICE-LLM-FINISH-DIAGNOSTICS-EXPORT-WIRING-FIX-01` maps those existing fields into the timeline export; it changes no prompt, provider behavior, model routing, schema, memory runtime behavior, or raw-audio export. Runtime smoke must confirm field visibility before the fix is considered complete.
+
+后续综合 smoke `debug-0gw9gf` 显示 memory evidence 与 TTS timing 已进入 auto-export，但 LLM finish / usage / truncation 字段没有出现在 `latency.turnTimelines[]`。根因是客户端投影层：既有 `responseTiming` 字段已经复制到 diagnostics，但 `buildLatencyTurnTimelines()` 没有把它们输出到 timeline export。`WP-VOICE-LLM-FINISH-DIAGNOSTICS-EXPORT-WIRING-FIX-01` 只把这些既有字段映射进 timeline export；不改变 prompt、provider behavior、model routing、schema、memory runtime behavior 或 raw-audio export。该修复完成前必须用 runtime smoke 确认字段可见。
+
+Short runtime smoke `debug-rjpbte` confirmed the export wiring fix: 5 turn timelines contain `llmFinishReason`, usage, truncation, assistant-vs-TTS equality, and memory evidence; all five playback records are truthful and natural, `audio_artifact_missing=0`, `autoplay_rejected=0`, and raw audio / PCM / base64 / blob remain absent. The slow third turn is attributable to long-response TTS synthesis (`ttsRequestDurationMs` about 31.4s), not ASR finalization or playback-start delay. Any audible artifact should be handled by a later TTS/prosody diagnostics WP.
+
+短 browser smoke `debug-rjpbte` 已确认本次 export wiring fix：5 条 turn timeline 均包含 `llmFinishReason`、usage、truncation、assistant-vs-TTS equality 和 memory evidence；5 条 playback record 都真实且自然结束，`audio_artifact_missing=0`，`autoplay_rejected=0`，raw audio / PCM / base64 / blob 仍 absent。第三句慢点归因于 long-response TTS synthesis（`ttsRequestDurationMs` 约 31.4s），不是 ASR finalization 或 playback-start delay。听感中的轻微怪音应交给后续 TTS/prosody diagnostics WP 单独处理。
+
 ## Memory Effectiveness Audit and Walla WEM Comparison / 记忆有效性审计与 Walla WEM 对比
 
 `WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-WALLA-WEM-COMPARISON-01` has been archived in Doc 224. The audit was docs-only and used the Owner-authorized Walla WEM report as a read-only architecture reference; the Walla file remains untracked, unstaged, unmodified, and not canonical for JOI decisions.

@@ -76,6 +76,32 @@ The Owner stated that the current environment is unsuitable for voice testing. T
 
 A later quiet-room browser smoke with headphones must read the auto-export bundle and confirm that the new LLM finish / usage / truncation fields are visible in `latency.turnTimelines[]`, raw audio remains absent, and autoplay/playback evidence is trustworthy before deciding whether to enter LLM output-cap diagnostics or `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`.
 
+## 7a. 导出接线修复 / Export Wiring Fix
+
+后续综合 smoke `debug-0gw9gf` 暴露了一个接线缺口：memory evidence 与 TTS timing 字段已经出现在真实 auto-export 中，但 `llmFinishReason`、`llmUsageStatus`、`llmOutputLooksTruncated` 和 `assistantTextEqualsTtsRequestText` 等 LLM completion 字段在四件套中均为缺失。
+
+A later combined smoke, `debug-0gw9gf`, exposed a wiring gap: memory evidence and TTS timing fields were already present in the real auto-export bundle, but LLM completion fields such as `llmFinishReason`, `llmUsageStatus`, `llmOutputLooksTruncated`, and `assistantTextEqualsTtsRequestText` were absent across the four-file bundle.
+
+只读检查确认 server / provider 层已经把这些字段写入既有 `turn_finished.payload.transcript.responseTiming`，Debug Console 也已经把 `responseTiming` 合并进 turn diagnostics。真正缺口在 `buildLatencyTurnTimelines()`：它输出了 timing/status 字段，却遗漏了既有 diagnostics 上的 LLM finish / usage / truncation / TTS handoff 字段。
+
+Read-only inspection confirmed that the server / provider layer already writes these fields into the existing `turn_finished.payload.transcript.responseTiming`, and the Debug Console already merges `responseTiming` into turn diagnostics. The actual gap is in `buildLatencyTurnTimelines()`: it emits timing/status fields but omitted the LLM finish / usage / truncation / TTS handoff fields already present on diagnostics.
+
+修复策略是只补 client-side export projection：把既有 bounded diagnostics 字段映射进 `latency.turnTimelines[]`，并用 UI export 回归测试锁定。该修复不改变 LLM prompt、model、routing、provider behavior、ASR/TTS behavior、memory runtime、WebSocket schema、playback semantics、raw prompt/secret export 或 raw-audio export。
+
+The fix is limited to client-side export projection: map the existing bounded diagnostics into `latency.turnTimelines[]` and lock the behavior with a UI export regression test. It changes no LLM prompt, model, routing, provider behavior, ASR/TTS behavior, memory runtime, WebSocket schema, playback semantics, raw prompt / secret export, or raw-audio export.
+
+本小节不改变 Doc 223 的原始技术结论：runtime/browser voice validation 仍需要在安静耳机环境中完成；本次修复的 acceptance 标准是 auto-export 中 LLM finish / usage / truncation 字段真实可见，且 memory/TTS/playback evidence 不回退。
+
+This section does not change Doc 223's original technical conclusion: runtime/browser voice validation still must be completed in a quiet headphone environment. The acceptance criterion for this fix is that the LLM finish / usage / truncation fields are visible in auto-export while memory/TTS/playback evidence does not regress.
+
+短 browser smoke `debug-rjpbte` 已完成该 acceptance check：`turnTimelines[]` 共 5 条，全部包含 `llmProvider`、`llmModel`、`llmFinishReason`、`llmUsageStatus`、token usage、`llmOutputLooksTruncated`、`llmOutputTruncationReason`、`assistantTextEqualsTtsRequestText` 与 memory evidence。5 条 playback record 全部 `played=true` 且自然结束，`audio_artifact_missing=0`，`audio_artifact_not_expected=0`，`autoplay_rejected=0`，raw audio / PCM / base64 / blob absent。
+
+Short browser smoke `debug-rjpbte` completed that acceptance check: `turnTimelines[]` has 5 entries, and all include `llmProvider`, `llmModel`, `llmFinishReason`, `llmUsageStatus`, token usage, `llmOutputLooksTruncated`, `llmOutputTruncationReason`, `assistantTextEqualsTtsRequestText`, and memory evidence. All 5 playback records are `played=true` and ended naturally, with `audio_artifact_missing=0`, `audio_artifact_not_expected=0`, `autoplay_rejected=0`, and raw audio / PCM / base64 / blob absent.
+
+该 smoke 还解释了 Owner 主观反馈中的第三句延迟：第三句 `llmFinishReason=stop`、`llmOutputLooksTruncated=false`、`assistantTextEqualsTtsRequestText=true`，但 `ttsRequestDurationMs` 约 31.4s、`ttsRequestToFirstChunkMs` 约 29.4s，dominant bucket 为 `tts_synthesis`。因此本轮主要慢点不在 ASR finalization、LLM finish truncation、artifact route 或 playback-start，而在长回复 TTS synthesis / first-audio latency。
+
+The smoke also explains the Owner's subjective report that the third turn was slow: the third turn had `llmFinishReason=stop`, `llmOutputLooksTruncated=false`, and `assistantTextEqualsTtsRequestText=true`, but `ttsRequestDurationMs` was about 31.4s, `ttsRequestToFirstChunkMs` about 29.4s, and the dominant bucket was `tts_synthesis`. Therefore the main slowdown in this round is not ASR finalization, LLM finish truncation, the artifact route, or playback-start delay; it is long-response TTS synthesis / first-audio latency.
+
 ## 8. 红线 / Redlines
 
 - 不改 ASR / endpointing / min-content / VAD / noise suppression。
