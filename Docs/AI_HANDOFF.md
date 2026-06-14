@@ -35,6 +35,14 @@ Doc 227 adds the docs-only TTS first-audio optimization predecision. It recommen
 Doc 227 新增 docs-only TTS first-audio optimization predecision。推荐下一主线 WP 为 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK`，只有在 first playable chunk contract 边界被理解后，才进入 `WP-VOICE-R2-STREAMING-PREDECISION`。Response length policy 与 CosyVoice prosody/artifact diagnostics 保持为并行候选。
 
 
+Doc 228 adds the docs-only first playable chunk prototype precheck. The conclusion is cautiously feasible: a tiny behind-flag prototype may write each successful CosyVoice synthesis chunk as a segment-level WAV artifact and queue it in the browser, but only if playback truthfulness, ordering, barge-in cancellation, auto-export evidence, no-raw-audio export, and rollback stay intact. `audio_artifact_ready` should remain final merged artifact readiness; segment readiness needs separate metadata such as `audio_segment_ready` or `first_playable_segment_ready`.
+
+Doc 228 新增 docs-only first playable chunk prototype precheck。结论是谨慎可行：一个极小 behind-flag prototype 可以把每个成功的 CosyVoice synthesis chunk 写成 segment-level WAV artifact 并在浏览器排队播放，但前提是 playback truthfulness、顺序、barge-in cancellation、auto-export evidence、不导出 raw audio 和 rollback 全部保持 intact。`audio_artifact_ready` 应继续表示最终 merged artifact ready；segment readiness 需要独立 metadata，例如 `audio_segment_ready` 或 `first_playable_segment_ready`。
+
+Recommended next WP: `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`, starting with RED contract tests and a HARD STOP if schema, endpoint, or provider-interface changes are required. Alternative: `WP-VOICE-R2-STREAMING-PREDECISION-01` if Owner prefers defining streaming contract first.
+
+推荐下一 WP：`WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`，先做 RED contract tests；若发现必须改 schema、endpoint 或 provider interface，则 HARD STOP。备选为 `WP-VOICE-R2-STREAMING-PREDECISION-01`，适用于 Owner 想先定义 streaming contract 的情况。
+
 ## Memory Evidence Instrumentation / 记忆证据埋点
 
 Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.

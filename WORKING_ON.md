@@ -13,12 +13,24 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK` |
+| 名称 / Name | TTS First Playable Chunk Prototype Precheck |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `d89d2fe` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-14（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only precheck; local commit pending）**：新增 Doc 228，预检查 first playable chunk / chunk-level playback queue 是否能在 truthful / ordered / interruptible / exportable / no-raw-audio / rollback 边界内作为极小 behind-flag prototype 推进。结论为 cautiously feasible：优先复用现有 artifact route 写 segment-level WAV artifact，`audio_artifact_ready` 继续代表最终 merged artifact ready，segment readiness 另设 `audio_segment_ready` / `first_playable_segment_ready` 一类 metadata。推荐下一 WP 为 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`，先 RED contract tests；若必须改 schema、endpoint 或 provider interface，则 HARD STOP 转 DEC 或 `WP-VOICE-R2-STREAMING-PREDECISION-01`。本 WP 不改代码、`src/**`、`public/**`、`tests/**`、`DECISION_LOG.md`、runtime、schema、endpoint、provider 行为、CosyVoice 参数、ASR/LLM/memory、`.env`、Worker-B branch 或 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-TTS-FIRST-AUDIO-OPTIMIZATION-PREDECISION-01（Doc 227;commit d89d2fe 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-TTS-FIRST-AUDIO-OPTIMIZATION-PREDECISION-01` |
 | 名称 / Name | TTS First-audio Optimization Predecision |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `307dde1` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only predecision; local commit pending）**：基于 Doc 226 / `debug-lu6vl7` 证据收束下一步路线。推荐两步：先 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK` 验证 first playable chunk 是否能在 truthful / ordered / interruptible / exportable 边界内提前，再进入 `WP-VOICE-R2-STREAMING-PREDECISION`。`WP-VOICE-LLM-RESPONSE-LENGTH-POLICY-01` 与 `WP-VOICE-COSYVOICE-PROSODY-ARTIFACT-DIAGNOSTICS-01` 保留为并行候选。本 WP 不改代码、`src/**`、`public/**`、`tests/**`、`DECISION_LOG.md`、runtime、schema、endpoint、provider 行为、CosyVoice 参数、ASR/LLM/memory、`.env`、Worker-B branch 或 Walla WEM。 |
+| 基线 commit / Baseline | `307dde1` |
+| 状态 / Status | **COMPLETED（docs-only predecision; commit `d89d2fe` pushed）**：基于 Doc 226 / `debug-lu6vl7` 证据收束下一步路线。推荐两步：先 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK` 验证 first playable chunk 是否能在 truthful / ordered / interruptible / exportable 边界内提前，再进入 `WP-VOICE-R2-STREAMING-PREDECISION`。`WP-VOICE-LLM-RESPONSE-LENGTH-POLICY-01` 与 `WP-VOICE-COSYVOICE-PROSODY-ARTIFACT-DIAGNOSTICS-01` 保留为并行候选。本 WP 不改代码、`src/**`、`public/**`、`tests/**`、`DECISION_LOG.md`、runtime、schema、endpoint、provider 行为、CosyVoice 参数、ASR/LLM/memory、`.env`、Worker-B branch 或 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01（Doc 226;commit 307dde1 已 push origin/main）</summary>
 
