@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-WALLA-WEM-COMPARISON-01` |
+| 名称 / Name | JOI Memory Effectiveness Audit and Walla WEM Architecture Comparison |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `a2a44f2` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-14（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only audit; local commit pending; no runtime smoke）**：新增 Doc 224，对 JOI 当前 memory/co-presence 架构与 Walla WEM 架构蓝图做只读对比。核心发现：voice path 会写入 memory 并构造 `MemoryContextForLLM`，但 `RealLlmProvider` 当前没有把 `input.memoryContext` 注入实际 LLM request，因此 Owner 感到“无记忆感”的主断点更可能在 evidence / context assembly / prompt injection，而不是 ASR/TTS。下一步推荐 `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`，只补可观测性，不改变 prompt/runtime/provider 行为。Walla WEM 报告仅按 Owner 授权只读引用，未 stage、未复制、未修改；不跑 browser voice smoke，不重启 8894，不改代码。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01（Doc 223;commit a2a44f2 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01` |
 | 名称 / Name | LLM Finish Reason / Token Truncation Diagnostics |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `72a5a02` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-14（UTC+8） |
 | 状态 / Status | **COMPLETED（implementation + unit/build/after:verify completed; runtime smoke deferred）**：在既有 `turn_finished.payload.transcript.responseTiming` 中追加 bounded debug-only LLM completion diagnostics，并映射到 Owner Continuous `latency.turnTimelines[]`。本轮因 Owner 当前环境不适合语音测试，不运行 browser voice smoke；运行时验证留给后续 quiet-room browser smoke。目标是区分 provider finish reason、token usage/max-token pressure、local truncation heuristic 与 assistant-vs-TTS handoff equality。不得改变 prompt、memory、routing、provider interface、WebSocket schema、ASR/TTS/LLM behavior、endpointing、registry、playback semantics、R2、AudioWorklet、Unity、Memory runtime、no-headset gate 或 raw-audio export；Walla WEM untouched。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-POST-ASR-LLM-TTS-FIRST-AUDIO-TIMING-ATTRIBUTION-01（Doc 221;commit 33a4841 已 push origin/main）</summary>
 

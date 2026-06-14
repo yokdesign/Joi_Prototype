@@ -112,6 +112,20 @@ Runtime smoke is deferred because the Owner environment is currently unsuitable 
 
 运行时 smoke 因 Owner 当前环境不适合语音测试而延期。下一步必须在安静环境、耳机模式下做 browser smoke，读取 auto-export 四件套并确认新增字段可见，然后再决定是否进入 LLM output-cap diagnostics 或 `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`。
 
+## Memory Effectiveness Audit and Walla WEM Comparison / 记忆有效性审计与 Walla WEM 对比
+
+`WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-WALLA-WEM-COMPARISON-01` has been archived in Doc 224. The audit was docs-only and used the Owner-authorized Walla WEM report as a read-only architecture reference; the Walla file remains untracked, unstaged, unmodified, and not canonical for JOI decisions.
+
+`WP-JOI-MEMORY-EFFECTIVENESS-AUDIT-AND-WALLA-WEM-COMPARISON-01` 已归档到 Doc 224。本次审计为 docs-only，并仅把 Owner 授权的 Walla WEM 报告作为只读架构参照；Walla 文件仍未跟踪、未 stage、未修改，也不是 JOI 决策的 canonical source。
+
+The key finding is that JOI does not lack all memory infrastructure. Working, episodic, profile, JSONL persistence, hydrate, consolidation, retrieval, and voice-path memory writes exist. The primary break is that `DuplexOrchestrator` builds `MemoryContextForLLM`, but `RealLlmProvider` currently does not inject `input.memoryContext` into the OpenAI-compatible request messages.
+
+关键发现是 JOI 并非完全没有记忆基础设施。working、episodic、profile、JSONL persistence、hydrate、consolidation、retrieval 和 voice-path memory writes 都存在。主断点是 `DuplexOrchestrator` 会构造 `MemoryContextForLLM`，但 `RealLlmProvider` 当前没有把 `input.memoryContext` 注入 OpenAI-compatible request messages。
+
+The recommended next WP is `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. It should add bounded debug/export evidence for write, hydrate, retrieve, inject, and provider-used memory metadata without changing prompt behavior, provider routing, LLM model, memory runtime, ASR/TTS, WebSocket schema, or voice playback semantics.
+
+推荐下一 WP 是 `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`。它应只增加 write、hydrate、retrieve、inject 和 provider-used memory metadata 的有界 debug/export 证据，不改变 prompt behavior、provider routing、LLM model、memory runtime、ASR/TTS、WebSocket schema 或 voice playback semantics。
+
 ## Pending Context-aware Min-content / Backchannel Plan / 待处理的上下文感知最小内容与 backchannel 计划
 
 `WP-VOICE-MIN-CONTENT-CONTEXT-AWARE-BACKCHANNEL-PLAN` 已标记为 pending / not started。它必须先以 docs-only plan 启动；本标记不授权任何实现。
