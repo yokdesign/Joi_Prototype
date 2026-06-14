@@ -30,6 +30,11 @@ Codex's in-app browser is still not suitable for microphone authorization; brows
 
 Codex 内置浏览器仍不适合麦克风授权；browser voice validation 必须使用 Win11 本地浏览器。
 
+Doc 227 adds the docs-only TTS first-audio optimization predecision. It recommends `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK` as the next primary WP, followed by `WP-VOICE-R2-STREAMING-PREDECISION` only after first playable chunk contract boundaries are understood. Response length policy and CosyVoice prosody/artifact diagnostics remain parallel candidates.
+
+Doc 227 新增 docs-only TTS first-audio optimization predecision。推荐下一主线 WP 为 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK`，只有在 first playable chunk contract 边界被理解后，才进入 `WP-VOICE-R2-STREAMING-PREDECISION`。Response length policy 与 CosyVoice prosody/artifact diagnostics 保持为并行候选。
+
+
 ## Memory Evidence Instrumentation / 记忆证据埋点
 
 Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.

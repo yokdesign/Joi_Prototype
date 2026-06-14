@@ -13,12 +13,24 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-TTS-FIRST-AUDIO-OPTIMIZATION-PREDECISION-01` |
+| 名称 / Name | TTS First-audio Optimization Predecision |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `307dde1` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-14（UTC+8） |
+| 状态 / Status | **COMPLETED（docs-only predecision; local commit pending）**：基于 Doc 226 / `debug-lu6vl7` 证据收束下一步路线。推荐两步：先 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK` 验证 first playable chunk 是否能在 truthful / ordered / interruptible / exportable 边界内提前，再进入 `WP-VOICE-R2-STREAMING-PREDECISION`。`WP-VOICE-LLM-RESPONSE-LENGTH-POLICY-01` 与 `WP-VOICE-COSYVOICE-PROSODY-ARTIFACT-DIAGNOSTICS-01` 保留为并行候选。本 WP 不改代码、`src/**`、`public/**`、`tests/**`、`DECISION_LOG.md`、runtime、schema、endpoint、provider 行为、CosyVoice 参数、ASR/LLM/memory、`.env`、Worker-B branch 或 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01（Doc 226;commit 307dde1 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01` |
 | 名称 / Name | TTS First-audio Latency Diagnostics |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `5c77b89` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify + runtime smoke passed; local commit pending）**：本 WP 只补 CosyVoice / TTS 首音频、chunk synthesis、WAV merge、artifact write 与 artifact-after-completion diagnostics。新增字段通过既有 `turn_finished.payload.transcript.responseTiming` 与 Owner Continuous `latency.turnTimelines[]` 导出；runtime smoke `debug-lu6vl7` 证实 5/5 自动播放、`audio_artifact_missing=0`、`autoplay_rejected=0`，第三句慢点为约 `11.5s` LLM + `36.7s` TTS artifact-after-completion。DEC-140 只授权 `src/orchestrator/duplexOrchestrator.ts` 的窄 frozen exception。不得改变 CosyVoice 行为、chunk size、timeout、speed、音色、输出格式、provider interface、ASR/LLM behavior、WebSocket schema、playback semantics、TTS/R2 streaming、AudioWorklet、Unity、`.env` 或 raw-audio export；Walla WEM untouched。 |
+| 基线 commit / Baseline | `5c77b89` |
+| 状态 / Status | **COMPLETED（implementation + unit/build/after:verify + runtime smoke passed; commit `307dde1` pushed）**：新增 CosyVoice / TTS 首音频、chunk synthesis、WAV merge、artifact write 与 artifact-after-completion diagnostics，并通过既有 `turn_finished.payload.transcript.responseTiming` 与 Owner Continuous `latency.turnTimelines[]` 导出。Runtime smoke `debug-lu6vl7` 证实 5/5 自动播放、`audio_artifact_missing=0`、`autoplay_rejected=0`，第三句慢点为约 `11.5s` LLM + `36.7s` TTS artifact-after-completion。DEC-140 只授权 `src/orchestrator/duplexOrchestrator.ts` 的窄 frozen exception；未改变 CosyVoice 行为、chunk size、timeout、speed、音色、输出格式、provider interface、ASR/LLM behavior、WebSocket schema、playback semantics、TTS/R2 streaming、AudioWorklet、Unity、`.env` 或 raw-audio export；Walla WEM untouched。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-LLM-FINISH-REASON-TOKEN-TRUNCATION-DIAGNOSTICS-01（Doc 223;commit a2a44f2 已 push origin/main）</summary>
 
