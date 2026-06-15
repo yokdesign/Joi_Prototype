@@ -43,6 +43,16 @@ Recommended next WP: `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`, starting 
 
 推荐下一 WP：`WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`，先做 RED contract tests；若发现必须改 schema、endpoint 或 provider interface，则 HARD STOP。备选为 `WP-VOICE-R2-STREAMING-PREDECISION-01`，适用于 Owner 想先定义 streaming contract 的情况。
 
+## TTS Model H2H Eval: VoxCPM / OPC / TTS 模型横评设计
+
+Doc 230 adds a docs-only evaluation design for comparing the current OPC deployed TTS baseline against OpenBMB VoxCPM-0.5B and VoxCPM2. It is research-only and records no JOI-local runtime result, no model superiority claim, no TTS inference, no browser voice smoke, and no provider implementation.
+
+Doc 230 新增 docs-only evaluation design，用于比较当前 OPC deployed TTS baseline 与 OpenBMB VoxCPM-0.5B / VoxCPM2。它仅为 research-only，不记录任何 JOI-local runtime result、不接受模型优劣结论、不运行 TTS inference、不跑 browser voice smoke、不实现 provider。
+
+The evaluation must prioritize `textReadyToFirstPlayableMs` and playbackRecords-compatible evidence over README RTF claims. Public VoxCPM / VoxCPM2 claims are treated as hypotheses until same-text, comparable-hardware, repeated-run JOI evidence proves latency, quality, fallback, and export compatibility.
+
+评估必须优先看 `textReadyToFirstPlayableMs` 与 playbackRecords-compatible evidence，而不是只看 README RTF claim。VoxCPM / VoxCPM2 的公开 claim 只作为假设，必须等 same-text、comparable-hardware、repeated-run JOI evidence 证明 latency、quality、fallback 与 export compatibility 后才能采纳。
+
 ## Memory Evidence Instrumentation / 记忆证据埋点
 
 Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.
