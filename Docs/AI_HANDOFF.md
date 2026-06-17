@@ -43,6 +43,32 @@ Recommended next WP: `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`, starting 
 
 推荐下一 WP：`WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`，先做 RED contract tests；若发现必须改 schema、endpoint 或 provider interface，则 HARD STOP。备选为 `WP-VOICE-R2-STREAMING-PREDECISION-01`，适用于 Owner 想先定义 streaming contract 的情况。
 
+## LLM + TTS Streaming Vertical Slice Prototype / LLM + TTS 流式纵切原型
+
+Doc 229 covers `WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-PROTOTYPE-01`. It implements a tiny, debug-only, behind-flag first-playable-segment prototype on top of Doc 228's precheck. The default route remains the accepted final-WAV artifact route.
+
+Doc 229 覆盖 `WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-PROTOTYPE-01`。它在 Doc 228 precheck 之后实现一个极小、debug-only、behind-flag 的 first-playable-segment 原型。默认路线仍然是已接受的 final-WAV artifact route。
+
+The prototype requires both `?ttsStreamingVerticalSliceV0=1` in the Win11 local browser and `JOI_TTS_STREAMING_VERTICAL_SLICE_V0=1` in the HIMO local `8894` runtime. CosyVoice writes per-segment WAV artifacts such as `<turn>-seg-000.wav`, while still writing the final merged `<turn>.wav`; `audio_artifact_ready` still means final merged artifact readiness.
+
+该原型需要 Win11 本地浏览器 URL 中的 `?ttsStreamingVerticalSliceV0=1`，以及 HIMO local `8894` runtime 中的 `JOI_TTS_STREAMING_VERTICAL_SLICE_V0=1`。CosyVoice 会写入 `<turn>-seg-000.wav` 这类 per-segment WAV artifact，同时仍写入最终 merged `<turn>.wav`；`audio_artifact_ready` 仍表示最终 merged artifact ready。
+
+This WP changes no WebSocket schema, endpoint, provider interface, ASR/endpointing, LLM prompt/routing, memory behavior, TTS voice/model route, OPC provider service, R2 streaming contract, Unity, AudioWorklet, no-headset behavior, or raw-audio export. Segment playback evidence is separate from final `playbackRecords[]` and must not be used to fake turn-level `played=true`.
+
+本 WP 不改变 WebSocket schema、endpoint、provider interface、ASR/endpointing、LLM prompt/routing、memory behavior、TTS voice/model route、OPC provider service、R2 streaming contract、Unity、AudioWorklet、no-headset behavior 或 raw-audio export。Segment playback evidence 与最终 `playbackRecords[]` 分离，不能用来伪造 turn-level `played=true`。
+
+Runtime evidence has passed under deterministic multi-chunk mode. Final session `debug-t51zn7` exported evidence at `/tmp/joi-owner-continuous-exports/debug-t51zn7/1781703901511`: turn count `1`, `streamingVoiceRequested=true`, `streamingVoiceEnabled=true`, TTS chunk count `4` with lengths `5, 7, 9, 10`, `segmentPlaybackRecords=4`, `playbackRecords=0`, all four segments `attempted=true` / `played=true` / `state=ended`, first segment playback at `1781703868601`, final/audio artifact ready at `1781703875920`, and first segment before final artifact by `7319ms`.
+
+Runtime evidence 已在 deterministic multi-chunk 模式下通过。最终 session `debug-t51zn7` 的 evidence export 位于 `/tmp/joi-owner-continuous-exports/debug-t51zn7/1781703901511`：turn count `1`，`streamingVoiceRequested=true`，`streamingVoiceEnabled=true`，TTS chunk count `4`（lengths `5, 7, 9, 10`），`segmentPlaybackRecords=4`，`playbackRecords=0`，四个 segment 全部 `attempted=true` / `played=true` / `state=ended`，first segment playback at `1781703868601`，final/audio artifact ready at `1781703875920`，first segment 比 final artifact 早 `7319ms`。
+
+Acceptance statement: Streaming segment playback was proven in real browser playback path under deterministic multi-chunk mode. Raw audio / PCM / base64 / blob scan found `0` payload hits; OPC TTS request count increased from `6` to `10`, matching the four chunks; OPC ASR stayed healthy; targeted tests/build/diff-check passed.
+
+验收陈述：在 deterministic multi-chunk 模式下，streaming segment playback 已经在真实浏览器播放路径中被证实。Raw audio / PCM / base64 / blob scan 为 `0` payload hits；OPC TTS request count 从 `6` 增至 `10`，与四个 chunk 匹配；OPC ASR 保持健康；targeted tests/build/diff-check 通过。
+
+Current baseline is `48463f8`; the dirty set is the Owner-authorized streaming vertical-slice WIP plus the Walla WEM untracked exception. DEC-141 now authorizes the current frozen-path landing via `scripts/gate/frozen-exceptions/DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING.txt`, exact path `src/orchestrator/duplexOrchestrator.ts`, limited to the existing responseTiming / evidence export path. Gate verification passed with `JOI_FROZEN_EXCEPTION=DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING npm run after:verify`; plain `npm run after:verify` should still block frozen edits without an explicit exception. This landing WP performs no commit and no push. MemoryManager `EACCES` evidence-persistence warning remains a separate follow-up and is not part of this WP acceptance unless it affects future evidence persistence.
+
+当前 baseline 为 `48463f8`；dirty set 为 Owner-authorized streaming vertical-slice WIP 加 Walla WEM untracked exception。DEC-141 现在通过 `scripts/gate/frozen-exceptions/DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING.txt` 授权当前 frozen-path landing，精确路径为 `src/orchestrator/duplexOrchestrator.ts`，范围限定在既有 responseTiming / evidence export path。Gate verification 已使用 `JOI_FROZEN_EXCEPTION=DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING npm run after:verify` 通过；没有显式 exception 的 plain `npm run after:verify` 仍应阻塞 frozen edits。本 landing WP 不提交、不推送。MemoryManager `EACCES` evidence-persistence warning 是独立后续项，不属于本 WP acceptance，除非它影响后续 evidence persistence。
+
 ## Memory Evidence Instrumentation / 记忆证据埋点
 
 Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.

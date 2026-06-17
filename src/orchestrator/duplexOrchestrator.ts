@@ -280,6 +280,14 @@ type ServerResponseTiming = {
   ttsFormat: string | null;
   ttsInputCharLength: number | null;
   ttsInputPreview: string;
+  ttsSpeechNormalizationEnabled: boolean;
+  ttsSpeechNormalizationChanged: boolean;
+  ttsSpeechNormalizationRulesApplied: string[];
+  ttsOriginalRequestTextCharLength: number | null;
+  ttsSpeechTextCharLength: number | null;
+  ttsSpeechTextPreview: string;
+  ttsSpeechTextChangedReason: string | null;
+  ttsMarkdownLikeInputDetected: boolean;
   ttsChunkingStartedAt: number | null;
   ttsChunkingCompletedAt: number | null;
   ttsChunkCharLengths: number[];
@@ -511,6 +519,17 @@ function finiteNumberArray(value: unknown, maxItems = 16): number[] {
   return out;
 }
 
+function stringArray(value: unknown, maxItems = 16): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string" || item.length === 0) continue;
+    out.push(previewResponseText(item, 80));
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 function readTtsSynthesisDiagnostics(
   provider: StreamingTTSProvider,
   sessionId: string,
@@ -532,6 +551,21 @@ function applyTtsSynthesisDiagnostics(
   timing.ttsFormat = stringOrNull(diagnostics.ttsFormat) ?? timing.ttsFormat;
   timing.ttsInputCharLength = finiteNumber(diagnostics.ttsInputCharLength) ?? timing.ttsInputCharLength;
   timing.ttsInputPreview = previewResponseText(stringOrNull(diagnostics.ttsInputPreview) ?? timing.ttsInputPreview);
+  if (typeof diagnostics.ttsSpeechNormalizationEnabled === "boolean") {
+    timing.ttsSpeechNormalizationEnabled = diagnostics.ttsSpeechNormalizationEnabled;
+  }
+  if (typeof diagnostics.ttsSpeechNormalizationChanged === "boolean") {
+    timing.ttsSpeechNormalizationChanged = diagnostics.ttsSpeechNormalizationChanged;
+  }
+  const normalizationRules = stringArray(diagnostics.ttsSpeechNormalizationRulesApplied);
+  if (normalizationRules.length) timing.ttsSpeechNormalizationRulesApplied = normalizationRules;
+  timing.ttsOriginalRequestTextCharLength = finiteNumber(diagnostics.ttsOriginalRequestTextCharLength) ?? timing.ttsOriginalRequestTextCharLength;
+  timing.ttsSpeechTextCharLength = finiteNumber(diagnostics.ttsSpeechTextCharLength) ?? timing.ttsSpeechTextCharLength;
+  timing.ttsSpeechTextPreview = previewResponseText(stringOrNull(diagnostics.ttsSpeechTextPreview) ?? timing.ttsSpeechTextPreview);
+  timing.ttsSpeechTextChangedReason = stringOrNull(diagnostics.ttsSpeechTextChangedReason) ?? timing.ttsSpeechTextChangedReason;
+  if (typeof diagnostics.ttsMarkdownLikeInputDetected === "boolean") {
+    timing.ttsMarkdownLikeInputDetected = diagnostics.ttsMarkdownLikeInputDetected;
+  }
   timing.ttsChunkingStartedAt = finiteNumber(diagnostics.ttsChunkingStartedAt) ?? timing.ttsChunkingStartedAt;
   timing.ttsChunkingCompletedAt = finiteNumber(diagnostics.ttsChunkingCompletedAt) ?? timing.ttsChunkingCompletedAt;
   const chunkCharLengths = finiteNumberArray(diagnostics.ttsChunkCharLengths);
@@ -755,6 +789,14 @@ function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): Ser
     ttsFormat: null,
     ttsInputCharLength: null,
     ttsInputPreview: "",
+    ttsSpeechNormalizationEnabled: false,
+    ttsSpeechNormalizationChanged: false,
+    ttsSpeechNormalizationRulesApplied: [],
+    ttsOriginalRequestTextCharLength: null,
+    ttsSpeechTextCharLength: null,
+    ttsSpeechTextPreview: "",
+    ttsSpeechTextChangedReason: null,
+    ttsMarkdownLikeInputDetected: false,
     ttsChunkingStartedAt: null,
     ttsChunkingCompletedAt: null,
     ttsChunkCharLengths: [],

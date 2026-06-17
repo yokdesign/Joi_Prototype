@@ -79,6 +79,182 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(loadModule("", "1").isEnabled()).toBe(false);
   });
 
+  it("keeps the TTS streaming vertical slice off by default and exposes a separate debug gate", () => {
+    expect(loadModule("?ownerContinuousVoiceV0=1").isTtsStreamingVerticalSliceEnabled()).toBe(false);
+    expect(loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1").isTtsStreamingVerticalSliceEnabled()).toBe(true);
+    expect(loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=true").isTtsStreamingVerticalSliceEnabled()).toBe(true);
+  });
+
+  it("exports explicit streaming flag state for flagged and unflagged sessions", () => {
+    function finishTurn(api: any, turnId: string) {
+      api.registerVoiceTurn(turnId);
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 2_000,
+        payload: {
+          turnId,
+          startedAt: 1_000,
+          finishedAt: 2_000,
+          userText: "测试流式标记。",
+          transcript: {
+            text_final: "测试流式标记。",
+            text_partial: "",
+            responseTiming: {
+              version: "server-response-timing-v1",
+              streamingVoiceEnabled: true,
+              segmentArtifactCount: 2,
+              ttsFirstSegmentArtifactReadyAt: 1_700,
+            },
+          },
+          assistantText: "最终合并音频。",
+          status: "completed",
+        },
+      });
+      api.recordPlaybackReady({
+        turnId,
+        generation: 1,
+        audioUri: `/audio/tts-audio/debug-x/${turnId}.wav`,
+        assistantText: "最终合并音频。",
+        ttsRequestText: "最终合并音频。",
+      });
+    }
+
+    const flagged = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    finishTurn(flagged, "turn-flagged");
+    flagged.recordSegmentPlaybackReady({ turnId: "turn-flagged", generation: 1, segmentIndex: 0, audioUri: "/audio/tts-audio/debug-x/turn-flagged-seg-000.wav" });
+    flagged.recordSegmentPlaybackStart({ turnId: "turn-flagged", generation: 1, segmentIndex: 0, audioUri: "/audio/tts-audio/debug-x/turn-flagged-seg-000.wav" });
+    flagged.recordSegmentPlaybackEnd("natural", { turnId: "turn-flagged", generation: 1, segmentIndex: 0, audioUri: "/audio/tts-audio/debug-x/turn-flagged-seg-000.wav" });
+    const flaggedTimeline = flagged.getLatencyTurnTimelines()[0];
+    expect(flaggedTimeline).toMatchObject({
+      streamingVoiceRequested: true,
+      streamingVoiceEnabled: true,
+      streamingVoiceFlagSource: "query",
+      streamingVoiceDisabledReason: null,
+      segmentPlaybackQueueEnabled: true,
+      segmentPlaybackRecordCount: 1,
+      segmentPlaybackTruthStatus: "truthful",
+    });
+
+    const unflagged = loadModule("?ownerContinuousVoiceV0=1&realtimeLatencyV0=1");
+    finishTurn(unflagged, "turn-unflagged");
+    const unflaggedTimeline = unflagged.getLatencyTurnTimelines()[0];
+    expect(unflaggedTimeline).toMatchObject({
+      streamingVoiceRequested: false,
+      streamingVoiceEnabled: false,
+      streamingVoiceFlagSource: null,
+      streamingVoiceDisabledReason: "streaming_flag_absent",
+      segmentPlaybackQueueEnabled: false,
+      segmentPlaybackDisabledReason: "streaming_flag_absent",
+      segmentPlaybackRecordCount: 0,
+      segmentArtifactCount: 2,
+    });
+  });
+
+  it("records truthful segment playback separately from final merged artifact playback", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    api.registerVoiceTurn("turn-stream");
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-stream",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-stream-seg-000.wav",
+      textPreview: "第一段先出声。",
+      isFinalSegment: false,
+    });
+    api.recordSegmentPlaybackStart({ turnId: "turn-stream", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackEnd("natural", { turnId: "turn-stream", generation: 1, segmentIndex: 0 });
+    api.recordPlaybackReady({
+      turnId: "turn-stream",
+      generation: 1,
+      audioUri: "/audio/tts-audio/debug-x/turn-stream.wav",
+      assistantText: "第一段先出声。第二段最终合并。",
+      ttsRequestText: "第一段先出声。第二段最终合并。",
+    });
+
+    const log = JSON.parse(api.exportLog());
+    expect(log.playbackRecords).toHaveLength(0);
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-stream",
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-stream-seg-000.wav",
+      played: true,
+      playbackEndReason: "streaming_segment_end_natural",
+    });
+    expect(log.logs.map((entry: any) => entry.event)).toContain("streaming_segment_audio_ready");
+    expect(log.logs.map((entry: any) => entry.event)).toContain("audio_artifact_ready");
+    expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer/i);
+  });
+
+  it("marks unplayed streaming segments as canceled without fake played=true", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1");
+    api.recordSegmentPlaybackReady({ turnId: "turn-cancel", generation: 1, segmentIndex: 1, audioUri: "/audio/tts-audio/debug-x/turn-cancel-seg-001.wav" });
+    api.recordSegmentPlaybackCanceled({ turnId: "turn-cancel", generation: 1, segmentIndex: 1, reason: "owner_live_barge_in" });
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      played: false,
+      playbackEndReason: "streaming_segment_canceled_owner_live_barge_in",
+    });
+  });
+
+  it("records segment playback attempt state before play resolves or rejects", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    api.registerVoiceTurn("turn-attempt");
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-attempt",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-attempt-seg-000.wav",
+      isFinalSegment: false,
+    });
+
+    expect(api.hasPendingOrActiveSegmentPlaybackForTurn("turn-attempt")).toBe(true);
+    api.recordSegmentPlaybackAttempt({ turnId: "turn-attempt", generation: 1, segmentIndex: 0 });
+
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-attempt",
+      segmentIndex: 0,
+      played: false,
+      attempted: true,
+      segmentPlaybackState: "attempting",
+      playbackEndReason: null,
+    });
+    expect(typeof log.segmentPlaybackRecords[0].segmentPlaybackAttemptedAt).toBe("number");
+    expect(log.logs.map((entry: any) => entry.event)).toContain("streaming_segment_playback_attempt");
+  });
+
+  it("preserves safe segment playback rejection evidence without marking the segment played", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    api.registerVoiceTurn("turn-reject");
+    api.recordSegmentPlaybackReady({ turnId: "turn-reject", generation: 1, segmentIndex: 0, audioUri: "/audio/tts-audio/debug-x/turn-reject-seg-000.wav" });
+    api.recordSegmentPlaybackAttempt({ turnId: "turn-reject", generation: 1, segmentIndex: 0, audioUri: "/audio/tts-audio/debug-x/turn-reject-seg-000.wav" });
+    api.recordSegmentPlaybackCanceled({
+      turnId: "turn-reject",
+      generation: 1,
+      segmentIndex: 0,
+      reason: "autoplay_rejected",
+      rejectionName: "NotAllowedError",
+      rejectionMessage: "play() request was interrupted by a new load request",
+    });
+
+    expect(api.hasPendingOrActiveSegmentPlaybackForTurn("turn-reject")).toBe(false);
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      played: false,
+      attempted: true,
+      segmentPlaybackState: "canceled",
+      playbackEndReason: "streaming_segment_canceled_autoplay_rejected",
+      segmentPlaybackRejectName: "NotAllowedError",
+      segmentPlaybackRejectMessage: "play() request was interrupted by a new load request",
+    });
+    expect(typeof log.segmentPlaybackRecords[0].segmentPlaybackPlayRejectedAt).toBe("number");
+    expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer|base64/i);
+  });
+
   it("always requests the AEC constraints mandated by DEC-128", () => {
     const c = loadModule().getConstraints();
     expect(c.audio.echoCancellation).toBe(true);
@@ -788,6 +964,16 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(body).toContain("voice.recordPlaybackReady(");
       expect(body).toContain("voice.attemptAutoplay(");
       expect(body).not.toContain("Record the observable playback start (assistantText / ttsRequestText");
+      expect(body).toContain("hasPendingOrActiveSegmentPlaybackForTurn");
+      expect(body).toContain("recordFinalArtifactDeferredForSegment");
+    });
+    it("defers final artifact takeover while a streaming segment decision is pending", () => {
+      const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+      const updateAudioWidgetIndex = body.indexOf("async function updateAudioWidget");
+      const pendingGuardIndex = body.indexOf("const streamingSegmentDecisionPending", updateAudioWidgetIndex);
+      const audioSrcIndex = body.indexOf("audio.src = selected.url;", updateAudioWidgetIndex);
+      expect(pendingGuardIndex).toBeGreaterThan(-1);
+      expect(pendingGuardIndex).toBeLessThan(audioSrcIndex);
     });
     it("records distinct playback-end reasons for natural end vs interrupt", () => {
       expect(body).toContain('onPlaybackEnd("natural")');

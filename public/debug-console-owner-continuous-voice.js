@@ -37,6 +37,8 @@
   var VERSION = "owner-continuous-voice-v0-client-v1";
   var ENABLE_QUERY_KEYS = ["ownerContinuousVoiceV0", "ownercontinuousvoicev0"];
   var WINDOW_GATE = "JOI_OWNER_CONTINUOUS_EXPERIENCE_V0";
+  var TTS_STREAMING_VERTICAL_SLICE_QUERY_KEYS = ["ttsStreamingVerticalSliceV0", "ttsstreamingverticalslicev0"];
+  var TTS_STREAMING_VERTICAL_SLICE_WINDOW_GATE = "JOI_TTS_STREAMING_VERTICAL_SLICE_V0";
 
   var TARGET_SAMPLE_RATE = 24000;
   var FRAME_SAMPLES = 480; // 20ms @ 24kHz
@@ -177,6 +179,47 @@
       /* defensive */
     }
     return false;
+  }
+
+  function readTtsStreamingVerticalSliceState(win) {
+    var scope = win || globalScope;
+    if (readKeysEnabled(scope, TTS_STREAMING_VERTICAL_SLICE_QUERY_KEYS)) {
+      return {
+        requested: true,
+        enabled: true,
+        source: "query",
+        disabledReason: null,
+        segmentPlaybackQueueEnabled: true,
+        segmentPlaybackDisabledReason: null,
+      };
+    }
+    try {
+      var gate = scope && scope[TTS_STREAMING_VERTICAL_SLICE_WINDOW_GATE];
+      if (gate === "true" || gate === "1") {
+        return {
+          requested: true,
+          enabled: true,
+          source: "window",
+          disabledReason: null,
+          segmentPlaybackQueueEnabled: true,
+          segmentPlaybackDisabledReason: null,
+        };
+      }
+    } catch (_err) {
+      /* defensive */
+    }
+    return {
+      requested: false,
+      enabled: false,
+      source: null,
+      disabledReason: "streaming_flag_absent",
+      segmentPlaybackQueueEnabled: false,
+      segmentPlaybackDisabledReason: "streaming_flag_absent",
+    };
+  }
+
+  function isTtsStreamingVerticalSliceEnabled(win) {
+    return readTtsStreamingVerticalSliceState(win).enabled === true;
   }
 
   function isLatencyEnabled(win) {
@@ -686,9 +729,35 @@
       var dominantPostAsrLatencyMs = nullableNumber(diag.dominantPostAsrLatencyMs);
       if (dominantPostAsrLatencyMs === null) dominantPostAsrLatencyMs = dominant.value;
       var postAsrTimingCompleteness = diag.postAsrTimingCompleteness || responseTimingCompleteness(llmTimingStatus, ttsTimingStatus, hasServerResponseTiming);
+      var turnSegmentPlaybackRecords = segmentPlaybackRecordsForTurn(entry.turnId);
+      var firstSegmentRecord = turnSegmentPlaybackRecords.length ? turnSegmentPlaybackRecords[0] : null;
+      var firstSegmentArtifactReadyAt = nullableNumber(diag.ttsFirstSegmentArtifactReadyAt) || nullableNumber(firstSegmentRecord && firstSegmentRecord.readyAt);
+      var firstSegmentPlaybackStartedAt = nullableNumber(diag.ttsFirstSegmentPlaybackStartedAt) || nullableNumber(firstSegmentRecord && firstSegmentRecord.startedAt);
+      var firstSegmentPlaybackEndedAt = nullableNumber(diag.ttsFirstSegmentPlaybackEndedAt) || nullableNumber(firstSegmentRecord && firstSegmentRecord.endedAt);
+      var streamingVoiceState = readTtsStreamingVerticalSliceState(globalScope);
       out.push({
         turnId: entry.turnId,
         generation: generation,
+        streamingVoiceRequested: streamingVoiceState.requested,
+        streamingVoiceEnabled: streamingVoiceState.enabled,
+        streamingVoiceFlagSource: streamingVoiceState.source,
+        streamingVoiceDisabledReason: streamingVoiceState.disabledReason,
+        segmentPlaybackQueueEnabled: streamingVoiceState.segmentPlaybackQueueEnabled,
+        segmentPlaybackDisabledReason: streamingVoiceState.segmentPlaybackDisabledReason,
+        segmentPlaybackRecords: turnSegmentPlaybackRecords,
+        segmentPlaybackRecordCount: turnSegmentPlaybackRecords.length,
+        segmentArtifactCount: nullableNumber(diag.segmentArtifactCount),
+        ttsFirstSegmentArtifactReadyAt: firstSegmentArtifactReadyAt,
+        ttsFirstSegmentPlaybackAttemptedAt: nullableNumber(diag.ttsFirstSegmentPlaybackAttemptedAt),
+        ttsFirstSegmentPlaybackStartedAt: firstSegmentPlaybackStartedAt,
+        ttsFirstSegmentPlaybackRejectedAt: nullableNumber(diag.ttsFirstSegmentPlaybackRejectedAt),
+        ttsFirstSegmentPlaybackEndedAt: firstSegmentPlaybackEndedAt,
+        ttsFirstSegmentReadyToPlaybackStartMs: durationMs(firstSegmentArtifactReadyAt, firstSegmentPlaybackStartedAt),
+        finalArtifactDeferredForSegment: diag.finalArtifactDeferredForSegment === true,
+        finalArtifactDeferredReason: diag.finalArtifactDeferredReason || null,
+        finalArtifactDeferredAt: nullableNumber(diag.finalArtifactDeferredAt),
+        finalArtifactDeferredCount: nullableNumber(diag.finalArtifactDeferredCount),
+        segmentPlaybackTruthStatus: diag.segmentPlaybackTruthStatus || (turnSegmentPlaybackRecords.length ? "truthful" : null),
         cycle: cycle ? cycle.cycle : null,
         micStartRequestedAt: nullableNumber(ownerVoiceCaptureReadiness.micStartRequestedAt),
         captureSessionStartedAt: nullableNumber(ownerVoiceCaptureReadiness.captureSessionStartedAt),
@@ -821,6 +890,14 @@
         ttsFormat: ttsFormat,
         ttsInputCharLength: ttsInputCharLength,
         ttsInputPreview: ttsInputPreview,
+        ttsSpeechNormalizationEnabled: diag.ttsSpeechNormalizationEnabled === true,
+        ttsSpeechNormalizationChanged: diag.ttsSpeechNormalizationChanged === true,
+        ttsSpeechNormalizationRulesApplied: Array.isArray(diag.ttsSpeechNormalizationRulesApplied) ? diag.ttsSpeechNormalizationRulesApplied.slice() : [],
+        ttsOriginalRequestTextCharLength: nullableNumber(diag.ttsOriginalRequestTextCharLength),
+        ttsSpeechTextCharLength: nullableNumber(diag.ttsSpeechTextCharLength),
+        ttsSpeechTextPreview: previewText(diag.ttsSpeechTextPreview || ""),
+        ttsSpeechTextChangedReason: diag.ttsSpeechTextChangedReason || null,
+        ttsMarkdownLikeInputDetected: diag.ttsMarkdownLikeInputDetected === true,
         ttsChunkingStartedAt: ttsChunkingStartedAt,
         ttsChunkingCompletedAt: ttsChunkingCompletedAt,
         ttsChunkCharLengths: ttsChunkCharLengths,
@@ -1152,6 +1229,7 @@
     playingGeneration: null,
     playingTurnId: null,
     currentRecord: null,
+    currentSegmentRecord: null,
     pendingPlayback: null,
     playbackArmed: false,
     lastPlaybackFailure: null,
@@ -1195,6 +1273,8 @@
   // assistantText / ttsRequestText / audioUri / playbackStartTurnId /
   // playbackEndReason. Exported alongside the event log.
   var playbackRecords = [];
+  var segmentPlaybackRecords = [];
+  var pendingSegmentPlaybackRecords = Object.create(null);
   // Light transcript ledger derived from existing debug_snapshot / turn_finished.
   var turnTranscripts = [];
   // Dev-only per-turn latency/pause evidence. Metadata and bounded text previews
@@ -1457,6 +1537,8 @@
       "assistantTextLength",
       "assistantTextCharLength",
       "ttsRequestTextCharLength",
+      "ttsOriginalRequestTextCharLength",
+      "ttsSpeechTextCharLength",
       "asrFinalToLlmRequestStartMs",
       "asrFinalToAssistantTextReadyMs",
       "ttsInputCharLength",
@@ -1481,6 +1563,7 @@
       "ttsSlowestChunkIndex",
       "ttsSlowestChunkDurationMs",
       "ttsSlowestChunkCharLength",
+      "segmentArtifactCount",
       "ttsMergeStartedAt",
       "ttsMergeCompletedAt",
       "ttsMergeDurationMs",
@@ -1537,6 +1620,7 @@
       "ttsTimingStatus",
       "dominantTtsLatencyBucket",
       "ttsLatencyWarning",
+      "ttsSpeechTextChangedReason",
       "dominantPostAsrLatencyBucket",
       "postAsrLatencyWarning",
       "postAsrTimingCompleteness"
@@ -1560,6 +1644,9 @@
     if (typeof responseTiming.ttsInputPreview === "string" && responseTiming.ttsInputPreview) {
       diag.ttsInputPreview = previewText(responseTiming.ttsInputPreview);
     }
+    if (typeof responseTiming.ttsSpeechTextPreview === "string" && responseTiming.ttsSpeechTextPreview) {
+      diag.ttsSpeechTextPreview = previewText(responseTiming.ttsSpeechTextPreview);
+    }
     if (typeof responseTiming.ttsFirstChunkTextPreview === "string" && responseTiming.ttsFirstChunkTextPreview) {
       diag.ttsFirstChunkTextPreview = previewText(responseTiming.ttsFirstChunkTextPreview);
     }
@@ -1574,6 +1661,18 @@
     }
     if (typeof responseTiming.ttsFirstAudioAvailableDuringSynthesis === "boolean") {
       diag.ttsFirstAudioAvailableDuringSynthesis = responseTiming.ttsFirstAudioAvailableDuringSynthesis;
+    }
+    if (typeof responseTiming.ttsSpeechNormalizationEnabled === "boolean") {
+      diag.ttsSpeechNormalizationEnabled = responseTiming.ttsSpeechNormalizationEnabled;
+    }
+    if (typeof responseTiming.ttsSpeechNormalizationChanged === "boolean") {
+      diag.ttsSpeechNormalizationChanged = responseTiming.ttsSpeechNormalizationChanged;
+    }
+    if (typeof responseTiming.ttsMarkdownLikeInputDetected === "boolean") {
+      diag.ttsMarkdownLikeInputDetected = responseTiming.ttsMarkdownLikeInputDetected;
+    }
+    if (Array.isArray(responseTiming.ttsSpeechNormalizationRulesApplied)) {
+      diag.ttsSpeechNormalizationRulesApplied = responseTiming.ttsSpeechNormalizationRulesApplied.slice(0, 16).map(function (rule) { return stringOrEmpty(rule).slice(0, 80); }).filter(Boolean);
     }
     if (typeof responseTiming.memoryWriteAttempted === "boolean") {
       diag.memoryWriteAttempted = responseTiming.memoryWriteAttempted;
@@ -1814,6 +1913,7 @@
       version: VERSION,
       logs: logs,
       playbackRecords: playbackRecords.slice(),
+      segmentPlaybackRecords: allSegmentPlaybackRecords(),
       turnTranscripts: getTurnTranscripts(),
     }, null, 2);
   }
@@ -1827,9 +1927,12 @@
   function clearLog() {
     logs.length = 0;
     playbackRecords.length = 0;
+    segmentPlaybackRecords.length = 0;
+    pendingSegmentPlaybackRecords = Object.create(null);
     turnTranscripts.length = 0;
     turnDiagnosticsByTurnId = {};
     state.currentRecord = null;
+    state.currentSegmentRecord = null;
     state.pendingPlayback = null;
     state.lastPlaybackFailure = null;
     state.playingGeneration = null;
@@ -2266,6 +2369,266 @@
     state.playingGeneration = null;
     state.playingTurnId = null;
     return { recorded: true, reason: endReason };
+  }
+
+  function normalizeSegmentIndex(value) {
+    var n = nullableNumber(value);
+    return n !== null && n >= 0 ? Math.floor(n) : 0;
+  }
+
+  function segmentRecordKey(turnId, segmentIndex) {
+    return stringOrEmpty(turnId) + ":" + normalizeSegmentIndex(segmentIndex);
+  }
+
+  function segmentInfoFrom(info) {
+    info = info || {};
+    return {
+      turnId: stringOrEmpty(info.turnId || state.activeTurnId),
+      generation: nullableNumber(info.generation) !== null ? nullableNumber(info.generation) : state.activeGeneration,
+      segmentIndex: normalizeSegmentIndex(info.segmentIndex),
+      audioUri: stringOrEmpty(info.audioUri),
+      textPreview: previewText(info.textPreview || info.text || ""),
+      isFinalSegment: info.isFinalSegment === true,
+    };
+  }
+
+  function safeSegmentDiagnosticText(value, maxChars) {
+    return previewText(stringOrEmpty(value).replace(/[\r\n\t]+/g, " ").trim(), maxChars || 160);
+  }
+
+  function liveSegmentRecords() {
+    var out = [];
+    var seen = Object.create(null);
+    Object.keys(pendingSegmentPlaybackRecords).forEach(function (key) {
+      if (pendingSegmentPlaybackRecords[key]) {
+        seen[key] = true;
+        out.push(pendingSegmentPlaybackRecords[key]);
+      }
+    });
+    if (state.currentSegmentRecord) {
+      var currentKey = segmentRecordKey(state.currentSegmentRecord.turnId, state.currentSegmentRecord.segmentIndex);
+      if (!seen[currentKey]) out.push(state.currentSegmentRecord);
+    }
+    return out;
+  }
+
+  function allSegmentPlaybackRecords() {
+    var out = segmentPlaybackRecords.slice();
+    var seen = Object.create(null);
+    for (var i = 0; i < out.length; i += 1) {
+      if (out[i]) seen[segmentRecordKey(out[i].turnId, out[i].segmentIndex)] = true;
+    }
+    var live = liveSegmentRecords();
+    for (var j = 0; j < live.length; j += 1) {
+      if (!live[j]) continue;
+      var key = segmentRecordKey(live[j].turnId, live[j].segmentIndex);
+      if (!seen[key]) out.push(live[j]);
+    }
+    return out.map(function (rec) { return Object.assign({}, rec); });
+  }
+
+  function recordSegmentPlaybackReady(info) {
+    var rec = segmentInfoFrom(info);
+    rec.played = false;
+    rec.attempted = false;
+    rec.segmentPlaybackState = "ready";
+    rec.readyAt = Date.now();
+    rec.playbackStartTurnId = null;
+    rec.playbackEndReason = null;
+    pendingSegmentPlaybackRecords[segmentRecordKey(rec.turnId, rec.segmentIndex)] = rec;
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.generation = rec.generation;
+      diag.streamingVoiceEnabled = true;
+      diag.segmentArtifactCount = Math.max(nullableNumber(diag.segmentArtifactCount) || 0, rec.segmentIndex + 1);
+      if (nullableNumber(diag.ttsFirstSegmentArtifactReadyAt) === null) {
+        diag.ttsFirstSegmentArtifactReadyAt = rec.readyAt;
+        diag.ttsFirstSegmentTextReadyAt = rec.readyAt;
+      }
+    }
+    log("streaming_segment_audio_ready", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      segmentIndex: rec.segmentIndex,
+      audioUri: rec.audioUri,
+      textPreviewLength: rec.textPreview.length,
+      isFinalSegment: rec.isFinalSegment,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function recordSegmentPlaybackAttempt(info) {
+    var base = segmentInfoFrom(info);
+    var key = segmentRecordKey(base.turnId, base.segmentIndex);
+    var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex ? state.currentSegmentRecord : base);
+    delete pendingSegmentPlaybackRecords[key];
+    rec.played = rec.played === true;
+    rec.attempted = true;
+    rec.segmentPlaybackState = "attempting";
+    rec.segmentPlaybackAttemptedAt = Date.now();
+    rec.playbackStartTurnId = null;
+    rec.playbackEndReason = null;
+    state.currentSegmentRecord = rec;
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.generation = rec.generation;
+      if (nullableNumber(diag.ttsFirstSegmentPlaybackAttemptedAt) === null) diag.ttsFirstSegmentPlaybackAttemptedAt = rec.segmentPlaybackAttemptedAt;
+    }
+    log("streaming_segment_playback_attempt", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      segmentIndex: rec.segmentIndex,
+      audioUri: rec.audioUri,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function recordSegmentPlaybackStart(info) {
+    var base = segmentInfoFrom(info);
+    var key = segmentRecordKey(base.turnId, base.segmentIndex);
+    var rec = state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex
+      ? state.currentSegmentRecord
+      : (pendingSegmentPlaybackRecords[key] || base);
+    delete pendingSegmentPlaybackRecords[key];
+    rec.played = true;
+    rec.attempted = rec.attempted === true;
+    rec.segmentPlaybackState = "playing";
+    rec.segmentPlaybackPlayResolvedAt = Date.now();
+    rec.startedAt = rec.segmentPlaybackPlayResolvedAt;
+    rec.playbackStartTurnId = rec.turnId;
+    rec.playbackEndReason = null;
+    state.currentSegmentRecord = rec;
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.generation = rec.generation;
+      if (nullableNumber(diag.ttsFirstSegmentPlaybackStartedAt) === null) diag.ttsFirstSegmentPlaybackStartedAt = rec.startedAt;
+    }
+    log("streaming_segment_playback_start", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      segmentIndex: rec.segmentIndex,
+      audioUri: rec.audioUri,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function recordSegmentPlaybackEnd(reason, info) {
+    var base = segmentInfoFrom(info);
+    var rec = state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex
+      ? state.currentSegmentRecord
+      : (pendingSegmentPlaybackRecords[segmentRecordKey(base.turnId, base.segmentIndex)] || base);
+    delete pendingSegmentPlaybackRecords[segmentRecordKey(base.turnId, base.segmentIndex)];
+    rec.played = rec.played === true;
+    rec.segmentPlaybackState = "ended";
+    rec.endedAt = Date.now();
+    rec.playbackEndReason = reason === "natural" ? "streaming_segment_end_natural" : "streaming_segment_" + stringOrEmpty(reason || "ended");
+    if (state.currentSegmentRecord && state.currentSegmentRecord.turnId === rec.turnId && state.currentSegmentRecord.segmentIndex === rec.segmentIndex) {
+      state.currentSegmentRecord = null;
+    }
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.generation = rec.generation;
+      if (nullableNumber(diag.ttsFirstSegmentPlaybackEndedAt) === null) diag.ttsFirstSegmentPlaybackEndedAt = rec.endedAt;
+      diag.segmentPlaybackTruthStatus = "truthful";
+    }
+    segmentPlaybackRecords.push(rec);
+    if (segmentPlaybackRecords.length > 500) segmentPlaybackRecords.shift();
+    log("streaming_segment_playback_end", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      segmentIndex: rec.segmentIndex,
+      reason: rec.playbackEndReason,
+      played: rec.played,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function recordSegmentPlaybackCanceled(info) {
+    info = info || {};
+    var base = segmentInfoFrom(info);
+    var key = segmentRecordKey(base.turnId, base.segmentIndex);
+    var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex ? state.currentSegmentRecord : base);
+    delete pendingSegmentPlaybackRecords[key];
+    if (state.currentSegmentRecord && state.currentSegmentRecord.turnId === rec.turnId && state.currentSegmentRecord.segmentIndex === rec.segmentIndex) state.currentSegmentRecord = null;
+    rec.played = rec.played === true;
+    rec.segmentPlaybackState = "canceled";
+    rec.endedAt = Date.now();
+    rec.playbackEndReason = "streaming_segment_canceled_" + stringOrEmpty(info && info.reason ? info.reason : "unknown");
+    if (info.reason === "autoplay_rejected" || info.rejectionName || info.rejectionMessage) {
+      rec.attempted = true;
+      if (nullableNumber(rec.segmentPlaybackAttemptedAt) === null) rec.segmentPlaybackAttemptedAt = rec.endedAt;
+      rec.segmentPlaybackPlayRejectedAt = rec.endedAt;
+      rec.segmentPlaybackRejectName = safeSegmentDiagnosticText(info.rejectionName || "Error", 80);
+      rec.segmentPlaybackRejectMessage = safeSegmentDiagnosticText(info.rejectionMessage || "play rejected", 240);
+    }
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.generation = rec.generation;
+      if (nullableNumber(diag.ttsFirstSegmentPlaybackEndedAt) === null) diag.ttsFirstSegmentPlaybackEndedAt = rec.endedAt;
+      if (nullableNumber(rec.segmentPlaybackPlayRejectedAt) !== null && nullableNumber(diag.ttsFirstSegmentPlaybackRejectedAt) === null) {
+        diag.ttsFirstSegmentPlaybackRejectedAt = rec.segmentPlaybackPlayRejectedAt;
+      }
+      diag.segmentPlaybackTruthStatus = "truthful";
+    }
+    segmentPlaybackRecords.push(rec);
+    if (segmentPlaybackRecords.length > 500) segmentPlaybackRecords.shift();
+    log("streaming_segment_playback_canceled", {
+      turnId: rec.turnId,
+      generation: rec.generation,
+      segmentIndex: rec.segmentIndex,
+      reason: rec.playbackEndReason,
+      played: rec.played,
+      rejectName: rec.segmentPlaybackRejectName || "",
+      rejectMessageLength: rec.segmentPlaybackRejectMessage ? rec.segmentPlaybackRejectMessage.length : 0,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function segmentPlaybackRecordsForTurn(turnId) {
+    var out = [];
+    var records = allSegmentPlaybackRecords();
+    for (var i = 0; i < records.length; i += 1) {
+      if (records[i] && records[i].turnId === turnId) out.push(Object.assign({}, records[i]));
+    }
+    return out;
+  }
+
+  function hasSegmentPlaybackForTurn(turnId) {
+    var records = segmentPlaybackRecordsForTurn(turnId);
+    for (var i = 0; i < records.length; i += 1) {
+      if (records[i] && records[i].played === true) return true;
+    }
+    return false;
+  }
+
+  function hasPendingOrActiveSegmentPlaybackForTurn(turnId) {
+    var records = liveSegmentRecords();
+    for (var i = 0; i < records.length; i += 1) {
+      if (records[i] && records[i].turnId === turnId) return true;
+    }
+    return false;
+  }
+
+  function recordFinalArtifactDeferredForSegment(info) {
+    info = info || {};
+    var turnId = stringOrEmpty(info.turnId || state.activeTurnId);
+    var at = Date.now();
+    var reason = safeSegmentDiagnosticText(info.reason || "segment_decision_pending", 120);
+    var diag = ensureTurnDiagnostic(turnId);
+    if (diag) {
+      diag.finalArtifactDeferredForSegment = true;
+      diag.finalArtifactDeferredReason = reason;
+      diag.finalArtifactDeferredAt = at;
+      diag.finalArtifactDeferredCount = (nullableNumber(diag.finalArtifactDeferredCount) || 0) + 1;
+    }
+    log("streaming_final_artifact_deferred_for_segment", {
+      turnId: turnId,
+      generation: nullableNumber(info.generation),
+      reason: reason,
+      attempt: nullableNumber(info.attempt),
+      audioUri: stringOrEmpty(info.audioUri),
+    });
+    return { deferred: true, reason: reason, at: at };
   }
 
   /** Min-content gate: classify + log suppression for a transcript string. */
@@ -3208,6 +3571,8 @@
     targetSampleRate: TARGET_SAMPLE_RATE,
     frameSamples: FRAME_SAMPLES,
     isEnabled: isEnabled,
+    isTtsStreamingVerticalSliceEnabled: isTtsStreamingVerticalSliceEnabled,
+    getTtsStreamingVerticalSliceState: function () { return Object.assign({}, readTtsStreamingVerticalSliceState(globalScope)); },
     getConstraints: getConstraints,
     start: start,
     stop: stop,
@@ -3242,6 +3607,15 @@
     recordPlaybackEnd: recordPlaybackEnd,
     recordPlaybackRejected: recordPlaybackRejected,
     attemptAutoplay: attemptAutoplay,
+    recordSegmentPlaybackReady: recordSegmentPlaybackReady,
+    recordSegmentPlaybackAttempt: recordSegmentPlaybackAttempt,
+    recordSegmentPlaybackStart: recordSegmentPlaybackStart,
+    recordSegmentPlaybackEnd: recordSegmentPlaybackEnd,
+    recordSegmentPlaybackCanceled: recordSegmentPlaybackCanceled,
+    hasSegmentPlaybackForTurn: hasSegmentPlaybackForTurn,
+    hasPendingOrActiveSegmentPlaybackForTurn: hasPendingOrActiveSegmentPlaybackForTurn,
+    recordFinalArtifactDeferredForSegment: recordFinalArtifactDeferredForSegment,
+    getSegmentPlaybackRecords: function () { return allSegmentPlaybackRecords(); },
     evaluateMinContent: evaluateMinContent,
     getPlaybackRecords: function () { return playbackRecords.slice(); },
     getTurnTranscripts: getTurnTranscripts,

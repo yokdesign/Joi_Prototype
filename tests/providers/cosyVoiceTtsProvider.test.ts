@@ -151,6 +151,92 @@ describe("CosyVoiceTtsProvider", () => {
     logSpy.mockRestore();
   });
 
+  it("normalizes Markdown and list structure for TTS speech without changing emitted assistant text", async () => {
+    const requestedTexts: string[] = [];
+    fetchSpy.mockImplementation((_url, init) => {
+      const body = JSON.parse(String((init as RequestInit).body));
+      requestedTexts.push(body.text);
+      return Promise.resolve(okWavResponse(pcm16Wav([requestedTexts.length])));
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({ audioRootDir: tmpRoot, maxCharsPerCall: 200 });
+    const assistantText = [
+      "好的，我来解释一下这个语音播放流程：",
+      "",
+      "**主要角色：**",
+      "（停顿）",
+      "---",
+      "此处停顿一下。",
+      "",
+      "1. **LLM（大语言模型）**",
+      "   - 生成完整的文字回复",
+      "   - 按标点或语义分段切分成小块",
+      "",
+      "```",
+      "用户说话 → LLM 生成文字 → 分段 → TTS segment → 播放队列",
+      "```",
+    ].join("\n");
+    const chunks: Array<{ text: string; isFinal: boolean }> = [];
+
+    await provider.streamSpeak("s1", "t-markdown", assistantText, (text, isFinal) => {
+      chunks.push({ text, isFinal });
+    });
+
+    const ttsText = requestedTexts.join("");
+    expect(chunks.map((chunk) => chunk.text).join("")).toBe(assistantText);
+    expect(ttsText).toContain("主要角色");
+    expect(ttsText).toContain("LLM（大语言模型）");
+    expect(ttsText).not.toContain("**");
+    expect(ttsText).not.toContain("```");
+    expect(ttsText).not.toContain("停顿");
+    expect(ttsText).not.toContain("---");
+    expect(ttsText).not.toContain("--");
+    expect(ttsText).not.toMatch(/^\s*[-*•]/m);
+    expect(ttsText).not.toMatch(/^\s*\d+[.、]/m);
+    expect(ttsText).not.toContain("→");
+    const diagnostics = provider.getLastSynthesisDiagnostics("s1", "t-markdown") as any;
+    expect(diagnostics).toMatchObject({
+      ttsSpeechNormalizationEnabled: true,
+      ttsSpeechNormalizationChanged: true,
+      ttsOriginalRequestTextCharLength: assistantText.length,
+      ttsSpeechTextCharLength: ttsText.length,
+      ttsMarkdownLikeInputDetected: true,
+    });
+    expect(diagnostics.ttsSpeechNormalizationRulesApplied).toEqual(expect.arrayContaining([
+      "markdown_bold_marker",
+      "code_fence",
+      "list_marker",
+      "symbol_arrow",
+      "stage_direction_parenthetical",
+      "stage_direction_phrase",
+      "markdown_horizontal_rule",
+    ]));
+    expect(diagnostics.ttsSpeechTextPreview).not.toMatch(/\*\*|```|→|^\s*[-*•]|^\s*\d+[.、]/m);
+    expect(JSON.stringify(diagnostics)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|api[_-]?key|prompt/i);
+    logSpy.mockRestore();
+  });
+
+  it("leaves plain TTS speech text mostly unchanged", async () => {
+    fetchSpy.mockResolvedValue(okWavResponse());
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({ audioRootDir: tmpRoot });
+    const plain = "好的，我在这里。你可以慢慢说。";
+
+    await provider.streamSpeak("s1", "t-plain", plain, () => {});
+
+    const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+    expect(body.text).toBe(plain);
+    const diagnostics = provider.getLastSynthesisDiagnostics("s1", "t-plain") as any;
+    expect(diagnostics).toMatchObject({
+      ttsSpeechNormalizationEnabled: true,
+      ttsSpeechNormalizationChanged: false,
+      ttsOriginalRequestTextCharLength: plain.length,
+      ttsSpeechTextCharLength: plain.length,
+      ttsMarkdownLikeInputDetected: false,
+    });
+    logSpy.mockRestore();
+  });
+
   it("chunks long text above the single-call max and writes one merged wav artifact", async () => {
     const requestedTexts: string[] = [];
     fetchSpy.mockImplementation((_url, init) => {
@@ -230,6 +316,91 @@ describe("CosyVoiceTtsProvider", () => {
     const written = await readFile(join(tmpRoot, "s1", "t-default-long.wav"));
     expect(wavDataByteLength(new Uint8Array(written))).toBe(requestedTexts.length * 2);
     logSpy.mockRestore();
+  });
+
+  it("keeps segment artifacts disabled by default and enables playable segment artifacts behind the vertical-slice flag", async () => {
+    const requestedTexts: string[] = [];
+    fetchSpy.mockImplementation((_url, init) => {
+      const body = JSON.parse(String((init as RequestInit).body));
+      requestedTexts.push(body.text);
+      return Promise.resolve(okWavResponse(pcm16Wav([requestedTexts.length, requestedTexts.length + 20])));
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const text = "第一段先出声。第二段继续说明。第三段收尾。";
+
+    const defaultProvider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      maxCharsPerCall: 8,
+    });
+    await defaultProvider.streamSpeak("s1", "t-default", text, () => {});
+    await expect(readFile(join(tmpRoot, "s1", "t-default-seg-000.wav"))).rejects.toThrow();
+
+    requestedTexts.length = 0;
+    const chunks: Array<{ text: string; isFinal: boolean; at: number }> = [];
+    const streamingProvider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      maxCharsPerCall: 8,
+      streamingVerticalSliceEnabled: true,
+    });
+
+    await streamingProvider.streamSpeak("s1", "t-stream", text, (chunk, isFinal, at) => {
+      chunks.push({ text: chunk, isFinal, at });
+    });
+
+    expect(requestedTexts.length).toBeGreaterThan(1);
+    expect(chunks.map((chunk) => chunk.text).join("")).toBe(text);
+    expect(chunks[chunks.length - 1]).toMatchObject({ isFinal: true });
+    const segment0 = await readFile(join(tmpRoot, "s1", "t-stream-seg-000.wav"));
+    const segment1 = await readFile(join(tmpRoot, "s1", "t-stream-seg-001.wav"));
+    const finalWav = await readFile(join(tmpRoot, "s1", "t-stream.wav"));
+    expect(segment0.byteLength).toBeGreaterThan(0);
+    expect(segment1.byteLength).toBeGreaterThan(0);
+    expect(finalWav.byteLength).toBeGreaterThan(segment0.byteLength);
+    const diagnostics = streamingProvider.getLastSynthesisDiagnostics("s1", "t-stream") as any;
+    expect(diagnostics).toMatchObject({
+      streamingVoiceEnabled: true,
+      segmentArtifactCount: requestedTexts.length,
+      ttsFirstAudioAvailableDuringSynthesis: true,
+      finalMergedArtifactStatus: "ready",
+    });
+    expect(diagnostics.segmentArtifacts[0]).toMatchObject({
+      chunkIndex: 0,
+      audioUri: "/audio/tts-audio/s1/t-stream-seg-000.wav",
+      audioFormat: "audio/wav",
+    });
+    expect(JSON.stringify(diagnostics)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|api[_-]?key|prompt/i);
+    logSpy.mockRestore();
+  });
+
+  it("does not overwrite a completed final artifact on duplicate same-turn synthesis", async () => {
+    const requestedTexts: string[] = [];
+    fetchSpy.mockImplementation((_url, init) => {
+      const body = JSON.parse(String((init as RequestInit).body));
+      requestedTexts.push(body.text);
+      return Promise.resolve(okWavResponse(pcm16Wav([requestedTexts.length, requestedTexts.length + 100])));
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      maxCharsPerCall: 8,
+      streamingVerticalSliceEnabled: true,
+    });
+
+    await provider.streamSpeak("s1", "t-duplicate", "第一段先出声。第二段继续。", () => {});
+    const firstFinal = await readFile(join(tmpRoot, "s1", "t-duplicate.wav"));
+    const firstSegment = await readFile(join(tmpRoot, "s1", "t-duplicate-seg-000.wav"));
+
+    await provider.streamSpeak("s1", "t-duplicate", "后来的短回复。", () => {});
+    const finalAfterDuplicate = await readFile(join(tmpRoot, "s1", "t-duplicate.wav"));
+    const segmentAfterDuplicate = await readFile(join(tmpRoot, "s1", "t-duplicate-seg-000.wav"));
+
+    expect(fetchSpy.mock.calls.length).toBeGreaterThan(1);
+    expect(Array.from(finalAfterDuplicate)).toEqual(Array.from(firstFinal));
+    expect(Array.from(segmentAfterDuplicate)).toEqual(Array.from(firstSegment));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("duplicate synthesis ignored"));
+    logSpy.mockRestore();
+    warnSpy.mockRestore();
   });
 
   it("records a failure observation when OPC synthesis falls back to text chunks", async () => {

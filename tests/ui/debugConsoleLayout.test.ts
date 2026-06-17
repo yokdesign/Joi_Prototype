@@ -62,6 +62,30 @@ function readDebugHtml(): string {
   return readFileSync(DEBUG_HTML_PATH, "utf8");
 }
 
+
+it("guards TTS streaming segment probes with main-voice filtering and retry", () => {
+  const body = readDebugHtml();
+  expect(body).toContain("function isMainVoiceTtsPlaybackChunk");
+  expect(body).toContain("STREAMING_SEGMENT_PROBE_MAX_ATTEMPTS");
+  expect(body).toContain("streaming_segment_audio_probe_retry");
+  expect(body).toContain("streaming_segment_ignored");
+  expect(body).toContain("-playback");
+});
+
+it("keeps final artifacts from replacing an active streaming segment audio src", () => {
+  const body = readDebugHtml();
+  const updateAudioWidgetIndex = body.indexOf("async function updateAudioWidget");
+  const guardIndex = body.indexOf("const streamingSegmentsAlreadyPlayed = isTtsStreamingVerticalSliceEnabled()", updateAudioWidgetIndex);
+  const pendingGuardIndex = body.indexOf("const streamingSegmentDecisionPending", updateAudioWidgetIndex);
+  const audioSrcIndex = body.indexOf("audio.src = selected.url;", updateAudioWidgetIndex);
+  expect(updateAudioWidgetIndex).toBeGreaterThan(-1);
+  expect(guardIndex).toBeGreaterThan(-1);
+  expect(pendingGuardIndex).toBeGreaterThan(-1);
+  expect(audioSrcIndex).toBeGreaterThan(-1);
+  expect(guardIndex).toBeLessThan(audioSrcIndex);
+  expect(pendingGuardIndex).toBeLessThan(audioSrcIndex);
+});
+
 /* ── DEC-062 / DEC-063 sentinels (mirror) ────────────────────────────── */
 
 const LOCKED_TITLE_AND_SUBTITLE: readonly string[] = [

@@ -1,0 +1,37 @@
+# DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING — frozen-exception allowlist
+# --------------------------------------------------------------------------------
+# Authorization chain:
+#   DEC-141 -> WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-FROZEN-EXCEPTION-LANDING-DEC-01
+#   Current WIP: WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-PROTOTYPE-01
+#   Baseline: 48463f8 (= origin/main at kickoff).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING
+#
+# Authorized work (streaming vertical-slice evidence / responseTiming ONLY):
+#   Allow src/orchestrator/duplexOrchestrator.ts to attach bounded debug-only
+#   TTS diagnostics and streaming vertical-slice evidence into the existing
+#   turn_finished transcript responseTiming surface. This covers bounded
+#   speech-normalization metadata, timing metadata, segment evidence aggregation,
+#   first-segment-before-final evidence, and no-raw-audio audit evidence.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - WebSocket schema changes or protocol / src/types.ts edits.
+#   - Provider interface changes or src/providers/interfaces.ts edits.
+#   - New endpoint, runtime contract, provider replacement, or registry change.
+#   - TTS voice/model route changes, ASR endpointing, LLM prompt, or memory behavior.
+#   - R2 streaming contract, AudioWorklet, Unity, OPC service change, runtime restart.
+#   - Raw audio, PCM, base64 audio, WAV bytes, blob, prompt body, token, or secret export.
+#   - Walla WEM touch, Google Drive mirror edit, commit, or push.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

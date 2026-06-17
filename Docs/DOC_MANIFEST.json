@@ -414,7 +414,8 @@
     "Docs/225_JOI_Memory_Evidence_Instrumentation_zh.md",
     "Docs/226_VOICE_TTS_First_Audio_Latency_Diagnostics_zh.md",
     "Docs/227_VOICE_TTS_First_Audio_Optimization_Predecision_zh.md",
-    "Docs/228_VOICE_TTS_First_Playable_Chunk_Prototype_Precheck_zh.md"
+    "Docs/228_VOICE_TTS_First_Playable_Chunk_Prototype_Precheck_zh.md",
+    "Docs/229_VOICE_LLM_TTS_Streaming_Vertical_Slice_Prototype_zh.md"
   ],
   "historical_docs": [
     {

@@ -35,6 +35,7 @@
  *   COSYVOICE_TTS_MAX_CHARS   (default: 80)
  *   COSYVOICE_TTS_TIMEOUT_MS  (default: 30000)
  *   COSYVOICE_TTS_AUDIO_ROOT  (default: artifacts/tts-audio)
+ *   JOI_TTS_STREAMING_VERTICAL_SLICE_V0 (default: false; debug-only segment artifact prototype)
  */
 
 import type { ProviderSet, StreamingASRProvider, StreamingTTSProvider } from "./interfaces.js";
@@ -125,6 +126,7 @@ export function resolveTtsProvider(): StreamingTTSProvider {
       maxCharsPerCall: process.env.COSYVOICE_TTS_MAX_CHARS ? Number(process.env.COSYVOICE_TTS_MAX_CHARS) : undefined,
       timeoutMs: process.env.COSYVOICE_TTS_TIMEOUT_MS ? Number(process.env.COSYVOICE_TTS_TIMEOUT_MS) : undefined,
       audioRootDir: process.env.COSYVOICE_TTS_AUDIO_ROOT,
+      streamingVerticalSliceEnabled: process.env.JOI_TTS_STREAMING_VERTICAL_SLICE_V0 === "true" || process.env.JOI_TTS_STREAMING_VERTICAL_SLICE_V0 === "1",
     });
   }
 

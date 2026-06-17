@@ -13,12 +13,24 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-PROTOTYPE-01` |
+| 名称 / Name | LLM + TTS Streaming Vertical Slice Prototype |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `48463f8` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-14（UTC+8） |
+| 状态 / Status | **FROZEN EXCEPTION LANDING PASS（after:verify pass; awaiting Owner commit authorization; no commit/push）**：Doc 229 已归档 forced multi-chunk runtime smoke `debug-t51zn7`，证实 `streamingVoiceRequested=true`、`streamingVoiceEnabled=true`、TTS chunk count `4`（lengths `5, 7, 9, 10`）、`segmentPlaybackRecords=4`、全部 segment `attempted=true` / `played=true` / `state=ended`，且 first segment playback 比 final/audio artifact ready 早 `7319ms`。默认路线仍为 final-WAV artifact-after-completion；`audio_artifact_ready` 继续表示 final merged artifact ready；segment evidence 不伪造 turn-level `played=true`；raw audio / PCM / base64 / blob scan 为 `0` payload hits。当前 governance landing WP 已新增 DEC-141 与 `DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING` frozen-exception ledger，精确授权 `src/orchestrator/duplexOrchestrator.ts` 进入既有 responseTiming / evidence export path；验证已使用 `JOI_FROZEN_EXCEPTION=DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING npm run after:verify` 通过（build PASS，unit tests `2782 passed | 2 skipped`）。仍不提交、不推送，等待 Owner commit authorization。不改 WebSocket schema、endpoint、provider interface、ASR/endpointing、LLM prompt/routing、memory behavior、TTS voice/model route、OPC provider service、Worker-B branch 或 Walla WEM。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK（Doc 228;commit 48463f8 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK` |
 | 名称 / Name | TTS First Playable Chunk Prototype Precheck |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d89d2fe` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **COMPLETED（docs-only precheck; local commit pending）**：新增 Doc 228，预检查 first playable chunk / chunk-level playback queue 是否能在 truthful / ordered / interruptible / exportable / no-raw-audio / rollback 边界内作为极小 behind-flag prototype 推进。结论为 cautiously feasible：优先复用现有 artifact route 写 segment-level WAV artifact，`audio_artifact_ready` 继续代表最终 merged artifact ready，segment readiness 另设 `audio_segment_ready` / `first_playable_segment_ready` 一类 metadata。推荐下一 WP 为 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`，先 RED contract tests；若必须改 schema、endpoint 或 provider interface，则 HARD STOP 转 DEC 或 `WP-VOICE-R2-STREAMING-PREDECISION-01`。本 WP 不改代码、`src/**`、`public/**`、`tests/**`、`DECISION_LOG.md`、runtime、schema、endpoint、provider 行为、CosyVoice 参数、ASR/LLM/memory、`.env`、Worker-B branch 或 Walla WEM。 |
+| 基线 commit / Baseline | `d89d2fe` |
+| 状态 / Status | **COMPLETED（docs-only precheck; commit `48463f8` pushed）**：新增 Doc 228，预检查 first playable chunk / chunk-level playback queue 是否能在 truthful / ordered / interruptible / exportable / no-raw-audio / rollback 边界内作为极小 behind-flag prototype 推进。结论为 cautiously feasible：优先复用现有 artifact route 写 segment-level WAV artifact，`audio_artifact_ready` 继续代表最终 merged artifact ready，segment readiness 另设 `audio_segment_ready` / `first_playable_segment_ready` 一类 metadata。推荐下一 WP 为 `WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-01`，先 RED contract tests；若必须改 schema、endpoint 或 provider interface，则 HARD STOP 转 DEC 或 `WP-VOICE-R2-STREAMING-PREDECISION-01`。本 WP 不改代码、`src/**`、`public/**`、`tests/**`、`DECISION_LOG.md`、runtime、schema、endpoint、provider 行为、CosyVoice 参数、ASR/LLM/memory、`.env`、Worker-B branch 或 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-TTS-FIRST-AUDIO-OPTIMIZATION-PREDECISION-01（Doc 227;commit d89d2fe 已 push origin/main）</summary>
 
