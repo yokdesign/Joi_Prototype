@@ -97,6 +97,13 @@ import {
   resolveMicroResponseManualReviewDescriptorSourceGates,
   validateMicroResponseManualReviewDescriptorPayload,
 } from "../voice/microResponseManualReviewDescriptorSource.js";
+import {
+  createDefaultPresenceMicroResponseProviderDecision,
+  createInitialPresenceMicroResponseRuntimeState,
+  evaluatePresenceMicroResponseAudibleLane,
+  isPresenceMicroResponseAudibleLaneEnabled,
+  type PresenceMicroResponseRuntimeState,
+} from "../voice/presenceMicroResponseAudibleLane.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -1199,6 +1206,7 @@ export class DuplexOrchestrator {
   private readonly duplexPolicy = new DuplexPolicy();
   private readonly avatarControllers = new Map<string, AvatarRuntimeController>();
   private readonly microResponseRuntimeDryRunResultSinks = new Map<string, MicroResponseRuntimeDryRunResultSink>();
+  private readonly presenceMicroResponseRuntimeStates = new Map<string, PresenceMicroResponseRuntimeState>();
   /**
    * DEC-131 rule 10: wall-clock time of the last THROTTLED snapshot push per
    * session. Only the high-frequency lane consults this map; lifecycle pushes
@@ -1410,6 +1418,7 @@ export class DuplexOrchestrator {
     this.recoveryContexts.delete(sessionId);
     this.snapshotFloodLastPushAt.delete(sessionId);
     this.microResponseRuntimeDryRunResultSinks.delete(sessionId);
+    this.presenceMicroResponseRuntimeStates.delete(sessionId);
     if (this.silentPresence.isInSilence(sessionId)) {
       this.silentPresence.exitSilence(sessionId);
       // No state machine transition needed during cleanup
@@ -2084,6 +2093,8 @@ export class DuplexOrchestrator {
       });
     };
 
+    this.maybeRequestPresenceMicroResponseAudibleLane(sessionId, turnId, traceId, responseTiming);
+
     let firstTokenSeen = false;
     let speakingStarted = false;
     let fallbackFromDelay = false;
@@ -2753,6 +2764,46 @@ export class DuplexOrchestrator {
     this.sessions.appendEvent(sessionId, envelope);
     this.bus.emit("envelope", envelope);
     return envelope;
+  }
+
+  private maybeRequestPresenceMicroResponseAudibleLane(
+    sessionId: string,
+    turnId: string,
+    traceId: string | undefined,
+    responseTiming: ServerResponseTiming,
+  ): void {
+    if (!isPresenceMicroResponseAudibleLaneEnabled(process.env)) return;
+    const session = this.sessions.snapshot(sessionId);
+    const playbackState = session.speechPlaybackState.state;
+    const userSpeaking =
+      session.userTurnState.state === "speech_active" ||
+      session.userTurnState.is_user_likely_continuing === true;
+    const runtimeState = this.presenceMicroResponseRuntimeStates.get(sessionId) ?? createInitialPresenceMicroResponseRuntimeState();
+    const result = evaluatePresenceMicroResponseAudibleLane({
+      env: process.env,
+      sessionId,
+      turnId,
+      nowMs: Date.now(),
+      providerDecision: createDefaultPresenceMicroResponseProviderDecision(turnId),
+      runtimeState,
+      noSelfTriggerReady: !userSpeaking && !isMicroResponsePlaybackActive(playbackState),
+      interruptionCandidate: this.interruptionManager.getPhase(sessionId) !== "none",
+      riskGatePassed: session.safetyFallbackState.safety_mode === "normal" && session.safetyFallbackState.risk_flag === "none",
+    });
+
+    this.presenceMicroResponseRuntimeStates.set(sessionId, result.nextState);
+    Object.assign(responseTiming, result.decision);
+    if (result.eventPayload) {
+      this.recordEvent(
+        sessionId,
+        "presence_micro_action",
+        result.eventPayload as unknown as Record<string, unknown>,
+        "presence_micro_response_audible_lane",
+        0.9,
+        turnId,
+        traceId,
+      );
+    }
   }
 
   private maybeRunMicroResponseRuntimeLiveHook(

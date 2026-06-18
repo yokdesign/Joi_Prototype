@@ -39,6 +39,8 @@
   var WINDOW_GATE = "JOI_OWNER_CONTINUOUS_EXPERIENCE_V0";
   var TTS_STREAMING_VERTICAL_SLICE_QUERY_KEYS = ["ttsStreamingVerticalSliceV0", "ttsstreamingverticalslicev0"];
   var TTS_STREAMING_VERTICAL_SLICE_WINDOW_GATE = "JOI_TTS_STREAMING_VERTICAL_SLICE_V0";
+  var PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_QUERY_KEYS = ["presenceMicroResponseAudibleLaneV0", "presencemicroresponseaudiblelanev0"];
+  var PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_WINDOW_GATE = "JOI_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_V0";
 
   var TARGET_SAMPLE_RATE = 24000;
   var FRAME_SAMPLES = 480; // 20ms @ 24kHz
@@ -220,6 +222,17 @@
 
   function isTtsStreamingVerticalSliceEnabled(win) {
     return readTtsStreamingVerticalSliceState(win).enabled === true;
+  }
+
+  function isPresenceMicroResponseAudibleLaneEnabled(win) {
+    var scope = win || globalScope;
+    if (readKeysEnabled(scope, PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_QUERY_KEYS)) return true;
+    try {
+      var gate = scope && scope[PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_WINDOW_GATE];
+      return gate === "true" || gate === "1";
+    } catch (_err) {
+      return false;
+    }
   }
 
   function isLatencyEnabled(win) {
@@ -753,6 +766,8 @@
       if (dominantPostAsrLatencyMs === null) dominantPostAsrLatencyMs = dominant.value;
       var postAsrTimingCompleteness = diag.postAsrTimingCompleteness || responseTimingCompleteness(llmTimingStatus, ttsTimingStatus, hasServerResponseTiming);
       var turnSegmentPlaybackRecords = segmentPlaybackRecordsForTurn(entry.turnId);
+      var turnPresenceMicroResponseRecords = presenceMicroResponsePlaybackRecordsForTurn(entry.turnId);
+      var firstPresenceMicroResponseRecord = turnPresenceMicroResponseRecords.length ? turnPresenceMicroResponseRecords[0] : null;
       var firstSegmentRecord = turnSegmentPlaybackRecords.length ? turnSegmentPlaybackRecords[0] : null;
       var firstSegmentArtifactReadyAt = nullableNumber(diag.ttsFirstSegmentArtifactReadyAt) || nullableNumber(firstSegmentRecord && firstSegmentRecord.readyAt);
       var firstSegmentPlaybackStartedAt = nullableNumber(diag.ttsFirstSegmentPlaybackStartedAt) || nullableNumber(firstSegmentRecord && firstSegmentRecord.startedAt);
@@ -781,6 +796,13 @@
         finalArtifactDeferredAt: nullableNumber(diag.finalArtifactDeferredAt),
         finalArtifactDeferredCount: nullableNumber(diag.finalArtifactDeferredCount),
         segmentPlaybackTruthStatus: diag.segmentPlaybackTruthStatus || (turnSegmentPlaybackRecords.length ? "truthful" : null),
+        presenceMicroResponsePlaybackRecords: turnPresenceMicroResponseRecords,
+        presenceMicroResponsePlaybackRecordCount: turnPresenceMicroResponseRecords.length,
+        presenceMicroResponseAssetId: diag.presenceMicroResponseAssetId || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.assetId) || null,
+        presenceMicroResponseTruthStatus: diag.presenceMicroResponseTruthStatus || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.played ? "played_truthful" : null),
+        presenceMicroResponsePlaybackRequestedAt: nullableNumber(diag.presenceMicroResponsePlaybackRequestedAt),
+        presenceMicroResponsePlaybackStartedAt: nullableNumber(diag.presenceMicroResponsePlaybackStartedAt) || nullableNumber(firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.startedAt),
+        presenceMicroResponsePlaybackEndedAt: nullableNumber(diag.presenceMicroResponsePlaybackEndedAt) || nullableNumber(firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.endedAt),
         cycle: cycle ? cycle.cycle : null,
         micStartRequestedAt: nullableNumber(ownerVoiceCaptureReadiness.micStartRequestedAt),
         captureSessionStartedAt: nullableNumber(ownerVoiceCaptureReadiness.captureSessionStartedAt),
@@ -1317,6 +1339,8 @@
   // playbackEndReason. Exported alongside the event log.
   var playbackRecords = [];
   var segmentPlaybackRecords = [];
+  var presenceMicroResponsePlaybackRecords = [];
+  var pendingPresenceMicroResponsePlaybackRecords = Object.create(null);
   var pendingSegmentPlaybackRecords = Object.create(null);
   // Light transcript ledger derived from existing debug_snapshot / turn_finished.
   var turnTranscripts = [];
@@ -1641,7 +1665,14 @@
       "providerMemoryContextCharLength",
       "memoryPromptSectionCount",
       "memoryPromptCharLength",
-      "memoryPromptMaxChars"
+      "memoryPromptMaxChars",
+      "presenceMicroResponseRequestedAt",
+      "presenceMicroResponseAssetDurationMs",
+      "presenceMicroResponsePlaybackQueuedAt",
+      "presenceMicroResponsePlaybackAttemptedAt",
+      "presenceMicroResponsePlaybackStartedAt",
+      "presenceMicroResponsePlaybackEndedAt",
+      "presenceMicroResponseCanceledAt"
     ];
     for (var i = 0; i < directNumberFields.length; i += 1) {
       var key = directNumberFields[i];
@@ -1682,7 +1713,20 @@
       "postAsrLatencyWarning",
       "postAsrTimingCompleteness",
       "postAsrHandoffAttributionStatus",
-      "postAsrHandoffAttributionReason"
+      "postAsrHandoffAttributionReason",
+      "presenceMicroResponseVersion",
+      "presenceMicroResponseDecision",
+      "presenceMicroResponseDecisionReason",
+      "presenceMicroResponseAssetId",
+      "presenceMicroResponseAssetHash",
+      "presenceMicroResponsePlaybackUri",
+      "presenceMicroResponseCancelReason",
+      "presenceMicroResponseTruthStatus",
+      "presenceMicroResponseNoSelfTriggerStatus",
+      "presenceMicroResponseCooldownStatus",
+      "presenceMicroResponseRiskGateStatus",
+      "presenceMicroResponseLinkedTurnId",
+      "presenceMicroResponseMainResponsePolicy"
     ];
     for (var j = 0; j < stringFields.length; j += 1) {
       var skey = stringFields[j];
@@ -1854,6 +1898,9 @@
     var diag = ensureTurnDiagnostic(turnId);
     if (!diag) return null;
     var eventAt = nullableNumber(payload.timestamp_ms) || nullableNumber(payload.clock_ms) || timestampFromMessage(msg);
+    if (eventName === "presence_micro_action" && payload.payload && payload.payload.kind === "presence_micro_response_playback_request") {
+      recordPresenceMicroResponsePlaybackRequest(Object.assign({}, payload.payload, { turnId: turnId || payload.payload.linkedTurnId }));
+    }
     if (eventName === "speech_started") diag.speechStartedAt = eventAt;
     if (eventName === "speech_ended") diag.speechEndedAt = eventAt;
     if (eventName === "short_pause") diag.shortPauseCount = (diag.shortPauseCount || 0) + 1;
@@ -1984,6 +2031,7 @@
       logs: logs,
       playbackRecords: playbackRecords.slice(),
       segmentPlaybackRecords: allSegmentPlaybackRecords(),
+      presenceMicroResponsePlaybackRecords: allPresenceMicroResponsePlaybackRecords(),
       turnTranscripts: getTurnTranscripts(),
     }, null, 2);
   }
@@ -1998,6 +2046,8 @@
     logs.length = 0;
     playbackRecords.length = 0;
     segmentPlaybackRecords.length = 0;
+    presenceMicroResponsePlaybackRecords.length = 0;
+    pendingPresenceMicroResponsePlaybackRecords = Object.create(null);
     pendingSegmentPlaybackRecords = Object.create(null);
     turnTranscripts.length = 0;
     turnDiagnosticsByTurnId = {};
@@ -2677,6 +2727,159 @@
       if (records[i] && records[i].turnId === turnId) return true;
     }
     return false;
+  }
+
+  function presenceRecordKey(turnId, assetId) {
+    return stringOrEmpty(turnId) + "::" + stringOrEmpty(assetId || "presence");
+  }
+
+  function sanitizePresenceMicroResponsePlaybackUri(value) {
+    var uri = stringOrEmpty(value).trim();
+    if (!uri || uri.indexOf("/data/") === 0) return "";
+    if (uri.indexOf("/audio/tts-audio/presence-micro-response/") !== 0) return "";
+    return uri.slice(0, 240);
+  }
+
+  function presenceMicroResponseInfoFrom(info) {
+    info = info || {};
+    var turnId = stringOrEmpty(info.turnId || info.turn_id || info.linkedTurnId || info.linked_turn_id);
+    var assetId = safeSegmentDiagnosticText(info.assetId || info.asset_id || info.presenceMicroResponseAssetId || "", 120);
+    return {
+      turnId: turnId,
+      assetId: assetId,
+      assetHash: safeSegmentDiagnosticText(info.assetHash || info.asset_hash || info.presenceMicroResponseAssetHash || "", 96),
+      assetDurationMs: nullableNumber(info.assetDurationMs || info.asset_duration_ms || info.presenceMicroResponseAssetDurationMs),
+      playbackUri: sanitizePresenceMicroResponsePlaybackUri(info.playbackUri || info.playback_uri || info.presenceMicroResponsePlaybackUri),
+      requestedAt: nullableNumber(info.requestedAt || info.requested_at || info.presenceMicroResponseRequestedAt),
+      queuedAt: nullableNumber(info.queuedAt || info.queued_at || info.presenceMicroResponsePlaybackQueuedAt),
+    };
+  }
+
+  function allPresenceMicroResponsePlaybackRecords() {
+    var out = presenceMicroResponsePlaybackRecords.slice();
+    var seen = Object.create(null);
+    for (var i = 0; i < out.length; i += 1) {
+      if (out[i]) seen[presenceRecordKey(out[i].turnId, out[i].assetId)] = true;
+    }
+    Object.keys(pendingPresenceMicroResponsePlaybackRecords).forEach(function (key) {
+      if (!seen[key] && pendingPresenceMicroResponsePlaybackRecords[key]) out.push(pendingPresenceMicroResponsePlaybackRecords[key]);
+    });
+    return out.map(function (rec) { return Object.assign({}, rec); });
+  }
+
+  function presenceMicroResponsePlaybackRecordsForTurn(turnId) {
+    var out = [];
+    var records = allPresenceMicroResponsePlaybackRecords();
+    for (var i = 0; i < records.length; i += 1) {
+      if (records[i] && records[i].turnId === turnId) out.push(Object.assign({}, records[i]));
+    }
+    return out;
+  }
+
+  function applyPresenceMicroResponseDiag(rec, truthStatus) {
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (!diag) return;
+    diag.presenceMicroResponseAssetId = rec.assetId;
+    diag.presenceMicroResponseAssetHash = rec.assetHash;
+    diag.presenceMicroResponseAssetDurationMs = rec.assetDurationMs;
+    diag.presenceMicroResponsePlaybackRequestedAt = rec.requestedAt;
+    if (nullableNumber(rec.queuedAt) !== null) diag.presenceMicroResponsePlaybackQueuedAt = rec.queuedAt;
+    if (nullableNumber(rec.presenceMicroResponsePlaybackAttemptedAt) !== null) diag.presenceMicroResponsePlaybackAttemptedAt = rec.presenceMicroResponsePlaybackAttemptedAt;
+    if (nullableNumber(rec.startedAt) !== null) diag.presenceMicroResponsePlaybackStartedAt = rec.startedAt;
+    if (nullableNumber(rec.endedAt) !== null) diag.presenceMicroResponsePlaybackEndedAt = rec.endedAt;
+    diag.presenceMicroResponseTruthStatus = truthStatus || rec.presenceMicroResponseTruthStatus || "playback_requested_not_yet_observed";
+  }
+
+  function recordPresenceMicroResponsePlaybackRequest(info) {
+    if (!isPresenceMicroResponseAudibleLaneEnabled(globalScope)) return null;
+    var base = presenceMicroResponseInfoFrom(info);
+    if (!base.turnId || !base.assetId) return null;
+    var rec = Object.assign({}, base, {
+      played: false,
+      attempted: false,
+      presenceMicroResponsePlaybackState: "queued",
+      presenceMicroResponseTruthStatus: "playback_requested_not_yet_observed",
+      playbackEndReason: null,
+    });
+    pendingPresenceMicroResponsePlaybackRecords[presenceRecordKey(rec.turnId, rec.assetId)] = rec;
+    upsertTurnTranscript({
+      turnId: rec.turnId,
+      generation: null,
+      startedAt: rec.requestedAt,
+      finishedAt: null,
+      userText: "",
+      transcriptTextFinal: "",
+      transcriptTextPartial: "",
+      assistantText: "",
+      playbackEndReason: null,
+      status: "presence_micro_response_pending",
+    });
+    applyPresenceMicroResponseDiag(rec, rec.presenceMicroResponseTruthStatus);
+    log("presence_micro_response_playback_request", {
+      turnId: rec.turnId,
+      assetId: rec.assetId,
+      playbackUri: rec.playbackUri,
+      assetDurationMs: rec.assetDurationMs,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function recordPresenceMicroResponsePlaybackAttempt(info) {
+    var base = presenceMicroResponseInfoFrom(info);
+    var key = presenceRecordKey(base.turnId, base.assetId);
+    var rec = pendingPresenceMicroResponsePlaybackRecords[key] || Object.assign({}, base, {
+      played: false,
+      attempted: false,
+      presenceMicroResponsePlaybackState: "queued",
+      playbackEndReason: null,
+    });
+    rec.attempted = true;
+    rec.presenceMicroResponsePlaybackState = "attempting";
+    rec.presenceMicroResponsePlaybackAttemptedAt = Date.now();
+    rec.presenceMicroResponseTruthStatus = "playback_attempted";
+    pendingPresenceMicroResponsePlaybackRecords[key] = rec;
+    applyPresenceMicroResponseDiag(rec, rec.presenceMicroResponseTruthStatus);
+    log("presence_micro_response_playback_attempt", { turnId: rec.turnId, assetId: rec.assetId, playbackUri: rec.playbackUri });
+    return Object.assign({}, rec);
+  }
+
+  function recordPresenceMicroResponsePlaybackStart(info) {
+    var base = presenceMicroResponseInfoFrom(info);
+    var key = presenceRecordKey(base.turnId, base.assetId);
+    var rec = pendingPresenceMicroResponsePlaybackRecords[key] || Object.assign({}, base, {
+      played: false,
+      attempted: false,
+      playbackEndReason: null,
+    });
+    rec.played = true;
+    rec.attempted = rec.attempted === true;
+    rec.presenceMicroResponsePlaybackState = "playing";
+    rec.startedAt = Date.now();
+    rec.presenceMicroResponseTruthStatus = "playback_started";
+    pendingPresenceMicroResponsePlaybackRecords[key] = rec;
+    applyPresenceMicroResponseDiag(rec, rec.presenceMicroResponseTruthStatus);
+    log("presence_micro_response_playback_start", { turnId: rec.turnId, assetId: rec.assetId, playbackUri: rec.playbackUri });
+    return Object.assign({}, rec);
+  }
+
+  function recordPresenceMicroResponsePlaybackEnd(reason, info) {
+    var base = presenceMicroResponseInfoFrom(info);
+    var key = presenceRecordKey(base.turnId, base.assetId);
+    var rec = pendingPresenceMicroResponsePlaybackRecords[key] || Object.assign({}, base, {
+      played: false,
+      attempted: false,
+    });
+    delete pendingPresenceMicroResponsePlaybackRecords[key];
+    rec.played = rec.played === true;
+    rec.presenceMicroResponsePlaybackState = "ended";
+    rec.endedAt = Date.now();
+    rec.presenceMicroResponseTruthStatus = rec.played ? "played_truthful" : "canceled_truthful";
+    rec.playbackEndReason = reason === "natural" ? "presence_micro_response_end_natural" : "presence_micro_response_" + stringOrEmpty(reason || "ended");
+    applyPresenceMicroResponseDiag(rec, rec.presenceMicroResponseTruthStatus);
+    presenceMicroResponsePlaybackRecords.push(rec);
+    if (presenceMicroResponsePlaybackRecords.length > 500) presenceMicroResponsePlaybackRecords.shift();
+    log("presence_micro_response_playback_end", { turnId: rec.turnId, assetId: rec.assetId, reason: rec.playbackEndReason, played: rec.played });
+    return Object.assign({}, rec);
   }
 
   function recordFinalArtifactDeferredForSegment(info) {
@@ -3643,6 +3846,7 @@
     isEnabled: isEnabled,
     isTtsStreamingVerticalSliceEnabled: isTtsStreamingVerticalSliceEnabled,
     getTtsStreamingVerticalSliceState: function () { return Object.assign({}, readTtsStreamingVerticalSliceState(globalScope)); },
+    isPresenceMicroResponseAudibleLaneEnabled: isPresenceMicroResponseAudibleLaneEnabled,
     getConstraints: getConstraints,
     start: start,
     stop: stop,
@@ -3682,6 +3886,11 @@
     recordSegmentPlaybackStart: recordSegmentPlaybackStart,
     recordSegmentPlaybackEnd: recordSegmentPlaybackEnd,
     recordSegmentPlaybackCanceled: recordSegmentPlaybackCanceled,
+    recordPresenceMicroResponsePlaybackRequest: recordPresenceMicroResponsePlaybackRequest,
+    recordPresenceMicroResponsePlaybackAttempt: recordPresenceMicroResponsePlaybackAttempt,
+    recordPresenceMicroResponsePlaybackStart: recordPresenceMicroResponsePlaybackStart,
+    recordPresenceMicroResponsePlaybackEnd: recordPresenceMicroResponsePlaybackEnd,
+    getPresenceMicroResponsePlaybackRecords: function () { return allPresenceMicroResponsePlaybackRecords(); },
     hasSegmentPlaybackForTurn: hasSegmentPlaybackForTurn,
     hasPendingOrActiveSegmentPlaybackForTurn: hasPendingOrActiveSegmentPlaybackForTurn,
     recordFinalArtifactDeferredForSegment: recordFinalArtifactDeferredForSegment,

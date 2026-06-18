@@ -942,6 +942,64 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
     });
   });
 
+  describe("presence micro-response audible lane client evidence (DEC-144)", () => {
+    it("keeps the audible lane off by default and exposes it only through a separate debug gate", () => {
+      const off = loadModule("?ownerContinuousVoiceV0=1");
+      expect(off.isPresenceMicroResponseAudibleLaneEnabled()).toBe(false);
+      expect(off.getPresenceMicroResponsePlaybackRecords()).toEqual([]);
+
+      const on = loadModule("?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1");
+      expect(on.isPresenceMicroResponseAudibleLaneEnabled()).toBe(true);
+    });
+
+    it("records bounded playback request and truthful client playback evidence", () => {
+      const api = loadModule("?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1");
+      api.onServerMessage({
+        type: "event",
+        timestamp: 2_000,
+        payload: {
+          event_name: "presence_micro_action",
+          turn_id: "turn-presence",
+          payload: {
+            kind: "presence_micro_response_playback_request",
+            linkedTurnId: "turn-presence",
+            assetId: "micro_presence_zh_soft_002",
+            assetHash: "7".repeat(64),
+            assetDurationMs: 820,
+            playbackUri: "/audio/tts-audio/presence-micro-response/micro_presence_zh_soft_002.wav",
+            requestedAt: 2_000,
+            queuedAt: 2_000,
+          },
+        },
+      });
+      api.recordPresenceMicroResponsePlaybackAttempt({ turnId: "turn-presence", assetId: "micro_presence_zh_soft_002" });
+      api.recordPresenceMicroResponsePlaybackStart({ turnId: "turn-presence", assetId: "micro_presence_zh_soft_002" });
+      api.recordPresenceMicroResponsePlaybackEnd("natural", { turnId: "turn-presence", assetId: "micro_presence_zh_soft_002" });
+
+      const records = api.getPresenceMicroResponsePlaybackRecords();
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        turnId: "turn-presence",
+        assetId: "micro_presence_zh_soft_002",
+        played: true,
+        attempted: true,
+        presenceMicroResponsePlaybackState: "ended",
+        playbackEndReason: "presence_micro_response_end_natural",
+      });
+
+      const timeline = api.getLatencyTurnTimelines()[0];
+      expect(timeline).toMatchObject({
+        turnId: "turn-presence",
+        presenceMicroResponseAssetId: "micro_presence_zh_soft_002",
+        presenceMicroResponseTruthStatus: "played_truthful",
+      });
+      const log = JSON.parse(api.exportLog());
+      expect(log.presenceMicroResponsePlaybackRecords).toHaveLength(1);
+      expect(JSON.stringify(log)).not.toContain("/data/joi-voice-lab");
+      expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer|base64/i);
+    });
+  });
+
   describe("debug.html wiring (B+C)", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
     it("registers the active voice turn and applies the min-content gate on turn_finished", () => {
