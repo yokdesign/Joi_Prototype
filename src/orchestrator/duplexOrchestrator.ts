@@ -224,9 +224,38 @@ type LlmOutputTruncationReason =
   | "unknown"
   | "not_truncated";
 
+type PostAsrHandoffAttributionStatus = "complete" | "partial" | "not_available";
+
+type PostAsrHandoffAttributionReason =
+  | "all_markers_present"
+  | "missing_transcript_final_action_received"
+  | "missing_asr_final_accepted"
+  | "missing_assistant_turn_dispatch"
+  | "missing_run_assistant_turn_started"
+  | "missing_llm_request_started"
+  | "markers_unavailable_for_turn_type";
+
+type PostAsrHandoffTimingInput = {
+  transcriptFinalActionReceivedAt?: number | null;
+  asrFinalAcceptedAt?: number | null;
+  assistantTurnDispatchQueuedAt?: number | null;
+  assistantTurnDispatchStartedAt?: number | null;
+  runAssistantTurnStartedAt?: number | null;
+};
+
 type ServerResponseTiming = {
   version: "server-response-timing-v1";
   asrFinalReceivedAt: number | null;
+  transcriptFinalActionReceivedAt: number | null;
+  asrFinalAcceptedAt: number | null;
+  assistantTurnDispatchQueuedAt: number | null;
+  assistantTurnDispatchStartedAt: number | null;
+  runAssistantTurnStartedAt: number | null;
+  postAsrHandoffDurationMs: number | null;
+  asrFinalToRunAssistantTurnMs: number | null;
+  runAssistantTurnToLlmRequestMs: number | null;
+  postAsrHandoffAttributionStatus: PostAsrHandoffAttributionStatus;
+  postAsrHandoffAttributionReason: PostAsrHandoffAttributionReason;
   llmRequestStartedAt: number | null;
   llmFirstTokenAt: number | null;
   llmRequestEndedAt: number | null;
@@ -808,10 +837,25 @@ function responseTimingAsrFinalAt(transcript: CurrentTurnTranscript): number | n
     ?? finiteNumber(transcript.timestamp_ms);
 }
 
-function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): ServerResponseTiming {
+function createEmptyServerResponseTiming(
+  transcript: CurrentTurnTranscript,
+  handoffTiming?: PostAsrHandoffTimingInput,
+): ServerResponseTiming {
+  const asrFinalReceivedAt = responseTimingAsrFinalAt(transcript);
+  const asrFinalAcceptedAt = finiteNumber(handoffTiming?.asrFinalAcceptedAt) ?? (handoffTiming ? null : asrFinalReceivedAt);
   return {
     version: "server-response-timing-v1",
-    asrFinalReceivedAt: responseTimingAsrFinalAt(transcript),
+    asrFinalReceivedAt,
+    transcriptFinalActionReceivedAt: finiteNumber(handoffTiming?.transcriptFinalActionReceivedAt),
+    asrFinalAcceptedAt,
+    assistantTurnDispatchQueuedAt: finiteNumber(handoffTiming?.assistantTurnDispatchQueuedAt),
+    assistantTurnDispatchStartedAt: finiteNumber(handoffTiming?.assistantTurnDispatchStartedAt),
+    runAssistantTurnStartedAt: finiteNumber(handoffTiming?.runAssistantTurnStartedAt),
+    postAsrHandoffDurationMs: null,
+    asrFinalToRunAssistantTurnMs: null,
+    runAssistantTurnToLlmRequestMs: null,
+    postAsrHandoffAttributionStatus: "not_available",
+    postAsrHandoffAttributionReason: "markers_unavailable_for_turn_type",
     llmRequestStartedAt: null,
     llmFirstTokenAt: null,
     llmRequestEndedAt: null,
@@ -979,6 +1023,38 @@ function setDominantPostAsrLatency(timing: ServerResponseTiming): void {
   timing.dominantPostAsrLatencyMs = bestValue;
 }
 
+function setPostAsrHandoffAttribution(timing: ServerResponseTiming): void {
+  if (
+    timing.transcriptFinalActionReceivedAt === null &&
+    timing.asrFinalAcceptedAt === null &&
+    timing.assistantTurnDispatchQueuedAt === null &&
+    timing.assistantTurnDispatchStartedAt === null &&
+    timing.runAssistantTurnStartedAt === null &&
+    timing.llmRequestStartedAt === null
+  ) {
+    timing.postAsrHandoffAttributionStatus = "not_available";
+    timing.postAsrHandoffAttributionReason = "markers_unavailable_for_turn_type";
+  } else if (timing.transcriptFinalActionReceivedAt === null) {
+    timing.postAsrHandoffAttributionStatus = "partial";
+    timing.postAsrHandoffAttributionReason = "missing_transcript_final_action_received";
+  } else if (timing.asrFinalAcceptedAt === null) {
+    timing.postAsrHandoffAttributionStatus = "not_available";
+    timing.postAsrHandoffAttributionReason = "missing_asr_final_accepted";
+  } else if (timing.assistantTurnDispatchQueuedAt === null || timing.assistantTurnDispatchStartedAt === null) {
+    timing.postAsrHandoffAttributionStatus = "partial";
+    timing.postAsrHandoffAttributionReason = "missing_assistant_turn_dispatch";
+  } else if (timing.runAssistantTurnStartedAt === null) {
+    timing.postAsrHandoffAttributionStatus = "partial";
+    timing.postAsrHandoffAttributionReason = "missing_run_assistant_turn_started";
+  } else if (timing.llmRequestStartedAt === null) {
+    timing.postAsrHandoffAttributionStatus = "partial";
+    timing.postAsrHandoffAttributionReason = "missing_llm_request_started";
+  } else {
+    timing.postAsrHandoffAttributionStatus = "complete";
+    timing.postAsrHandoffAttributionReason = "all_markers_present";
+  }
+}
+
 function setResponseTimingCompleteness(timing: ServerResponseTiming): void {
   if (timing.llmTimingStatus === "observed" && timing.ttsTimingStatus === "observed") {
     timing.postAsrTimingCompleteness = "complete";
@@ -996,6 +1072,9 @@ function finalizeServerResponseTiming(timing: ServerResponseTiming): ServerRespo
   timing.llmStartToFirstTokenMs = finiteDurationMs(timing.llmRequestStartedAt, timing.llmFirstTokenAt);
   timing.llmFirstTokenToCompleteMs = finiteDurationMs(timing.llmFirstTokenAt, timing.llmRequestEndedAt);
   timing.asrFinalToLlmRequestStartMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.llmRequestStartedAt);
+  timing.postAsrHandoffDurationMs = finiteDurationMs(timing.asrFinalAcceptedAt, timing.llmRequestStartedAt);
+  timing.asrFinalToRunAssistantTurnMs = finiteDurationMs(timing.asrFinalAcceptedAt, timing.runAssistantTurnStartedAt);
+  timing.runAssistantTurnToLlmRequestMs = finiteDurationMs(timing.runAssistantTurnStartedAt, timing.llmRequestStartedAt);
   timing.asrFinalToAssistantTextReadyMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.assistantTextReadyAt);
   timing.llmCompleteToTtsRequestStartMs = finiteDurationMs(timing.llmRequestEndedAt, timing.ttsRequestStartedAt);
   timing.ttsRequestDurationMs = timing.ttsRequestDurationMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsRequestEndedAt);
@@ -1026,6 +1105,7 @@ function finalizeServerResponseTiming(timing: ServerResponseTiming): ServerRespo
   if (timing.ttsRequestEndedAt === null && timing.llmRequestEndedAt !== null) warnings.push("tts_request_not_observed");
   timing.postAsrLatencyWarning = warnings.length ? warnings.join(";") : null;
   setDominantPostAsrLatency(timing);
+  setPostAsrHandoffAttribution(timing);
   setResponseTimingCompleteness(timing);
   return timing;
 }
@@ -1460,7 +1540,23 @@ export class DuplexOrchestrator {
       previousSummary: this.sessions.snapshot(sessionId).sessionSummary
     });
     this.sessions.updateTranscript(sessionId, turn.turnId, transcript);
-    void this.runAssistantTurn(sessionId, turn.turnId, transcript, userStateVector, emotionHypothesis, sessionSummary);
+    const asrFinalAcceptedAt = Date.now();
+    const assistantTurnDispatchQueuedAt = Date.now();
+    const assistantTurnDispatchStartedAt = assistantTurnDispatchQueuedAt;
+    void this.runAssistantTurn(
+      sessionId,
+      turn.turnId,
+      transcript,
+      userStateVector,
+      emotionHypothesis,
+      sessionSummary,
+      {
+        transcriptFinalActionReceivedAt: transcript.timestamp_ms,
+        asrFinalAcceptedAt,
+        assistantTurnDispatchQueuedAt,
+        assistantTurnDispatchStartedAt,
+      },
+    );
   }
 
   getSnapshot(sessionId: string, diagnostics?: DebugSnapshotDiagnostics): ServerMessage {
@@ -1573,6 +1669,7 @@ export class DuplexOrchestrator {
           break;
         }
         case "transcript_final": {
+          const transcriptFinalActionReceivedAt = Date.now();
           // DEC-131 rule 8 / R1-B — server min-content gate: an empty,
           // punctuation-only (lone `。`), or single-filler final must NOT drive a
           // full LLM+TTS reply. Suppressed turns finalize lightly with a
@@ -1587,13 +1684,22 @@ export class DuplexOrchestrator {
               break;
             }
           }
+          const asrFinalAcceptedAt = Date.now();
+          const assistantTurnDispatchQueuedAt = Date.now();
+          const assistantTurnDispatchStartedAt = assistantTurnDispatchQueuedAt;
           void this.runAssistantTurn(
             sessionId,
             action.turnId,
             normalizedTranscript,
             action.userStateVector,
             action.emotionHypothesis,
-            action.sessionSummary
+            action.sessionSummary,
+            {
+              transcriptFinalActionReceivedAt,
+              asrFinalAcceptedAt,
+              assistantTurnDispatchQueuedAt,
+              assistantTurnDispatchStartedAt,
+            },
           );
           break;
         }
@@ -1708,8 +1814,10 @@ export class DuplexOrchestrator {
     transcript: CurrentTurnTranscript,
     userStateVector: TurnRecord["userStateVector"],
     emotionHypothesis: TurnRecord["emotionHypothesis"],
-    sessionSummary: TurnRecord["sessionSummary"]
+    sessionSummary: TurnRecord["sessionSummary"],
+    handoffTiming?: PostAsrHandoffTimingInput,
   ): Promise<void> {
+    const runAssistantTurnStartedAt = Date.now();
     if (!this.sessions.getTurn(sessionId, turnId)) return;
 
     // Exit silent presence if active
@@ -1948,7 +2056,10 @@ export class DuplexOrchestrator {
       );
     }
 
-    const responseTiming = createEmptyServerResponseTiming(transcript);
+    const responseTiming = createEmptyServerResponseTiming(transcript, {
+      ...handoffTiming,
+      runAssistantTurnStartedAt,
+    });
     responseTiming.memoryWriteAttempted = memoryWriteAttempted;
     responseTiming.memoryWriteSucceeded = memoryWriteSucceeded;
     responseTiming.memoryWriteStatus = memoryWriteStatus;

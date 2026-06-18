@@ -259,6 +259,22 @@ describe("server LLM/TTS response timing attribution", () => {
     expect(timing?.assistantTextPreview).toBe("第一段。第二段。 ");
     expect(timing?.assistantTextLength).toBe("第一段。第二段。 ".length);
     expect(timing?.ttsChunkCount).toBe(2);
+    expect(timing?.transcriptFinalActionReceivedAt).toEqual(expect.any(Number));
+    expect(timing?.asrFinalAcceptedAt).toEqual(expect.any(Number));
+    expect(timing?.assistantTurnDispatchQueuedAt).toEqual(expect.any(Number));
+    expect(timing?.assistantTurnDispatchStartedAt).toEqual(expect.any(Number));
+    expect(timing?.runAssistantTurnStartedAt).toEqual(expect.any(Number));
+    expect(timing?.postAsrHandoffDurationMs).toEqual(expect.any(Number));
+    expect(timing?.asrFinalToRunAssistantTurnMs).toEqual(expect.any(Number));
+    expect(timing?.runAssistantTurnToLlmRequestMs).toEqual(expect.any(Number));
+    expect(timing?.postAsrHandoffAttributionStatus).toBe("complete");
+    expect(timing?.postAsrHandoffAttributionReason).toBe("all_markers_present");
+    expect(Number(timing?.asrFinalAcceptedAt)).toBeGreaterThanOrEqual(
+      Number(timing?.transcriptFinalActionReceivedAt),
+    );
+    expect(Number(timing?.runAssistantTurnStartedAt)).toBeGreaterThanOrEqual(
+      Number(timing?.assistantTurnDispatchStartedAt),
+    );
     expect(JSON.stringify(timing)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|OPENAI_API_KEY|Bearer|rawPrompt/i);
   });
 

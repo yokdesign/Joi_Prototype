@@ -657,6 +657,11 @@
       var playbackStartedAt = markTime(playbackStart) || nullableNumber(diag.playbackStartedAt) || markAt(playbackStart);
       var playbackEndedAt = markTime(playbackEnd) || nullableNumber(diag.playbackEndedAt) || markAt(playbackEnd);
       var speechStartedAt = nullableNumber(diag.speechStartedAt);
+      var transcriptFinalActionReceivedAt = nullableNumber(diag.transcriptFinalActionReceivedAt);
+      var asrFinalAcceptedAt = nullableNumber(diag.asrFinalAcceptedAt);
+      var assistantTurnDispatchQueuedAt = nullableNumber(diag.assistantTurnDispatchQueuedAt);
+      var assistantTurnDispatchStartedAt = nullableNumber(diag.assistantTurnDispatchStartedAt);
+      var runAssistantTurnStartedAt = nullableNumber(diag.runAssistantTurnStartedAt);
       var asrFinalToLlmRequestStartMs = nullableNumber(diag.asrFinalToLlmRequestStartMs);
       if (asrFinalToLlmRequestStartMs === null) asrFinalToLlmRequestStartMs = positiveDurationMs(asrFinalAt, llmRequestStartedAt);
       var llmRequestDurationMs = nullableNumber(diag.llmRequestDurationMs);
@@ -665,6 +670,14 @@
       if (llmStartToFirstTokenMs === null) llmStartToFirstTokenMs = positiveDurationMs(llmRequestStartedAt, llmFirstTokenAt);
       var llmFirstTokenToCompleteMs = nullableNumber(diag.llmFirstTokenToCompleteMs);
       if (llmFirstTokenToCompleteMs === null) llmFirstTokenToCompleteMs = positiveDurationMs(llmFirstTokenAt, llmCompletedAt);
+      var postAsrHandoffDurationMs = nullableNumber(diag.postAsrHandoffDurationMs);
+      if (postAsrHandoffDurationMs === null) postAsrHandoffDurationMs = positiveDurationMs(asrFinalAcceptedAt, llmRequestStartedAt);
+      var asrFinalToRunAssistantTurnMs = nullableNumber(diag.asrFinalToRunAssistantTurnMs);
+      if (asrFinalToRunAssistantTurnMs === null) asrFinalToRunAssistantTurnMs = positiveDurationMs(asrFinalAcceptedAt, runAssistantTurnStartedAt);
+      var runAssistantTurnToLlmRequestMs = nullableNumber(diag.runAssistantTurnToLlmRequestMs);
+      if (runAssistantTurnToLlmRequestMs === null) runAssistantTurnToLlmRequestMs = positiveDurationMs(runAssistantTurnStartedAt, llmRequestStartedAt);
+      var postAsrHandoffAttributionStatus = diag.postAsrHandoffAttributionStatus || null;
+      var postAsrHandoffAttributionReason = diag.postAsrHandoffAttributionReason || null;
       var asrFinalToAssistantTextReadyMs = nullableNumber(diag.asrFinalToAssistantTextReadyMs);
       if (asrFinalToAssistantTextReadyMs === null) asrFinalToAssistantTextReadyMs = positiveDurationMs(postAsrTimingAnchorAt, assistantTextReadyAt);
       var ttsRequestDurationMs = nullableNumber(diag.ttsRequestDurationMs);
@@ -870,8 +883,18 @@
         llmFirstTokenAt: llmFirstTokenAt,
         llmRequestEndedAt: llmCompletedAt,
         llmCompletedAt: llmCompletedAt,
+        transcriptFinalActionReceivedAt: transcriptFinalActionReceivedAt,
+        asrFinalAcceptedAt: asrFinalAcceptedAt,
+        assistantTurnDispatchQueuedAt: assistantTurnDispatchQueuedAt,
+        assistantTurnDispatchStartedAt: assistantTurnDispatchStartedAt,
+        runAssistantTurnStartedAt: runAssistantTurnStartedAt,
         asrFinalToLlmRequestStartMs: asrFinalToLlmRequestStartMs,
         asrFinalToLlmStartMs: asrFinalToLlmRequestStartMs,
+        postAsrHandoffDurationMs: postAsrHandoffDurationMs,
+        asrFinalToRunAssistantTurnMs: asrFinalToRunAssistantTurnMs,
+        runAssistantTurnToLlmRequestMs: runAssistantTurnToLlmRequestMs,
+        postAsrHandoffAttributionStatus: postAsrHandoffAttributionStatus,
+        postAsrHandoffAttributionReason: postAsrHandoffAttributionReason,
         llmStartToFirstTokenMs: llmStartToFirstTokenMs,
         llmFirstTokenToCompleteMs: llmFirstTokenToCompleteMs,
         llmRequestDurationMs: llmRequestDurationMs,
@@ -1541,6 +1564,14 @@
     if (!diag || !responseTiming || typeof responseTiming !== "object") return;
     diag.responseTimingObserved = true;
     var directNumberFields = [
+      "transcriptFinalActionReceivedAt",
+      "asrFinalAcceptedAt",
+      "assistantTurnDispatchQueuedAt",
+      "assistantTurnDispatchStartedAt",
+      "runAssistantTurnStartedAt",
+      "postAsrHandoffDurationMs",
+      "asrFinalToRunAssistantTurnMs",
+      "runAssistantTurnToLlmRequestMs",
       "llmRequestStartedAt",
       "llmFirstTokenAt",
       "llmRequestEndedAt",
@@ -1649,7 +1680,9 @@
       "ttsSpeechTextChangedReason",
       "dominantPostAsrLatencyBucket",
       "postAsrLatencyWarning",
-      "postAsrTimingCompleteness"
+      "postAsrTimingCompleteness",
+      "postAsrHandoffAttributionStatus",
+      "postAsrHandoffAttributionReason"
     ];
     for (var j = 0; j < stringFields.length; j += 1) {
       var skey = stringFields[j];

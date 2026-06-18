@@ -1,0 +1,44 @@
+# DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-143 — JOI Voice Post-ASR Handoff Latency Instrumentation Authorization
+#   WP-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION
+#
+# Authorized work:
+#   A later implementation WP may add bounded, debug-only post-ASR handoff timing
+#   metadata into the existing turn_finished.payload.transcript.responseTiming
+#   evidence surface.
+#
+# Authorized timing scope:
+#   - transcript_final action received
+#   - ASR final accepted
+#   - assistant turn dispatch queued/started
+#   - runAssistantTurn actually started
+#   - bounded duration/status/reason fields that attribute the existing ASR final
+#     -> LLM request gap
+#
+# Non-frozen projection note:
+#   public/debug-console-owner-continuous-voice.js is not a frozen-gate path and
+#   is not listed below. DEC-143 allows it only if needed to project the same
+#   bounded responseTiming fields into latency.turnTimelines[].
+#
+# Explicitly NOT covered:
+#   - src/types.ts
+#   - src/providers/interfaces.ts
+#   - provider interface/schema/runtime contract changes
+#   - WebSocket schema or endpoint changes
+#   - ASR/TTS/LLM behavior changes
+#   - memory retrieval/ranking/filtering changes
+#   - LLM prompt or model-route changes
+#   - raw prompt, raw memory, provider messages, request body, secrets, raw audio,
+#     PCM, base64, WAV/blob bytes, or private content export
+#   - OPC execution, runtime restart, browser smoke, commit, or push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

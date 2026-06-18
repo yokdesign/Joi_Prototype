@@ -1426,6 +1426,54 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
     });
 
 
+    it("exports partial post-ASR handoff attribution without inventing missing markers", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-partial-handoff");
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_781_361_000_300,
+        payload: {
+          turnId: "turn-partial-handoff",
+          startedAt: 1_781_361_000_100,
+          finishedAt: 1_781_361_000_300,
+          userText: "部分 marker 测试。",
+          transcript: {
+            text_final: "部分 marker 测试。",
+            text_partial: "",
+            responseTiming: {
+              version: "server-response-timing-v1",
+              transcriptFinalActionReceivedAt: 1_781_361_000_206,
+              asrFinalAcceptedAt: 1_781_361_000_207,
+              assistantTurnDispatchQueuedAt: 1_781_361_000_208,
+              assistantTurnDispatchStartedAt: 1_781_361_000_209,
+              postAsrHandoffAttributionStatus: "partial",
+              postAsrHandoffAttributionReason: "missing_run_assistant_turn_started",
+              postAsrTimingCompleteness: "incomplete",
+            },
+          },
+          assistantText: "",
+          status: "failed",
+        },
+      });
+
+      const json = L["export"]();
+      const timeline = JSON.parse(json).turnTimelines[0];
+      expect(timeline.transcriptFinalActionReceivedAt).toBe(1_781_361_000_206);
+      expect(timeline.asrFinalAcceptedAt).toBe(1_781_361_000_207);
+      expect(timeline.assistantTurnDispatchQueuedAt).toBe(1_781_361_000_208);
+      expect(timeline.assistantTurnDispatchStartedAt).toBe(1_781_361_000_209);
+      expect(timeline.runAssistantTurnStartedAt).toBeNull();
+      expect(timeline.postAsrHandoffDurationMs).toBeNull();
+      expect(timeline.asrFinalToRunAssistantTurnMs).toBeNull();
+      expect(timeline.runAssistantTurnToLlmRequestMs).toBeNull();
+      expect(timeline.postAsrHandoffAttributionStatus).toBe("partial");
+      expect(timeline.postAsrHandoffAttributionReason).toBe("missing_run_assistant_turn_started");
+      expect(timeline.postAsrTimingCompleteness).toBe("incomplete");
+      expect(json).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|OPENAI_API_KEY|Bearer|rawPrompt/i);
+    });
+
+
     it("prefers server LLM/TTS provider timing from turn_finished transcript metadata", () => {
       const api = withLatency();
       const L = api.latency;
@@ -1465,6 +1513,11 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
             },
             responseTiming: {
               version: "server-response-timing-v1",
+              transcriptFinalActionReceivedAt: 1_781_360_001_206,
+              asrFinalAcceptedAt: 1_781_360_001_207,
+              assistantTurnDispatchQueuedAt: 1_781_360_001_208,
+              assistantTurnDispatchStartedAt: 1_781_360_001_209,
+              runAssistantTurnStartedAt: 1_781_360_001_210,
               llmRequestStartedAt: 1_781_360_001_250,
               llmFirstTokenAt: 1_781_360_001_420,
               llmRequestEndedAt: 1_781_360_002_200,
@@ -1476,6 +1529,11 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               assistantTextLength: 16,
               assistantTextPreview: "好的，我会拆开看。",
               asrFinalToLlmRequestStartMs: 50,
+              postAsrHandoffDurationMs: 43,
+              asrFinalToRunAssistantTurnMs: 3,
+              runAssistantTurnToLlmRequestMs: 40,
+              postAsrHandoffAttributionStatus: "complete",
+              postAsrHandoffAttributionReason: "all_markers_present",
               asrFinalToAssistantTextReadyMs: 1000,
               ttsRequestStartedAt: 1_781_360_002_320,
               ttsProvider: "cosyvoice3-opc-a2-v1",
@@ -1612,7 +1670,17 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.llmCompletedAt).toBe(1_781_360_002_200);
       expect(timeline.llmTimingStatus).toBe("observed");
       expect(timeline.llmRequestDurationMs).toBe(950);
+      expect(timeline.transcriptFinalActionReceivedAt).toBe(1_781_360_001_206);
+      expect(timeline.asrFinalAcceptedAt).toBe(1_781_360_001_207);
+      expect(timeline.assistantTurnDispatchQueuedAt).toBe(1_781_360_001_208);
+      expect(timeline.assistantTurnDispatchStartedAt).toBe(1_781_360_001_209);
+      expect(timeline.runAssistantTurnStartedAt).toBe(1_781_360_001_210);
       expect(timeline.asrFinalToLlmRequestStartMs).toBe(50);
+      expect(timeline.postAsrHandoffDurationMs).toBe(43);
+      expect(timeline.asrFinalToRunAssistantTurnMs).toBe(3);
+      expect(timeline.runAssistantTurnToLlmRequestMs).toBe(40);
+      expect(timeline.postAsrHandoffAttributionStatus).toBe("complete");
+      expect(timeline.postAsrHandoffAttributionReason).toBe("all_markers_present");
       expect(timeline.asrFinalToAssistantTextReadyMs).toBe(1000);
       expect(timeline.ttsRequestStartedAt).toBe(1_781_360_002_320);
       expect(timeline.ttsProvider).toBe("cosyvoice3-opc-a2-v1");

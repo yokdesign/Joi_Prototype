@@ -109,6 +109,46 @@ HIMO→OPC voice tunnels 现在是 persistent systemd user services：`joi-opc-v
 This round changes no provider interface, runtime schema, WebSocket contract, endpoint, `src/providers/interfaces.ts`, `src/memory/**`, or `.env`; it exports no raw memory, raw prompt, provider messages, provider request body, secrets, raw audio, PCM, base64, WAV, or blob. Landing still requires targeted tests, build, DEC-142 `after:verify`, diff checks, staged diff check, and push verification.
 
 
+
+## Post-ASR Handoff Latency Instrumentation / 后 ASR 交接延迟埋点
+
+`WP-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-DEC-01` creates DEC-143 and the default-off frozen exception `DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION`. It authorizes a later implementation WP to add bounded post-ASR handoff timing metadata through the existing `turn_finished.payload.transcript.responseTiming` evidence surface.
+
+`WP-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-DEC-01` 创建 DEC-143 与默认关闭的 frozen exception `DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION`。它授权后续 implementation WP 通过既有 `turn_finished.payload.transcript.responseTiming` 证据面添加有界 post-ASR handoff timing metadata。
+
+The trigger evidence is that memory voice fusion now works, but perceived latency is still high. Recent diagnostics show ASR provider inference and memory retrieval are already fast, while ASR final -> LLM request remains about `2069-2247ms`, LLM first token about `1943-2126ms`, and speech end -> first audible about `7185-8540ms`. The OpenAI fast-route A/B did not materially improve first token, so the next step is attribution around the handoff gap rather than model-route replacement.
+
+触发证据是 memory voice fusion 已经工作，但体感延迟仍高。最近 diagnostics 显示 ASR provider inference 与 memory retrieval 已经很快，而 ASR final -> LLM request 仍约 `2069-2247ms`，LLM first token 约 `1943-2126ms`，speech end -> first audible 约 `7185-8540ms`。OpenAI fast-route A/B 没有显著改善 first token，因此下一步是归因 handoff gap，而不是替换模型路线。
+
+Authorized fields are metadata-only: `transcriptFinalActionReceivedAt`, `asrFinalAcceptedAt`, `assistantTurnDispatchQueuedAt`, `assistantTurnDispatchStartedAt`, `runAssistantTurnStartedAt`, `postAsrHandoffDurationMs`, `asrFinalToRunAssistantTurnMs`, `runAssistantTurnToLlmRequestMs`, `postAsrHandoffAttributionStatus`, and `postAsrHandoffAttributionReason`. The frozen-sensitive file is only `src/orchestrator/duplexOrchestrator.ts`; the non-frozen Owner Continuous projection file may be touched only if needed to project the same bounded fields into `latency.turnTimelines[]`.
+
+授权字段仅限 metadata：`transcriptFinalActionReceivedAt`、`asrFinalAcceptedAt`、`assistantTurnDispatchQueuedAt`、`assistantTurnDispatchStartedAt`、`runAssistantTurnStartedAt`、`postAsrHandoffDurationMs`、`asrFinalToRunAssistantTurnMs`、`runAssistantTurnToLlmRequestMs`、`postAsrHandoffAttributionStatus` 与 `postAsrHandoffAttributionReason`。frozen-sensitive 文件仅为 `src/orchestrator/duplexOrchestrator.ts`；非冻结 Owner Continuous projection 文件只有在需要把同一批 bounded fields 投影进 `latency.turnTimelines[]` 时才可触碰。
+
+`WP-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-IMPLEMENT-01` has now implemented this DEC-143 instrumentation. It records the authorized markers inside existing `turn_finished.payload.transcript.responseTiming`, derives `postAsrHandoffDurationMs`, `asrFinalToRunAssistantTurnMs`, and `runAssistantTurnToLlmRequestMs`, and labels complete / partial / unavailable attribution with bounded status and reason strings.
+
+`WP-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-IMPLEMENT-01` 现已实现 DEC-143 instrumentation。它把授权 marker 写入既有 `turn_finished.payload.transcript.responseTiming`，派生 `postAsrHandoffDurationMs`、`asrFinalToRunAssistantTurnMs` 与 `runAssistantTurnToLlmRequestMs`，并用 bounded status/reason string 标记 complete / partial / unavailable attribution。
+
+Owner Continuous now projects the same bounded fields into existing `latency.turnTimelines[]`. Tests cover successful complete markers, partial/missing-marker export safety, and no raw prompt / memory / request / audio payload leakage. Validation passed with targeted orchestrator/export tests, `npm run build`, `git diff --check`, and `JOI_FROZEN_EXCEPTION=DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION npm run after:verify` (`2786 passed | 2 skipped`).
+
+Owner Continuous 现在把同一批 bounded fields 投影进既有 `latency.turnTimelines[]`。测试覆盖 complete marker 成功路径、partial/missing-marker export safety，以及无 raw prompt / memory / request / audio payload 泄漏。验证通过 targeted orchestrator/export tests、`npm run build`、`git diff --check` 与 `JOI_FROZEN_EXCEPTION=DEC-143_POST_ASR_HANDOFF_LATENCY_INSTRUMENTATION npm run after:verify`（`2786 passed | 2 skipped`）。
+
+DEC-143 does not authorize raw prompt, raw memory, provider messages, provider request body, secrets, raw audio, PCM, base64, WAV/blob bytes, provider interface changes, schema/runtime contract changes, ASR/TTS/LLM behavior changes, LLM route changes, OPC execution, runtime restart, browser smoke, commit, or push.
+
+DEC-143 不授权 raw prompt、raw memory、provider messages、provider request body、secrets、raw audio、PCM、base64、WAV/blob bytes、provider interface change、schema/runtime contract change、ASR/TTS/LLM behavior change、LLM route change、OPC execution、runtime restart、browser smoke、commit 或 push。
+
+`VERIFY-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-RUNTIME-RESMOKE-01` has now passed. Owner browser session `debug-k2jbe5` exported `/tmp/joi-owner-continuous-exports/debug-k2jbe5/1781788306944`; completed non-suppressed turns `7621befe-571a-4892-9bae-7203d46ac9ea` and `b402db42-a036-42dc-aa05-d93e28850c04` showed the DEC-143 handoff markers in existing `latency.turnTimelines[]` with `postAsrHandoffAttributionStatus=complete` and `postAsrHandoffAttributionReason=all_markers_present`. Raw `responseTiming` objects are not retained in the exported JSON, but the projected timeline fields are present.
+
+`VERIFY-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-RUNTIME-RESMOKE-01` 现已通过。Owner browser session `debug-k2jbe5` 导出 `/tmp/joi-owner-continuous-exports/debug-k2jbe5/1781788306944`；完成且未 suppress 的 turns `7621befe-571a-4892-9bae-7203d46ac9ea` 与 `b402db42-a036-42dc-aa05-d93e28850c04` 在既有 `latency.turnTimelines[]` 中显示 DEC-143 handoff markers，`postAsrHandoffAttributionStatus=complete` 且 `postAsrHandoffAttributionReason=all_markers_present`。导出的 JSON 不保留 raw `responseTiming` object，但 timeline projection fields 已可见。
+
+The old `~2.1-2.2s` ASR-final -> LLM-request gap reproduced, but the new split attributes almost all of it before server acceptance: ASR final received -> `transcript_final` action received was about `2233-2234ms`, while ASR accepted -> LLM request start was only `4-7ms`. Memory retrieval stayed about `1ms`; LLM request -> first token was `2095-2562ms`; speech end -> first audible was `7180-14870ms`. Memory prompt injection remained active and the export safety scan stayed clean for raw prompt, raw memory, provider messages/body, secrets, raw audio, PCM, base64, WAV, and blob.
+
+旧的 `~2.1-2.2s` ASR-final -> LLM-request gap 已复现，但新的拆分显示几乎全部发生在 server acceptance 之前：ASR final received -> `transcript_final` action received 约 `2233-2234ms`，而 ASR accepted -> LLM request start 仅 `4-7ms`。Memory retrieval 约 `1ms`；LLM request -> first token 为 `2095-2562ms`；speech end -> first audible 为 `7180-14870ms`。Memory prompt injection 仍 active，export safety scan 对 raw prompt、raw memory、provider messages/body、secrets、raw audio、PCM、base64、WAV 与 blob 仍 clean。
+
+Recommended next WP: `WP-JOI-REALTIME-VOICE-ASR-FINAL-TO-TRANSCRIPT-FINAL-ACTION-ATTRIBUTION-01`. It should attribute the client/browser path between ASR final receipt and `transcript_final` action delivery without changing ASR/TTS/LLM behavior, model routes, provider interfaces, schema/runtime contracts, or exporting raw audio/prompt/memory.
+
+推荐下一 WP：`WP-JOI-REALTIME-VOICE-ASR-FINAL-TO-TRANSCRIPT-FINAL-ACTION-ATTRIBUTION-01`。该 WP 应归因 ASR final received 到 `transcript_final` action delivery 之间的 client/browser 路径，不得改变 ASR/TTS/LLM behavior、模型路线、provider interface、schema/runtime contract，且不得导出 raw audio/prompt/memory。
+
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
