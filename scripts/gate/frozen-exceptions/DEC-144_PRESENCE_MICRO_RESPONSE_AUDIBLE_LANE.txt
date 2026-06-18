@@ -1,0 +1,77 @@
+# DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-144 — JOI Voice Presence Micro-response Audible Lane Authorization
+#   WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE
+#
+# Authorized work:
+#   A later implementation WP may add a cached, pre-approved, cancellable audible
+#   Presence micro-response lane for Owner Continuous realtime voice.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to request,
+#     decide, queue/cancel, and evidence bounded Presence micro-response metadata
+#     through existing turn/debug evidence surfaces.
+#
+# Non-frozen projection / voice-note:
+#   public/debug.html and public/debug-console-owner-continuous-voice.js are not
+#   frozen-gate paths and are not listed below. DEC-144 allows them only if needed
+#   to play approved cached assets in the Owner Continuous debug/runtime path and
+#   project bounded timing/status evidence into existing exports.
+#
+# Authorized voice micro-response files if needed:
+#   src/voice/microResponseProvider.ts
+#   src/voice/microResponseRuntimeLiveHookCoordinator.ts
+#   src/voice/microResponseAssetRegistry.ts
+#   src/voice/microResponseMixerPolicy.ts
+#   src/voice/microResponseDryRunScheduler.ts
+#   src/voice/noSelfTriggerPolicy.ts
+#   src/duplex/interruptionManager.ts
+#
+# Authorized purpose:
+#   - Convert the existing dry-run/observer micro-response path into a bounded
+#     audible vertical slice using cached approved assets.
+#   - Add bounded timing/status/asset id/hash evidence.
+#   - Preserve no-self-trigger, cooldown, min-content, risk, barge-in, cancel, and rollback safety.
+#   - Keep the main response lane independent and safe.
+#
+# Allowed metadata examples:
+#   - presenceMicroResponseRequestedAt
+#   - presenceMicroResponseDecision
+#   - presenceMicroResponseDecisionReason
+#   - presenceMicroResponseAssetId
+#   - presenceMicroResponseAssetHash
+#   - presenceMicroResponseAssetDurationMs
+#   - presenceMicroResponsePlaybackQueuedAt
+#   - presenceMicroResponsePlaybackAttemptedAt
+#   - presenceMicroResponsePlaybackStartedAt
+#   - presenceMicroResponsePlaybackEndedAt
+#   - presenceMicroResponseCanceledAt
+#   - presenceMicroResponseCancelReason
+#   - presenceMicroResponseTruthStatus
+#   - presenceMicroResponseNoSelfTriggerStatus
+#   - presenceMicroResponseCooldownStatus
+#   - presenceMicroResponseRiskGateStatus
+#   - presenceMicroResponseLinkedTurnId
+#   - presenceMicroResponseMainResponsePolicy
+#
+# Explicitly NOT covered:
+#   - raw audio, PCM, base64, WAV/blob export
+#   - raw prompt, raw memory, provider messages, provider request body, secrets, .env
+#   - unrestricted transcript dump beyond existing bounded transcript behavior
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes unless separately authorized
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - local LLM deployment, full realtime/cloud provider swap
+#   - unbounded asset metadata
+#   - automatic playback without user gesture/browser permission safety
+#   - bypassing no-self-trigger/cooldown/barge-in/cancel/rollback guards
+#   - OPC execution, runtime restart, browser smoke, commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

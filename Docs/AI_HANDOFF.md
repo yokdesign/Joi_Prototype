@@ -149,6 +149,29 @@ Recommended next WP: `WP-JOI-REALTIME-VOICE-ASR-FINAL-TO-TRANSCRIPT-FINAL-ACTION
 推荐下一 WP：`WP-JOI-REALTIME-VOICE-ASR-FINAL-TO-TRANSCRIPT-FINAL-ACTION-ATTRIBUTION-01`。该 WP 应归因 ASR final received 到 `transcript_final` action delivery 之间的 client/browser 路径，不得改变 ASR/TTS/LLM behavior、模型路线、provider interface、schema/runtime contract，且不得导出 raw audio/prompt/memory。
 
 
+## Presence Micro-response Audible Lane DEC / Presence 微回应可听声道 DEC
+
+`WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-DEC-01` creates DEC-144 and the default-off frozen exception `DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE`. It authorizes a later implementation WP to explore a cached, pre-approved, cancellable audible Presence micro-response lane for Owner Continuous realtime voice.
+
+`WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-DEC-01` 创建 DEC-144 与默认关闭的 frozen exception `DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE`。它授权后续 implementation WP 探索一个 cached、pre-approved、cancellable 的可听 Presence micro-response lane，用于 Owner Continuous realtime voice。
+
+The latency strategy is now layered. `JOI_ASR_FINAL_CONTINUATION_GRACE_MS=1000` remains the safer endpointing candidate; `800ms` can reduce waiting but carries fragmentation and min-content suppression risk. The full serial path remains insufficient for felt presence, so the cached Presence lane is the next layer; first speakable chunk -> TTS remains a second layer after the presence gap is addressed.
+
+当前 latency strategy 变为分层处理。`JOI_ASR_FINAL_CONTINUATION_GRACE_MS=1000` 仍是更安全的 endpointing candidate；`800ms` 可以减少等待，但有 fragmentation 与 min-content suppression 风险。完整串行路径仍不足以提供“她在”的体感，所以 cached Presence lane 是下一层；first speakable chunk -> TTS 是在 presence gap 处理之后的第二层。
+
+Existing micro-response code is still dry-run/observer only: runtime/client/playback fields remain false, and no audible micro-response is enabled by this DEC WP. Later implementation must preserve no-self-trigger, cooldown, risk gate, barge-in, cancel, rollback, min-content safety, main-response independence, and client playback truth evidence.
+
+现有 micro-response 代码仍是 dry-run/observer only：runtime/client/playback 字段保持 false，本 DEC WP 不启用任何可听微回应。后续实现必须保留 no-self-trigger、cooldown、risk gate、barge-in、cancel、rollback、min-content safety、main-response independence 与 client playback truth evidence。
+
+Future runtime WPs should use the persistent HIMO->OPC voice tunnels at `127.0.0.1:18897` for TTS and `127.0.0.1:18900` for ASR. HIMO runtime `8894` remains per-WP only and must not be made persistent by this governance authorization.
+
+后续 runtime WP 应使用 persistent HIMO→OPC voice tunnels：TTS 为 `127.0.0.1:18897`，ASR 为 `127.0.0.1:18900`。HIMO runtime `8894` 仍保持 per-WP，本治理授权不得把它持久化。
+
+DEC-144 does not authorize raw prompt, raw memory, provider messages, provider request body, secrets, raw audio, PCM, base64, WAV/blob export, provider interface changes, schema/runtime contract changes, ASR/TTS/LLM behavior changes, model-route changes, local LLM deployment, cloud provider swap, OPC execution, runtime start, browser smoke, commit, or push.
+
+DEC-144 不授权 raw prompt、raw memory、provider messages、provider request body、secrets、raw audio、PCM、base64、WAV/blob export、provider interface change、schema/runtime contract change、ASR/TTS/LLM behavior change、model-route change、local LLM deployment、cloud provider swap、OPC execution、runtime start、browser smoke、commit 或 push。
+
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。

@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-REALTIME-VOICE-POST-ASR-HANDOFF-INSTRUMENTATION-LANDING-01` |
-| 名称 / Name | Post-ASR Handoff Latency Instrumentation Landing |
+| ID | `WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-DEC-01` |
+| 名称 / Name | Presence Micro-response Audible Lane DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `fb25117` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-18（UTC+8） |
-| 状态 / Status | **LANDING READY（runtime resmoke pass; final commit/push authorized pending final gates）**：DEC-143 instrumentation 已实现并通过 runtime resmoke `debug-k2jbe5` / `/tmp/joi-owner-continuous-exports/debug-k2jbe5/1781788306944`。现有 `latency.turnTimelines[]` 已可见 bounded post-ASR handoff fields，`postAsrHandoffAttributionStatus=complete`、`postAsrHandoffAttributionReason=all_markers_present`。本轮归因显示旧的 `~2.1-2.2s` ASR-final -> LLM-request gap 主要发生在 ASR final received -> `transcript_final` action received（约 `2233-2234ms`），而 server accepted -> LLM request start 仅 `4-7ms`；memory retrieve 约 `1ms`。安全扫描无 raw prompt/memory/messages/request/audio、secrets、PCM、base64、WAV 或 blob export。未改 WebSocket schema / endpoint / provider interface / runtime contract / ASR/TTS/LLM behavior / LLM route / memory behavior；landing WP 不重启 runtime、不跑 browser smoke、不执行 OPC。Walla WEM untouched。推荐下一 WP：`WP-JOI-REALTIME-VOICE-ASR-FINAL-TO-TRANSCRIPT-FINAL-ACTION-ATTRIBUTION-01`。 |
+| 基线 commit / Baseline | `7ea472d` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-19（UTC+8） |
+| 状态 / Status | **IN PROGRESS（governance-only DEC; no implementation / no commit）**：本 WP 只创建 DEC-144 与 frozen-exception ledger `DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE`，授权后续 WP 评估 cached audible Presence micro-response lane。当前证据显示即使 `JOI_ASR_FINAL_CONTINUATION_GRACE_MS=1000`，speech end -> first audible 仍约 `6884ms`；单纯串行 ASR -> memory -> LLM -> TTS -> browser playback 不能满足情感陪伴的“她在”体感。当前 micro-response path 仍是 dry-run/observer only；本 WP 不实现 runtime behavior、不播放、不生成音频、不跑 `/synthesize` 或 `/recognize`、不改 provider interface/schema/runtime contract、不中断 persistent tunnel services、不执行 OPC、不重启 runtime、不跑 browser smoke、不提交不推送。Walla WEM untouched。推荐下一 WP：`WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-IMPLEMENT-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
