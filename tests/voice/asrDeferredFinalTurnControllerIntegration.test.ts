@@ -19,8 +19,9 @@
  * an injected fake. The frozen `StreamingASRProvider` interface is not touched.
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { TurnController, type TurnControllerAction } from "../../src/orchestrator/turnController.js";
+import { evaluateMinContentGate } from "../../src/orchestrator/minContentGate.js";
 import { SessionManager } from "../../src/session/sessionManager.js";
 import { DuplexStateMachine } from "../../src/duplex/stateMachine.js";
 import { MockASRProvider } from "../../src/providers/mockAsrProvider.js";
@@ -146,6 +147,13 @@ function finals(actions: TurnControllerAction[]): Extract<TurnControllerAction, 
 
 const tick = () => new Promise((r) => setImmediate(r));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const PRODUCTION_DEFAULT_CONTINUATION_GRACE_MS = 2500;
+const REALTIME_CANDIDATE_CONTINUATION_GRACE_MS = 1000;
+const EXPERIMENTAL_CONTINUATION_GRACE_MS = 800;
+const flushResolvedFinal = async (): Promise<void> => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
@@ -159,8 +167,16 @@ describe("DEC-121 TurnController deferred ASR final integration", () => {
     stateMachine = new DuplexStateMachine(sessions);
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   function makeController(asr: unknown, deferredFinalTimeoutMs = 40, asrFinalContinuationGraceMs = 0): TurnController {
     return new TurnController(sessions, stateMachine, asr as never, { deferredFinalTimeoutMs, asrFinalContinuationGraceMs });
+  }
+
+  function pendingFinalCount(tc: TurnController): number {
+    return (tc as unknown as { pendingFinalBySession: Map<string, unknown> }).pendingFinalBySession.size;
   }
 
   it("MockASRProvider path is unchanged: synchronous final on the speech_end frame", () => {
@@ -316,6 +332,116 @@ describe("DEC-121 TurnController deferred ASR final integration", () => {
     expect(finals(resumeActions)).toHaveLength(0);
     expect(sessions.getActiveTurn("s1")!.turnId).toBe(turnId);
     expect((tc as unknown as { pendingFinalBySession: Map<string, unknown> }).pendingFinalBySession.size).toBe(0);
+  });
+
+  it("production default waits 2500ms before emitting a resolved ASR final", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    sessions.setMode("default-grace", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = new TurnController(sessions, stateMachine, asr as never, { deferredFinalTimeoutMs: 5000 });
+
+    driveToSpeechEnd(tc, "default-grace");
+    const turnId = sessions.getActiveTurn("default-grace")!.turnId;
+    asr.resolveFinal("default-grace", turnId, "default grace final");
+    await flushResolvedFinal();
+
+    vi.advanceTimersByTime(PRODUCTION_DEFAULT_CONTINUATION_GRACE_MS - 1);
+    expect(finals(feed(tc, "default-grace", SILENCE_AMP, 1))).toHaveLength(0);
+    expect(pendingFinalCount(tc)).toBe(1);
+
+    vi.advanceTimersByTime(1);
+    const emitted = finals(feed(tc, "default-grace", SILENCE_AMP, 1));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].turnId).toBe(turnId);
+    expect(emitted[0].transcript.text_final).toBe("default grace final");
+    expect(pendingFinalCount(tc)).toBe(0);
+  });
+
+  it("1000ms candidate finalizes cleanly once and leaves no duplicate transcript_final", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(2_000_000);
+    sessions.setMode("candidate-grace", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = makeController(asr, 5000, REALTIME_CANDIDATE_CONTINUATION_GRACE_MS);
+
+    driveToSpeechEnd(tc, "candidate-grace");
+    const turnId = sessions.getActiveTurn("candidate-grace")!.turnId;
+    asr.resolveFinal("candidate-grace", turnId, "candidate grace final");
+    await flushResolvedFinal();
+
+    vi.advanceTimersByTime(REALTIME_CANDIDATE_CONTINUATION_GRACE_MS - 1);
+    expect(finals(feed(tc, "candidate-grace", SILENCE_AMP, 1))).toHaveLength(0);
+
+    vi.advanceTimersByTime(1);
+    const emitted = finals(feed(tc, "candidate-grace", SILENCE_AMP, 1));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].turnId).toBe(turnId);
+    expect(emitted[0].transcript.text_final).toBe("candidate grace final");
+    expect(asr.resetCalls).toContainEqual({ sessionId: "candidate-grace", turnId });
+    expect(finals(feed(tc, "candidate-grace", SILENCE_AMP, 5))).toHaveLength(0);
+  });
+
+  it("800ms experimental grace protects only the shorter continuation window", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(3_000_000);
+    sessions.setMode("experimental-resume", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = makeController(asr, 5000, EXPERIMENTAL_CONTINUATION_GRACE_MS);
+
+    driveToSpeechEnd(tc, "experimental-resume");
+    const turnId = sessions.getActiveTurn("experimental-resume")!.turnId;
+    asr.resolveFinal("experimental-resume", turnId, "experimental grace final");
+    await flushResolvedFinal();
+
+    vi.advanceTimersByTime(EXPERIMENTAL_CONTINUATION_GRACE_MS - 1);
+    const resumeActions = feed(tc, "experimental-resume", SPEECH_AMP, 8);
+    expect(finals(resumeActions)).toHaveLength(0);
+    expect(sessions.getActiveTurn("experimental-resume")!.turnId).toBe(turnId);
+    expect(pendingFinalCount(tc)).toBe(0);
+  });
+
+  it("800ms experimental grace finalizes before the current 1000ms candidate window", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(4_000_000);
+    sessions.setMode("experimental-finalize", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = makeController(asr, 5000, EXPERIMENTAL_CONTINUATION_GRACE_MS);
+
+    driveToSpeechEnd(tc, "experimental-finalize");
+    const turnId = sessions.getActiveTurn("experimental-finalize")!.turnId;
+    asr.resolveFinal("experimental-finalize", turnId, "experimental boundary final");
+    await flushResolvedFinal();
+
+    vi.advanceTimersByTime(EXPERIMENTAL_CONTINUATION_GRACE_MS);
+    const emitted = finals(feed(tc, "experimental-finalize", SILENCE_AMP, 1));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].turnId).toBe(turnId);
+    expect(emitted[0].transcript.text_final).toBe("experimental boundary final");
+    expect(REALTIME_CANDIDATE_CONTINUATION_GRACE_MS).toBeGreaterThan(EXPERIMENTAL_CONTINUATION_GRACE_MS);
+  });
+
+  it("800ms experimental min-content final stays suppressible and non-duplicated", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000_000);
+    sessions.setMode("experimental-min-content", "dev");
+    const asr = new FakeAsyncAsr();
+    const tc = makeController(asr, 5000, EXPERIMENTAL_CONTINUATION_GRACE_MS);
+
+    driveToSpeechEnd(tc, "experimental-min-content");
+    const turnId = sessions.getActiveTurn("experimental-min-content")!.turnId;
+    asr.resolveFinal("experimental-min-content", turnId, "嗯");
+    await flushResolvedFinal();
+
+    vi.advanceTimersByTime(EXPERIMENTAL_CONTINUATION_GRACE_MS);
+    const emitted = finals(feed(tc, "experimental-min-content", SILENCE_AMP, 1));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].turnId).toBe(turnId);
+    expect(evaluateMinContentGate(emitted[0].transcript.text_final)).toMatchObject({
+      suppress: true,
+      reason: "filler_only",
+    });
+    expect(finals(feed(tc, "experimental-min-content", SILENCE_AMP, 5))).toHaveLength(0);
   });
 
   it("user resuming speech within the wait window abandons the deferred final", async () => {
