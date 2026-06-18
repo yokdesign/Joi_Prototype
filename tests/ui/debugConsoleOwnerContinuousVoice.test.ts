@@ -1570,9 +1570,24 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               memoryTopPreview: "用户喜欢安静、慢一点的测试节奏。",
               providerReceivedMemoryContext: true,
               providerMemoryContextCharLength: 58,
-              providerMemoryContextUsedInPrompt: false,
-              providerMemoryInjectionStatus: "not_injected_current_provider",
-              providerMemoryInjectionReason: "real_llm_provider_ignores_memory_context",
+              providerMemoryContextUsedInPrompt: true,
+              providerMemoryInjectionStatus: "injected",
+              providerMemoryInjectionReason: "memory_prompt_injection_enabled",
+              memoryPromptInjectionEnabled: true,
+              memoryContextProvided: true,
+              memoryPromptInjectionStatus: "injected",
+              memoryPromptInjectionReason: "memory_prompt_injection_enabled",
+              memoryPromptSectionCount: 2,
+              memoryPromptCharLength: 188,
+              memoryPromptFingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              memoryPromptSourceCounts: {
+                recentTurns: 1,
+                episodicRecalls: 1,
+                profileFacts: 0,
+                handoffSummary: 0,
+              },
+              memoryPromptTruncated: false,
+              memoryPromptMaxChars: 1200,
               postAsrTimingCompleteness: "complete",
             },
           },
@@ -1677,9 +1692,19 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.memoryContextRecentTurnsCount).toBe(1);
       expect(timeline.memoryTopPreview).toBe("用户喜欢安静、慢一点的测试节奏。");
       expect(timeline.providerReceivedMemoryContext).toBe(true);
-      expect(timeline.providerMemoryContextUsedInPrompt).toBe(false);
-      expect(timeline.providerMemoryInjectionStatus).toBe("not_injected_current_provider");
-      expect(timeline.providerMemoryInjectionReason).toBe("real_llm_provider_ignores_memory_context");
+      expect(timeline.providerMemoryContextUsedInPrompt).toBe(true);
+      expect(timeline.providerMemoryInjectionStatus).toBe("injected");
+      expect(timeline.providerMemoryInjectionReason).toBe("memory_prompt_injection_enabled");
+      expect(timeline.memoryPromptInjectionEnabled).toBe(true);
+      expect(timeline.memoryContextProvided).toBe(true);
+      expect(timeline.memoryPromptInjectionStatus).toBe("injected");
+      expect(timeline.memoryPromptInjectionReason).toBe("memory_prompt_injection_enabled");
+      expect(timeline.memoryPromptSectionCount).toBe(2);
+      expect(timeline.memoryPromptCharLength).toBe(188);
+      expect(timeline.memoryPromptFingerprint).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+      expect(timeline.memoryPromptSourceCounts).toEqual({ recentTurns: 1, episodicRecalls: 1, profileFacts: 0, handoffSummary: 0 });
+      expect(timeline.memoryPromptTruncated).toBe(false);
+      expect(timeline.memoryPromptMaxChars).toBe(1200);
       expect(timeline.evidenceStatus).toBe("server_response_timing_with_client_playback");
       expect(json).not.toContain("OPENAI_API_KEY");
       expect(json).not.toContain("OPENAI_BASE_URL");
@@ -1687,6 +1712,9 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(json).not.toContain("pcm16Base64");
       expect(json).not.toContain("audioBase64");
       expect(json).not.toContain("rawAudio");
+      expect(json).not.toContain("rawMemory");
+      expect(json).not.toContain("messages");
+      expect(json).not.toContain("providerRequestBody");
       expect(json).not.toContain("audioBlob");
     });
 

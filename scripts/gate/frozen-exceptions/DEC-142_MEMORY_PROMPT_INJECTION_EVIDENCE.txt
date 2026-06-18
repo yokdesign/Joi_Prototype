@@ -1,0 +1,45 @@
+# DEC-142_MEMORY_PROMPT_INJECTION_EVIDENCE — frozen-exception allowlist
+# ---------------------------------------------------------------------
+# Authorization chain:
+#   DEC-142 -> WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-EVIDENCE-DEC-01
+#   Future implementation WP: WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-EVIDENCE-IMPLEMENT-01
+#   Baseline: a630fcd (= origin/main at kickoff).
+#
+# Default-off semantics:
+#   This file has NO effect unless the gate is invoked with
+#     JOI_FROZEN_EXCEPTION=DEC-142_MEMORY_PROMPT_INJECTION_EVIDENCE
+#
+# Authorized work (bounded memory prompt evidence metadata ONLY):
+#   Allow src/orchestrator/duplexOrchestrator.ts to propagate already-safe
+#   RealLLMProvider memory prompt injection diagnostics into the existing
+#   turn_finished transcript responseTiming surface. This covers only bounded
+#   metadata fields such as enabled/status/reason, section count/length,
+#   non-reversible fingerprint, source counts, truncation, max chars, and
+#   providerMemoryContextUsedInPrompt truth status.
+#
+# Non-frozen projection note:
+#   DEC-142 also allows the existing owner export projection file
+#   public/debug-console-owner-continuous-voice.js to map the same bounded
+#   responseTiming fields into latency.turnTimelines[] if needed. That file is
+#   not listed below because the frozen gate only needs exact frozen-path
+#   allowlist entries.
+#
+# Scope rules enforced by the gate:
+#   - Each non-comment line below is an exact path. No wildcard / directory
+#     prefix / glob.
+#   - src/types.ts and src/providers/interfaces.ts MUST NOT appear here.
+#   - Any other modified frozen path still fails the gate.
+#
+# Explicitly NOT covered by this exception:
+#   - Raw memory dump, raw injected prompt text, provider messages, provider
+#     request body, secrets, tokens, raw audio, PCM, base64, WAV/blob export.
+#   - WebSocket schema, ServerMessage/ClientMessage, src/types.ts, provider
+#     interface, src/providers/interfaces.ts, endpoint, or runtime contract.
+#   - Memory retrieval/ranking/filtering changes, default behavior changes,
+#     ASR/TTS behavior changes, OPC execution, runtime restart, browser smoke,
+#     Walla WEM touch, Google Drive mirror edit, commit, or push.
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-142_MEMORY_PROMPT_INJECTION_EVIDENCE npm run after:verify
+
+src/orchestrator/duplexOrchestrator.ts

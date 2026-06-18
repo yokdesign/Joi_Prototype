@@ -198,7 +198,22 @@ type ServerResponseTimingCompleteness =
 type LlmUsageStatus = "observed" | "not_observed_provider_black_box" | "not_available";
 
 type MemoryEvidenceStatus = "observed" | "blocked" | "failed" | "not_available";
-type MemoryProviderInjectionStatus = "not_injected_current_provider" | "not_available";
+type MemoryProviderInjectionStatus = "injected" | "enabled_no_usable_memory" | "not_injected_current_provider" | "not_available";
+type MemoryPromptInjectionStatus = "disabled" | "injected" | "enabled_no_usable_memory" | "not_available";
+
+type MemoryPromptSourceCounts = {
+  recentTurns: number;
+  episodicRecalls: number;
+  profileFacts: number;
+  handoffSummary: number;
+};
+
+const EMPTY_MEMORY_PROMPT_SOURCE_COUNTS: MemoryPromptSourceCounts = {
+  recentTurns: 0,
+  episodicRecalls: 0,
+  profileFacts: 0,
+  handoffSummary: 0,
+};
 
 type LlmOutputTruncationReason =
   | "finish_reason_length"
@@ -275,6 +290,16 @@ type ServerResponseTiming = {
   providerMemoryContextUsedInPrompt: boolean;
   providerMemoryInjectionStatus: MemoryProviderInjectionStatus;
   providerMemoryInjectionReason: string;
+  memoryPromptInjectionEnabled: boolean;
+  memoryContextProvided: boolean;
+  memoryPromptInjectionStatus: MemoryPromptInjectionStatus;
+  memoryPromptInjectionReason: string;
+  memoryPromptSectionCount: number;
+  memoryPromptCharLength: number;
+  memoryPromptFingerprint: string | null;
+  memoryPromptSourceCounts: MemoryPromptSourceCounts;
+  memoryPromptTruncated: boolean;
+  memoryPromptMaxChars: number;
   ttsProvider: string | null;
   ttsVoice: string | null;
   ttsFormat: string | null;
@@ -378,6 +403,16 @@ type LlmProviderCompletionDiagnostics = {
   readonly providerMemoryContextUsedInPrompt?: unknown;
   readonly providerMemoryInjectionStatus?: unknown;
   readonly providerMemoryInjectionReason?: unknown;
+  readonly memoryPromptInjectionEnabled?: unknown;
+  readonly memoryContextProvided?: unknown;
+  readonly memoryPromptInjectionStatus?: unknown;
+  readonly memoryPromptInjectionReason?: unknown;
+  readonly memoryPromptSectionCount?: unknown;
+  readonly memoryPromptCharLength?: unknown;
+  readonly memoryPromptFingerprint?: unknown;
+  readonly memoryPromptSourceCounts?: unknown;
+  readonly memoryPromptTruncated?: unknown;
+  readonly memoryPromptMaxChars?: unknown;
   readonly memoryContextRecentTurnsCount?: unknown;
   readonly memoryContextEpisodicRecallsCount?: unknown;
   readonly memoryContextProfileFactsCount?: unknown;
@@ -480,6 +515,41 @@ function applyProviderMemoryFallback(timing: ServerResponseTiming, provider: Str
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function boundedDiagnosticString(value: unknown, maxChars = 80): string | null {
+  const text = stringOrNull(value);
+  if (!text) return null;
+  return text.length > maxChars ? text.slice(0, maxChars) : text;
+}
+
+function memoryPromptStatusOrNull(value: unknown): MemoryPromptInjectionStatus | null {
+  const status = stringOrNull(value);
+  if (status === "disabled" || status === "injected" || status === "enabled_no_usable_memory" || status === "not_available") {
+    return status;
+  }
+  return null;
+}
+
+function boundedNonNegativeNumber(value: unknown): number | null {
+  const n = finiteNumber(value);
+  return n !== null && n >= 0 ? n : null;
+}
+
+function memoryPromptFingerprintOrNull(value: unknown): string | null {
+  const fingerprint = stringOrNull(value);
+  return fingerprint && /^[a-f0-9]{64}$/i.test(fingerprint) ? fingerprint.toLowerCase() : null;
+}
+
+function memoryPromptSourceCountsOrNull(value: unknown): MemoryPromptSourceCounts | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const sourceCounts = value as Record<string, unknown>;
+  return {
+    recentTurns: boundedNonNegativeNumber(sourceCounts.recentTurns) ?? 0,
+    episodicRecalls: boundedNonNegativeNumber(sourceCounts.episodicRecalls) ?? 0,
+    profileFacts: boundedNonNegativeNumber(sourceCounts.profileFacts) ?? 0,
+    handoffSummary: boundedNonNegativeNumber(sourceCounts.handoffSummary) ?? 0,
+  };
 }
 
 function finiteEnvNumber(key: string): number | null {
@@ -657,6 +727,27 @@ function applyLlmCompletionDiagnostics(
   timing.providerMemoryInjectionStatus = stringOrNull(diagnostics.providerMemoryInjectionStatus) as MemoryProviderInjectionStatus
     ?? timing.providerMemoryInjectionStatus;
   timing.providerMemoryInjectionReason = stringOrNull(diagnostics.providerMemoryInjectionReason) ?? timing.providerMemoryInjectionReason;
+  if (typeof diagnostics.memoryPromptInjectionEnabled === "boolean") {
+    timing.memoryPromptInjectionEnabled = diagnostics.memoryPromptInjectionEnabled;
+  }
+  if (typeof diagnostics.memoryContextProvided === "boolean") {
+    timing.memoryContextProvided = diagnostics.memoryContextProvided;
+  }
+  timing.memoryPromptInjectionStatus = memoryPromptStatusOrNull(diagnostics.memoryPromptInjectionStatus)
+    ?? timing.memoryPromptInjectionStatus;
+  timing.memoryPromptInjectionReason = boundedDiagnosticString(diagnostics.memoryPromptInjectionReason)
+    ?? timing.memoryPromptInjectionReason;
+  timing.memoryPromptSectionCount = boundedNonNegativeNumber(diagnostics.memoryPromptSectionCount) ?? timing.memoryPromptSectionCount;
+  timing.memoryPromptCharLength = boundedNonNegativeNumber(diagnostics.memoryPromptCharLength) ?? timing.memoryPromptCharLength;
+  timing.memoryPromptFingerprint = memoryPromptFingerprintOrNull(diagnostics.memoryPromptFingerprint);
+  const memoryPromptSourceCounts = memoryPromptSourceCountsOrNull(diagnostics.memoryPromptSourceCounts);
+  if (memoryPromptSourceCounts) {
+    timing.memoryPromptSourceCounts = memoryPromptSourceCounts;
+  }
+  if (typeof diagnostics.memoryPromptTruncated === "boolean") {
+    timing.memoryPromptTruncated = diagnostics.memoryPromptTruncated;
+  }
+  timing.memoryPromptMaxChars = boundedNonNegativeNumber(diagnostics.memoryPromptMaxChars) ?? timing.memoryPromptMaxChars;
   timing.memoryContextRecentTurnsCount = finiteNumber(diagnostics.memoryContextRecentTurnsCount) ?? timing.memoryContextRecentTurnsCount;
   timing.memoryContextEpisodicRecallsCount = finiteNumber(diagnostics.memoryContextEpisodicRecallsCount) ?? timing.memoryContextEpisodicRecallsCount;
   timing.memoryContextProfileFactsCount = finiteNumber(diagnostics.memoryContextProfileFactsCount) ?? timing.memoryContextProfileFactsCount;
@@ -784,6 +875,16 @@ function createEmptyServerResponseTiming(transcript: CurrentTurnTranscript): Ser
     providerMemoryContextUsedInPrompt: false,
     providerMemoryInjectionStatus: "not_available",
     providerMemoryInjectionReason: "not_available",
+    memoryPromptInjectionEnabled: false,
+    memoryContextProvided: false,
+    memoryPromptInjectionStatus: "not_available",
+    memoryPromptInjectionReason: "not_available",
+    memoryPromptSectionCount: 0,
+    memoryPromptCharLength: 0,
+    memoryPromptFingerprint: null,
+    memoryPromptSourceCounts: { ...EMPTY_MEMORY_PROMPT_SOURCE_COUNTS },
+    memoryPromptTruncated: false,
+    memoryPromptMaxChars: 0,
     ttsProvider: null,
     ttsVoice: null,
     ttsFormat: null,

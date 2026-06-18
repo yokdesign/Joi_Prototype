@@ -492,6 +492,16 @@
     return out;
   }
 
+  function cloneMemoryPromptSourceCounts(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return {
+      recentTurns: Math.max(0, nullableNumber(value.recentTurns) || 0),
+      episodicRecalls: Math.max(0, nullableNumber(value.episodicRecalls) || 0),
+      profileFacts: Math.max(0, nullableNumber(value.profileFacts) || 0),
+      handoffSummary: Math.max(0, nullableNumber(value.handoffSummary) || 0),
+    };
+  }
+
   function dominantTtsLatency(values) {
     var best = { bucket: "unknown", value: null };
     function consider(bucket, value) {
@@ -836,6 +846,16 @@
         providerMemoryContextUsedInPrompt: diag.providerMemoryContextUsedInPrompt === true,
         providerMemoryInjectionStatus: diag.providerMemoryInjectionStatus || null,
         providerMemoryInjectionReason: diag.providerMemoryInjectionReason || null,
+        memoryPromptInjectionEnabled: diag.memoryPromptInjectionEnabled === true,
+        memoryContextProvided: diag.memoryContextProvided === true,
+        memoryPromptInjectionStatus: diag.memoryPromptInjectionStatus || null,
+        memoryPromptInjectionReason: diag.memoryPromptInjectionReason || null,
+        memoryPromptSectionCount: nullableNumber(diag.memoryPromptSectionCount),
+        memoryPromptCharLength: nullableNumber(diag.memoryPromptCharLength),
+        memoryPromptFingerprint: diag.memoryPromptFingerprint || null,
+        memoryPromptSourceCounts: cloneMemoryPromptSourceCounts(diag.memoryPromptSourceCounts),
+        memoryPromptTruncated: diag.memoryPromptTruncated === true,
+        memoryPromptMaxChars: nullableNumber(diag.memoryPromptMaxChars),
         minContentSuppressed: diag.minContentSuppressed === true,
         minContentSuppressedAt: nullableNumber(diag.minContentSuppressedAt),
         minContentSuppressionReason: diag.minContentSuppressionReason || null,
@@ -1587,7 +1607,10 @@
       "memoryContextRecentTurnsCount",
       "memoryContextEpisodicRecallsCount",
       "memoryContextProfileFactsCount",
-      "providerMemoryContextCharLength"
+      "providerMemoryContextCharLength",
+      "memoryPromptSectionCount",
+      "memoryPromptCharLength",
+      "memoryPromptMaxChars"
     ];
     for (var i = 0; i < directNumberFields.length; i += 1) {
       var key = directNumberFields[i];
@@ -1613,6 +1636,9 @@
       "memoryRetrieveErrorType",
       "providerMemoryInjectionStatus",
       "providerMemoryInjectionReason",
+      "memoryPromptInjectionStatus",
+      "memoryPromptInjectionReason",
+      "memoryPromptFingerprint",
       "ttsProvider",
       "ttsVoice",
       "ttsFormat",
@@ -1704,6 +1730,17 @@
     if (typeof responseTiming.providerMemoryContextUsedInPrompt === "boolean") {
       diag.providerMemoryContextUsedInPrompt = responseTiming.providerMemoryContextUsedInPrompt;
     }
+    if (typeof responseTiming.memoryPromptInjectionEnabled === "boolean") {
+      diag.memoryPromptInjectionEnabled = responseTiming.memoryPromptInjectionEnabled;
+    }
+    if (typeof responseTiming.memoryContextProvided === "boolean") {
+      diag.memoryContextProvided = responseTiming.memoryContextProvided;
+    }
+    if (typeof responseTiming.memoryPromptTruncated === "boolean") {
+      diag.memoryPromptTruncated = responseTiming.memoryPromptTruncated;
+    }
+    var memoryPromptSourceCounts = cloneMemoryPromptSourceCounts(responseTiming.memoryPromptSourceCounts);
+    if (memoryPromptSourceCounts) diag.memoryPromptSourceCounts = memoryPromptSourceCounts;
     var chunkSummary = cloneTimingSummary(responseTiming.ttsChunkDurationsMs);
     if (chunkSummary) diag.ttsChunkDurationsMs = chunkSummary;
     var chunkCharLengths = cloneNumberArray(responseTiming.ttsChunkCharLengths, 16);

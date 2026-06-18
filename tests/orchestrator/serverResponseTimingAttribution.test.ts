@@ -105,6 +105,30 @@ class DiagnosticLlm implements StreamingLLMProvider {
         outputTokens: 512,
         totalTokens: 553,
       },
+      providerReceivedMemoryContext: true,
+      providerMemoryContextCharLength: 86,
+      providerMemoryContextUsedInPrompt: true,
+      providerMemoryInjectionStatus: "injected",
+      providerMemoryInjectionReason: "memory_prompt_injection_enabled",
+      memoryPromptInjectionEnabled: true,
+      memoryContextProvided: true,
+      memoryPromptInjectionStatus: "injected",
+      memoryPromptInjectionReason: "memory_prompt_injection_enabled",
+      memoryPromptSectionCount: 2,
+      memoryPromptCharLength: 188,
+      memoryPromptFingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      memoryPromptSourceCounts: {
+        recentTurns: 1,
+        episodicRecalls: 1,
+        profileFacts: 0,
+        handoffSummary: 0,
+      },
+      memoryPromptTruncated: false,
+      memoryPromptMaxChars: 1200,
+      memoryContextRecentTurnsCount: 1,
+      memoryContextEpisodicRecallsCount: 1,
+      memoryContextProfileFactsCount: 0,
+      memoryContextHandoffSummaryPresent: false,
     });
   }
 
@@ -276,11 +300,25 @@ describe("server LLM/TTS response timing attribution", () => {
       assistantTextEqualsTtsRequestText: true,
       llmToTtsTextChanged: false,
       llmToTtsTextChangeReason: "none",
+      providerReceivedMemoryContext: true,
+      providerMemoryContextUsedInPrompt: true,
+      providerMemoryInjectionStatus: "injected",
+      providerMemoryInjectionReason: "memory_prompt_injection_enabled",
+      memoryPromptInjectionEnabled: true,
+      memoryContextProvided: true,
+      memoryPromptInjectionStatus: "injected",
+      memoryPromptInjectionReason: "memory_prompt_injection_enabled",
+      memoryPromptSectionCount: 2,
+      memoryPromptCharLength: 188,
+      memoryPromptFingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      memoryPromptSourceCounts: { recentTurns: 1, episodicRecalls: 1, profileFacts: 0, handoffSummary: 0 },
+      memoryPromptTruncated: false,
+      memoryPromptMaxChars: 1200,
     });
     expect(timing?.llmOutputPreview).toContain("下面是几个关键点");
     expect(timing?.llmOutputEndingPreview).toContain("播放缓冲:");
     expect(timing?.ttsRequestTextPreview).toContain("播放缓冲:");
-    expect(JSON.stringify(timing)).not.toMatch(/OPENAI_API_KEY|Bearer|sk-|rawPrompt|messages|rawAudio|audioBase64|pcm16Base64|audioBlob/i);
+    expect(JSON.stringify(timing)).not.toMatch(/OPENAI_API_KEY|Bearer|sk-|rawPrompt|messages|rawMemory|rawAudio|audioBase64|pcm16Base64|audioBlob/i);
   });
 
   it("attaches bounded TTS first-audio, chunk, merge, and artifact diagnostics", async () => {

@@ -71,17 +71,42 @@ Current baseline is `48463f8`; the dirty set is the Owner-authorized streaming v
 
 ## Memory Evidence Instrumentation / 记忆证据埋点
 
-Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path now exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.
+Doc 225 / DEC-139 归档 `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`。当前 debug 路径通过既有 `turn_finished.payload.transcript.responseTiming` 与 `latency.turnTimelines[]` 导出有界证据，覆盖 memory 写入、memory 检索、`MemoryContextForLLM` 构造和 provider handoff。
 
-Doc 225 / DEC-139 归档 `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`。当前 debug 路径现在通过既有 `turn_finished.payload.transcript.responseTiming` 与 `latency.turnTimelines[]` 导出有界证据，覆盖 memory 写入、memory 检索、`MemoryContextForLLM` 构造和 provider handoff。
+Doc 225 / DEC-139 archives `WP-JOI-MEMORY-EVIDENCE-INSTRUMENTATION-01`. The current debug path exports bounded evidence for memory write, memory retrieval, `MemoryContextForLLM` construction, and provider handoff through existing `turn_finished.payload.transcript.responseTiming` and `latency.turnTimelines[]`.
 
-This is not a memory fix. `RealLlmProvider` explicitly reports that it receives `memoryContext` but does not inject it into prompt messages: `providerMemoryContextUsedInPrompt=false` and `providerMemoryInjectionStatus=not_injected_current_provider`.
+`WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-V0-01` 在 provider 层新增了第一个 memory prompt injection V0。默认行为保持不变：未设置 `JOI_REALTIME_MEMORY_PROMPT_INJECTION_V0=true` 时，`RealLlmProvider` 不把 `memoryContext` 放进 prompt/messages，`providerMemoryContextUsedInPrompt=false`，并继续用 `not_injected_current_provider` / `real_llm_provider_ignores_memory_context` 描述旧语义。
 
-这不是 memory 修复。`RealLlmProvider` 会明确报告它收到了 `memoryContext`，但没有把它注入 prompt messages：`providerMemoryContextUsedInPrompt=false` 且 `providerMemoryInjectionStatus=not_injected_current_provider`。
+`WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-V0-01` adds the first provider-level memory prompt injection V0. The default behavior is unchanged: unless `JOI_REALTIME_MEMORY_PROMPT_INJECTION_V0=true` is set, `RealLlmProvider` does not place `memoryContext` into prompt/messages, keeps `providerMemoryContextUsedInPrompt=false`, and continues to report the old semantics with `not_injected_current_provider` / `real_llm_provider_ignores_memory_context`.
 
-Next recommended step: `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01` in a quiet headphone environment. That smoke should validate field visibility only; it must not be called a memory quality pass or prompt-injection pass.
+当该 flag 开启且 memory context 有可用安全内容时，provider 会追加一个独立的 system message，标题为 `Relevant JOI Memory Context`。该 section 有 1200 字符上限、会折叠空白、脱敏 secret-like token / Authorization / raw-audio-like fields，并明确要求把记忆当成 contextual hints：只在相关时使用，冲突时服从当前用户消息，不过度提及记忆，不暴露内部 memory/evidence metadata。
 
-下一步推荐：在安静耳机环境中执行 `VERIFY-JOI-MEMORY-EVIDENCE-AUTO-EXPORT-SMOKE-01`。该 smoke 只验证字段可见性；不得称为 memory quality pass 或 prompt-injection pass。
+When the flag is enabled and usable safe memory content exists, the provider appends a separate system message titled `Relevant JOI Memory Context`. The section is capped at 1200 characters, collapses whitespace, redacts secret-like tokens / Authorization / raw-audio-like fields, and frames memory as contextual hints: use only when relevant, prefer the current user message on conflict, do not over-mention memories, and do not reveal internal memory/evidence metadata.
+
+Provider diagnostics 现在包含安全元数据：`memoryPromptInjectionEnabled`、`memoryContextProvided`、`memoryPromptInjectionStatus`、`memoryPromptInjectionReason`、`memoryPromptSectionCount`、`memoryPromptCharLength`、`memoryPromptFingerprint`、`memoryPromptSourceCounts`、`memoryPromptTruncated` 与 `memoryPromptMaxChars`。这些 diagnostics 不包含 raw injected prompt text、raw provider messages、raw provider request bodies、raw memory dumps、secrets、raw audio、PCM、base64 或 blobs。
+
+Provider diagnostics now include safe metadata: `memoryPromptInjectionEnabled`, `memoryContextProvided`, `memoryPromptInjectionStatus`, `memoryPromptInjectionReason`, `memoryPromptSectionCount`, `memoryPromptCharLength`, `memoryPromptFingerprint`, `memoryPromptSourceCounts`, `memoryPromptTruncated`, and `memoryPromptMaxChars`. These diagnostics do not include raw injected prompt text, raw provider messages, raw provider request bodies, raw memory dumps, secrets, raw audio, PCM, base64, or blobs.
+
+Runtime fusion smoke `debug-37tjcx` 已证明真实语音回合中 memory 被 provider 用进 prompt：memory retrieve observed、memory context built/provided、episodic recalls `2`、`providerMemoryContextUsedInPrompt=true`、status/reason 为 `injected` / `memory_prompt_injection_enabled`，并且 streaming voice segment playback succeeded。安全扫描显示 raw prompt/request/messages keys `0`、raw audio/base64 blob `0`、secret-like values `0`。
+
+Runtime fusion smoke `debug-37tjcx` proved that memory was used in the provider prompt during a real voice turn: memory retrieve observed, memory context built/provided, episodic recalls `2`, `providerMemoryContextUsedInPrompt=true`, status/reason `injected` / `memory_prompt_injection_enabled`, and streaming voice segment playback succeeded. The safety scan found raw prompt/request/messages keys `0`, raw audio/base64 blob `0`, and secret-like values `0`.
+
+
+`WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-EVIDENCE-IMPLEMENT-01` 已完成 DEC-142 授权的 evidence mapping。`src/orchestrator/duplexOrchestrator.ts` 现在只把已经安全的 provider diagnostics 映射进既有 `turn_finished.payload.transcript.responseTiming`；`public/debug-console-owner-continuous-voice.js` 把同一批 bounded fields 投影进 Owner Continuous `latency.turnTimelines[]`。导出字段限于 enabled/context/status/reason、`providerMemoryContextUsedInPrompt` truth、section count/length、SHA-256 fingerprint、source counts、truncation、max chars。
+
+`WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-EVIDENCE-IMPLEMENT-01` completed the DEC-142 evidence mapping. `src/orchestrator/duplexOrchestrator.ts` now maps only already-safe provider diagnostics into the existing `turn_finished.payload.transcript.responseTiming`; `public/debug-console-owner-continuous-voice.js` projects the same bounded fields into Owner Continuous `latency.turnTimelines[]`. The exported fields are limited to enabled/context/status/reason, `providerMemoryContextUsedInPrompt` truth, section count/length, SHA-256 fingerprint, source counts, truncation, and max chars.
+
+`VERIFY-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-EVIDENCE-RUNTIME-RESMOKE-01` 已通过。Owner browser export `/tmp/joi-owner-continuous-exports/debug-bfm229/1781774500635` 中的完成 turn `76ed88c3-be30-442b-b1a2-f1bfc18347c0` 证明：`memoryRetrieveStatus=observed`、`memoryContextBuilt=true`、`memoryPromptInjectionEnabled=true`、`memoryPromptInjectionStatus=injected`、`providerReceivedMemoryContext=true`、`providerMemoryContextUsedInPrompt=true`、prompt sections `6`、prompt chars `649`、truncated `false`、real LLM provider used、TTS chunks `3`、segment playback records `3`。安全扫描仍为 OK：无 raw prompt、raw memory、provider messages/body、secrets、raw audio、PCM、base64、WAV 或 blob export。
+
+`VERIFY-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-EVIDENCE-RUNTIME-RESMOKE-01` passed. Owner browser export `/tmp/joi-owner-continuous-exports/debug-bfm229/1781774500635` contains completed turn `76ed88c3-be30-442b-b1a2-f1bfc18347c0` with `memoryRetrieveStatus=observed`, `memoryContextBuilt=true`, `memoryPromptInjectionEnabled=true`, `memoryPromptInjectionStatus=injected`, `providerReceivedMemoryContext=true`, `providerMemoryContextUsedInPrompt=true`, prompt sections `6`, prompt chars `649`, truncated `false`, real LLM provider use, TTS chunks `3`, and segment playback records `3`. The safety scan remained OK: no raw prompt, raw memory, provider messages/body, secrets, raw audio, PCM, base64, WAV, or blob export.
+
+HIMO->OPC voice tunnels are now persistent systemd user services: `joi-opc-voice-tts-tunnel.service` is enabled/active at `127.0.0.1:18897 -> OPC 127.0.0.1:8897`, and `joi-opc-voice-asr-tunnel.service` is enabled/active at `127.0.0.1:18900 -> OPC 127.0.0.1:18900`. Future runtime WPs should set `COSYVOICE_TTS_BASE_URL=http://127.0.0.1:18897` and `SENSEVOICE_ASR_BASE_URL=http://127.0.0.1:18900`; they should not create/cleanup temporary HIMO->OPC tunnels for these ports. HIMO runtime `8894` remains per-WP only and must not be made persistent.
+
+HIMO→OPC voice tunnels 现在是 persistent systemd user services：`joi-opc-voice-tts-tunnel.service` enabled/active at `127.0.0.1:18897 -> OPC 127.0.0.1:8897`，`joi-opc-voice-asr-tunnel.service` enabled/active at `127.0.0.1:18900 -> OPC 127.0.0.1:18900`。后续 runtime WP 应设置 `COSYVOICE_TTS_BASE_URL=http://127.0.0.1:18897` 与 `SENSEVOICE_ASR_BASE_URL=http://127.0.0.1:18900`，不再为这些端口创建/清理临时 HIMO→OPC tunnel。HIMO runtime `8894` 仍保持 per-WP，不应持久化。
+
+本轮没有修改 provider interface、runtime schema、WebSocket contract、endpoint、`src/providers/interfaces.ts`、`src/memory/**` 或 `.env`；没有导出 raw memory、raw prompt、provider messages、provider request body、secrets、raw audio、PCM、base64、WAV 或 blob。Landing 前 gates 仍需通过 targeted tests、build、DEC-142 `after:verify`、diff checks、staged diff check 与 push verification。
+
+This round changes no provider interface, runtime schema, WebSocket contract, endpoint, `src/providers/interfaces.ts`, `src/memory/**`, or `.env`; it exports no raw memory, raw prompt, provider messages, provider request body, secrets, raw audio, PCM, base64, WAV, or blob. Landing still requires targeted tests, build, DEC-142 `after:verify`, diff checks, staged diff check, and push verification.
 
 
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线

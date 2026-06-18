@@ -13,12 +13,25 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
+| ID | `WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01` |
+| 名称 / Name | Realtime Memory Voice Fusion Prompt Injection Landing |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `a630fcd` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-18（UTC+8） |
+| 状态 / Status | **LANDING READY（runtime resmoke + persistent tunnel health passed; commit/push authorized pending final gates）**：DEC-142 授权的 provider-level memory prompt injection V0 与 evidence propagation 已完成。`RealLlmProvider` 仍保持 default-off，只有 `JOI_REALTIME_MEMORY_PROMPT_INJECTION_V0=true` 时注入 bounded / sanitized memory context；`memoryPrompt*` diagnostics 仅作为 metadata 映射进既有 `turn_finished.payload.transcript.responseTiming` 与 Owner Continuous `latency.turnTimelines[]`，字段限于 enabled/context/status/reason、`providerMemoryContextUsedInPrompt` truth、section count/length、SHA-256 fingerprint、source counts、truncation、max chars；不导出 raw memory、raw prompt、provider messages/body、secrets、raw audio、PCM、base64、WAV 或 blob。Runtime resmoke `debug-bfm229` / `/tmp/joi-owner-continuous-exports/debug-bfm229/1781774500635` 已证明 turn `76ed88c3-be30-442b-b1a2-f1bfc18347c0` 的 `memoryPromptInjectionStatus=injected`、prompt sections `6`、prompt chars `649`、truncated `false`、real LLM + 3 TTS chunks + 3 segment playback records，安全扫描 OK。HIMO->OPC persistent systemd user tunnels 已启用并健康：`joi-opc-voice-tts-tunnel.service` -> `127.0.0.1:18897`，`joi-opc-voice-asr-tunnel.service` -> `127.0.0.1:18900`；future runtime WPs should use those URLs and keep runtime `8894` per-WP only。Walla WEM untouched。 |
+
+<details><summary>上一条 Active(已完成):WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-PROTOTYPE-01（commit a630fcd 已 push origin/main）</summary>
+
+| 字段 / Field | 值 / Value |
+| --- | --- |
 | ID | `WP-VOICE-LLM-TTS-STREAMING-VERTICAL-SLICE-PROTOTYPE-01` |
 | 名称 / Name | LLM + TTS Streaming Vertical Slice Prototype |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
 | 基线 commit / Baseline | `48463f8` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-14（UTC+8） |
-| 状态 / Status | **FROZEN EXCEPTION LANDING PASS（after:verify pass; awaiting Owner commit authorization; no commit/push）**：Doc 229 已归档 forced multi-chunk runtime smoke `debug-t51zn7`，证实 `streamingVoiceRequested=true`、`streamingVoiceEnabled=true`、TTS chunk count `4`（lengths `5, 7, 9, 10`）、`segmentPlaybackRecords=4`、全部 segment `attempted=true` / `played=true` / `state=ended`，且 first segment playback 比 final/audio artifact ready 早 `7319ms`。默认路线仍为 final-WAV artifact-after-completion；`audio_artifact_ready` 继续表示 final merged artifact ready；segment evidence 不伪造 turn-level `played=true`；raw audio / PCM / base64 / blob scan 为 `0` payload hits。当前 governance landing WP 已新增 DEC-141 与 `DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING` frozen-exception ledger，精确授权 `src/orchestrator/duplexOrchestrator.ts` 进入既有 responseTiming / evidence export path；验证已使用 `JOI_FROZEN_EXCEPTION=DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING npm run after:verify` 通过（build PASS，unit tests `2782 passed | 2 skipped`）。仍不提交、不推送，等待 Owner commit authorization。不改 WebSocket schema、endpoint、provider interface、ASR/endpointing、LLM prompt/routing、memory behavior、TTS voice/model route、OPC provider service、Worker-B branch 或 Walla WEM。 |
+| 状态 / Status | **COMPLETED（commit `a630fcd` pushed origin/main）**：Doc 229 已归档 forced multi-chunk runtime smoke `debug-t51zn7`，证实 `streamingVoiceRequested=true`、`streamingVoiceEnabled=true`、TTS chunk count `4`（lengths `5, 7, 9, 10`）、`segmentPlaybackRecords=4`、全部 segment `attempted=true` / `played=true` / `state=ended`，且 first segment playback 比 final/audio artifact ready 早 `7319ms`。默认路线仍为 final-WAV artifact-after-completion；`audio_artifact_ready` 继续表示 final merged artifact ready；segment evidence 不伪造 turn-level `played=true`；raw audio / PCM / base64 / blob scan 为 `0` payload hits。DEC-141 与 `DEC-141_LLM_TTS_STREAMING_VERTICAL_SLICE_LANDING` frozen-exception ledger 精确授权 `src/orchestrator/duplexOrchestrator.ts` 进入既有 responseTiming / evidence export path；landing commit `a630fcd` 已 push origin/main。不改 WebSocket schema、endpoint、provider interface、ASR/endpointing、LLM prompt/routing、memory behavior、TTS voice/model route、OPC provider service、Worker-B branch 或 Walla WEM。 |
+
+</details>
 
 <details><summary>上一条 Active(已完成):WP-VOICE-TTS-FIRST-PLAYABLE-CHUNK-PROTOTYPE-PRECHECK（Doc 228;commit 48463f8 已 push origin/main）</summary>
 

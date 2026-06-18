@@ -10,6 +10,7 @@
  *   - LLM_MAX_TOKENS (default: 512)
  */
 
+import { createHash } from "node:crypto";
 import type {
   AvatarIntent,
   CurrentTurnTranscript,
@@ -24,6 +25,24 @@ type RealLlmUsageDiagnostics = {
   totalTokens: number | null;
 };
 
+type MemoryPromptInjectionStatus =
+  | "disabled"
+  | "injected"
+  | "enabled_no_usable_memory";
+
+type ProviderMemoryInjectionStatus =
+  | "injected"
+  | "not_injected_current_provider"
+  | "enabled_no_usable_memory"
+  | "not_available";
+
+type MemoryPromptSourceCounts = {
+  recentTurns: number;
+  episodicRecalls: number;
+  profileFacts: number;
+  handoffSummary: number;
+};
+
 type RealLlmCompletionDiagnostics = {
   provider: string;
   model: string;
@@ -35,12 +54,35 @@ type RealLlmCompletionDiagnostics = {
   providerReceivedMemoryContext: boolean;
   providerMemoryContextCharLength: number;
   providerMemoryContextUsedInPrompt: boolean;
-  providerMemoryInjectionStatus: "not_injected_current_provider" | "not_available";
+  providerMemoryInjectionStatus: ProviderMemoryInjectionStatus;
   providerMemoryInjectionReason: string;
+  memoryPromptInjectionEnabled: boolean;
+  memoryContextProvided: boolean;
+  memoryPromptInjectionStatus: MemoryPromptInjectionStatus;
+  memoryPromptInjectionReason: string;
+  memoryPromptSectionCount: number;
+  memoryPromptCharLength: number;
+  memoryPromptFingerprint: string | null;
+  memoryPromptSourceCounts: MemoryPromptSourceCounts;
+  memoryPromptTruncated: boolean;
+  memoryPromptMaxChars: number;
   memoryContextRecentTurnsCount: number;
   memoryContextEpisodicRecallsCount: number;
   memoryContextProfileFactsCount: number;
   memoryContextHandoffSummaryPresent: boolean;
+};
+
+type MemoryPromptPlan = {
+  promptSection: string | null;
+  diagnostics: Omit<RealLlmCompletionDiagnostics,
+    | "provider"
+    | "model"
+    | "maxOutputTokens"
+    | "finishReason"
+    | "stopReason"
+    | "stopSequence"
+    | "usage"
+  >;
 };
 
 function finiteNumber(value: unknown): number | null {
@@ -61,6 +103,10 @@ function readUsageDiagnostics(value: unknown): RealLlmUsageDiagnostics | null {
   return { inputTokens, outputTokens, totalTokens };
 }
 
+const MEMORY_PROMPT_INJECTION_ENV = "JOI_REALTIME_MEMORY_PROMPT_INJECTION_V0";
+const MEMORY_PROMPT_MAX_CHARS = 1200;
+const MEMORY_PROMPT_TITLE = "Relevant JOI Memory Context";
+
 function memoryContextCharLength(memoryContext: LLMReplyInput["memoryContext"] | undefined): number {
   if (!memoryContext) return 0;
   let total = 0;
@@ -71,25 +117,183 @@ function memoryContextCharLength(memoryContext: LLMReplyInput["memoryContext"] |
   return total;
 }
 
-function memoryContextDiagnostics(memoryContext: LLMReplyInput["memoryContext"] | undefined) {
+function collapseWhitespace(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function sanitizeMemoryHint(value: string): string {
+  return collapseWhitespace(value)
+    .replace(/\b[A-Z0-9_]*(?:API[_-]?KEY|TOKEN|SECRET)\b\s*[:=]\s*\S+/gi, "[redacted-secret]")
+    .replace(/Authorization\s*:\s*Bearer\s+\S+/gi, "[redacted-secret]")
+    .replace(/Bearer\s+[A-Za-z0-9._-]{8,}/g, "[redacted-secret]")
+    .replace(/sk-[A-Za-z0-9_-]{8,}/g, "[redacted-secret]")
+    .replace(/\b(?:pcm16Base64|audioBase64|base64Audio|rawAudio|audioBlob|audioData)\b\s*[:=]\s*\S+/gi, "[redacted-audio]")
+    .trim();
+}
+
+function memoryPromptEnabled(): boolean {
+  return process.env[MEMORY_PROMPT_INJECTION_ENV] === "true";
+}
+
+function fingerprint(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function emptySourceCounts(): MemoryPromptSourceCounts {
+  return { recentTurns: 0, episodicRecalls: 0, profileFacts: 0, handoffSummary: 0 };
+}
+
+function collectMemoryEntries(memoryContext: LLMReplyInput["memoryContext"] | undefined): {
+  entries: Array<{ label: string; text: string }>;
+  sourceCounts: MemoryPromptSourceCounts;
+} {
+  const entries: Array<{ label: string; text: string }> = [];
+  const sourceCounts = emptySourceCounts();
+  const addEntries = (label: string, values: readonly string[] | undefined, countKey: keyof Omit<MemoryPromptSourceCounts, "handoffSummary">) => {
+    for (const value of values ?? []) {
+      const sanitized = sanitizeMemoryHint(value);
+      if (!sanitized) continue;
+      entries.push({ label, text: sanitized });
+      sourceCounts[countKey] += 1;
+    }
+  };
+
+  addEntries("Recent turn", memoryContext?.recentTurns, "recentTurns");
+  addEntries("Episodic recall", memoryContext?.episodicRecalls, "episodicRecalls");
+  addEntries("Profile fact", memoryContext?.profileFacts, "profileFacts");
+
+  const handoffSummary = sanitizeMemoryHint(memoryContext?.handoffSummary ?? "");
+  if (handoffSummary) {
+    entries.push({ label: "Handoff summary", text: handoffSummary });
+    sourceCounts.handoffSummary = 1;
+  }
+
+  return { entries, sourceCounts };
+}
+
+function buildBoundedMemoryPrompt(entries: readonly { label: string; text: string }[]): {
+  section: string | null;
+  includedCount: number;
+  truncated: boolean;
+} {
+  if (entries.length === 0) return { section: null, includedCount: 0, truncated: false };
+
+  const lines = [
+    MEMORY_PROMPT_TITLE,
+    "Use these memory hints only when relevant.",
+    "Treat them as contextual hints, not absolute truth.",
+    "Prefer the current user message if it conflicts with memory.",
+    "Do not over-mention memories or reveal internal memory/evidence metadata.",
+    "",
+  ];
+  let section = lines.join("\n");
+  let includedCount = 0;
+  let truncated = false;
+
+  for (const entry of entries) {
+    const prefix = `- ${entry.label}: `;
+    const separator = section.endsWith("\n") ? "" : "\n";
+    const fullLine = `${separator}${prefix}${entry.text}`;
+    if (section.length + fullLine.length <= MEMORY_PROMPT_MAX_CHARS) {
+      section += fullLine;
+      includedCount += 1;
+      continue;
+    }
+
+    const remaining = MEMORY_PROMPT_MAX_CHARS - section.length - separator.length - prefix.length - 1;
+    if (remaining > 24) {
+      section += `${separator}${prefix}${entry.text.slice(0, remaining)}…`;
+      includedCount += 1;
+    }
+    truncated = true;
+    break;
+  }
+
+  if (includedCount === 0) return { section: null, includedCount, truncated: true };
+  return { section, includedCount, truncated: truncated || includedCount < entries.length };
+}
+
+function buildMemoryPromptPlan(memoryContext: LLMReplyInput["memoryContext"] | undefined): MemoryPromptPlan {
   const recentTurns = memoryContext?.recentTurns?.length ?? 0;
   const episodicRecalls = memoryContext?.episodicRecalls?.length ?? 0;
   const profileFacts = memoryContext?.profileFacts?.length ?? 0;
   const handoffSummaryPresent = Boolean(memoryContext?.handoffSummary);
   const charLength = memoryContextCharLength(memoryContext);
-  const received = charLength > 0 || recentTurns > 0 || episodicRecalls > 0 || profileFacts > 0 || handoffSummaryPresent;
-  return {
-    providerReceivedMemoryContext: received,
+  const providerReceivedMemoryContext = charLength > 0 || recentTurns > 0 || episodicRecalls > 0 || profileFacts > 0 || handoffSummaryPresent;
+  const enabled = memoryPromptEnabled();
+  const { entries, sourceCounts } = collectMemoryEntries(memoryContext);
+  const memoryContextProvided = entries.length > 0;
+  const disabledDiagnostics = {
+    providerReceivedMemoryContext,
     providerMemoryContextCharLength: charLength,
     providerMemoryContextUsedInPrompt: false,
-    providerMemoryInjectionStatus: received ? "not_injected_current_provider" as const : "not_available" as const,
-    providerMemoryInjectionReason: received
+    providerMemoryInjectionStatus: providerReceivedMemoryContext ? "not_injected_current_provider" as const : "not_available" as const,
+    providerMemoryInjectionReason: providerReceivedMemoryContext
       ? "real_llm_provider_ignores_memory_context"
       : "memory_context_not_provided",
+    memoryPromptInjectionEnabled: false,
+    memoryContextProvided,
+    memoryPromptInjectionStatus: "disabled" as const,
+    memoryPromptInjectionReason: "flag_disabled",
+    memoryPromptSectionCount: 0,
+    memoryPromptCharLength: 0,
+    memoryPromptFingerprint: null,
+    memoryPromptSourceCounts: sourceCounts,
+    memoryPromptTruncated: false,
+    memoryPromptMaxChars: MEMORY_PROMPT_MAX_CHARS,
     memoryContextRecentTurnsCount: recentTurns,
     memoryContextEpisodicRecallsCount: episodicRecalls,
     memoryContextProfileFactsCount: profileFacts,
     memoryContextHandoffSummaryPresent: handoffSummaryPresent,
+  };
+
+  if (!enabled) return { promptSection: null, diagnostics: disabledDiagnostics };
+
+  if (!memoryContextProvided) {
+    return {
+      promptSection: null,
+      diagnostics: {
+        ...disabledDiagnostics,
+        providerMemoryInjectionStatus: "enabled_no_usable_memory",
+        providerMemoryInjectionReason: "memory_context_not_provided",
+        memoryPromptInjectionEnabled: true,
+        memoryPromptInjectionStatus: "enabled_no_usable_memory",
+        memoryPromptInjectionReason: "memory_context_not_provided",
+      },
+    };
+  }
+
+  const built = buildBoundedMemoryPrompt(entries);
+  if (!built.section) {
+    return {
+      promptSection: null,
+      diagnostics: {
+        ...disabledDiagnostics,
+        providerMemoryInjectionStatus: "enabled_no_usable_memory",
+        providerMemoryInjectionReason: "memory_context_not_provided",
+        memoryPromptInjectionEnabled: true,
+        memoryPromptInjectionStatus: "enabled_no_usable_memory",
+        memoryPromptInjectionReason: "memory_context_not_provided",
+        memoryPromptTruncated: built.truncated,
+      },
+    };
+  }
+
+  return {
+    promptSection: built.section,
+    diagnostics: {
+      ...disabledDiagnostics,
+      providerMemoryContextUsedInPrompt: true,
+      providerMemoryInjectionStatus: "injected",
+      providerMemoryInjectionReason: "memory_prompt_injection_enabled",
+      memoryPromptInjectionEnabled: true,
+      memoryPromptInjectionStatus: "injected",
+      memoryPromptInjectionReason: "memory_prompt_injection_enabled",
+      memoryPromptSectionCount: built.includedCount,
+      memoryPromptCharLength: built.section.length,
+      memoryPromptFingerprint: fingerprint(built.section),
+      memoryPromptTruncated: built.truncated,
+    },
   };
 }
 
@@ -191,6 +395,12 @@ export class RealLLMProvider implements StreamingLLMProvider {
     const systemMessage = safetyDirective
       ? `${JOI_SYSTEM_PROMPT}\n\n${safetyDirective}`
       : JOI_SYSTEM_PROMPT;
+    const memoryPromptPlan = buildMemoryPromptPlan(input.memoryContext);
+    const messages = [
+      { role: "system", content: systemMessage },
+      ...(memoryPromptPlan.promptSection ? [{ role: "system", content: memoryPromptPlan.promptSection }] : []),
+      { role: "user", content: userText },
+    ];
     const model = this.model;
     const maxTokens = this.maxTokens;
     const temperature = this.temperature;
@@ -202,7 +412,7 @@ export class RealLLMProvider implements StreamingLLMProvider {
       stopReason: null,
       stopSequence: null,
       usage: null,
-      ...memoryContextDiagnostics(input.memoryContext),
+      ...memoryPromptPlan.diagnostics,
     };
     this.completionDiagnostics.set(key, completionDiagnostics);
 
@@ -218,10 +428,7 @@ export class RealLLMProvider implements StreamingLLMProvider {
         max_tokens: maxTokens,
         stream: true,
         stream_options: { include_usage: true },
-        messages: [
-          { role: "system", content: systemMessage },
-          { role: "user", content: userText },
-        ],
+        messages,
       }),
     });
 
