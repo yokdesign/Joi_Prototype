@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { DuplexOrchestrator } from "../../src/orchestrator/duplexOrchestrator.js";
+import type { LLMReplyChunk, LLMReplyInput, StreamingLLMProvider } from "../../src/providers/interfaces.js";
 import { MockTTSProvider } from "../../src/providers/mockTtsProvider.js";
 import { SessionManager } from "../../src/session/sessionManager.js";
-import type { ServerMessage } from "../../src/types.js";
+import type { CurrentTurnTranscript, ResponsePayload, ServerMessage } from "../../src/types.js";
 import { EventBus } from "../../src/utils/events.js";
 import { PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE } from "../../src/voice/presenceMicroResponseAudibleLane.js";
 
@@ -11,6 +12,7 @@ const ENV_KEYS = [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE, "MOCK_LLM_DELAY
 
 class CountingTtsProvider extends MockTTSProvider {
   public calls = 0;
+  public texts: string[] = [];
 
   override async streamSpeak(
     sessionId: string,
@@ -19,8 +21,84 @@ class CountingTtsProvider extends MockTTSProvider {
     onChunk: (chunk: string, isFinal: boolean, timestamp: number) => void,
   ): Promise<void> {
     this.calls += 1;
+    this.texts.push(text);
     await super.streamSpeak(sessionId, turnId, text, onChunk);
   }
+}
+
+function transcript(input: LLMReplyInput): CurrentTurnTranscript {
+  const now = Date.now();
+  return {
+    schema_version: "1.0",
+    timestamp_ms: now,
+    confidence: 0.9,
+    session_id: input.sessionId,
+    turn_id: input.turnId,
+    text_partial: input.userText,
+    text_final: input.userText,
+    is_final: true,
+    language: "zh-CN",
+    segment_start_ms: now - 400,
+    segment_end_ms: now,
+    source_type: "voice",
+  };
+}
+
+function replyChunk(input: LLMReplyInput, text: string): LLMReplyChunk {
+  const responsePayload: ResponsePayload = {
+    schema_version: "1.0",
+    timestamp_ms: Date.now(),
+    confidence: 0.91,
+    session_id: input.sessionId,
+    turn_id: input.turnId,
+    response_id: `${input.turnId}-resp`,
+    text,
+    sentence_segments: [text],
+    delivery_style: "soft_uncertain",
+    interruptible: true,
+    is_backchannel_candidate: false,
+  };
+  return {
+    transcript: transcript(input),
+    responsePayload,
+    strategyPlan: {
+      schema_version: "1.0",
+      timestamp_ms: Date.now(),
+      confidence: 0.8,
+      session_id: input.sessionId,
+      turn_id: input.turnId,
+      primary_goal: "empathize",
+      secondary_goal: "keep_talking",
+      tone: "soft_uncertain",
+      intrusiveness: 0.2,
+      response_pattern: "tentative_reflection",
+      memory_call: "none",
+    },
+    avatarIntent: {
+      schema_version: "1.0",
+      timestamp_ms: Date.now(),
+      confidence: 0.8,
+      session_id: input.sessionId,
+      turn_id: input.turnId,
+      gaze_mode: "speaking_engage",
+      expression_preset: "gentle_warmth",
+      gesture_preset: "speaking_micro_motion",
+      intensity: 0.2,
+      safe_mode_cap: "full",
+      notes: "",
+    },
+  };
+}
+
+class FixedTextLlm implements StreamingLLMProvider {
+  constructor(private readonly text: string) {}
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    yield replyChunk(input, this.text);
+  }
+
+  abort(): void { /* no-op */ }
 }
 
 function setEnv(overrides: Readonly<Record<string, string | undefined>> = {}): void {
@@ -47,6 +125,18 @@ function makeFixture(sessionId = "presence-lane-session") {
   const sent: ServerMessage[] = [];
   const tts = new CountingTtsProvider();
   const orchestrator = new DuplexOrchestrator(bus, sessions, (message) => sent.push(message), undefined, { tts });
+  return { sessionId, sent, tts, orchestrator };
+}
+
+function makeFixedReplyFixture(text: string, sessionId = "presence-lane-session") {
+  const bus = new EventBus();
+  const sessions = new SessionManager();
+  const sent: ServerMessage[] = [];
+  const tts = new CountingTtsProvider();
+  const orchestrator = new DuplexOrchestrator(bus, sessions, (message) => sent.push(message), undefined, {
+    llm: new FixedTextLlm(text),
+    tts,
+  });
   return { sessionId, sent, tts, orchestrator };
 }
 
@@ -113,4 +203,30 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     expect(JSON.stringify(fixture.sent)).not.toMatch(/rawAudio|audioBase64|pcm16|audioBlob|audioData|audioBuffer|base64/i);
     expect(fixture.tts.calls).toBe(1);
   });
+
+  it("deduplicates equivalent main-response acknowledgement after audible Presence is requested", async () => {
+    setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
+    const fixture = makeFixedReplyFixture("在的。怎么了？", "presence-dedup-session");
+    fixture.orchestrator.startSession(fixture.sessionId, "dev");
+    fixture.orchestrator.injectTextTurn(fixture.sessionId, "jo你在吗？");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const turnFinished = fixture.sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+
+    expect(fixture.tts.texts).toEqual(["怎么了？"]);
+    expect(turnFinished?.payload.assistantText).toBe("怎么了？");
+    expect(turnFinished?.payload.transcript.responseTiming).toMatchObject({
+      presenceMainSemanticDedupDecision: "applied",
+      presenceMainSemanticDedupReason: "presence_acknowledgement_already_requested",
+      presenceMainSemanticDedupSuppressedOpening: "在的",
+      presenceMainSemanticDedupReplacementClass: "acknowledgement_opening_removed",
+      presenceMainSemanticDedupLinkedPresenceAssetId: "micro_presence_zh_soft_002",
+    });
+    expect(JSON.stringify(turnFinished?.payload.transcript.responseTiming)).not.toMatch(
+      /rawPrompt|rawMemory|providerMessages|providerRequestBody|\/data\/joi-voice-lab/i,
+    );
+  });
+
 });

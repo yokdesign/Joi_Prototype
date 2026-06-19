@@ -104,6 +104,10 @@ import {
   isPresenceMicroResponseAudibleLaneEnabled,
   type PresenceMicroResponseRuntimeState,
 } from "../voice/presenceMicroResponseAudibleLane.js";
+import {
+  deduplicatePresenceMainResponseOpening,
+  type PresenceMainSemanticDedupMetadata,
+} from "../voice/presenceMainSemanticDedup.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -298,6 +302,13 @@ type ServerResponseTiming = {
   assistantTextEqualsTtsRequestText: boolean;
   llmToTtsTextChanged: boolean;
   llmToTtsTextChangeReason: "none" | "sanitized" | "trimmed" | "unknown";
+  presenceMainSemanticDedupDecision: PresenceMainSemanticDedupMetadata["presenceMainSemanticDedupDecision"];
+  presenceMainSemanticDedupReason: PresenceMainSemanticDedupMetadata["presenceMainSemanticDedupReason"];
+  presenceMainSemanticDedupAppliedAt: number | null;
+  presenceMainSemanticDedupSuppressedOpening: string | null;
+  presenceMainSemanticDedupReplacementClass: PresenceMainSemanticDedupMetadata["presenceMainSemanticDedupReplacementClass"];
+  presenceMainSemanticDedupLinkedPresenceAssetId: string | null;
+  presenceMainSemanticDedupLinkedTurnId: string | null;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -837,6 +848,26 @@ function applyTtsHandoffDiagnostics(timing: ServerResponseTiming, assistantText:
   timing.llmToTtsTextChangeReason = timing.llmToTtsTextChanged ? "unknown" : "none";
 }
 
+function applyPresenceMainSemanticDedupMetadata(
+  timing: ServerResponseTiming,
+  metadata: PresenceMainSemanticDedupMetadata,
+): void {
+  timing.presenceMainSemanticDedupDecision = metadata.presenceMainSemanticDedupDecision;
+  timing.presenceMainSemanticDedupReason = metadata.presenceMainSemanticDedupReason;
+  timing.presenceMainSemanticDedupAppliedAt = metadata.presenceMainSemanticDedupAppliedAt;
+  timing.presenceMainSemanticDedupSuppressedOpening = metadata.presenceMainSemanticDedupSuppressedOpening;
+  timing.presenceMainSemanticDedupReplacementClass = metadata.presenceMainSemanticDedupReplacementClass;
+  timing.presenceMainSemanticDedupLinkedPresenceAssetId = metadata.presenceMainSemanticDedupLinkedPresenceAssetId;
+  timing.presenceMainSemanticDedupLinkedTurnId = metadata.presenceMainSemanticDedupLinkedTurnId;
+}
+
+type PresenceMicroResponseTimingContext = {
+  readonly presenceMicroResponseDecision?: string | null;
+  readonly presenceMicroResponseTruthStatus?: string | null;
+  readonly presenceMicroResponseAssetId?: string | null;
+  readonly presenceMicroResponseLinkedTurnId?: string | null;
+};
+
 function responseTimingAsrFinalAt(transcript: CurrentTurnTranscript): number | null {
   const timed = transcript as ResponseTimedTranscript;
   return finiteNumber(timed.asrTiming?.asrFinalReceivedAt)
@@ -898,6 +929,13 @@ function createEmptyServerResponseTiming(
     assistantTextEqualsTtsRequestText: false,
     llmToTtsTextChanged: false,
     llmToTtsTextChangeReason: "none",
+    presenceMainSemanticDedupDecision: "not_applicable",
+    presenceMainSemanticDedupReason: "presence_acknowledgement_not_requested",
+    presenceMainSemanticDedupAppliedAt: null,
+    presenceMainSemanticDedupSuppressedOpening: null,
+    presenceMainSemanticDedupReplacementClass: null,
+    presenceMainSemanticDedupLinkedPresenceAssetId: null,
+    presenceMainSemanticDedupLinkedTurnId: null,
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2209,13 +2247,26 @@ export class DuplexOrchestrator {
       // earlier in-loop guards on the same conditions.
       if (!finalPayload) return;
       if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
-      const tts_finalPayload = finalPayload;
-      applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, tts_finalPayload.text);
+      const presenceTiming = responseTiming as ServerResponseTiming & PresenceMicroResponseTimingContext;
+      const dedupedMainResponse = deduplicatePresenceMainResponseOpening({
+        mainResponseText: finalPayload.text,
+        presenceMicroResponseDecision: presenceTiming.presenceMicroResponseDecision,
+        presenceMicroResponseTruthStatus: presenceTiming.presenceMicroResponseTruthStatus,
+        presenceMicroResponseAssetId: presenceTiming.presenceMicroResponseAssetId,
+        presenceMicroResponseLinkedTurnId: presenceTiming.presenceMicroResponseLinkedTurnId,
+        nowMs: Date.now(),
+      });
+      const ttsRequestText = dedupedMainResponse.text;
+      applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
+      applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText);
+      if (dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied") {
+        responseTiming.llmToTtsTextChangeReason = "sanitized";
+      }
       responseTiming.ttsRequestStartedAt = Date.now();
       let ttsChunkCount = 0;
       let previousTtsChunkAt: number | null = null;
       const ttsInterChunkDurationsMs: number[] = [];
-      await this.responsePipeline.streamSpeak(sessionId, turnId, tts_finalPayload.text, (ttsChunk, isFinal, timestamp) => {
+      await this.responsePipeline.streamSpeak(sessionId, turnId, ttsRequestText, (ttsChunk, isFinal, timestamp) => {
         if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
         const chunkTimestamp = finiteNumber(timestamp) ?? Date.now();
         ttsChunkCount += 1;
@@ -2239,7 +2290,7 @@ export class DuplexOrchestrator {
           interruptible: true,
           stop_reason: isFinal ? "completed" : undefined
         });
-        this.sessions.appendAssistantText(sessionId, turnId, tts_finalPayload.text);
+        this.sessions.appendAssistantText(sessionId, turnId, ttsRequestText);
         this.send({
           type: "tts_chunk",
           sessionId,
