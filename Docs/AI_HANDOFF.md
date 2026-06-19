@@ -172,6 +172,25 @@ DEC-144 does not authorize raw prompt, raw memory, provider messages, provider r
 DEC-144 不授权 raw prompt、raw memory、provider messages、provider request body、secrets、raw audio、PCM、base64、WAV/blob export、provider interface change、schema/runtime contract change、ASR/TTS/LLM behavior change、model-route change、local LLM deployment、cloud provider swap、OPC execution、runtime start、browser smoke、commit 或 push。
 
 
+## Presence/Main Semantic Dedup DEC / Presence 与主回复语义去重 DEC
+
+`WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-DEC-01` creates DEC-145 and the default-off frozen exception `DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP`. It authorizes a later narrow implementation WP to prevent the main semantic response from repeating the acknowledgement already carried by audible Presence micro-response.
+
+`WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-DEC-01` 创建 DEC-145 与默认关闭的 frozen exception `DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP`。它授权后续窄 implementation WP，避免主语义回复重复 audible Presence micro-response 已经表达过的 acknowledgement。
+
+Runtime evidence basis: E2E session `debug-tux2dx`, turn `ff894ba6-c512-40a0-a0c0-642fa0392412`, export `/tmp/joi-owner-continuous-exports/debug-tux2dx/1781858380199`. The audible lane worked: Owner heard Presence before main TTS and the main response continued. The product issue is semantic duplication: `我听着` followed by `在的。怎么了？` felt like two systems speaking.
+
+运行证据基础：E2E session `debug-tux2dx`，turn `ff894ba6-c512-40a0-a0c0-642fa0392412`，export `/tmp/joi-owner-continuous-exports/debug-tux2dx/1781858380199`。可听声道已经工作：Owner 听到 Presence 在主 TTS 前播放，且主回复继续播放。产品问题是语义重复：`我听着` 后接 `在的。怎么了？`，体感像两个系统在先后说话。
+
+Recommended implementation route: use an orchestrator-level policy as the primary control, linking the Presence decision/asset class to the main-response opening policy. A tiny fixed-pattern Chinese opening fallback may be used only for acknowledgement-class openings. Do not broaden this into arbitrary assistant-text rewriting or personality/prompt policy changes.
+
+推荐实现路线：以 orchestrator-level policy 作为主控制，把 Presence decision / asset class 与 main-response opening policy 连接起来。极小固定中文 opening fallback 只能用于 acknowledgement-class openings。不得扩展成任意 assistant text rewrite 或 personality / prompt policy change。
+
+DEC-145 does not authorize raw prompt, raw memory, provider messages, provider request body, secrets, raw audio, PCM, base64, WAV/blob export, model-route/provider/schema/runtime-contract changes, TTS asset synthesis, OPC execution, runtime/browser smoke, `/synthesize`, `/recognize`, commit, or push.
+
+DEC-145 不授权 raw prompt、raw memory、provider messages、provider request body、secrets、raw audio、PCM、base64、WAV/blob export、model-route/provider/schema/runtime-contract change、TTS asset synthesis、OPC execution、runtime/browser smoke、`/synthesize`、`/recognize`、commit 或 push。
+
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。

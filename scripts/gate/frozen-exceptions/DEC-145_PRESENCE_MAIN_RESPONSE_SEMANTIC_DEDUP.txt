@@ -1,0 +1,61 @@
+# DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-145 — JOI Voice Presence/Main Response Semantic Dedup Authorization
+#   WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP
+#
+# Authorized work:
+#   A later implementation WP may add bounded semantic deduplication between an
+#   audible Presence micro-response and the opening of the main semantic response.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to connect the
+#     existing Presence decision / asset class to a bounded main-response opening
+#     policy and evidence metadata through existing turn/debug surfaces.
+#
+# Non-frozen projection / test note:
+#   public/debug-console-owner-continuous-voice.js and relevant tests are not
+#   frozen-gate paths and are not listed below. DEC-145 allows them only if needed
+#   to project the same bounded semantic-dedup metadata into existing Owner
+#   Continuous exports and lock the Chinese acknowledgement-opening behavior.
+#
+# Authorized purpose:
+#   - Prevent duplicate acknowledgement openings such as Presence "我听着" followed
+#     by main response "在的。怎么了？".
+#   - Preserve the main response's substantive factual content.
+#   - Keep the audible Presence lane and main response feeling like one JOI voice.
+#   - Keep evidence bounded, metadata-only, and non-content-bearing.
+#
+# Allowed metadata examples:
+#   - presenceMainSemanticDedupDecision
+#   - presenceMainSemanticDedupReason
+#   - presenceMainSemanticDedupAppliedAt
+#   - presenceMainSemanticDedupSuppressedOpening
+#   - presenceMainSemanticDedupReplacementClass
+#   - presenceMainSemanticDedupLinkedPresenceAssetId
+#   - presenceMainSemanticDedupLinkedTurnId
+#
+# Allowed fallback shape:
+#   - A tiny fixed-pattern Chinese acknowledgement-opening fallback is allowed only
+#     for short openings equivalent to "我在", "在的", "我听着", "嗯，我在", or "好的".
+#   - It must not become broad assistant-text rewriting.
+#
+# Explicitly NOT covered:
+#   - raw prompt, raw memory, provider messages, provider request body, secrets, .env
+#   - raw audio, PCM, base64, WAV/blob export
+#   - unrestricted transcript dump beyond existing bounded transcript behavior
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - TTS voice changes, asset synthesis, local LLM deployment, cloud provider swap
+#   - broad LLM prompt/personality rewrite, safety/censorship policy change
+#   - arbitrary assistant-text rewriting or content deletion
+#   - OPC execution, runtime restart/start, browser smoke, /synthesize, /recognize, commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

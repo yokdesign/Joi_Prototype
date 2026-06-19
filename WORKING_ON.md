@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-DEC-01` |
-| 名称 / Name | Presence Micro-response Audible Lane DEC |
+| ID | `WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-DEC-01` |
+| 名称 / Name | Presence/Main Response Semantic Dedup DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `7ea472d` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `d0779c5` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-19（UTC+8） |
-| 状态 / Status | **IN PROGRESS（governance-only DEC; no implementation / no commit）**：本 WP 只创建 DEC-144 与 frozen-exception ledger `DEC-144_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE`，授权后续 WP 评估 cached audible Presence micro-response lane。当前证据显示即使 `JOI_ASR_FINAL_CONTINUATION_GRACE_MS=1000`，speech end -> first audible 仍约 `6884ms`；单纯串行 ASR -> memory -> LLM -> TTS -> browser playback 不能满足情感陪伴的“她在”体感。当前 micro-response path 仍是 dry-run/observer only；本 WP 不实现 runtime behavior、不播放、不生成音频、不跑 `/synthesize` 或 `/recognize`、不改 provider interface/schema/runtime contract、不中断 persistent tunnel services、不执行 OPC、不重启 runtime、不跑 browser smoke、不提交不推送。Walla WEM untouched。推荐下一 WP：`WP-JOI-REALTIME-VOICE-PRESENCE-MICRO-RESPONSE-AUDIBLE-LANE-IMPLEMENT-01`。 |
+| 状态 / Status | **IN PROGRESS（governance-only DEC; no implementation / no commit）**：本 WP 只创建 DEC-145 与 frozen-exception ledger `DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP`，授权后续窄实现处理 audible Presence micro-response 与主回复开头的语义重复。证据来自 E2E session `debug-tux2dx` / turn `ff894ba6-c512-40a0-a0c0-642fa0392412` / export `/tmp/joi-owner-continuous-exports/debug-tux2dx/1781858380199`：Owner 已听到 Presence 在主 TTS 前播放，但 `我听着` 后接主回复 `在的。怎么了？` 造成重复体感。推荐路线：orchestrator policy 为主，极小固定中文 opening fallback 为辅。本 WP 不改 `src/**`、不运行 runtime/browser/OPC、不跑 `/synthesize` 或 `/recognize`、不改 provider/schema/model route、不生成音频、不提交不推送。Walla WEM untouched。推荐下一 WP：`WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-IMPLEMENT-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
