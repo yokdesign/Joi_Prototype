@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 const DEBUG_HTML_PATH = "public/debug.html";
 const MODULE_PATH = "public/debug-console-owner-continuous-voice.js";
 
-function loadModule(search = "", windowGate?: string) {
+type LoadModuleOptions = {
+  Audio?: any;
+};
+
+function loadModule(search = "", windowGate?: string, options: LoadModuleOptions = {}) {
   const sandbox: Record<string, any> = {
     window: {
       location: { search },
@@ -19,6 +23,7 @@ function loadModule(search = "", windowGate?: string) {
     Date,
   };
   if (windowGate !== undefined) sandbox.window.JOI_OWNER_CONTINUOUS_EXPERIENCE_V0 = windowGate;
+  if (options.Audio) sandbox.window.Audio = options.Audio;
   sandbox.window.window = sandbox.window;
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(MODULE_PATH, "utf8"), sandbox, { filename: MODULE_PATH });
@@ -952,50 +957,242 @@ describe("WP-VOICE-OWNER-CONTINUOUS-CLIENT-PLAYBACK-TURN-GUARD-IMPLEMENT (B+C)",
       expect(on.isPresenceMicroResponseAudibleLaneEnabled()).toBe(true);
     });
 
-    it("records bounded playback request and truthful client playback evidence", () => {
-      const api = loadModule("?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1");
-      api.onServerMessage({
+    function presencePlaybackRequest(turnId = "turn-presence") {
+      return {
         type: "event",
         timestamp: 2_000,
         payload: {
           event_name: "presence_micro_action",
-          turn_id: "turn-presence",
+          turn_id: turnId,
           payload: {
             kind: "presence_micro_response_playback_request",
-            linkedTurnId: "turn-presence",
+            linkedTurnId: turnId,
             assetId: "micro_presence_zh_soft_002",
             assetHash: "7".repeat(64),
             assetDurationMs: 820,
             playbackUri: "/audio/tts-audio/presence-micro-response/micro_presence_zh_soft_002.wav",
             requestedAt: 2_000,
             queuedAt: 2_000,
+            noSelfTriggerStatus: "passed",
+            cooldownStatus: "passed",
+            riskGateStatus: "passed",
+            mainResponsePolicy: "main_response_continues",
           },
         },
-      });
-      api.recordPresenceMicroResponsePlaybackAttempt({ turnId: "turn-presence", assetId: "micro_presence_zh_soft_002" });
-      api.recordPresenceMicroResponsePlaybackStart({ turnId: "turn-presence", assetId: "micro_presence_zh_soft_002" });
-      api.recordPresenceMicroResponsePlaybackEnd("natural", { turnId: "turn-presence", assetId: "micro_presence_zh_soft_002" });
+      };
+    }
+
+    function makePresenceAudio(created: any[]) {
+      return class FakePresenceAudio {
+        src: string;
+        preload = "";
+        currentTime = 0;
+        duration = 0.82;
+        ended = false;
+        listeners: Record<string, Array<() => void>> = {};
+        play: any;
+        pause: any;
+
+        constructor(src: string) {
+          this.src = src;
+          created.push(this);
+          this.play = vi.fn(() => {
+            this.dispatch("canplay");
+            this.dispatch("playing");
+            this.ended = true;
+            this.currentTime = this.duration;
+            this.dispatch("ended");
+            return Promise.resolve();
+          });
+          this.pause = vi.fn(() => {
+            this.dispatch("pause");
+          });
+        }
+
+        addEventListener(name: string, fn: () => void) {
+          if (!this.listeners[name]) this.listeners[name] = [];
+          this.listeners[name].push(fn);
+        }
+
+        removeEventListener(name: string, fn: () => void) {
+          this.listeners[name] = (this.listeners[name] || []).filter((entry) => entry !== fn);
+        }
+
+        dispatch(name: string) {
+          for (const fn of this.listeners[name] || []) fn();
+        }
+      };
+    }
+
+    it("handles presence_micro_action by playing the cached asset on the separate audible lane when armed", async () => {
+      const createdAudio: any[] = [];
+      const Audio = makePresenceAudio(createdAudio);
+      const api = loadModule(
+        "?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1",
+        undefined,
+        { Audio },
+      );
+      api.armPlayback({ source: "test_owner_gesture" });
+
+      api.onServerMessage(presencePlaybackRequest("turn-presence-auto"));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(createdAudio).toHaveLength(1);
+      expect(createdAudio[0].src).toBe("/audio/tts-audio/presence-micro-response/micro_presence_zh_soft_002.wav");
+      expect(createdAudio[0].play).toHaveBeenCalledTimes(1);
+      expect(api.getPlaybackRecords()).toEqual([]);
 
       const records = api.getPresenceMicroResponsePlaybackRecords();
       expect(records).toHaveLength(1);
       expect(records[0]).toMatchObject({
-        turnId: "turn-presence",
+        turnId: "turn-presence-auto",
         assetId: "micro_presence_zh_soft_002",
         played: true,
         attempted: true,
         presenceMicroResponsePlaybackState: "ended",
         playbackEndReason: "presence_micro_response_end_natural",
+        presenceMicroResponseTruthStatus: "played_truthful",
+        noSelfTriggerStatus: "passed",
+        cooldownStatus: "passed",
+        riskGateStatus: "passed",
+        mainResponsePolicy: "main_response_continues",
       });
 
       const timeline = api.getLatencyTurnTimelines()[0];
       expect(timeline).toMatchObject({
-        turnId: "turn-presence",
+        turnId: "turn-presence-auto",
         presenceMicroResponseAssetId: "micro_presence_zh_soft_002",
         presenceMicroResponseTruthStatus: "played_truthful",
+        presenceMicroResponseNoSelfTriggerStatus: "passed",
+        presenceMicroResponseCooldownStatus: "passed",
+        presenceMicroResponseRiskGateStatus: "passed",
+        presenceMicroResponseMainResponsePolicy: "main_response_continues",
       });
       const log = JSON.parse(api.exportLog());
+      const logEvents = log.logs.map((entry: any) => entry.event);
+      expect(logEvents).toContain("presence_micro_response_playback_request");
+      expect(logEvents).toContain("presence_micro_response_playback_attempt");
+      expect(logEvents).toContain("presence_micro_response_media_canplay");
+      expect(logEvents).toContain("presence_micro_response_playback_start");
+      expect(logEvents).toContain("presence_micro_response_playback_end");
       expect(log.presenceMicroResponsePlaybackRecords).toHaveLength(1);
       expect(JSON.stringify(log)).not.toContain("/data/joi-voice-lab");
+      expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer|base64/i);
+    });
+
+    it("does not attempt playback or emit truth records when the presence audible lane gate is off", async () => {
+      const createdAudio: any[] = [];
+      const Audio = makePresenceAudio(createdAudio);
+      const api = loadModule("?ownerContinuousVoiceV0=1&realtimeLatencyV0=1", undefined, { Audio });
+      api.armPlayback({ source: "test_owner_gesture" });
+
+      api.onServerMessage(presencePlaybackRequest("turn-presence-gate-off"));
+      await Promise.resolve();
+
+      expect(createdAudio).toHaveLength(0);
+      expect(api.getPresenceMicroResponsePlaybackRecords()).toEqual([]);
+      const log = JSON.parse(api.exportLog());
+      expect(log.presenceMicroResponsePlaybackRecords).toEqual([]);
+      expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer|base64/i);
+    });
+
+    it("records a bounded canceled truth result when the presence asset arrives before audio is armed", async () => {
+      const createdAudio: any[] = [];
+      const Audio = makePresenceAudio(createdAudio);
+      const api = loadModule(
+        "?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1",
+        undefined,
+        { Audio },
+      );
+
+      api.onServerMessage(presencePlaybackRequest("turn-presence-not-armed"));
+      await Promise.resolve();
+
+      expect(createdAudio).toHaveLength(0);
+      const records = api.getPresenceMicroResponsePlaybackRecords();
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        turnId: "turn-presence-not-armed",
+        assetId: "micro_presence_zh_soft_002",
+        played: false,
+        attempted: false,
+        presenceMicroResponsePlaybackState: "canceled",
+        presenceMicroResponseTruthStatus: "canceled_truthful",
+        playbackEndReason: "presence_micro_response_canceled_not_armed",
+        presenceMicroResponseCancelReason: "not_armed",
+      });
+      const log = JSON.parse(api.exportLog());
+      const logEvents = log.logs.map((entry: any) => entry.event);
+      expect(logEvents).toContain("presence_micro_response_playback_request");
+      expect(logEvents).toContain("presence_micro_response_playback_canceled");
+      expect(logEvents).not.toContain("presence_micro_response_playback_attempt");
+      expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer|base64/i);
+    });
+
+    it("cancels active presence playback truthfully on stop_playback without touching main TTS records", async () => {
+      const createdAudio: any[] = [];
+      const Audio = class ControllablePresenceAudio {
+        src: string;
+        ended = false;
+        listeners: Record<string, Array<() => void>> = {};
+        play: any;
+        pause: any;
+
+        constructor(src: string) {
+          this.src = src;
+          createdAudio.push(this);
+          this.play = vi.fn(() => {
+            this.dispatch("canplay");
+            this.dispatch("playing");
+            return Promise.resolve();
+          });
+          this.pause = vi.fn(() => {
+            this.dispatch("pause");
+          });
+        }
+
+        addEventListener(name: string, fn: () => void) {
+          if (!this.listeners[name]) this.listeners[name] = [];
+          this.listeners[name].push(fn);
+        }
+
+        dispatch(name: string) {
+          for (const fn of this.listeners[name] || []) fn();
+        }
+      };
+      const api = loadModule(
+        "?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1",
+        undefined,
+        { Audio },
+      );
+      api.armPlayback({ source: "test_owner_gesture" });
+
+      api.onServerMessage(presencePlaybackRequest("turn-presence-stop"));
+      await Promise.resolve();
+      api.onServerMessage({ type: "stop_playback" });
+      await Promise.resolve();
+
+      expect(createdAudio).toHaveLength(1);
+      expect(createdAudio[0].pause).toHaveBeenCalledTimes(1);
+      expect(api.getPlaybackRecords()).toEqual([]);
+      const records = api.getPresenceMicroResponsePlaybackRecords();
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        turnId: "turn-presence-stop",
+        assetId: "micro_presence_zh_soft_002",
+        played: false,
+        attempted: true,
+        presenceMicroResponsePlaybackState: "canceled",
+        presenceMicroResponseTruthStatus: "canceled_truthful",
+        playbackEndReason: "presence_micro_response_canceled_stop_playback",
+        presenceMicroResponseCancelReason: "stop_playback",
+      });
+      const log = JSON.parse(api.exportLog());
+      const logEvents = log.logs.map((entry: any) => entry.event);
+      expect(logEvents).toContain("presence_micro_response_playback_attempt");
+      expect(logEvents).toContain("presence_micro_response_playback_start");
+      expect(logEvents).toContain("presence_micro_response_playback_canceled");
       expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer|base64/i);
     });
   });

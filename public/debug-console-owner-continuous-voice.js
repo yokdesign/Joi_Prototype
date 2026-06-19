@@ -803,6 +803,13 @@
         presenceMicroResponsePlaybackRequestedAt: nullableNumber(diag.presenceMicroResponsePlaybackRequestedAt),
         presenceMicroResponsePlaybackStartedAt: nullableNumber(diag.presenceMicroResponsePlaybackStartedAt) || nullableNumber(firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.startedAt),
         presenceMicroResponsePlaybackEndedAt: nullableNumber(diag.presenceMicroResponsePlaybackEndedAt) || nullableNumber(firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.endedAt),
+        presenceMicroResponsePlaybackCanceledAt: nullableNumber(diag.presenceMicroResponsePlaybackCanceledAt) || nullableNumber(firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.canceledAt),
+        presenceMicroResponsePlaybackEndReason: diag.presenceMicroResponsePlaybackEndReason || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.playbackEndReason) || null,
+        presenceMicroResponseCancelReason: diag.presenceMicroResponseCancelReason || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.presenceMicroResponseCancelReason) || null,
+        presenceMicroResponseNoSelfTriggerStatus: diag.presenceMicroResponseNoSelfTriggerStatus || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.noSelfTriggerStatus) || null,
+        presenceMicroResponseCooldownStatus: diag.presenceMicroResponseCooldownStatus || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.cooldownStatus) || null,
+        presenceMicroResponseRiskGateStatus: diag.presenceMicroResponseRiskGateStatus || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.riskGateStatus) || null,
+        presenceMicroResponseMainResponsePolicy: diag.presenceMicroResponseMainResponsePolicy || (firstPresenceMicroResponseRecord && firstPresenceMicroResponseRecord.mainResponsePolicy) || null,
         cycle: cycle ? cycle.cycle : null,
         micStartRequestedAt: nullableNumber(ownerVoiceCaptureReadiness.micStartRequestedAt),
         captureSessionStartedAt: nullableNumber(ownerVoiceCaptureReadiness.captureSessionStartedAt),
@@ -1295,6 +1302,8 @@
     playingTurnId: null,
     currentRecord: null,
     currentSegmentRecord: null,
+    currentPresenceMicroResponseAudio: null,
+    currentPresenceMicroResponseRecord: null,
     pendingPlayback: null,
     playbackArmed: false,
     lastPlaybackFailure: null,
@@ -1899,7 +1908,9 @@
     if (!diag) return null;
     var eventAt = nullableNumber(payload.timestamp_ms) || nullableNumber(payload.clock_ms) || timestampFromMessage(msg);
     if (eventName === "presence_micro_action" && payload.payload && payload.payload.kind === "presence_micro_response_playback_request") {
-      recordPresenceMicroResponsePlaybackRequest(Object.assign({}, payload.payload, { turnId: turnId || payload.payload.linkedTurnId }));
+      var presencePlaybackInfo = Object.assign({}, payload.payload, { turnId: turnId || payload.payload.linkedTurnId });
+      recordPresenceMicroResponsePlaybackRequest(presencePlaybackInfo);
+      playPresenceMicroResponseAudio(presencePlaybackInfo, globalScope);
     }
     if (eventName === "speech_started") diag.speechStartedAt = eventAt;
     if (eventName === "speech_ended") diag.speechEndedAt = eventAt;
@@ -2752,6 +2763,10 @@
       playbackUri: sanitizePresenceMicroResponsePlaybackUri(info.playbackUri || info.playback_uri || info.presenceMicroResponsePlaybackUri),
       requestedAt: nullableNumber(info.requestedAt || info.requested_at || info.presenceMicroResponseRequestedAt),
       queuedAt: nullableNumber(info.queuedAt || info.queued_at || info.presenceMicroResponsePlaybackQueuedAt),
+      noSelfTriggerStatus: safeSegmentDiagnosticText(info.noSelfTriggerStatus || info.no_self_trigger_status || info.presenceMicroResponseNoSelfTriggerStatus || "", 80),
+      cooldownStatus: safeSegmentDiagnosticText(info.cooldownStatus || info.cooldown_status || info.presenceMicroResponseCooldownStatus || "", 80),
+      riskGateStatus: safeSegmentDiagnosticText(info.riskGateStatus || info.risk_gate_status || info.presenceMicroResponseRiskGateStatus || "", 80),
+      mainResponsePolicy: safeSegmentDiagnosticText(info.mainResponsePolicy || info.main_response_policy || info.presenceMicroResponseMainResponsePolicy || "", 120),
     };
   }
 
@@ -2787,6 +2802,13 @@
     if (nullableNumber(rec.presenceMicroResponsePlaybackAttemptedAt) !== null) diag.presenceMicroResponsePlaybackAttemptedAt = rec.presenceMicroResponsePlaybackAttemptedAt;
     if (nullableNumber(rec.startedAt) !== null) diag.presenceMicroResponsePlaybackStartedAt = rec.startedAt;
     if (nullableNumber(rec.endedAt) !== null) diag.presenceMicroResponsePlaybackEndedAt = rec.endedAt;
+    if (nullableNumber(rec.canceledAt) !== null) diag.presenceMicroResponsePlaybackCanceledAt = rec.canceledAt;
+    if (rec.playbackEndReason) diag.presenceMicroResponsePlaybackEndReason = rec.playbackEndReason;
+    if (rec.presenceMicroResponseCancelReason) diag.presenceMicroResponseCancelReason = rec.presenceMicroResponseCancelReason;
+    if (rec.noSelfTriggerStatus) diag.presenceMicroResponseNoSelfTriggerStatus = rec.noSelfTriggerStatus;
+    if (rec.cooldownStatus) diag.presenceMicroResponseCooldownStatus = rec.cooldownStatus;
+    if (rec.riskGateStatus) diag.presenceMicroResponseRiskGateStatus = rec.riskGateStatus;
+    if (rec.mainResponsePolicy) diag.presenceMicroResponseMainResponsePolicy = rec.mainResponsePolicy;
     diag.presenceMicroResponseTruthStatus = truthStatus || rec.presenceMicroResponseTruthStatus || "playback_requested_not_yet_observed";
   }
 
@@ -2880,6 +2902,168 @@
     if (presenceMicroResponsePlaybackRecords.length > 500) presenceMicroResponsePlaybackRecords.shift();
     log("presence_micro_response_playback_end", { turnId: rec.turnId, assetId: rec.assetId, reason: rec.playbackEndReason, played: rec.played });
     return Object.assign({}, rec);
+  }
+
+  function presenceMicroResponseCancelReason(value) {
+    var reason = safeSegmentDiagnosticText(value || "canceled", 80).replace(/[^A-Za-z0-9_.:-]+/g, "_");
+    return reason || "canceled";
+  }
+
+  function recordPresenceMicroResponsePlaybackCanceled(reason, info) {
+    var base = presenceMicroResponseInfoFrom(info);
+    var key = presenceRecordKey(base.turnId, base.assetId);
+    var rec = pendingPresenceMicroResponsePlaybackRecords[key] || Object.assign({}, base, {
+      played: false,
+      attempted: false,
+    });
+    delete pendingPresenceMicroResponsePlaybackRecords[key];
+    var cancelReason = presenceMicroResponseCancelReason(reason);
+    rec.played = false;
+    rec.attempted = rec.attempted === true;
+    rec.presenceMicroResponsePlaybackState = "canceled";
+    rec.canceledAt = Date.now();
+    rec.endedAt = rec.canceledAt;
+    rec.presenceMicroResponseCanceledAt = rec.canceledAt;
+    rec.presenceMicroResponseCancelReason = cancelReason;
+    rec.presenceMicroResponseTruthStatus = "canceled_truthful";
+    rec.playbackEndReason = "presence_micro_response_canceled_" + cancelReason;
+    if (info && typeof info.rejectionName === "string") {
+      rec.presenceMicroResponseRejectName = safeSegmentDiagnosticText(info.rejectionName, 80);
+    }
+    if (info && typeof info.rejectionMessage === "string") {
+      rec.presenceMicroResponseRejectMessage = safeSegmentDiagnosticText(info.rejectionMessage, 160);
+    }
+    applyPresenceMicroResponseDiag(rec, rec.presenceMicroResponseTruthStatus);
+    presenceMicroResponsePlaybackRecords.push(rec);
+    if (presenceMicroResponsePlaybackRecords.length > 500) presenceMicroResponsePlaybackRecords.shift();
+    log("presence_micro_response_playback_canceled", {
+      turnId: rec.turnId,
+      assetId: rec.assetId,
+      reason: rec.playbackEndReason,
+      attempted: rec.attempted,
+      played: false,
+    });
+    return Object.assign({}, rec);
+  }
+
+  function clearCurrentPresenceMicroResponsePlayback(audio) {
+    if (state.currentPresenceMicroResponseAudio === audio) {
+      state.currentPresenceMicroResponseAudio = null;
+      state.currentPresenceMicroResponseRecord = null;
+    }
+  }
+
+  function cancelCurrentPresenceMicroResponsePlayback(reason) {
+    var audio = state.currentPresenceMicroResponseAudio;
+    var rec = state.currentPresenceMicroResponseRecord;
+    if (!rec) return { recorded: false, reason: reason || "none_active" };
+    state.currentPresenceMicroResponseAudio = null;
+    state.currentPresenceMicroResponseRecord = null;
+    var out = recordPresenceMicroResponsePlaybackCanceled(reason || "stop_playback", rec);
+    if (audio && typeof audio.pause === "function") {
+      try { audio.pause(); } catch (_e) { /* defensive */ }
+    }
+    return out;
+  }
+
+  function playPresenceMicroResponseAudio(info, win) {
+    win = win || globalScope;
+    if (!isPresenceMicroResponseAudibleLaneEnabled(win)) {
+      log("presence_micro_response_playback_blocked", { reason: "flag_off" });
+      return Promise.resolve({ played: false, reason: "flag_off" });
+    }
+    var base = presenceMicroResponseInfoFrom(info);
+    if (!base.turnId || !base.assetId) {
+      log("presence_micro_response_playback_blocked", { reason: "invalid_request" });
+      return Promise.resolve({ played: false, reason: "invalid_request" });
+    }
+    if (!base.playbackUri) {
+      return Promise.resolve(recordPresenceMicroResponsePlaybackCanceled("invalid_playback_uri", base));
+    }
+    if (!isPlaybackArmed()) {
+      return Promise.resolve(recordPresenceMicroResponsePlaybackCanceled("not_armed", base));
+    }
+    var AudioCtor = win && win.Audio;
+    if (typeof AudioCtor !== "function") {
+      return Promise.resolve(recordPresenceMicroResponsePlaybackCanceled("no_audio_constructor", base));
+    }
+    var audio;
+    try {
+      audio = new AudioCtor(base.playbackUri);
+    } catch (err) {
+      return Promise.resolve(recordPresenceMicroResponsePlaybackCanceled("audio_create_error", Object.assign({}, base, {
+        rejectionMessage: String(err && err.message ? err.message : err),
+      })));
+    }
+    if (!audio || typeof audio.play !== "function") {
+      return Promise.resolve(recordPresenceMicroResponsePlaybackCanceled("no_audio_element", base));
+    }
+    try { audio.preload = "auto"; } catch (_e) { /* defensive */ }
+
+    recordPresenceMicroResponsePlaybackAttempt(base);
+    state.currentPresenceMicroResponseAudio = audio;
+    state.currentPresenceMicroResponseRecord = Object.assign({}, base);
+
+    var terminal = false;
+    var started = false;
+    function isCurrent() {
+      return state.currentPresenceMicroResponseAudio === audio;
+    }
+    function markStarted() {
+      if (terminal || started || !isCurrent()) return;
+      started = true;
+      recordPresenceMicroResponsePlaybackStart(base);
+    }
+    function markEnded(reason) {
+      if (terminal || !isCurrent()) return;
+      terminal = true;
+      recordPresenceMicroResponsePlaybackEnd(reason || "natural", base);
+      clearCurrentPresenceMicroResponsePlayback(audio);
+    }
+    function markCanceled(reason, extra) {
+      if (terminal || !isCurrent()) return;
+      terminal = true;
+      recordPresenceMicroResponsePlaybackCanceled(reason, Object.assign({}, base, extra || {}));
+      clearCurrentPresenceMicroResponsePlayback(audio);
+    }
+    function addListener(name, fn) {
+      if (audio && typeof audio.addEventListener === "function") {
+        try { audio.addEventListener(name, fn); } catch (_e) { /* defensive */ }
+      }
+    }
+
+    addListener("canplay", function () {
+      if (!isCurrent()) return;
+      log("presence_micro_response_media_canplay", { turnId: base.turnId, assetId: base.assetId, playbackUri: base.playbackUri });
+    });
+    addListener("playing", markStarted);
+    addListener("play", markStarted);
+    addListener("ended", function () { markEnded("natural"); });
+    addListener("pause", function () {
+      if (audio && audio.ended === true) return;
+      markCanceled("paused");
+    });
+    addListener("error", function () { markCanceled("media_error"); });
+
+    try {
+      var maybePromise = audio.play();
+      return Promise.resolve(maybePromise).then(function () {
+        if (!terminal) markStarted();
+        return { played: started, reason: terminal ? "terminal_observed" : (isCurrent() ? "autoplayed" : "not_current") };
+      }).catch(function (err) {
+        markCanceled("play_rejected", {
+          rejectionName: String(err && err.name ? err.name : ""),
+          rejectionMessage: String(err && err.message ? err.message : err),
+        });
+        return { played: false, reason: "play_rejected" };
+      });
+    } catch (err) {
+      markCanceled("play_rejected", {
+        rejectionName: String(err && err.name ? err.name : ""),
+        rejectionMessage: String(err && err.message ? err.message : err),
+      });
+      return Promise.resolve({ played: false, reason: "play_rejected" });
+    }
   }
 
   function recordFinalArtifactDeferredForSegment(info) {
@@ -3509,6 +3693,7 @@
       micTrackSampleRate: state.micTrackSampleRate,
       playbackArmed: state.playbackArmed,
       pendingPlayback: state.pendingPlayback ? Object.assign({}, state.pendingPlayback) : null,
+      currentPresenceMicroResponseRecord: state.currentPresenceMicroResponseRecord ? Object.assign({}, state.currentPresenceMicroResponseRecord) : null,
       lastPlaybackFailure: state.lastPlaybackFailure ? Object.assign({}, state.lastPlaybackFailure) : null,
     };
   }
@@ -3550,6 +3735,9 @@
     }
     if (msg.type === "stop_playback" || msg.type === "turn_finished") {
       var wasPlaying = state.playbackActive;
+      if (msg.type === "stop_playback") {
+        cancelCurrentPresenceMicroResponsePlayback("stop_playback");
+      }
       setPlaybackActive(false);
       log("client_barge_in_stop", { type: msg.type });
       if (msg.type === "stop_playback" && wasPlaying) {
@@ -3890,6 +4078,9 @@
     recordPresenceMicroResponsePlaybackAttempt: recordPresenceMicroResponsePlaybackAttempt,
     recordPresenceMicroResponsePlaybackStart: recordPresenceMicroResponsePlaybackStart,
     recordPresenceMicroResponsePlaybackEnd: recordPresenceMicroResponsePlaybackEnd,
+    recordPresenceMicroResponsePlaybackCanceled: recordPresenceMicroResponsePlaybackCanceled,
+    playPresenceMicroResponseAudio: playPresenceMicroResponseAudio,
+    cancelCurrentPresenceMicroResponsePlayback: cancelCurrentPresenceMicroResponsePlayback,
     getPresenceMicroResponsePlaybackRecords: function () { return allPresenceMicroResponsePlaybackRecords(); },
     hasSegmentPlaybackForTurn: hasSegmentPlaybackForTurn,
     hasPendingOrActiveSegmentPlaybackForTurn: hasPendingOrActiveSegmentPlaybackForTurn,
