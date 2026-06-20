@@ -55,6 +55,11 @@ export interface CliArgs {
    * non-interactive runs. Equivalent to running with `NO_COLOR=1`
    * exported in the shell. */
   noColor: boolean;
+  /** Phase 4A-v: when `true`, force ANSI color output even when stdout is
+   * not detected as a TTY. Useful for `ssh host "command"` launches where
+   * OpenSSH does not allocate a pseudo-terminal by default. Implemented by
+   * setting `FORCE_COLOR=1` and clearing `NO_COLOR` on entry. */
+  color: boolean;
   unknownArgs: string[];
 }
 

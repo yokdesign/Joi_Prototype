@@ -76,6 +76,7 @@ function baseCliArgs(overrides: Partial<CliArgs> = {}): CliArgs {
     wsPullIntervalMs: 2000,
     noInteractive: false,
     noColor: false,
+    color: false,
     unknownArgs: [],
     ...overrides,
   };
@@ -111,6 +112,8 @@ describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
     expect(args.wsSessionId).toBeNull();
     expect(args.wsPullIntervalMs).toBe(2000);
     expect(args.noInteractive).toBe(false);
+    expect(args.noColor).toBe(false);
+    expect(args.color).toBe(false);
     expect(args.unknownArgs).toEqual([]);
   });
 
@@ -121,16 +124,28 @@ describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
     ).toBe(true);
   });
 
-  it("Phase 4A-v: defaults noColor=false when --no-color is absent", () => {
+  it("Phase 4A-v: defaults noColor=false and color=false when color flags are absent", () => {
     expect(parseArgs([]).noColor).toBe(false);
+    expect(parseArgs([]).color).toBe(false);
     expect(parseArgs(["--target", "http://x"]).noColor).toBe(false);
+    expect(parseArgs(["--target", "http://x"]).color).toBe(false);
   });
 
   it("Phase 4A-v: parses --no-color into noColor=true", () => {
-    expect(parseArgs(["--no-color"]).noColor).toBe(true);
+    const plain = parseArgs(["--no-color"]);
+    expect(plain.noColor).toBe(true);
+    expect(plain.color).toBe(false);
     expect(
       parseArgs(["--target", "http://x", "--no-color"]).noColor,
     ).toBe(true);
+  });
+
+  it("Phase 4A-v: parses --color and lets the later color flag win", () => {
+    const forced = parseArgs(["--color"]);
+    expect(forced.color).toBe(true);
+    expect(forced.noColor).toBe(false);
+    expect(parseArgs(["--no-color", "--color"]).color).toBe(true);
+    expect(parseArgs(["--color", "--no-color"]).noColor).toBe(true);
   });
 
   it("parses --ws / --ws-timeout-ms / --ws-session-id / --ws-pull-interval-ms", () => {
@@ -260,12 +275,15 @@ describe("himo-tui — mock snapshot render", () => {
 
   it("contains all seven panel headers in stable order (Phase 3 adds WS panel)", () => {
     const panels = [
-      "TOPBAR",
-      "RUNTIME HEALTH",
-      "ROADSHOW LATEST",
-      "ROADSHOW HISTORY",
-      "WS · DEBUG_SNAPSHOT",
-      "LATENCY",
+      "JOI / OPC FLIGHT DECK",
+      "RUNTIME",
+      "OPC GPU",
+      "MODEL STATE",
+      "TOKEN THROUGHPUT",
+      "01  OVERVIEW",
+      "02  RUNTIME",
+      "03  OPC / MODEL",
+      "04  SAFETY",
       "FOOTER",
     ];
     let cursor = 0;
@@ -359,11 +377,11 @@ describe("himo-tui — Phase 4A-ii paused / help-overlay rendering", () => {
     label: "himo-kl-joi",
   });
 
-  it("renders [PAUSED] indicator inside the TOPBAR panel when paused=true", () => {
+  it("renders [PAUSED] indicator inside the OVERVIEW panel when paused=true", () => {
     const paused = renderSnapshot({ ...baseSnap, paused: true });
     const lines = paused.split("\n");
-    const topbarIdx = lines.findIndex((l) => l.includes("TOPBAR"));
-    const runtimeIdx = lines.findIndex((l) => l.includes("RUNTIME HEALTH"));
+    const topbarIdx = lines.findIndex((l) => l.includes("01  OVERVIEW"));
+    const runtimeIdx = lines.findIndex((l) => l.includes("02  RUNTIME"));
     expect(topbarIdx).toBeGreaterThanOrEqual(0);
     expect(runtimeIdx).toBeGreaterThan(topbarIdx);
     const topbarBlock = lines.slice(topbarIdx, runtimeIdx).join("\n");
@@ -374,12 +392,15 @@ describe("himo-tui — Phase 4A-ii paused / help-overlay rendering", () => {
   it("paused=true preserves the 7-panel order (overlay is NOT an 8th panel)", () => {
     const paused = renderSnapshot({ ...baseSnap, paused: true });
     const panels = [
-      "TOPBAR",
-      "RUNTIME HEALTH",
-      "ROADSHOW LATEST",
-      "ROADSHOW HISTORY",
-      "WS · DEBUG_SNAPSHOT",
-      "LATENCY",
+      "JOI / OPC FLIGHT DECK",
+      "RUNTIME",
+      "OPC GPU",
+      "MODEL STATE",
+      "TOKEN THROUGHPUT",
+      "01  OVERVIEW",
+      "02  RUNTIME",
+      "03  OPC / MODEL",
+      "04  SAFETY",
       "FOOTER",
     ];
     let cursor = 0;
@@ -419,12 +440,15 @@ describe("himo-tui — Phase 4A-ii paused / help-overlay rendering", () => {
   it("showHelp=true still preserves the 7-panel order BEFORE the overlay", () => {
     const withHelp = renderSnapshot({ ...baseSnap, showHelp: true });
     const panels = [
-      "TOPBAR",
-      "RUNTIME HEALTH",
-      "ROADSHOW LATEST",
-      "ROADSHOW HISTORY",
-      "WS · DEBUG_SNAPSHOT",
-      "LATENCY",
+      "JOI / OPC FLIGHT DECK",
+      "RUNTIME",
+      "OPC GPU",
+      "MODEL STATE",
+      "TOKEN THROUGHPUT",
+      "01  OVERVIEW",
+      "02  RUNTIME",
+      "03  OPC / MODEL",
+      "04  SAFETY",
       "FOOTER",
     ];
     let cursor = 0;
@@ -435,7 +459,7 @@ describe("himo-tui — Phase 4A-ii paused / help-overlay rendering", () => {
     }
   });
 
-  it("paused + showHelp simultaneously: [PAUSED] in TOPBAR AND overlay after FOOTER", () => {
+  it("paused + showHelp simultaneously: [PAUSED] in OVERVIEW AND overlay after FOOTER", () => {
     const both = renderSnapshot({
       ...baseSnap,
       paused: true,
@@ -1755,65 +1779,70 @@ describe("himo-tui — Phase 4A-v boxed layout invariants", () => {
     label: "himo-kl-joi",
   });
 
-  it("renders rounded-corner top edges (╭...╮) for each of the six boxed panels", () => {
+  it("renders square-corner top edges (┌...┐) for flight deck boxes", () => {
     const out = renderSnapshot(snapshot);
-    // six boxes: topbar / health / latest / history / ws / latency.
+    // eight boxes: four metric cards + four flight deck panels.
     // FOOTER is intentionally NOT boxed.
-    const topCorners = (out.match(/╭/g) ?? []).length;
-    const bottomCorners = (out.match(/╰/g) ?? []).length;
+    const topCorners = (out.match(/┌/g) ?? []).length;
+    const bottomCorners = (out.match(/└/g) ?? []).length;
     expect(topCorners).toBeGreaterThanOrEqual(6);
     expect(bottomCorners).toBe(topCorners);
   });
 
   it("each box title is wrapped in [ ... ] uppercase markers", () => {
     const out = renderSnapshot(snapshot);
-    expect(out).toContain("[ TOPBAR ]");
-    expect(out).toContain("[ RUNTIME HEALTH ]");
-    expect(out).toContain("[ ROADSHOW LATEST ]");
-    expect(out).toContain("[ ROADSHOW HISTORY ]");
-    expect(out).toContain("[ WS · DEBUG_SNAPSHOT ]");
-    expect(out).toContain("[ LATENCY ]");
+    expect(out).toContain("[ RUNTIME ]");
+    expect(out).toContain("[ OPC GPU ]");
+    expect(out).toContain("[ MODEL STATE ]");
+    expect(out).toContain("[ TOKEN THROUGHPUT ]");
+    expect(out).toContain("[ 01  OVERVIEW  SYSTEM VITALS ]");
+    expect(out).toContain("[ 02  RUNTIME  LIVE EVENTS ]");
+    expect(out).toContain("[ 03  OPC / MODEL  DEPLOYMENT ]");
+    expect(out).toContain("[ 04  SAFETY  SYSTEM CLEAR ]");
   });
 
-  it("forceWidth>=130 produces a two-column upper grid (TOPBAR adjacent to RUNTIME HEALTH on the same row)", () => {
+  it("forceWidth>=130 produces a flight deck grid (OVERVIEW adjacent to RUNTIME on the same row)", () => {
     const out = renderSnapshot(snapshot, { forceWidth: 140 });
     const linesOut = out.split("\n");
-    const idxTopbarRow = linesOut.findIndex((l) => l.includes("[ TOPBAR ]"));
+    const idxTopbarRow = linesOut.findIndex((l) => l.includes("[ 01  OVERVIEW  SYSTEM VITALS ]"));
     const idxHealthRow = linesOut.findIndex((l) =>
-      l.includes("[ RUNTIME HEALTH ]"),
+      l.includes("[ 02  RUNTIME  LIVE EVENTS ]"),
     );
     expect(idxTopbarRow).toBeGreaterThan(0);
     expect(idxHealthRow).toBe(idxTopbarRow); // same line in 2-col mode
     const idxLatestRow = linesOut.findIndex((l) =>
-      l.includes("[ ROADSHOW LATEST ]"),
+      l.includes("[ 03  OPC / MODEL  DEPLOYMENT ]"),
     );
     const idxHistoryRow = linesOut.findIndex((l) =>
-      l.includes("[ ROADSHOW HISTORY ]"),
+      l.includes("[ 04  SAFETY  SYSTEM CLEAR ]"),
     );
     expect(idxLatestRow).toBeGreaterThan(idxTopbarRow);
     expect(idxHistoryRow).toBe(idxLatestRow);
   });
 
-  it("forceWidth<130 keeps the single-column stack (each box on its own row)", () => {
+  it("forceWidth<130 keeps the flight deck panels in a single-column stack", () => {
     const out = renderSnapshot(snapshot, { forceWidth: 80 });
     const linesOut = out.split("\n");
-    const idxTopbarRow = linesOut.findIndex((l) => l.includes("[ TOPBAR ]"));
+    const idxTopbarRow = linesOut.findIndex((l) => l.includes("[ 01  OVERVIEW  SYSTEM VITALS ]"));
     const idxHealthRow = linesOut.findIndex((l) =>
-      l.includes("[ RUNTIME HEALTH ]"),
+      l.includes("[ 02  RUNTIME  LIVE EVENTS ]"),
     );
     expect(idxTopbarRow).toBeGreaterThan(0);
     expect(idxHealthRow).toBeGreaterThan(idxTopbarRow); // not same line
   });
 
-  it("preserves the 7-panel substring order (TOPBAR → RUNTIME HEALTH → ROADSHOW LATEST → ROADSHOW HISTORY → WS · DEBUG_SNAPSHOT → LATENCY → FOOTER) in 2-col mode", () => {
+  it("preserves the flight deck substring order in 2-col mode", () => {
     const out = renderSnapshot(snapshot, { forceWidth: 140 });
     const panels = [
-      "TOPBAR",
-      "RUNTIME HEALTH",
-      "ROADSHOW LATEST",
-      "ROADSHOW HISTORY",
-      "WS · DEBUG_SNAPSHOT",
-      "LATENCY",
+      "JOI / OPC FLIGHT DECK",
+      "RUNTIME",
+      "OPC GPU",
+      "MODEL STATE",
+      "TOKEN THROUGHPUT",
+      "01  OVERVIEW",
+      "02  RUNTIME",
+      "03  OPC / MODEL",
+      "04  SAFETY",
       "FOOTER",
     ];
     let cursor = 0;
@@ -1838,8 +1867,8 @@ describe("himo-tui — Phase 4A-v boxed layout invariants", () => {
 
   it("two-column joined rows have a 2-space inter-panel gap (no zero-width seam)", () => {
     const out = renderSnapshot(snapshot, { forceWidth: 140 });
-    // The topbar / health joined row must contain "╮  ╭" (right-edge of
+    // The topbar / health joined row must contain "┐  ┌" (right-edge of
     // left box, gap, left-edge of right box) somewhere on the top row.
-    expect(out).toMatch(/╮  ╭/);
+    expect(out).toMatch(/┐  ┌/);
   });
 });

@@ -116,117 +116,25 @@ export interface RenderOptions {
   forceWidth?: number;
 }
 
+const FLIGHT_DECK_VERSION = "v0.1.0";
+const MODEL_ROOT_LABEL = "/data/joi-voice-lab/models";
+const CARD_GAP = "  ";
+const PANEL_MIN_ROWS = 10;
+
 export function renderSnapshot(
   snapshot: Snapshot,
   opts: RenderOptions = {},
 ): string {
-  const fullWidth = opts.forceWidth ?? termWidth();
+  const fullWidth = opts.forceWidth ?? termWidth(120, 220);
   const isWide = fullWidth >= WIDE_LAYOUT_THRESHOLD;
   const lines: string[] = [];
 
-  lines.push(colorize(READ_ONLY_BANNER, ansi.bold));
-
-  if (isWide) {
-    // Two-column upper grid: TOPBAR | RUNTIME HEALTH; LATEST | HISTORY.
-    const leftW = Math.floor((fullWidth - COLUMN_GAP.length) / 2);
-    const rightW = fullWidth - leftW - COLUMN_GAP.length;
-
-    const tb = renderTopBarContent(snapshot);
-    const hh = renderHealthContent(snapshot);
-    const upper1Rows = Math.max(tb.length, hh.length);
-    const tbBox = buildBox(
-      "topbar",
-      tb,
-      leftW,
-      panelColor.topbar,
-      upper1Rows,
-    );
-    const hhBox = buildBox(
-      "runtime health",
-      hh,
-      rightW,
-      panelColor.health,
-      upper1Rows,
-    );
-    lines.push(...zipColumns(tbBox, hhBox, leftW, COLUMN_GAP));
-
-    const ls = renderLatestContent(snapshot, leftW - 2);
-    const ht = renderHistoryContent(snapshot, rightW - 2);
-    const upper2Rows = Math.max(ls.length, ht.length);
-    const lsBox = buildBox(
-      "roadshow latest",
-      ls,
-      leftW,
-      panelColor.latest,
-      upper2Rows,
-    );
-    const htBox = buildBox(
-      "roadshow history",
-      ht,
-      rightW,
-      panelColor.history,
-      upper2Rows,
-    );
-    lines.push(...zipColumns(lsBox, htBox, leftW, COLUMN_GAP));
-  } else {
-    lines.push(
-      ...buildBox(
-        "topbar",
-        renderTopBarContent(snapshot),
-        fullWidth,
-        panelColor.topbar,
-      ),
-    );
-    lines.push(
-      ...buildBox(
-        "runtime health",
-        renderHealthContent(snapshot),
-        fullWidth,
-        panelColor.health,
-      ),
-    );
-    lines.push(
-      ...buildBox(
-        "roadshow latest",
-        renderLatestContent(snapshot, fullWidth - 2),
-        fullWidth,
-        panelColor.latest,
-      ),
-    );
-    lines.push(
-      ...buildBox(
-        "roadshow history",
-        renderHistoryContent(snapshot, fullWidth - 2),
-        fullWidth,
-        panelColor.history,
-      ),
-    );
-  }
-
-  lines.push(
-    ...buildBox(
-      "ws · debug_snapshot",
-      renderWsContent(snapshot.ws),
-      fullWidth,
-      panelColor.ws,
-    ),
-  );
-
-  lines.push(
-    ...buildBox(
-      "latency",
-      renderLatencyContent(snapshot, fullWidth - 2),
-      fullWidth,
-      panelColor.latency,
-    ),
-  );
-
-  // FOOTER is a thin dim caption + the hotkey row. NOT a box: this keeps
-  // the existing 7-panel order substring test happy (substring "FOOTER"
-  // still appears, in order, after "LATENCY") while avoiding an extra
-  // ~3-line visual cost just to wrap the hotkey reminder.
-  lines.push(colorize(panelHeader("footer", fullWidth), panelColor.footer));
-  lines.push(renderFooter());
+  lines.push(renderDeckHeader(snapshot, fullWidth));
+  lines.push(...renderMetricDeck(snapshot, fullWidth));
+  lines.push(renderDeckTabs(fullWidth));
+  lines.push(colorize("─".repeat(fullWidth), panelColor.border));
+  lines.push(...renderDeckPanels(snapshot, fullWidth, isWide));
+  lines.push(renderFlightDeckFooter(snapshot, fullWidth));
 
   if (snapshot.showHelp === true) {
     lines.push("");
@@ -234,6 +142,188 @@ export function renderSnapshot(
   }
 
   return lines.join("\n");
+}
+
+function renderDeckHeader(s: Snapshot, width: number): string {
+  const left = colorize("JOI", panelColor.topbar) + " / OPC FLIGHT DECK  " + colorize(FLIGHT_DECK_VERSION, stateColor.dim);
+  const mid = colorize(READ_ONLY_BANNER, stateColor.dim);
+  const right = colorize("● LIVE", stateColor.ok) + " | " + colorize(s.label.toUpperCase(), panelColor.history) + " | " + formatClock(s.capturedAtMs);
+  return joinHeaderSegments(left, mid, right, width);
+}
+
+function joinHeaderSegments(left: string, mid: string, right: string, width: number): string {
+  const minGap = 3;
+  const total = cellWidth(left) + cellWidth(mid) + cellWidth(right) + minGap * 2;
+  if (total >= width) {
+    return clip(left + "   " + mid + "   " + right, width);
+  }
+  const remaining = width - cellWidth(left) - cellWidth(mid) - cellWidth(right);
+  const leftGap = Math.max(minGap, Math.floor(remaining / 2));
+  const rightGap = Math.max(minGap, remaining - leftGap);
+  return left + " ".repeat(leftGap) + mid + " ".repeat(rightGap) + right;
+}
+
+function renderMetricDeck(s: Snapshot, width: number): string[] {
+  const cards = [
+    { title: "runtime", value: runtimeStatusValue(s), line: gaugeLine(s.health.ok ? 1 : 0, panelColor.topbar), color: panelColor.topbar },
+    { title: "opc gpu", value: "N/A", line: gaugeLine(0, stateColor.dim), color: panelColor.health },
+    { title: "model state", value: s.health.ok ? "PENDING" : "BLOCKED", line: gaugeLine(s.health.ok ? 0.35 : 0, stateColor.ok), color: panelColor.history },
+    { title: "token throughput", value: String(s.latencyLastMs) + "ms probe", line: gaugeLine(Math.min(Math.max(s.latencyLastMs, 0) / CURRENT_LATENCY_VISUAL_MAX_MS, 1), panelColor.latency), color: panelColor.latency },
+  ];
+  const cols = width >= 120 ? 4 : 2;
+  const rows: string[] = [];
+  for (let i = 0; i < cards.length; i += cols) {
+    const slice = cards.slice(i, i + cols);
+    const cardWidth = Math.floor((width - CARD_GAP.length * (slice.length - 1)) / slice.length);
+    const cardBoxes = slice.map((card) => buildBox(card.title, [colorize(card.value, ansi.bold), card.line], cardWidth, card.color, 2, panelColor.border));
+    rows.push(...zipMany(cardBoxes, cardWidth, CARD_GAP));
+  }
+  return rows;
+}
+
+function zipMany(columns: ReadonlyArray<ReadonlyArray<string>>, columnWidth: number, gap: string): string[] {
+  const rowCount = Math.max(...columns.map((c) => c.length));
+  const rows: string[] = [];
+  for (let row = 0; row < rowCount; row++) {
+    rows.push(columns.map((col) => padRightByCellWidth(col[row] ?? "", columnWidth)).join(gap));
+  }
+  return rows;
+}
+
+function renderDeckTabs(width: number): string {
+  const tabs = [
+    colorize("1", panelColor.topbar) + " " + colorize("OVERVIEW", ansi.bold),
+    colorize("2", stateColor.dim) + " RUNTIME",
+    colorize("3", stateColor.dim) + " OPC / MODEL",
+    colorize("4", stateColor.dim) + " SAFETY",
+  ];
+  return clip("  " + tabs.join("    "), width);
+}
+
+function renderDeckPanels(s: Snapshot, width: number, isWide: boolean): string[] {
+  if (!isWide) {
+    return [
+      ...buildDeckPanel("01", "overview", "system vitals", renderOverviewPanel(s, width - 2), width, true),
+      ...buildDeckPanel("02", "runtime", "live events", renderRuntimePanel(s, width - 2), width, false),
+      ...buildDeckPanel("03", "opc / model", "deployment", renderOpcModelPanel(s, width - 2), width, false),
+      ...buildDeckPanel("04", "safety", "system clear", renderSafetyPanel(), width, false),
+    ];
+  }
+  const leftW = Math.floor((width - COLUMN_GAP.length) / 2);
+  const rightW = width - leftW - COLUMN_GAP.length;
+  const topLeft = buildDeckPanel("01", "overview", "system vitals", renderOverviewPanel(s, leftW - 2), leftW, true);
+  const topRight = buildDeckPanel("02", "runtime", "live events", renderRuntimePanel(s, rightW - 2), rightW, false);
+  const bottomLeft = buildDeckPanel("03", "opc / model", "deployment", renderOpcModelPanel(s, leftW - 2), leftW, false);
+  const bottomRight = buildDeckPanel("04", "safety", "system clear", renderSafetyPanel(), rightW, false);
+  return [...zipColumns(topLeft, topRight, leftW, COLUMN_GAP), ...zipColumns(bottomLeft, bottomRight, leftW, COLUMN_GAP)];
+}
+
+function buildDeckPanel(id: string, primary: string, secondary: string, content: ReadonlyArray<string>, width: number, active: boolean): string[] {
+  const title = id + "  " + primary.toUpperCase() + "  " + secondary.toUpperCase();
+  const color = active ? panelColor.topbar : panelColor.border;
+  return buildBox(title, content, width, active ? panelColor.topbar : panelColor.footer, PANEL_MIN_ROWS, color);
+}
+
+function renderOverviewPanel(s: Snapshot, innerWidth: number): string[] {
+  const h = s.health.data;
+  const service = h != null ? String(h.service ?? "unknown") : "unknown";
+  const status = s.health.status ?? "n/a";
+  const historyCount = s.history.data?.signals?.length ?? 0;
+  const cap = s.historyCap || HISTORY_CAP_DEFAULT;
+  const rows = [
+    alignLabelValue(colorize("TARGET", stateColor.dim), "target=" + s.target, 18),
+    alignLabelValue(colorize("LABEL", stateColor.dim), "label=" + s.label, 18),
+    alignLabelValue(colorize("SOURCE", stateColor.dim), "source=" + s.source, 18),
+    alignLabelValue(colorize("SERVICE", stateColor.dim), "service=" + service, 18),
+    alignLabelValue(colorize("STATUS", stateColor.dim), "status=" + String(status), 18),
+    alignLabelValue(colorize("TIME", stateColor.dim), "t=" + new Date(s.capturedAtMs).toISOString(), 18),
+    colorize("last_error=" + (s.health.ok ? "—" : sanitizeError(s.health.error)), s.health.ok ? stateColor.dim : stateColor.err),
+    "",
+    progressRow("HEALTH LOAD", s.health.ok ? 0.01 : 1, s.health.ok ? "1%" : "blocked", innerWidth),
+    progressRow("CACHE / HISTORY", cap > 0 ? Math.min(historyCount / cap, 1) : 0, "count=" + String(historyCount) + " cap=" + String(cap), innerWidth),
+  ];
+  if (s.paused === true) rows.unshift(colorize("[PAUSED]  polling suspended  (press 'p' to resume)", stateColor.warn));
+  return rows.map((line) => clip(line, innerWidth));
+}
+
+function renderRuntimePanel(s: Snapshot, innerWidth: number): string[] {
+  const hasSignal = s.latest.ok && s.latest.data?.signal != null;
+  const rows: string[] = [];
+  rows.push(hasSignal ? colorize("✓ LIVE ROADSHOW SIGNAL", stateColor.ok) : colorize("✓ NO ACTIVE WORKLOAD", stateColor.ok));
+  rows.push(colorize(hasSignal ? "latest signal fields below" : "roadshow signal will appear here", stateColor.dim));
+  rows.push("");
+  rows.push(...renderLatestContent(s, innerWidth));
+  rows.push("");
+  rows.push(colorize("WS · DEBUG_SNAPSHOT", stateColor.dim));
+  rows.push(...renderWsContent(s.ws));
+  return rows.map((line) => clip(line, innerWidth));
+}
+
+function renderOpcModelPanel(s: Snapshot, innerWidth: number): string[] {
+  const rows: string[] = [
+    alignLabelValue(colorize("OPC LINK", stateColor.dim), "n/a", 18),
+    alignLabelValue(colorize("GPU", stateColor.dim), "n/a", 18),
+    alignLabelValue(colorize("DOCKER", stateColor.dim), "n/a", 18),
+    alignLabelValue(colorize("MODEL PATH", stateColor.dim), MODEL_ROOT_LABEL, 18),
+    alignLabelValue(colorize("MANIFEST", stateColor.dim), "pending", 18),
+    colorize("throughput  " + "━".repeat(24), panelColor.latency),
+    "",
+    colorize("ROADSHOW HISTORY", stateColor.dim),
+    ...renderHistoryContent(s, innerWidth),
+    "",
+    colorize("LATENCY", stateColor.dim),
+    ...renderLatencyContent(s, innerWidth),
+  ];
+  return rows.map((line) => clip(line, innerWidth));
+}
+
+function renderSafetyPanel(): string[] {
+  return [
+    colorize("✓ READ ONLY", stateColor.ok),
+    colorize("no POST · no inject · no mutation", stateColor.dim),
+    "",
+    alignLabelValue(colorize("HTTP", stateColor.dim), "GET only", 18),
+    alignLabelValue(colorize("WS OUTBOUND", stateColor.dim), "debug_snapshot only", 18),
+    alignLabelValue(colorize("SECRETS", stateColor.dim), "redacted", 18),
+    alignLabelValue(colorize("LICENSE", stateColor.dim), "review required before release", 18),
+    "",
+    colorize("all read-only", stateColor.dim),
+    colorize("no mutation hotkey", stateColor.dim),
+  ];
+}
+
+function renderFlightDeckFooter(s: Snapshot, width: number): string {
+  const left = [colorize("FOOTER", stateColor.dim), "TAB navigate", "1-4 jump", colorize("r refresh", hotkeyColor.r), colorize("h help", hotkeyColor.h), colorize("p pause", hotkeyColor.p), colorize("q quit", hotkeyColor.q), "Ctrl+C quit"].join("   ");
+  const right = (s.paused === true ? "paused" : "synced just now") + " • 2s cadence";
+  if (cellWidth(left) + cellWidth(right) + 3 >= width) return clip(left, width);
+  return left + " ".repeat(width - cellWidth(left) - cellWidth(right)) + colorize(right, stateColor.dim);
+}
+
+function runtimeStatusValue(s: Snapshot): string {
+  if (!s.health.ok) return "DOWN";
+  return "OK / " + targetPort(s.target);
+}
+
+function targetPort(target: string): string {
+  try { return new URL(target).port || "http"; } catch { const match = target.match(/:(\d+)(?:\/|$)/); return match?.[1] ?? "n/a"; }
+}
+
+function targetShort(target: string): string {
+  try { const u = new URL(target); return u.hostname + (u.port ? ":" + u.port : ""); } catch { return target; }
+}
+
+function formatClock(ms: number): string {
+  return new Date(ms).toISOString().slice(11, 19);
+}
+
+function gaugeLine(ratio: number, color: string): string {
+  return colorize(gauge(Math.max(0, Math.min(ratio, 1)), { width: 12 }), color);
+}
+
+function progressRow(label: string, ratio: number, value: string, innerWidth: number): string {
+  const safeRatio = Math.max(0, Math.min(ratio, 1));
+  const bar = colorize("─".repeat(Math.max(8, Math.min(28, innerWidth - 28))), safeRatio > 0.8 ? stateColor.warn : stateColor.ok);
+  return clip(colorize(label, stateColor.dim) + "  " + bar + "  " + value, innerWidth);
 }
 
 // ─── Box builder (Phase 4A-v) ─────────────────────────────────────────
@@ -249,18 +339,19 @@ function buildBox(
   width: number,
   titleColor: string,
   minRows: number | null = null,
+  borderColor: string = panelColor.border,
 ): string[] {
   const out: string[] = [];
-  out.push(boxTop(title, width, titleColor, panelColor.border));
+  out.push(boxTop(title, width, titleColor, borderColor));
   for (const line of content) {
-    out.push(boxLine(line, width, panelColor.border));
+    out.push(boxLine(line, width, borderColor));
   }
   if (minRows != null && content.length < minRows) {
     for (let i = content.length; i < minRows; i++) {
-      out.push(boxEmpty(width, panelColor.border));
+      out.push(boxEmpty(width, borderColor));
     }
   }
-  out.push(boxBottom(width, panelColor.border));
+  out.push(boxBottom(width, borderColor));
   return out;
 }
 

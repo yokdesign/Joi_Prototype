@@ -47,6 +47,10 @@ export const ansi = {
 
 export function supportsColor(): boolean {
   if (process.env.NO_COLOR != null) return false;
+  const forced = process.env.FORCE_COLOR;
+  if (forced != null && forced !== "" && forced !== "0" && forced.toLowerCase() !== "false") {
+    return true;
+  }
   const isTty = Boolean((process.stdout as { isTTY?: boolean }).isTTY);
   return isTty;
 }
@@ -310,17 +314,17 @@ export const hotkeyColor = {
   p: color256(171),        // orchid — pause
 } as const;
 
-/** Phase 4A-v — rounded-corner box drawing glyphs. */
+/** Phase 4A-v — flight-deck square-corner box drawing glyphs. */
 export const roundedBox = {
   hLine: "─",
   vLine: "│",
-  topLeft: "╭",
-  topRight: "╮",
-  bottomLeft: "╰",
-  bottomRight: "╯",
+  topLeft: "┌",
+  topRight: "┐",
+  bottomLeft: "└",
+  bottomRight: "┘",
 } as const;
 
-/** Phase 4A-v — render a rounded-box top edge with an embedded
+/** Phase 4A-v — render a flight-deck square-box top edge with an embedded
  *   `[ TITLE ]` tag.
  *
  * Title is uppercased so the existing 7-panel-order substring tests
@@ -330,7 +334,7 @@ export const roundedBox = {
  * width of the line (including the two corners).
  *
  * When `width < 4 + cellWidth([ TITLE ])` the title is dropped and the
- * top edge degrades to a plain `╭───╮` of `width` cells.
+ * top edge degrades to a plain `┌───┐` of `width` cells.
  */
 export function boxTop(
   title: string,
@@ -341,7 +345,7 @@ export function boxTop(
   if (width < 2) return "";
   const tag = `[ ${title.toUpperCase()} ]`;
   const tagW = cellWidth(tag);
-  // ╭─[ TITLE ]──...──╮ → 2 corners + 1 leading dash + tag + N trailing dashes
+  // ┌─[ TITLE ]──...──┐ → 2 corners + 1 leading dash + tag + N trailing dashes
   const fixed = 2 + 1 + tagW;
   if (width < fixed + 1) {
     // no room for title; emit unlabeled top edge
@@ -359,7 +363,7 @@ export function boxTop(
   );
 }
 
-/** Phase 4A-v — render a single content line inside the rounded box.
+/** Phase 4A-v — render a single content line inside the square box.
  *
  * `content` may carry ANSI codes (e.g. colored values); padding uses the
  * Phase 4A-i `cellWidth`-aware helpers so visible alignment is correct
@@ -392,7 +396,7 @@ export function boxLine(
   );
 }
 
-/** Phase 4A-v — render a rounded-box bottom edge of `width` cells. */
+/** Phase 4A-v — render a flight-deck square-box bottom edge of `width` cells. */
 export function boxBottom(width: number, borderColor: string = ""): string {
   if (width < 2) return "";
   return (

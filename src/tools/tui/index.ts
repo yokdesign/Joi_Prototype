@@ -59,6 +59,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     wsPullIntervalMs: DEFAULT_WS_PULL_INTERVAL_MS,
     noInteractive: false,
     noColor: false,
+    color: false,
     unknownArgs: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -105,6 +106,10 @@ export function parseArgs(argv: readonly string[]): CliArgs {
       args.noInteractive = true;
     } else if (flag === "--no-color") {
       args.noColor = true;
+      args.color = false;
+    } else if (flag === "--color") {
+      args.color = true;
+      args.noColor = false;
     } else if (flag === "--help" || flag === "-h") {
       args.unknownArgs.push("--help");
     } else if (flag != null) {
@@ -152,6 +157,7 @@ Flags:
   --ws-pull-interval-ms <n>    Pull-mode cadence (default ${DEFAULT_WS_PULL_INTERVAL_MS} ms)
   --no-interactive             Skip raw-mode keystroke / resize handling even on TTY
   --no-color                   Suppress ANSI color (equivalent to NO_COLOR=1); box drawing kept
+  --color                      Force ANSI color (sets FORCE_COLOR=1 and clears NO_COLOR)
   --help, -h                   Show this message
 
 Phase 4A-ii hotkeys (active only when both stdin AND stdout are TTYs and
@@ -211,12 +217,15 @@ export async function main(argv: readonly string[]): Promise<number> {
     process.stderr.write(`warn: ignoring unknown flag: ${u}\n`);
   }
 
-  // Phase 4A-v: --no-color honours the cross-tool convention by setting
-  // NO_COLOR=1 for this process. `ansi.ts::supportsColor()` already
-  // checks this var, so every `colorize(...)` call downstream becomes a
-  // no-op. Box-drawing characters are NOT colors and remain visible.
+  // Phase 4A-v: --color / --no-color are mutually exclusive CLI-level
+  // overrides for the environment-driven color gate in ansi.ts.
+  if (args.color) {
+    delete process.env.NO_COLOR;
+    process.env.FORCE_COLOR = "1";
+  }
   if (args.noColor) {
     process.env.NO_COLOR = "1";
+    delete process.env.FORCE_COLOR;
   }
 
   const fetcher = args.mock ? createMockFetcher() : createHttpFetcher(args.target);

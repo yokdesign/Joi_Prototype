@@ -25,6 +25,7 @@ import {
   cellWidth,
   clip,
   color256,
+  colorize,
   hotkeyColor,
   padLeftByCellWidth,
   padRightByCellWidth,
@@ -32,8 +33,66 @@ import {
   panelHeader,
   stateColor,
   stripAnsi,
+  supportsColor,
   zipColumns,
 } from "../../../src/tools/tui/ansi.js";
+
+
+
+describe("Phase 4A-v — color support gating", () => {
+  function withColorEnv(
+    tty: boolean,
+    env: { NO_COLOR?: string; FORCE_COLOR?: string },
+    fn: () => void,
+  ): void {
+    const prevTTY = (process.stdout as { isTTY?: boolean }).isTTY;
+    const prevNoColor = process.env.NO_COLOR;
+    const prevForceColor = process.env.FORCE_COLOR;
+    Object.defineProperty(process.stdout, "isTTY", {
+      configurable: true,
+      value: tty,
+      writable: true,
+    });
+    delete process.env.NO_COLOR;
+    delete process.env.FORCE_COLOR;
+    if (env.NO_COLOR != null) process.env.NO_COLOR = env.NO_COLOR;
+    if (env.FORCE_COLOR != null) process.env.FORCE_COLOR = env.FORCE_COLOR;
+    try {
+      fn();
+    } finally {
+      Object.defineProperty(process.stdout, "isTTY", {
+        configurable: true,
+        value: prevTTY,
+        writable: true,
+      });
+      if (prevNoColor != null) process.env.NO_COLOR = prevNoColor;
+      else delete process.env.NO_COLOR;
+      if (prevForceColor != null) process.env.FORCE_COLOR = prevForceColor;
+      else delete process.env.FORCE_COLOR;
+    }
+  }
+
+  it("enables color on a real TTY by default", () => {
+    withColorEnv(true, {}, () => {
+      expect(supportsColor()).toBe(true);
+      expect(colorize("ok", color256(76))).toContain("\x1b[38;5;76m");
+    });
+  });
+
+  it("FORCE_COLOR=1 enables color even when stdout is not a TTY", () => {
+    withColorEnv(false, { FORCE_COLOR: "1" }, () => {
+      expect(supportsColor()).toBe(true);
+      expect(colorize("ok", color256(76))).toContain("\x1b[38;5;76m");
+    });
+  });
+
+  it("NO_COLOR disables color even when FORCE_COLOR is also present", () => {
+    withColorEnv(true, { NO_COLOR: "1", FORCE_COLOR: "1" }, () => {
+      expect(supportsColor()).toBe(false);
+      expect(colorize("ok", color256(76))).toBe("ok");
+    });
+  });
+});
 
 describe("Phase 4A-i — cellWidth", () => {
   it("returns 0 for empty string", () => {
@@ -277,11 +336,11 @@ describe("Phase 4A-v — color256 + panel/state/hotkey palettes", () => {
   });
 });
 
-describe("Phase 4A-v — boxTop / boxLine / boxBottom (rounded box)", () => {
-  it("boxTop emits a rounded corner top edge with bracketed UPPERCASE title", () => {
+describe("Phase 4A-v — boxTop / boxLine / boxBottom (flight deck box)", () => {
+  it("boxTop emits a square corner top edge with bracketed UPPERCASE title", () => {
     const top = boxTop("topbar", 30);
-    expect(stripAnsi(top).startsWith("╭─")).toBe(true);
-    expect(stripAnsi(top).endsWith("─╮")).toBe(true);
+    expect(stripAnsi(top).startsWith("┌─")).toBe(true);
+    expect(stripAnsi(top).endsWith("─┐")).toBe(true);
     expect(stripAnsi(top).includes("[ TOPBAR ]")).toBe(true);
   });
 
@@ -293,8 +352,8 @@ describe("Phase 4A-v — boxTop / boxLine / boxBottom (rounded box)", () => {
 
   it("boxTop falls back to a plain edge when the budget cannot fit the title", () => {
     const tight = boxTop("verylonglabelname", 5);
-    expect(stripAnsi(tight).startsWith("╭")).toBe(true);
-    expect(stripAnsi(tight).endsWith("╮")).toBe(true);
+    expect(stripAnsi(tight).startsWith("┌")).toBe(true);
+    expect(stripAnsi(tight).endsWith("┐")).toBe(true);
     expect(cellWidth(tight)).toBe(5);
   });
 
@@ -334,11 +393,11 @@ describe("Phase 4A-v — boxTop / boxLine / boxBottom (rounded box)", () => {
     expect(line.includes("\x1b[")).toBe(false);
   });
 
-  it("boxBottom emits rounded corners and full-width dashes", () => {
+  it("boxBottom emits square corners and full-width dashes", () => {
     const bot = boxBottom(20);
     const plain = stripAnsi(bot);
-    expect(plain.startsWith("╰")).toBe(true);
-    expect(plain.endsWith("╯")).toBe(true);
+    expect(plain.startsWith("└")).toBe(true);
+    expect(plain.endsWith("┘")).toBe(true);
     expect(cellWidth(bot)).toBe(20);
   });
 
