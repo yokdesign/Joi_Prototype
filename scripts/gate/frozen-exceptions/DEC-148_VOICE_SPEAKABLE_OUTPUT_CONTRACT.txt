@@ -1,0 +1,89 @@
+# DEC-148_VOICE_SPEAKABLE_OUTPUT_CONTRACT — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-148 — JOI Voice Speakable Output Contract Authorization
+#   WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-148_VOICE_SPEAKABLE_OUTPUT_CONTRACT
+#
+# Authorized work:
+#   A later implementation WP may add a bounded Speakable Output Contract verifier
+#   before JOI voice TTS handoff and before any future first-speakable-chunk early
+#   TTS request.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to connect the
+#     existing post-DEC-145/146/147 main-response text, TTS handoff path,
+#     responseTiming metadata, and debug/evidence surfaces to a bounded
+#     speakable-output verifier.
+#
+# Non-frozen helper / projection / test note:
+#   Non-frozen helper files under src/voice/..., Owner Continuous projection files,
+#   and relevant tests are not frozen-gate paths and are not listed below. DEC-148
+#   allows them only if needed to implement fixed contract-verifier behavior and
+#   project the same bounded metadata into existing debug/export surfaces.
+#
+# Authorized purpose:
+#   - Ensure TTS receives only verified speakableText, never raw LLM final text or
+#     raw LLM delta text.
+#   - Separate internalStrategy, bounded deliveryIntent, and speakableText.
+#   - Keep DEC-146 as a transitional sanitizer/hotfix guard, not the long-term
+#     architecture.
+#   - Block future early TTS chunks from bypassing the same speakable contract.
+#   - Keep evidence bounded, metadata-only, and non-content-bearing.
+#
+# Allowed metadata examples:
+#   - speakableOutputContractDecision
+#   - speakableOutputContractReason
+#   - speakableOutputContractAppliedAt
+#   - speakableOutputContractRejectedClass
+#   - speakableOutputContractTransformClass
+#   - speakableOutputContractDeliveryIntentClass
+#   - speakableOutputContractPolicyVersion
+#   - speakableOutputContractLinkedTurnId
+#   - speakableOutputContractLinkedPresenceAssetId
+#   - speakableOutputContractEarlyChunkStatus
+#
+# Candidate rejection / transform classes:
+#   - internal_strategy_language
+#   - therapeutic_technique_description
+#   - analysis_scaffold
+#   - meta_response_strategy
+#   - ai_or_system_meta_language
+#   - prompt_like_language
+#   - unsafe_partial_fragment
+#   - acknowledgement_duplicate_after_presence
+#   - internal_boundary_disclaimer
+#   - raw_tool_or_provider_artifact
+#
+# Relationship with DEC-144 through DEC-147:
+#   - DEC-144 handles the audible Presence lane.
+#   - DEC-145 handles same-turn Presence/main semantic dedup.
+#   - DEC-146 remains a transitional sanitizer and confirmed-leak hotfix guard.
+#   - DEC-147 handles cross-turn Presence cadence/context gating.
+#   - DEC-148 defines the durable speakable output contract and supersedes
+#     blacklist-as-architecture.
+#
+# Explicitly NOT covered:
+#   - code implementation in the DEC-only WP itself
+#   - raw prompt, raw memory, raw internalStrategy, provider messages, provider
+#     request body, secrets, .env
+#   - raw audio, PCM, base64, WAV/blob export
+#   - unrestricted transcript dump beyond existing bounded transcript behavior
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - TTS voice changes, asset synthesis, local LLM deployment, cloud provider swap
+#   - provider-facing prosody fields or prosody lane implementation
+#   - first speakable chunk implementation in the DEC-only WP
+#   - broad prompt/personality/safety rewrite or user-content censorship
+#   - arbitrary assistant-text rewriting or unbounded phrase blacklist expansion
+#   - OPC execution, runtime restart/start, browser smoke, /synthesize, /recognize
+#   - persistent tunnel kill/recreate/cleanup or broad PID filtering
+#   - commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-148_VOICE_SPEAKABLE_OUTPUT_CONTRACT npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

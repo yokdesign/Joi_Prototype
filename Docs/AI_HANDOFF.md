@@ -8,6 +8,24 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Speakable Output Contract / 可朗读输出契约
+
+DEC-148 (`VOICE_SPEAKABLE_OUTPUT_CONTRACT`) is drafted as the next durable governance layer for JOI realtime voice. It answers the post-DEC-146 problem: a sanitizer hotfix can block confirmed leaked phrases, but long-term product-grade voice needs a contract that separates internal response strategy from what JOI may actually say aloud.
+
+DEC-148（`VOICE_SPEAKABLE_OUTPUT_CONTRACT`）已起草为 JOI realtime voice 的下一层长期治理契约。它回应 DEC-146 之后的问题：sanitizer hotfix 可以拦住已证实泄漏的话术，但长期产品级语音需要把内部回应策略与 JOI 真正可朗读的文本分开治理。
+
+The contract defines three layers: `internalStrategy` is model-side planning / therapeutic or safety scaffolding and is never sent to TTS or exported raw; `deliveryIntent` is a bounded class such as `soft_grounding`, `warm_presence`, `low_pressure`, or `concerned_but_calm`; `speakableText` is the only user-facing text safe for TTS handoff.
+
+该契约定义三层：`internalStrategy` 是模型侧计划、治疗/安全脚手架，永不进入 TTS 或 raw export；`deliveryIntent` 是 bounded class，例如 `soft_grounding`、`warm_presence`、`low_pressure`、`concerned_but_calm`；`speakableText` 是唯一允许交给 TTS 的用户可听文本。
+
+Future TTS handoff and first-speakable-chunk early TTS must not use raw LLM final text or raw LLM deltas directly. The intended path is: LLM stream/final text -> candidate speakable segmentation -> internalStrategy / deliveryIntent / speakableText separation -> DEC-145 semantic dedup if Presence exists -> DEC-146 transitional sanitizer -> DEC-148 contract verifier -> TTS handoff -> playback evidence.
+
+未来 TTS handoff 与 first-speakable-chunk early TTS 不得直接使用 raw LLM final text 或 raw LLM deltas。目标路径为：LLM stream/final text -> candidate speakable segmentation -> internalStrategy / deliveryIntent / speakableText separation -> DEC-145 semantic dedup if Presence exists -> DEC-146 transitional sanitizer -> DEC-148 contract verifier -> TTS handoff -> playback evidence。
+
+DEC-146 remains valid as a transitional sanitizer and hotfix guard, but DEC-148 supersedes blacklist-as-architecture. Future implementation must classify categories such as `internal_strategy_language`, `therapeutic_technique_description`, `analysis_scaffold`, `meta_response_strategy`, `ai_or_system_meta_language`, `prompt_like_language`, `unsafe_partial_fragment`, `acknowledgement_duplicate_after_presence`, `internal_boundary_disclaimer`, and `raw_tool_or_provider_artifact` rather than endlessly adding exact phrases.
+
+DEC-146 仍作为 transitional sanitizer 与 hotfix guard 有效，但 DEC-148 取代“把 blacklist 当 architecture”的做法。未来实现必须分类识别 `internal_strategy_language`、`therapeutic_technique_description`、`analysis_scaffold`、`meta_response_strategy`、`ai_or_system_meta_language`、`prompt_like_language`、`unsafe_partial_fragment`、`acknowledgement_duplicate_after_presence`、`internal_boundary_disclaimer`、`raw_tool_or_provider_artifact` 等类别，而不是无限追加精确短语。
+
 ## TTS First-audio Latency Diagnostics / TTS 首音频延迟诊断
 
 Doc 226 / DEC-140 covers `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`. The current implementation adds bounded CosyVoice TTS diagnostics for first chunk start/completion, chunk duration distribution, slowest chunk, WAV merge, artifact write, artifact readiness, and the artifact-after-completion limitation.
