@@ -36,6 +36,8 @@ export interface SpeakableTextSanitizerResult {
 
 const POLICY_VERSION = "dec-146-v1";
 const LEADING_SEPARATOR_PATTERN = /^[\s。！？?!，,、：:；;…]+/u;
+const TRAILING_WEAK_SEPARATOR_PATTERN = /[\s，,、：:；;…]+$/u;
+const STRONG_TERMINATOR_PATTERN = /[。！？?!]$/u;
 
 function finiteNonNegative(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
@@ -50,10 +52,34 @@ function cleanLeadingSeparators(value: string): string {
   return value.replace(LEADING_SEPARATOR_PATTERN, "").trimStart();
 }
 
+function normalizeSanitizedText(value: string, options: { preserveTerminalPunctuation?: boolean } = {}): string {
+  const next = value
+    .replace(/\s*([。！？?!，,、：:；;…])\s*/gu, "$1")
+    .replace(/[，,、：:；;…]+([。！？?!])/gu, "$1")
+    .replace(/([。！？?!])\1+/gu, "$1")
+    .trim();
+
+  if (!next) return "";
+  if (options.preserveTerminalPunctuation && !STRONG_TERMINATOR_PATTERN.test(next)) return `${next}。`;
+  return next;
+}
+
 function removeLeadingPattern(text: string, pattern: RegExp): string | null {
   const match = pattern.exec(text);
   if (!match) return null;
   return cleanLeadingSeparators(text.slice(match[0].length));
+}
+
+function removeEmbeddedPattern(text: string, pattern: RegExp): string | null {
+  const match = pattern.exec(text);
+  if (!match) return null;
+
+  const before = text.slice(0, match.index).replace(TRAILING_WEAK_SEPARATOR_PATTERN, "").trimEnd();
+  const after = cleanLeadingSeparators(text.slice(match.index + match[0].length));
+  const joinSeparator = before && after && !STRONG_TERMINATOR_PATTERN.test(before) ? "。" : "";
+  const joined = before && after ? `${before}${joinSeparator}${after}` : before || after;
+
+  return normalizeSanitizedText(joined, { preserveTerminalPunctuation: STRONG_TERMINATOR_PATTERN.test(text.trim()) });
 }
 
 function fallbackForClass(matchedClass: Exclude<SpeakableTextSanitizerMatchedClass, null>): string {
@@ -86,12 +112,14 @@ interface SanitizeMatch {
 }
 
 function matchInternalHoldingFraming(text: string): SanitizeMatch | null {
-  const patterns = [
-    /^\s*我先接住你(?:现在的这一下|这一下)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
-    /^\s*我先承接你(?:现在的感受|的感受|现在的情绪|的情绪)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
-    /^\s*我先把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
+  const leadingPatterns = [
+    /^\s*(?:我)?先接住(?:你)?(?:现在的这一下|这一下)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /^\s*接住你(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /^\s*(?:我)?先承接你(?:现在的感受|的感受|现在的情绪|的情绪)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /^\s*(?:我)?先把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /^\s*把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
   ];
-  for (const pattern of patterns) {
+  for (const pattern of leadingPatterns) {
     const nextText = removeLeadingPattern(text, pattern);
     if (nextText !== null) {
       return {
@@ -101,6 +129,25 @@ function matchInternalHoldingFraming(text: string): SanitizeMatch | null {
       };
     }
   }
+
+  const embeddedPatterns = [
+    /(?:^|[\s。！？?!，,、：:；;…])(?:我)?先接住(?:你)?(?:现在的这一下|这一下)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /(?:^|[\s。！？?!，,、：:；;…])接住你(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /(?:^|[\s。！？?!，,、：:；;…])(?:我)?先承接你(?:现在的感受|的感受|现在的情绪|的情绪)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /(?:^|[\s。！？?!，,、：:；;…])(?:我)?先把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /(?:^|[\s。！？?!，,、：:；;…])把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
+  ];
+  for (const pattern of embeddedPatterns) {
+    const nextText = removeEmbeddedPattern(text, pattern);
+    if (nextText !== null) {
+      return {
+        text: nextText || fallbackForClass("internal_holding_framing"),
+        matchedClass: "internal_holding_framing",
+        replacementClass: "gentle_presence",
+      };
+    }
+  }
+
   return null;
 }
 

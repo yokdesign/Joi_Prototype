@@ -35,6 +35,32 @@ describe("speakableTextInternalPhraseSanitizer (DEC-146)", () => {
   });
 
   it.each([
+    ["接住你", "你可以慢慢说。"],
+    ["先接住", "你可以慢慢说。"],
+    ["我先接住", "你可以慢慢说。"],
+    ["先接住你", "你可以慢慢说。"],
+    ["我先接住你", "你可以慢慢说。"],
+  ])("sanitizes bare internal holding fragments without speaking them", (input, expected) => {
+    const result = sanitizeSpeakableTextInternalPhrases({ text: input, nowMs: 10 });
+
+    expect(result.text).toBe(expected);
+    expect(result.metadata.speakableTextSanitizerDecision).toBe("applied");
+    expect(result.metadata.speakableTextSanitizerMatchedClass).toBe("internal_holding_framing");
+  });
+
+  it("removes embedded holding framing while preserving surrounding speakable content", () => {
+    const result = sanitizeSpeakableTextInternalPhrases({
+      text: "你说的是：你听得到我吗？。我在。你可以继续说，我先接住你现在的这一下。",
+      nowMs: 11,
+    });
+
+    expect(result.text).toBe("你说的是：你听得到我吗？。我在。你可以继续说。");
+    expect(result.text).not.toMatch(/接住你|先接住/u);
+    expect(result.metadata.speakableTextSanitizerDecision).toBe("applied");
+    expect(result.metadata.speakableTextSanitizerMatchedClass).toBe("internal_holding_framing");
+  });
+
+  it.each([
     ["我先回应你的情绪。你刚刚那句我听懂了。", "你刚刚那句我听懂了。"],
     ["我先确认一下你的状态。你可以慢慢说。", "你可以慢慢说。"],
     ["我会用一种温柔的方式回应你。你先别急。", "你先别急。"],
@@ -93,6 +119,14 @@ describe("speakableTextInternalPhraseSanitizer (DEC-146)", () => {
       speakableTextSanitizerReplacementClass: null,
       speakableTextSanitizerLinkedTurnId: "normal-turn",
     });
+  });
+
+  it("does not remove natural emotional support that is not standalone scaffold", () => {
+    const input = "我会稳稳接住你这份难受，但不会催你。";
+    const result = sanitizeSpeakableTextInternalPhrases({ text: input, linkedTurnId: "natural-support", nowMs: 12 });
+
+    expect(result.text).toBe(input);
+    expect(result.metadata.speakableTextSanitizerDecision).toBe("not_applicable");
   });
 
   it("does not erase the whole response or introduce duplicate Presence acknowledgement", () => {

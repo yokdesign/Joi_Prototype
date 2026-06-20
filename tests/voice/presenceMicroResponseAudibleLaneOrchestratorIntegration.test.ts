@@ -237,6 +237,36 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     );
   });
 
+  it("sanitizes embedded internal holding phrasing from the TTS handoff text", async () => {
+    setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
+    const fixture = makeFixedReplyFixture(
+      "你说的是：jo你在吗？。我在。你可以继续说，我先接住你现在的这一下。",
+      "presence-sanitizer-embedded-session",
+    );
+    fixture.orchestrator.startSession(fixture.sessionId, "dev");
+    fixture.orchestrator.injectTextTurn(fixture.sessionId, "jo你在吗？");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const turnFinished = fixture.sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    const timing = turnFinished?.payload.transcript.responseTiming;
+
+    expect(fixture.tts.texts).toEqual(["你说的是：jo你在吗？。我在。你可以继续说。"]);
+    expect(turnFinished?.payload.assistantText).toBe("你说的是：jo你在吗？。我在。你可以继续说。");
+    expect(fixture.tts.texts[0]).not.toMatch(/接住你|先接住/u);
+    expect(timing).toMatchObject({
+      speakableTextSanitizerDecision: "applied",
+      speakableTextSanitizerReason: "internal_phrase_sanitized",
+      speakableTextSanitizerMatchedClass: "internal_holding_framing",
+      speakableTextSanitizerReplacementClass: "gentle_presence",
+      ttsRequestTextPreview: "你说的是：jo你在吗？。我在。你可以继续说。",
+      assistantTextEqualsTtsRequestText: false,
+      llmToTtsTextChanged: true,
+      llmToTtsTextChangeReason: "sanitized",
+    });
+  });
+
   it("deduplicates equivalent main-response acknowledgement after audible Presence is requested", async () => {
     setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
     const fixture = makeFixedReplyFixture("在的。怎么了？", "presence-dedup-session");
