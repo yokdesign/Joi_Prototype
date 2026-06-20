@@ -1,0 +1,73 @@
+# DEC-147_PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_GATING — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-147 — JOI Voice Presence Micro-response Cadence and Context Gating Authorization
+#   WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-147_PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_GATING
+#
+# Authorized work:
+#   A later implementation WP may add bounded cadence and context gating inside
+#   the audible Presence micro-response lane, preventing mechanical repetition of
+#   the same acknowledgement asset and avoiding immediate re-offer of recently
+#   rejected soothing strategies.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to connect the
+#     existing Presence decision, turn/session state, responseTiming metadata,
+#     and TTS handoff path to a bounded cadence/context gate.
+#
+# Non-frozen projection / test note:
+#   Non-frozen helper files under src/voice/..., Owner Continuous projection files,
+#   and relevant tests are not frozen-gate paths and are not listed below. DEC-147
+#   allows them only if needed to implement fixed cadence/context policy behavior
+#   and project the same bounded metadata into existing debug/export surfaces.
+#
+# Authorized purpose:
+#   - Avoid playing the same acknowledgement-class Presence asset on adjacent
+#     turns in a short session window.
+#   - Preserve the first eligible audible Presence response.
+#   - Suppress, vary, cool down, or defer repeated Presence only with explicit
+#     bounded reasons.
+#   - Track recently rejected soothing strategy classes such as quiet-wait options
+#     so main speech does not immediately re-offer the same strategy.
+#   - Keep evidence bounded, metadata-only, and non-content-bearing.
+#
+# Allowed metadata examples:
+#   - presenceMicroResponseCadenceDecision
+#   - presenceMicroResponseCadenceReason
+#   - presenceMicroResponseCadenceSuppressedAssetId
+#   - presenceMicroResponseCadenceWindowTurnCount
+#   - presenceMicroResponseCadenceLastPlayedAt
+#   - presenceMicroResponseCadencePolicyVersion
+#   - presenceContextGatingRejectedStrategyClass
+#   - presenceContextGatingDecision
+#   - presenceContextGatingReason
+#   - presenceContextGatingLinkedTurnId
+#
+# Relationship with DEC-145 and DEC-146:
+#   - DEC-145 handles same-turn overlap between Presence and main-response
+#     acknowledgement openings.
+#   - DEC-146 sanitizes internal strategy/meta/scaffold phrases before TTS.
+#   - DEC-147 handles cross-turn cadence and context memory for Presence and
+#     recently rejected strategy classes.
+#
+# Explicitly NOT covered:
+#   - cached Presence audio asset changes or new audio generation
+#   - /synthesize, /recognize, runtime/browser/OPC smoke
+#   - raw prompt, raw memory, provider messages, provider request body, secrets, .env
+#   - raw audio, PCM, base64, WAV/blob export
+#   - unrestricted transcript dump beyond existing bounded transcript behavior
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - TTS voice changes, asset synthesis, local LLM deployment, cloud provider swap
+#   - broad prompt/personality/safety rewrite or user-content deletion
+#   - persistent tunnel kill/recreate/cleanup or broad PID filtering
+#   - commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-147_PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_GATING npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

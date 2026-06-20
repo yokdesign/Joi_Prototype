@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01` |
-| 名称 / Name | Voice Speakable Text Internal Phrase Sanitizer Implementation |
+| ID | `WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-DEC-01` |
+| 名称 / Name | Presence Micro-response Cadence and Context Gating DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `e862d50` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `bc698bf` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-20（UTC+8） |
-| 状态 / Status | **IN PROGRESS（code + tests; REVIEW READY / NO_COMMIT target）**：本 WP 基于 DEC-146 实现窄 speakable text internal phrase sanitizer：在 DEC-145 semantic dedup 之后、TTS handoff 之前处理 `我先接住你现在的这一下`、`从你的表达来看`、`这背后可能是`、`作为一个AI`、`根据你的输入` 等固定 internal strategy / analysis / system-meta scaffold，TTS 只收到 sanitized speakable text；intent 只保存在 bounded `matchedClass` / `replacementClass` metadata 中。不会新增真实 TTS prosody provider wiring；如需 prosody hint lane，推荐后续 DEC。不得运行 runtime/browser/OPC，不调用 `/synthesize` 或 `/recognize`，不杀/重建 persistent tunnels，不提交不推送，Walla WEM untouched。推荐下一 WP：`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-E2E-SMOKE-01`。 |
+| 状态 / Status | **IN PROGRESS（governance-only DEC; REVIEW READY / NO_COMMIT target）**：本 WP 基于 P1 sanitizer E2E smoke 的第二轮 Owner 反馈创建 DEC-147：DEC-146 已阻止内部话术外露，Owner 明确听到语音正常且没有读出 `我先接住你这一下` / `我先回应你`，但两轮主回复前都重复播放 `micro_presence_zh_soft_002` / `我听着。`，且第二句主回复再次提供了刚被认为不合适的 `待一会儿` 类陪伴策略。目标是授权后续窄实现加入 Presence micro-response cadence / context gating：相邻 turn 避免同一 acknowledgement asset 机械重复、短窗冷却/变化/抑制、记录最近被 Owner 或用户语义否定的策略类并避免立即重提。Governance-only；不改 `src/**`、`public/**`、`tests/**`，不运行 runtime/browser/OPC，不调用 `/synthesize` 或 `/recognize`，不杀/重建 persistent tunnels，不提交不推送，Walla WEM untouched。推荐下一 WP：`WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-IMPLEMENT-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 

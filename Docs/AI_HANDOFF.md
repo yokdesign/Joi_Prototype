@@ -214,6 +214,24 @@ Implementation note for `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-I
 
 `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01` implementation note：sanitizer 应只把 scaffold intent 保存在 bounded class metadata 中。DEC-146 授权 `speakableTextSanitizerMatchedClass` 与 `speakableTextSanitizerReplacementClass`；它不授权 provider-facing prosody hint field 或实际 TTS prosody wiring。未来 prosody control 应单独走 DEC。
 
+## Presence Micro-response Cadence / Context Gating DEC / Presence 微回应节奏与上下文门控 DEC
+
+`WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-DEC-01` creates DEC-147 and the default-off frozen exception `DEC-147_PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_GATING`. It authorizes a later narrow implementation WP to add bounded cadence and context gating around audible Presence micro-responses.
+
+`WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-DEC-01` 创建 DEC-147 与默认关闭的 frozen exception `DEC-147_PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_GATING`。它授权后续窄 implementation WP，为 audible Presence micro-response 增加 bounded cadence 与 context gating。
+
+Evidence basis: P1 sanitizer E2E second-round export `debug-2pq0q3` at `/tmp/joi-owner-continuous-exports/debug-2pq0q3/1781931559373`. Owner confirmed audio playback worked and DEC-146 succeeded: JOI did not speak internal phrases such as `我先接住你这一下` or `我先回应你`. The remaining UX failure is cadence/context: both turns played `micro_presence_zh_soft_002` / `我听着。` before the main reply, and the second main reply offered a `待一会儿` style option after similar wording had just been judged odd.
+
+证据基础：P1 sanitizer E2E 第二轮导出 `debug-2pq0q3`，路径 `/tmp/joi-owner-continuous-exports/debug-2pq0q3/1781931559373`。Owner 确认语音播放正常，且 DEC-146 成功：JOI 没有读出 `我先接住你这一下` 或 `我先回应你` 这类内部话术。剩余 UX 失败是节奏与上下文：两个 turn 的主回复前都播放了 `micro_presence_zh_soft_002` / `我听着。`，第二个主回复又提供了刚被认为异样的 `待一会儿` 类选项。
+
+Recommended implementation route: decide Presence playback with a session-level cadence window before the cached asset is queued, and attach only bounded metadata. The policy should avoid the same acknowledgement asset on adjacent turns, use cooldown / variation / suppression for short windows, keep the first eligible Presence available, avoid suppressing after a long gap, and track recently rejected soothing strategy classes such as `quiet_wait_option_rejected` so main speech does not immediately re-offer the same strategy.
+
+推荐实现路线：在 cached asset 入队前，用 session-level cadence window 决定 Presence 是否播放，并只附加 bounded metadata。该 policy 应避免相邻 turn 重复同一个 acknowledgement asset，在短窗内做 cooldown / variation / suppression，保留第一个 eligible Presence，长间隔后不应误 suppress，并记录近期被否定的安抚策略类，例如 `quiet_wait_option_rejected`，避免主回复马上重提同一策略。
+
+DEC-147 does not authorize implementation in this WP, runtime/browser/OPC execution, `/recognize`, `/synthesize`, prompt/personality/safety policy changes, provider/interface/model-route changes, raw prompt/memory/provider payload export, raw audio export, `.env` or secret access, or persistent tunnel kill/recreate/cleanup.
+
+DEC-147 在本 WP 不授权实现，不授权 runtime/browser/OPC execution、`/recognize`、`/synthesize`、prompt/personality/safety policy change、provider/interface/model-route change、raw prompt/memory/provider payload export、raw audio export、`.env` 或 secret access，也不授权 kill/recreate/cleanup persistent tunnels。
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。
