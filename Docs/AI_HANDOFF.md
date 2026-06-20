@@ -191,6 +191,25 @@ DEC-145 does not authorize raw prompt, raw memory, provider messages, provider r
 DEC-145 不授权 raw prompt、raw memory、provider messages、provider request body、secrets、raw audio、PCM、base64、WAV/blob export、model-route/provider/schema/runtime-contract change、TTS asset synthesis、OPC execution、runtime/browser smoke、`/synthesize`、`/recognize`、commit 或 push。
 
 
+
+## Speakable Text Internal Phrase Sanitizer DEC / 可朗读文本内部话术过滤 DEC
+
+`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-DEC-01` creates DEC-146 and the default-off frozen exception `DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER`. It authorizes a later narrow implementation WP to sanitize internal strategy / meta / analysis scaffold phrases after DEC-145 semantic dedup and before TTS handoff.
+
+`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-DEC-01` 创建 DEC-146 与默认关闭的 frozen exception `DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER`。它授权后续窄 implementation WP，在 DEC-145 semantic dedup 之后、TTS handoff 之前，过滤 internal strategy / meta / analysis scaffold 类话术。
+
+Evidence basis: after semantic dedup, the main response no longer repeated the audible Presence opening, but TTS still spoke internal-style text such as `我先接住你现在的这一下`. The product issue is not content safety; it is that internal therapeutic/strategy phrasing sounds like a hidden plan being read aloud instead of natural JOI speech.
+
+证据基础：semantic dedup 后，主回复不再重复 audible Presence opening，但 TTS 仍读出了 `我先接住你现在的这一下` 这类 internal-style text。产品问题不是内容安全，而是 internal therapeutic / strategy phrasing 被读出来后，听感像隐藏策略外露，而不是自然的 JOI 说话。
+
+Recommended implementation order is LLM text -> DEC-145 semantic dedup -> DEC-146 sanitizer -> TTS handoff. DEC-146 must preserve emotional intent and substantive content, rewrite only small fixed classes into natural companion speech, and coordinate with Presence so it does not reintroduce repeated acknowledgements.
+
+推荐实现顺序是 LLM text -> DEC-145 semantic dedup -> DEC-146 sanitizer -> TTS handoff。DEC-146 必须保留情绪意图与实质内容，只把小范围固定类别改写为自然陪伴式表达，并与 Presence 协调，避免重新引入 acknowledgement 重复。
+
+DEC-146 does not authorize implementation in this WP, runtime/browser/OPC execution, `/recognize`, `/synthesize`, prompt/personality/safety policy changes, provider/interface/model-route changes, raw prompt/memory/provider payload export, raw audio export, `.env` or secret access, or persistent tunnel kill/recreate/cleanup.
+
+DEC-146 在本 WP 不授权实现，不授权 runtime/browser/OPC execution、`/recognize`、`/synthesize`、prompt/personality/safety policy change、provider/interface/model-route change、raw prompt/memory/provider payload export、raw audio export、`.env` 或 secret access，也不授权 kill/recreate/cleanup persistent tunnels。
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。

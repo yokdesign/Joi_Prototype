@@ -1,0 +1,78 @@
+# DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-146 — JOI Voice Speakable Text Internal Phrase Sanitizer Authorization
+#   WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER
+#
+# Authorized work:
+#   A later implementation WP may add a bounded sanitizer after DEC-145 semantic
+#   dedup and before TTS handoff, preventing internal strategy/meta/analysis
+#   scaffold phrases from being spoken aloud as JOI voice text.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to connect the
+#     existing post-DEC-145 main-response text to a bounded speakable-text
+#     sanitizer and evidence metadata before TTS handoff through existing
+#     turn/debug surfaces.
+#
+# Non-frozen projection / test note:
+#   Non-frozen helper files under src/voice/..., Owner Continuous projection files,
+#   and relevant tests are not frozen-gate paths and are not listed below. DEC-146
+#   allows them only if needed to implement fixed-class sanitizer behavior and
+#   project the same bounded metadata into existing debug/export surfaces.
+#
+# Authorized purpose:
+#   - Prevent phrases such as "我先接住你现在的这一下" from being spoken aloud.
+#   - Preserve emotional intent, factual content, and dialogue progression.
+#   - Rewrite only small fixed internal-style phrase classes into natural
+#     companion speech.
+#   - Coordinate with DEC-145 so Presence acknowledgements are not repeated.
+#   - Keep evidence bounded, metadata-only, and non-content-bearing.
+#
+# Candidate phrase classes:
+#   - internal holding / therapeutic framing: "我先接住你...", "我先承接你...",
+#     "我先把你这句话接住..."
+#   - meta response strategy: "我先回应你的情绪...", "我先确认一下你的状态...",
+#     "我会用一种...方式..."
+#   - analysis scaffold: "从你的表达来看...", "这背后可能是...",
+#     "我先做一个判断..."
+#   - system/meta wording: "作为一个AI...", "我不能真正...", "根据你的输入...",
+#     "我将会..."
+#
+# Allowed metadata examples:
+#   - speakableTextSanitizerDecision
+#   - speakableTextSanitizerReason
+#   - speakableTextSanitizerAppliedAt
+#   - speakableTextSanitizerMatchedClass
+#   - speakableTextSanitizerReplacementClass
+#   - speakableTextSanitizerLinkedTurnId
+#   - speakableTextSanitizerPolicyVersion
+#
+# Relationship with DEC-145:
+#   - Recommended order: LLM text -> DEC-145 semantic dedup -> DEC-146 sanitizer
+#     -> TTS handoff.
+#   - DEC-146 must not replace all openings with acknowledgements when audible
+#     Presence has already supplied the acknowledgement.
+#
+# Explicitly NOT covered:
+#   - censoring user text, changing safety policy, personality overhaul, rewriting
+#     all responses, or broad hardcoded Chinese post-processing
+#   - raw prompt, raw memory, provider messages, provider request body, secrets, .env
+#   - raw audio, PCM, base64, WAV/blob export
+#   - unrestricted transcript dump beyond existing bounded transcript behavior
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - TTS voice changes, asset synthesis, local LLM deployment, cloud provider swap
+#   - arbitrary assistant-text rewriting or content deletion
+#   - OPC execution, runtime restart/start, browser smoke, /synthesize, /recognize
+#   - persistent tunnel kill/recreate/cleanup or broad PID filtering
+#   - commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

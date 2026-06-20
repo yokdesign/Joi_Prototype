@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-DEC-01` |
-| 名称 / Name | Presence/Main Response Semantic Dedup DEC |
+| ID | `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-DEC-01` |
+| 名称 / Name | Voice Speakable Text Internal Phrase Sanitizer DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d0779c5` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-19（UTC+8） |
-| 状态 / Status | **IN PROGRESS（governance-only DEC; no implementation / no commit）**：本 WP 只创建 DEC-145 与 frozen-exception ledger `DEC-145_PRESENCE_MAIN_RESPONSE_SEMANTIC_DEDUP`，授权后续窄实现处理 audible Presence micro-response 与主回复开头的语义重复。证据来自 E2E session `debug-tux2dx` / turn `ff894ba6-c512-40a0-a0c0-642fa0392412` / export `/tmp/joi-owner-continuous-exports/debug-tux2dx/1781858380199`：Owner 已听到 Presence 在主 TTS 前播放，但 `我听着` 后接主回复 `在的。怎么了？` 造成重复体感。推荐路线：orchestrator policy 为主，极小固定中文 opening fallback 为辅。本 WP 不改 `src/**`、不运行 runtime/browser/OPC、不跑 `/synthesize` 或 `/recognize`、不改 provider/schema/model route、不生成音频、不提交不推送。Walla WEM untouched。推荐下一 WP：`WP-JOI-PRESENCE-MICRO-RESPONSE-SEMANTIC-DEDUP-IMPLEMENT-01`。 |
+| 基线 commit / Baseline | `eac85e0` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-20（UTC+8） |
+| 状态 / Status | **IN PROGRESS（governance-only DEC; no implementation / no commit）**：本 WP 只创建 DEC-146 与 frozen-exception ledger `DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER`，授权后续窄实现处理 TTS handoff 前的 speakable text internal phrase sanitizer。证据来自 semantic-dedup 后的 Owner UX follow-up：主 TTS 不再重复 Presence opening，但仍读出 `我先接住你现在的这一下` 这类 internal holding / response strategy / analysis scaffold / system-meta 话术；这些应指导 JOI 内部生成，而不是作为可朗读文本。未来实现顺序应为 LLM text -> DEC-145 semantic dedup -> DEC-146 sanitizer -> TTS handoff；必须保留事实内容和情绪意图，并避免 Presence acknowledgement 重复。本 WP 不改 `src/**`、`public/**`、`tests/**`，不运行 runtime/browser/OPC，不跑 `/synthesize` 或 `/recognize`，不改 provider/schema/model route，不读/改 `.env`，不杀/重建 persistent tunnels，不提交不推送。Walla WEM untouched。推荐下一 WP：`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
