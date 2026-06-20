@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildOwnerContinuousUrl,
+  formatMarkdownLink,
+  listOwnerContinuousUrlPresets,
+  requiredFlagsForPreset,
+  runOwnerContinuousUrlCli,
+  validateOwnerContinuousUrl,
+} from "../../scripts/debug/ownerContinuousUrl.mjs";
+
+const PRESENCE_CADENCE_URL =
+  "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+
+describe("ownerContinuousUrl canonical generator", () => {
+  it("presence-cadence-e2e includes ownerContinuousAutoExportV0=1", () => {
+    const url = buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8894 });
+
+    expect(url).toBe(PRESENCE_CADENCE_URL);
+    expect(url).toContain("ownerContinuousAutoExportV0=1");
+    expect(formatMarkdownLink(url)).toBe(`[${PRESENCE_CADENCE_URL}](${PRESENCE_CADENCE_URL})`);
+  });
+
+  it("sanitizer-e2e includes ownerContinuousAutoExportV0=1", () => {
+    const url = buildOwnerContinuousUrl("sanitizer-e2e", { port: 8894 });
+
+    expect(url).toContain("ownerContinuousVoiceV0=1");
+    expect(url).toContain("presenceMicroResponseAudibleLaneV0=1");
+    expect(url).toContain("ownerContinuousAutoExportV0=1");
+  });
+
+  it("latency-baseline-v2 includes downlinkLagV0=1 and ownerContinuousAutoExportV0=1", () => {
+    const url = buildOwnerContinuousUrl("latency-baseline-v2", { port: 8894 });
+
+    expect(url).toBe(
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1",
+    );
+    expect(url).toContain("downlinkLagV0=1");
+    expect(url).toContain("ownerContinuousAutoExportV0=1");
+  });
+
+  it("validator rejects a URL missing ownerContinuousAutoExportV0=1", () => {
+    const missingAutoExport =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1";
+    const result = validateOwnerContinuousUrl(missingAutoExport, { preset: "presence-cadence-e2e" });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain("missing required flag ownerContinuousAutoExportV0=1");
+  });
+
+  it("validator rejects missing evidence and presence flags for gated presets", () => {
+    const missingRealtime =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+    const missingDownlink =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&ownerContinuousAutoExportV0=1";
+    const missingPresence =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+
+    expect(validateOwnerContinuousUrl(missingRealtime, {
+      preset: "presence-cadence-e2e",
+    }).errors).toContain("missing required flag realtimeLatencyV0=1");
+    expect(validateOwnerContinuousUrl(missingDownlink, {
+      preset: "latency-baseline-v2",
+    }).errors).toContain("missing required flag downlinkLagV0=1");
+    expect(validateOwnerContinuousUrl(missingPresence, {
+      preset: "presence-cadence-e2e",
+    }).errors).toContain("missing required flag presenceMicroResponseAudibleLaneV0=1");
+  });
+
+  it("validator rejects wrong port when strict port is requested", () => {
+    const wrongPort = buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8895 });
+    const result = validateOwnerContinuousUrl(wrongPort, {
+      preset: "presence-cadence-e2e",
+      port: 8894,
+      strictPort: true,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain("port must be 8894; got 8895");
+  });
+
+  it("validator rejects /debug.html because the debug panel is served from root", () => {
+    const wrongPath = PRESENCE_CADENCE_URL.replace("8894/?", "8894/debug.html?");
+    const result = validateOwnerContinuousUrl(wrongPath, { preset: "presence-cadence-e2e" });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain("path must be /; /debug.html does not serve the debug panel");
+  });
+
+  it("output is stable and query flags are deterministic", () => {
+    const first = buildOwnerContinuousUrl("presence-cadence-e2e", { port: "8894" });
+    const second = buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8894 });
+    const query = first.split("?")[1];
+
+    expect(first).toBe(second);
+    expect(query).toBe(
+      "ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1",
+    );
+    expect(requiredFlagsForPreset("presence-cadence-e2e")).toEqual([
+      "ownerContinuousVoiceV0",
+      "presenceMicroResponseAudibleLaneV0",
+      "realtimeLatencyV0",
+      "downlinkLagV0",
+      "ownerContinuousAutoExportV0",
+    ]);
+  });
+
+  it("does not emit private paths or secrets", () => {
+    const output = listOwnerContinuousUrlPresets()
+      .map((preset) => `${preset}\n${buildOwnerContinuousUrl(preset, { port: 8894 })}`)
+      .join("\n");
+
+    expect(output).not.toMatch(/\/home\/agent/i);
+    expect(output).not.toMatch(/C:\\Users/i);
+    expect(output).not.toMatch(/sk-[A-Za-z0-9]/i);
+    expect(output).not.toMatch(/hf_[A-Za-z0-9]/i);
+    expect(output).not.toMatch(/OPENAI_API|OPENROUTER_API|PASSWORD|SECRET|TOKEN/i);
+  });
+
+  it("CLI generation and validation use the same canonical rules", () => {
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: (value: string) => errors.push(value),
+    };
+
+    expect(runOwnerContinuousUrlCli(["presence-cadence-e2e", "--port", "8894"], io)).toBe(0);
+    expect(logs[0]).toBe(`[${PRESENCE_CADENCE_URL}](${PRESENCE_CADENCE_URL})`);
+
+    expect(runOwnerContinuousUrlCli(["validate", PRESENCE_CADENCE_URL, "--preset", "presence-cadence-e2e", "--port", "8894", "--strict-port"], io)).toBe(0);
+    expect(logs[1]).toBe("VALID presence-cadence-e2e");
+    expect(errors).toEqual([]);
+  });
+});
