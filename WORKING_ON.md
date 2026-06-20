@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-DEC-01` |
-| 名称 / Name | Presence Micro-response Cadence and Context Gating DEC |
+| ID | `WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-IMPLEMENT-01` |
+| 名称 / Name | Presence Micro-response Cadence and Context Gating Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `bc698bf` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `e5f9bd7` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-20（UTC+8） |
-| 状态 / Status | **IN PROGRESS（governance-only DEC; REVIEW READY / NO_COMMIT target）**：本 WP 基于 P1 sanitizer E2E smoke 的第二轮 Owner 反馈创建 DEC-147：DEC-146 已阻止内部话术外露，Owner 明确听到语音正常且没有读出 `我先接住你这一下` / `我先回应你`，但两轮主回复前都重复播放 `micro_presence_zh_soft_002` / `我听着。`，且第二句主回复再次提供了刚被认为不合适的 `待一会儿` 类陪伴策略。目标是授权后续窄实现加入 Presence micro-response cadence / context gating：相邻 turn 避免同一 acknowledgement asset 机械重复、短窗冷却/变化/抑制、记录最近被 Owner 或用户语义否定的策略类并避免立即重提。Governance-only；不改 `src/**`、`public/**`、`tests/**`，不运行 runtime/browser/OPC，不调用 `/synthesize` 或 `/recognize`，不杀/重建 persistent tunnels，不提交不推送，Walla WEM untouched。推荐下一 WP：`WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-IMPLEMENT-01`。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已实现 DEC-147 的窄 cadence/context gating。新增纯 helper `src/voice/presenceMicroResponseCadenceContextGating.ts`，将 Presence asset class、session cadence window、previous asset/class/link metadata 和 recently rejected strategy class 编码为 bounded metadata；`presenceMicroResponseAudibleLane` 在旧 cooldown 通过后仍会在 DEC-147 cadence window 内 suppress 重复 acknowledgement asset（例如相邻 turn 重复 `micro_presence_zh_soft_002` / `我听着。`），但保留首次 eligible 与长间隔后的播放；`duplexOrchestrator` 在 DEC-145 dedup 与 DEC-146 sanitizer 之后、TTS handoff 之前，移除刚被用户语义拒绝的 quiet-wait option（例如 `或者，就这样待一会儿也可以。`）。验证：TDD RED 已捕获 repeated Presence 与 quiet-wait re-offer；targeted tests 17 passed，`npm run build` passed，`JOI_FROZEN_EXCEPTION=DEC-147_PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_GATING npm run after:verify` passed（2840 passed / 2 skipped）。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider interface、ASR/TTS/LLM route/model、public debug console、`.env` 或 persistent tunnels；不提交不推送，Walla WEM untouched。推荐下一 WP：Owner review/landing authorization for DEC-147 implementation，或 `WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-E2E-SMOKE-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 

@@ -133,6 +133,35 @@ describe("presenceMicroResponseAudibleLane", () => {
     expect(second.eventPayload).toBeNull();
   });
 
+  it("suppresses repeated acknowledgement Presence assets inside the DEC-147 cadence window after cooldown", () => {
+    const first = evaluatePresenceMicroResponseAudibleLane({
+      env: { JOI_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_V0: "true" },
+      sessionId: "session-a",
+      turnId: "turn-a",
+      nowMs: 2_000,
+      providerDecision: selectedDecision(),
+      runtimeState: createInitialPresenceMicroResponseRuntimeState(),
+    });
+    const second = evaluatePresenceMicroResponseAudibleLane({
+      env: { JOI_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_V0: "true" },
+      sessionId: "session-a",
+      turnId: "turn-b",
+      nowMs: 10_000,
+      providerDecision: selectedDecision(),
+      runtimeState: first.nextState,
+      cooldownMs: 1_500,
+    });
+
+    expect(second.decision.presenceMicroResponseDecision).toBe("suppressed");
+    expect(second.decision.presenceMicroResponseDecisionReason).toBe("cadence_repeat_asset_suppressed");
+    expect(second.decision.presenceMicroResponseCooldownStatus).toBe("passed");
+    expect(second.decision.presenceMicroResponseCadenceDecision).toBe("suppressed");
+    expect(second.decision.presenceMicroResponseCadenceReason).toBe("repeat_asset_within_cadence_window");
+    expect(second.decision.presenceMicroResponseSuppressedRepeatAssetId).toBe("micro_presence_zh_soft_002");
+    expect(second.nextState).toEqual(first.nextState);
+    expect(second.eventPayload).toBeNull();
+  });
+
   it("suppresses when no-self-trigger or interruption guards are not ready", () => {
     const noSelf = evaluatePresenceMicroResponseAudibleLane({
       env: { JOI_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_V0: "true" },

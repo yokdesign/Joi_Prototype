@@ -232,6 +232,10 @@ DEC-147 does not authorize implementation in this WP, runtime/browser/OPC execut
 
 DEC-147 在本 WP 不授权实现，不授权 runtime/browser/OPC execution、`/recognize`、`/synthesize`、prompt/personality/safety policy change、provider/interface/model-route change、raw prompt/memory/provider payload export、raw audio export、`.env` 或 secret access，也不授权 kill/recreate/cleanup persistent tunnels。
 
+Implementation note for `WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-IMPLEMENT-01`: the implementation adds `presenceMicroResponseCadenceContextGating` as a pure bounded helper, suppresses repeated acknowledgement-class Presence assets inside a `120000ms` session cadence window after the older `1500ms` cooldown has already passed, and removes recently rejected quiet-wait wording before TTS handoff. The ordering is now LLM text -> DEC-145 semantic dedup -> DEC-146 internal phrase sanitizer -> DEC-147 context gate -> TTS handoff. The helper exports class/reason/status metadata only; it does not export raw prompt, raw memory, provider messages, provider request body, raw audio, PCM, base64, or WAV/blob bytes.
+
+`WP-JOI-PRESENCE-MICRO-RESPONSE-CADENCE-AND-CONTEXT-GATING-IMPLEMENT-01` implementation note：实现新增纯有界 helper `presenceMicroResponseCadenceContextGating`，在旧 `1500ms` cooldown 已经通过后，仍用 `120000ms` session cadence window 抑制重复 acknowledgement-class Presence asset，并在 TTS handoff 前移除近期被拒绝的 quiet-wait 话术。当前顺序为 LLM text -> DEC-145 semantic dedup -> DEC-146 internal phrase sanitizer -> DEC-147 context gate -> TTS handoff。helper 只导出 class/reason/status metadata；不导出 raw prompt、raw memory、provider messages、provider request body、raw audio、PCM、base64 或 WAV/blob bytes。
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。

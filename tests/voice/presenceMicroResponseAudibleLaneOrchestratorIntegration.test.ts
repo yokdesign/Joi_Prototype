@@ -262,4 +262,39 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     );
   });
 
+  it("removes a rejected quiet-wait option from the main TTS text without suppressing the rest", async () => {
+    setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
+    const fixture = makeFixedReplyFixture(
+      "听起来你现在很不好受。能和我说说吗？或者，就这样待一会儿也可以。",
+      "presence-context-gating-session",
+    );
+    fixture.orchestrator.startSession(fixture.sessionId, "dev");
+    fixture.orchestrator.injectTextTurn(fixture.sessionId, "不要让我待一会儿，我想直接说。 ");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const turnFinished = fixture.sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    const timing = turnFinished?.payload.transcript.responseTiming;
+
+    expect(fixture.tts.texts).toEqual(["听起来你现在很不好受。能和我说说吗？"]);
+    expect(turnFinished?.payload.assistantText).toBe("听起来你现在很不好受。能和我说说吗？");
+    expect(timing).toMatchObject({
+      presenceMicroResponseContextGatingDecision: "applied",
+      presenceMicroResponseContextGatingReason: "recent_rejected_strategy_removed",
+      presenceMicroResponseRejectedStrategyClass: "quiet_wait_option_rejected",
+      presenceMicroResponseCadenceContextPolicyVersion: "dec-147-v1",
+      llmToTtsTextChanged: true,
+      llmToTtsTextChangeReason: "sanitized",
+    });
+    expect(timing?.ttsRequestTextPreview).not.toContain("待一会儿");
+    expect(JSON.stringify({
+      presenceMicroResponseContextGatingDecision: timing?.presenceMicroResponseContextGatingDecision,
+      presenceMicroResponseContextGatingReason: timing?.presenceMicroResponseContextGatingReason,
+      presenceMicroResponseRejectedStrategyClass: timing?.presenceMicroResponseRejectedStrategyClass,
+      presenceMicroResponseCadenceContextPolicyVersion: timing?.presenceMicroResponseCadenceContextPolicyVersion,
+      presenceMicroResponseCadenceLinkedTurnId: timing?.presenceMicroResponseCadenceLinkedTurnId,
+    })).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|待一会儿/u);
+  });
+
 });

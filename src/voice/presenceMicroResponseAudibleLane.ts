@@ -1,4 +1,12 @@
 import type { MicroResponseDecision } from "./microResponseProvider.js";
+import {
+  DEFAULT_PRESENCE_MICRO_RESPONSE_CADENCE_WINDOW_MS,
+  PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
+  classifyPresenceMicroResponseAssetClass,
+  evaluatePresenceMicroResponseCadenceContextGate,
+  type PresenceMicroResponseAssetClass,
+  type PresenceMicroResponseCadenceContextMetadata,
+} from "./presenceMicroResponseCadenceContextGating.js";
 
 export const PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE = "JOI_PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_V0" as const;
 export const PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_VERSION = "presence-micro-response-audible-lane-v0" as const;
@@ -11,7 +19,9 @@ export type PresenceMicroResponseDecisionReason =
   | "cooldown_active"
   | "no_self_trigger_unready"
   | "risk_gate_suppressed"
-  | "barge_in_or_interruption_active";
+  | "barge_in_or_interruption_active"
+  | "cadence_repeat_asset_suppressed"
+  | "cadence_repeat_acknowledgement_class_suppressed";
 export type PresenceMicroResponseTruthStatus =
   | "not_requested"
   | "playback_requested_not_yet_observed"
@@ -25,6 +35,8 @@ export type PresenceMicroResponseMainResponsePolicy = "main_response_continues";
 export interface PresenceMicroResponseRuntimeState {
   readonly lastRequestedAtMs: number | null;
   readonly lastAssetId: string | null;
+  readonly lastAssetClass: PresenceMicroResponseAssetClass | string | null;
+  readonly lastLinkedTurnId: string | null;
 }
 
 export interface PresenceMicroResponseBoundedDecision {
@@ -48,6 +60,18 @@ export interface PresenceMicroResponseBoundedDecision {
   readonly presenceMicroResponseRiskGateStatus: PresenceMicroResponseGuardStatus;
   readonly presenceMicroResponseLinkedTurnId: string | null;
   readonly presenceMicroResponseMainResponsePolicy: PresenceMicroResponseMainResponsePolicy;
+  readonly presenceMicroResponseCadenceDecision: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseCadenceDecision"];
+  readonly presenceMicroResponseCadenceReason: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseCadenceReason"];
+  readonly presenceMicroResponseCadenceWindowMs: number | null;
+  readonly presenceMicroResponsePreviousAssetId: string | null;
+  readonly presenceMicroResponsePreviousAssetClass: string | null;
+  readonly presenceMicroResponseSuppressedRepeatAssetId: string | null;
+  readonly presenceMicroResponseContextGatingDecision: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseContextGatingDecision"];
+  readonly presenceMicroResponseContextGatingReason: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseContextGatingReason"];
+  readonly presenceMicroResponseRejectedStrategyClass: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseRejectedStrategyClass"];
+  readonly presenceMicroResponseAlternativeAssetClass: string | null;
+  readonly presenceMicroResponseCadenceContextPolicyVersion: typeof PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION;
+  readonly presenceMicroResponseCadenceLinkedTurnId: string | null;
 }
 
 export interface PresenceMicroResponseAudibleLaneInput {
@@ -94,7 +118,7 @@ export interface PresenceMicroResponseAudibleLaneResult {
 }
 
 export function createInitialPresenceMicroResponseRuntimeState(): PresenceMicroResponseRuntimeState {
-  return { lastRequestedAtMs: null, lastAssetId: null };
+  return { lastRequestedAtMs: null, lastAssetId: null, lastAssetClass: null, lastLinkedTurnId: null };
 }
 
 export function isPresenceMicroResponseAudibleLaneEnabled(
@@ -131,6 +155,18 @@ function emptyDecision(
     presenceMicroResponseRiskGateStatus: "not_evaluated",
     presenceMicroResponseLinkedTurnId: turnId,
     presenceMicroResponseMainResponsePolicy: "main_response_continues",
+    presenceMicroResponseCadenceDecision: "not_applicable",
+    presenceMicroResponseCadenceReason: "not_applicable",
+    presenceMicroResponseCadenceWindowMs: null,
+    presenceMicroResponsePreviousAssetId: null,
+    presenceMicroResponsePreviousAssetClass: null,
+    presenceMicroResponseSuppressedRepeatAssetId: null,
+    presenceMicroResponseContextGatingDecision: "not_applicable",
+    presenceMicroResponseContextGatingReason: "no_recent_rejected_strategy_class",
+    presenceMicroResponseRejectedStrategyClass: null,
+    presenceMicroResponseAlternativeAssetClass: null,
+    presenceMicroResponseCadenceContextPolicyVersion: PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
+    presenceMicroResponseCadenceLinkedTurnId: turnId,
     ...overrides,
   };
 }
@@ -268,6 +304,45 @@ export function evaluatePresenceMicroResponseAudibleLane(
   }
 
   const assetId = candidate.registry_id;
+  const assetClass = classifyPresenceMicroResponseAssetClass({
+    assetId: candidate.asset_id,
+    registryId: candidate.registry_id,
+    category: candidate.category,
+    textLabel: candidate.text_label,
+  });
+  const cadenceGate = evaluatePresenceMicroResponseCadenceContextGate({
+    assetId,
+    assetClass,
+    nowMs,
+    linkedTurnId: input.turnId,
+    previous: lastRequestedAt === null
+      ? null
+      : {
+        assetId: baseState.lastAssetId,
+        assetClass: baseState.lastAssetClass,
+        requestedAtMs: baseState.lastRequestedAtMs,
+        linkedTurnId: baseState.lastLinkedTurnId,
+      },
+    cooldownMs,
+    cadenceWindowMs: DEFAULT_PRESENCE_MICRO_RESPONSE_CADENCE_WINDOW_MS,
+  });
+  if (!cadenceGate.allowed) {
+    const decisionReason: PresenceMicroResponseDecisionReason =
+      cadenceGate.metadata.presenceMicroResponseCadenceReason === "repeat_acknowledgement_class_within_cadence_window"
+        ? "cadence_repeat_acknowledgement_class_suppressed"
+        : "cadence_repeat_asset_suppressed";
+    return {
+      decision: emptyDecision(nowMs, input.turnId, decisionReason, {
+        presenceMicroResponseAssetId: assetId,
+        presenceMicroResponseNoSelfTriggerStatus: "passed",
+        presenceMicroResponseCooldownStatus: "passed",
+        presenceMicroResponseRiskGateStatus: "passed",
+        ...cadenceGate.metadata,
+      }),
+      nextState: baseState,
+      eventPayload: null,
+    };
+  }
   const assetHash = candidate.audio_sha256;
   const durationMs = candidate.duration_ms;
   const playbackUri = safePlaybackUri(assetId);
@@ -292,11 +367,12 @@ export function evaluatePresenceMicroResponseAudibleLane(
     presenceMicroResponseRiskGateStatus: "passed",
     presenceMicroResponseLinkedTurnId: input.turnId,
     presenceMicroResponseMainResponsePolicy: "main_response_continues",
+    ...cadenceGate.metadata,
   };
 
   return {
     decision,
-    nextState: { lastRequestedAtMs: nowMs, lastAssetId: assetId },
+    nextState: { lastRequestedAtMs: nowMs, lastAssetId: assetId, lastAssetClass: assetClass, lastLinkedTurnId: input.turnId },
     eventPayload: {
       kind: "presence_micro_response_playback_request",
       version: PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_VERSION,

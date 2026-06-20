@@ -112,6 +112,12 @@ import {
   sanitizeSpeakableTextInternalPhrases,
   type SpeakableTextSanitizerMetadata,
 } from "../voice/speakableTextInternalPhraseSanitizer.js";
+import {
+  PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
+  applyPresenceContextRejectedStrategyGate,
+  detectPresenceContextRejectedStrategyClass,
+  type PresenceMicroResponseCadenceContextMetadata,
+} from "../voice/presenceMicroResponseCadenceContextGating.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -320,6 +326,18 @@ type ServerResponseTiming = {
   speakableTextSanitizerReplacementClass: SpeakableTextSanitizerMetadata["speakableTextSanitizerReplacementClass"];
   speakableTextSanitizerLinkedTurnId: string | null;
   speakableTextSanitizerPolicyVersion: string;
+  presenceMicroResponseCadenceDecision: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseCadenceDecision"];
+  presenceMicroResponseCadenceReason: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseCadenceReason"];
+  presenceMicroResponseCadenceWindowMs: number | null;
+  presenceMicroResponsePreviousAssetId: string | null;
+  presenceMicroResponsePreviousAssetClass: string | null;
+  presenceMicroResponseSuppressedRepeatAssetId: string | null;
+  presenceMicroResponseContextGatingDecision: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseContextGatingDecision"];
+  presenceMicroResponseContextGatingReason: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseContextGatingReason"];
+  presenceMicroResponseRejectedStrategyClass: PresenceMicroResponseCadenceContextMetadata["presenceMicroResponseRejectedStrategyClass"];
+  presenceMicroResponseAlternativeAssetClass: string | null;
+  presenceMicroResponseCadenceContextPolicyVersion: typeof PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION;
+  presenceMicroResponseCadenceLinkedTurnId: string | null;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -885,6 +903,17 @@ function applySpeakableTextSanitizerMetadata(
   timing.speakableTextSanitizerPolicyVersion = metadata.speakableTextSanitizerPolicyVersion;
 }
 
+function applyPresenceContextGatingMetadata(
+  timing: ServerResponseTiming,
+  metadata: PresenceMicroResponseCadenceContextMetadata,
+): void {
+  timing.presenceMicroResponseContextGatingDecision = metadata.presenceMicroResponseContextGatingDecision;
+  timing.presenceMicroResponseContextGatingReason = metadata.presenceMicroResponseContextGatingReason;
+  timing.presenceMicroResponseRejectedStrategyClass = metadata.presenceMicroResponseRejectedStrategyClass;
+  timing.presenceMicroResponseCadenceContextPolicyVersion = metadata.presenceMicroResponseCadenceContextPolicyVersion;
+  timing.presenceMicroResponseCadenceLinkedTurnId = metadata.presenceMicroResponseCadenceLinkedTurnId;
+}
+
 type PresenceMicroResponseTimingContext = {
   readonly presenceMicroResponseDecision?: string | null;
   readonly presenceMicroResponseTruthStatus?: string | null;
@@ -967,6 +996,18 @@ function createEmptyServerResponseTiming(
     speakableTextSanitizerReplacementClass: null,
     speakableTextSanitizerLinkedTurnId: null,
     speakableTextSanitizerPolicyVersion: "dec-146-v1",
+    presenceMicroResponseCadenceDecision: "not_applicable",
+    presenceMicroResponseCadenceReason: "not_applicable",
+    presenceMicroResponseCadenceWindowMs: null,
+    presenceMicroResponsePreviousAssetId: null,
+    presenceMicroResponsePreviousAssetClass: null,
+    presenceMicroResponseSuppressedRepeatAssetId: null,
+    presenceMicroResponseContextGatingDecision: "not_applicable",
+    presenceMicroResponseContextGatingReason: "no_recent_rejected_strategy_class",
+    presenceMicroResponseRejectedStrategyClass: null,
+    presenceMicroResponseAlternativeAssetClass: null,
+    presenceMicroResponseCadenceContextPolicyVersion: PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
+    presenceMicroResponseCadenceLinkedTurnId: null,
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2292,13 +2333,21 @@ export class DuplexOrchestrator {
         linkedTurnId: turnId,
         nowMs: Date.now(),
       });
-      const ttsRequestText = speakableTextSanitizerResult.text;
+      const presenceContextGatingResult = applyPresenceContextRejectedStrategyGate({
+        text: speakableTextSanitizerResult.text,
+        rejectedStrategyClass: detectPresenceContextRejectedStrategyClass(transcript.text_final || transcript.text_partial),
+        linkedTurnId: turnId,
+        nowMs: Date.now(),
+      });
+      const ttsRequestText = presenceContextGatingResult.text;
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
+      applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
       applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText);
       if (
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
-        speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied"
+        speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied" ||
+        presenceContextGatingResult.metadata.presenceMicroResponseContextGatingDecision === "applied"
       ) {
         responseTiming.llmToTtsTextChangeReason = "sanitized";
       }
