@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-DEC-01` |
-| 名称 / Name | JOI Voice Speakable Output Contract DEC |
+| ID | `WP-JOI-REALTIME-VOICE-PRODUCT-SYSTEM-PLAN-AND-GAP-DISCOVERY-01` |
+| 名称 / Name | JOI Realtime Voice Product System Plan and Gap Discovery |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `75295f4` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `c5534bb` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-20（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 DEC-148 `VOICE_SPEAKABLE_OUTPUT_CONTRACT` governance package。DEC-148 定义 JOI voice 的三层输出契约：`internalStrategy` 只能塑造回应、不得进 TTS 或 raw export；`deliveryIntent` 只能是 bounded class，未来可驱动 prosody；`speakableText` 是唯一可交给 TTS 的用户可听文本。DEC-148 明确不把 DEC-146 sanitizer/hotfix 扩展成长期 blacklist architecture，而是把它降级为 transitional guard；未来 early TTS / first speakable chunk 也必须先通过同一 contract verifier。新增 frozen-exception ledger `scripts/gate/frozen-exceptions/DEC-148_VOICE_SPEAKABLE_OUTPUT_CONTRACT.txt`，只授权未来实现 WP 在 `src/orchestrator/duplexOrchestrator.ts` 既有 TTS handoff / responseTiming 路径连接 contract verifier 与 bounded metadata。未实现代码，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider interface、ASR/TTS/LLM route/model、public debug console、tests、`.env` 或 persistent tunnels；不提交不推送，Walla WEM untouched。推荐下一 WP：Owner review/landing authorization for DEC-148，随后 `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-IMPLEMENT-01`。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 Doc 230 `JOI Realtime Voice Product System Plan / JOI 实时语音产品系统方案`，把 DEC-144..DEC-148 之后的 realtime voice 工作升级为产品系统方案。方案覆盖 acoustic frontend、interrupt classification、target speaker / multi-speaker policy、environmental audio event、speakable output、early TTS readiness、barge-in/cancel、playback truth、privacy/retention、voice memory eligibility、degraded mode、evidence/export、milestones、contract map、roadmap、test fixture backlog、Owner decisions 与 future DEC requirements。Docs-only；未实现代码，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env`、persistent tunnels、Google Drive mirror 或 Walla WEM；不提交不推送。推荐下一步：Owner review/landing authorization；landing 后按 Doc 230 优先跑 speakable E2E / latency baseline，再进入 acoustic/interrupt 与 target-speaker governance。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 

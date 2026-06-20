@@ -8,19 +8,34 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+
+## Realtime Voice Product System Plan / 实时语音产品系统方案
+
+Doc 230 (`Docs/230_JOI_Realtime_Voice_Product_System_Plan_zh.md`) is the current canonical docs-only product-system plan for JOI realtime voice after DEC-144 through DEC-148. It is not a DEC and does not authorize implementation, but it should guide the next 1-2 months of voice WPs.
+
+Doc 230（`Docs/230_JOI_Realtime_Voice_Product_System_Plan_zh.md`）是 DEC-144 至 DEC-148 之后 JOI realtime voice 的当前 canonical docs-only 产品系统方案。它不是 DEC，也不授权实现，但应指导未来 1-2 个月的 voice WP。
+
+The plan reframes the work as an integrated system rather than separate latency/TTS/playback fixes. Required lanes include Acoustic Frontend, Input/ASR, Turn State, User Interrupt Classification, Target Speaker / Owner Speech, Multi-Speaker Presence, Environmental Audio Event, Presence, Semantic LLM, Speakable Output Contract, TTS Segment, Playback Truth, Barge-in / Cancel, Evidence / Export, Privacy / Retention, Voice Memory Eligibility, Device Capability, Degraded Mode, and Future Prosody.
+
+该方案把 voice 工作从零散 latency/TTS/playback 修补重构为一体化产品系统。必要 lane 包括 Acoustic Frontend、Input/ASR、Turn State、User Interrupt Classification、Target Speaker / Owner Speech、Multi-Speaker Presence、Environmental Audio Event、Presence、Semantic LLM、Speakable Output Contract、TTS Segment、Playback Truth、Barge-in / Cancel、Evidence / Export、Privacy / Retention、Voice Memory Eligibility、Device Capability、Degraded Mode 与 Future Prosody。
+
+Immediate recommendation: do not continue feature-level patching, do not start local LLM first, and do not start early TTS before speakable/E2E and product-system contracts are landed. After Doc 230 lands, the next technical WP should be a speakable contract E2E smoke/regression path or `WP-JOI-REALTIME-VOICE-LATENCY-BASELINE-V2-01`; future First Speakable Chunk / Early TTS governance must use the next available DEC id after checking `DECISION_LOG.md`, likely DEC-149.
+
+即时建议：不要继续 feature-level patching，不要先启动 local LLM，也不要在 speakable/E2E 与产品系统契约 landing 前启动 early TTS。Doc 230 landing 后，下一技术 WP 应为 speakable contract E2E smoke/regression path 或 `WP-JOI-REALTIME-VOICE-LATENCY-BASELINE-V2-01`；未来 First Speakable Chunk / Early TTS governance 必须先检查 `DECISION_LOG.md` 的下一个可用 DEC id，预计可能是 DEC-149。
+
 ## Speakable Output Contract / 可朗读输出契约
 
-DEC-148 (`VOICE_SPEAKABLE_OUTPUT_CONTRACT`) is drafted as the next durable governance layer for JOI realtime voice. It answers the post-DEC-146 problem: a sanitizer hotfix can block confirmed leaked phrases, but long-term product-grade voice needs a contract that separates internal response strategy from what JOI may actually say aloud.
+DEC-148 (`VOICE_SPEAKABLE_OUTPUT_CONTRACT`) has landed as the durable Speakable Output Contract layer for JOI realtime voice. It answers the post-DEC-146 problem: a sanitizer hotfix can block confirmed leaked phrases, but long-term product-grade voice needs a contract that separates internal response strategy from what JOI may actually say aloud.
 
-DEC-148（`VOICE_SPEAKABLE_OUTPUT_CONTRACT`）已起草为 JOI realtime voice 的下一层长期治理契约。它回应 DEC-146 之后的问题：sanitizer hotfix 可以拦住已证实泄漏的话术，但长期产品级语音需要把内部回应策略与 JOI 真正可朗读的文本分开治理。
+DEC-148（`VOICE_SPEAKABLE_OUTPUT_CONTRACT`）已作为 JOI realtime voice 的长期可朗读输出契约层 landed。它回应 DEC-146 之后的问题：sanitizer hotfix 可以拦住已证实泄漏的话术，但长期产品级语音需要把内部回应策略与 JOI 真正可朗读的文本分开治理。
 
 The contract defines three layers: `internalStrategy` is model-side planning / therapeutic or safety scaffolding and is never sent to TTS or exported raw; `deliveryIntent` is a bounded class such as `soft_grounding`, `warm_presence`, `low_pressure`, or `concerned_but_calm`; `speakableText` is the only user-facing text safe for TTS handoff.
 
 该契约定义三层：`internalStrategy` 是模型侧计划、治疗/安全脚手架，永不进入 TTS 或 raw export；`deliveryIntent` 是 bounded class，例如 `soft_grounding`、`warm_presence`、`low_pressure`、`concerned_but_calm`；`speakableText` 是唯一允许交给 TTS 的用户可听文本。
 
-Future TTS handoff and first-speakable-chunk early TTS must not use raw LLM final text or raw LLM deltas directly. The intended path is: LLM stream/final text -> candidate speakable segmentation -> internalStrategy / deliveryIntent / speakableText separation -> DEC-145 semantic dedup if Presence exists -> DEC-146 transitional sanitizer -> DEC-148 contract verifier -> TTS handoff -> playback evidence.
+TTS handoff and future first-speakable-chunk early TTS must not use raw LLM final text or raw LLM deltas directly. The intended path is: LLM stream/final text -> candidate speakable segmentation -> internalStrategy / deliveryIntent / speakableText separation -> DEC-145 semantic dedup if Presence exists -> DEC-146 transitional sanitizer -> DEC-148 contract verifier -> TTS handoff -> playback evidence.
 
-未来 TTS handoff 与 first-speakable-chunk early TTS 不得直接使用 raw LLM final text 或 raw LLM deltas。目标路径为：LLM stream/final text -> candidate speakable segmentation -> internalStrategy / deliveryIntent / speakableText separation -> DEC-145 semantic dedup if Presence exists -> DEC-146 transitional sanitizer -> DEC-148 contract verifier -> TTS handoff -> playback evidence。
+TTS handoff 与未来 first-speakable-chunk early TTS 不得直接使用 raw LLM final text 或 raw LLM deltas。目标路径为：LLM stream/final text -> candidate speakable segmentation -> internalStrategy / deliveryIntent / speakableText separation -> DEC-145 semantic dedup if Presence exists -> DEC-146 transitional sanitizer -> DEC-148 contract verifier -> TTS handoff -> playback evidence。
 
 DEC-146 remains valid as a transitional sanitizer and hotfix guard, but DEC-148 supersedes blacklist-as-architecture. Future implementation must classify categories such as `internal_strategy_language`, `therapeutic_technique_description`, `analysis_scaffold`, `meta_response_strategy`, `ai_or_system_meta_language`, `prompt_like_language`, `unsafe_partial_fragment`, `acknowledgement_duplicate_after_presence`, `internal_boundary_disclaimer`, and `raw_tool_or_provider_artifact` rather than endlessly adding exact phrases.
 
