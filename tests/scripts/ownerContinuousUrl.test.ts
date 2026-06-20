@@ -12,12 +12,11 @@ const PRESENCE_CADENCE_URL =
   "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
 
 describe("ownerContinuousUrl canonical generator", () => {
-  it("presence-cadence-e2e includes ownerContinuousAutoExportV0=1", () => {
+  it("builds presence-cadence-e2e with ownerContinuousAutoExportV0=1", () => {
     const url = buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8894 });
 
     expect(url).toBe(PRESENCE_CADENCE_URL);
     expect(url).toContain("ownerContinuousAutoExportV0=1");
-    expect(formatMarkdownLink(url)).toBe(`[${PRESENCE_CADENCE_URL}](${PRESENCE_CADENCE_URL})`);
   });
 
   it("sanitizer-e2e includes ownerContinuousAutoExportV0=1", () => {
@@ -38,7 +37,62 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(url).toContain("ownerContinuousAutoExportV0=1");
   });
 
-  it("validator rejects a URL missing ownerContinuousAutoExportV0=1", () => {
+  it("default CLI output for presence-cadence-e2e is a raw URL", () => {
+    const logs: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: () => {},
+    };
+
+    expect(runOwnerContinuousUrlCli(["presence-cadence-e2e", "--port", "8894"], io)).toBe(0);
+    expect(logs[0]).toBe(PRESENCE_CADENCE_URL);
+  });
+
+  it("--format raw outputs a raw URL", () => {
+    const logs: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: () => {},
+    };
+
+    expect(runOwnerContinuousUrlCli(["presence-cadence-e2e", "--port", "8894", "--format", "raw"], io)).toBe(0);
+    expect(logs[0]).toBe(PRESENCE_CADENCE_URL);
+  });
+
+  it("--format markdown outputs a Markdown link", () => {
+    const logs: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: () => {},
+    };
+
+    expect(runOwnerContinuousUrlCli(["presence-cadence-e2e", "--port", "8894", "--format", "markdown"], io)).toBe(0);
+    expect(logs[0]).toBe(formatMarkdownLink(PRESENCE_CADENCE_URL));
+  });
+
+  it("validator accepts raw URL input", () => {
+    expect(validateOwnerContinuousUrl(PRESENCE_CADENCE_URL, {
+      preset: "presence-cadence-e2e",
+      port: 8894,
+      strictPort: true,
+    }).ok).toBe(true);
+  });
+
+  it("validator accepts a Markdown link by extracting the href", () => {
+    expect(validateOwnerContinuousUrl(formatMarkdownLink(PRESENCE_CADENCE_URL), {
+      preset: "presence-cadence-e2e",
+      port: 8894,
+      strictPort: true,
+    }).ok).toBe(true);
+  });
+
+  it("validator rejects malformed Markdown links", () => {
+    const result = validateOwnerContinuousUrl(`[broken](${PRESENCE_CADENCE_URL}`, { preset: "presence-cadence-e2e" });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain("malformed Markdown link");
+  });
+
+  it("validator rejects missing ownerContinuousAutoExportV0=1", () => {
     const missingAutoExport =
       "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1";
     const result = validateOwnerContinuousUrl(missingAutoExport, { preset: "presence-cadence-e2e" });
@@ -125,7 +179,7 @@ describe("ownerContinuousUrl canonical generator", () => {
     };
 
     expect(runOwnerContinuousUrlCli(["presence-cadence-e2e", "--port", "8894"], io)).toBe(0);
-    expect(logs[0]).toBe(`[${PRESENCE_CADENCE_URL}](${PRESENCE_CADENCE_URL})`);
+    expect(logs[0]).toBe(PRESENCE_CADENCE_URL);
 
     expect(runOwnerContinuousUrlCli(["validate", PRESENCE_CADENCE_URL, "--preset", "presence-cadence-e2e", "--port", "8894", "--strict-port"], io)).toBe(0);
     expect(logs[1]).toBe("VALID presence-cadence-e2e");

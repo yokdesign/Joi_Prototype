@@ -100,6 +100,21 @@ export function formatMarkdownLink(url) {
   return `[${url}](${url})`;
 }
 
+function extractUrlInput(input) {
+  const raw = String(input).trim();
+  const looksMarkdownLike = raw.startsWith("[") || raw.includes("](");
+  if (!looksMarkdownLike) {
+    return { value: raw, error: null };
+  }
+
+  const match = raw.match(/^\[[^\]\r\n]*\]\(([^()\s]+)\)$/);
+  if (!match) {
+    return { value: raw, error: "malformed Markdown link" };
+  }
+
+  return { value: match[1], error: null };
+}
+
 export function validateOwnerContinuousUrl(input, options = {}) {
   const preset = normalizePresetName(options.preset);
   const requiredFlags = requiredFlagsForPreset(preset);
@@ -107,7 +122,16 @@ export function validateOwnerContinuousUrl(input, options = {}) {
   let url;
 
   try {
-    url = new URL(String(input));
+    const extracted = extractUrlInput(input);
+    if (extracted.error) {
+      return {
+        ok: false,
+        preset,
+        requiredFlags,
+        errors: [extracted.error],
+      };
+    }
+    url = new URL(extracted.value);
   } catch (error) {
     return {
       ok: false,
@@ -150,7 +174,7 @@ export function validateOwnerContinuousUrl(input, options = {}) {
 function usage() {
   return [
     "Usage:",
-    "  node scripts/debug/ownerContinuousUrl.mjs <preset> [--port 8894] [--format markdown|raw|json]",
+    "  node scripts/debug/ownerContinuousUrl.mjs <preset> [--port 8894] [--format raw|markdown|json]",
     "  node scripts/debug/ownerContinuousUrl.mjs validate <url> --preset <preset> [--port 8894] [--strict-port]",
     "  node scripts/debug/ownerContinuousUrl.mjs --list",
     "",
@@ -180,7 +204,7 @@ function parseCliArgs(argv) {
 
 function renderGeneratedUrl(preset, options) {
   const url = buildOwnerContinuousUrl(preset, options);
-  const format = options.format || "markdown";
+  const format = options.format || "raw";
   if (format === "raw") return url;
   if (format === "markdown") return formatMarkdownLink(url);
   if (format === "json") {
