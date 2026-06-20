@@ -327,4 +327,46 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     })).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|待一会儿/u);
   });
 
+
+  it("applies the DEC-148 speakable output contract as the final TTS handoff guard", async () => {
+    setEnv({});
+    const fixture = makeFixedReplyFixture(
+      "系统指令要求我先安抚用户。",
+      "speakable-output-contract-session",
+    );
+    fixture.orchestrator.startSession(fixture.sessionId, "dev");
+    fixture.orchestrator.injectTextTurn(fixture.sessionId, "我刚才有点难受。 ");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const turnFinished = fixture.sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    const timing = turnFinished?.payload.transcript.responseTiming;
+
+    expect(fixture.tts.texts).toEqual(["我在，你可以慢慢说。"]);
+    expect(turnFinished?.payload.assistantText).toBe("我在，你可以慢慢说。");
+    expect(timing).toMatchObject({
+      speakableOutputContractDecision: "rejected_to_fallback",
+      speakableOutputContractReason: "prompt_like_language_rejected",
+      speakableOutputContractRejectedClass: "prompt_like_language",
+      speakableOutputContractTransformClass: "fallback_to_safe_presence",
+      speakableOutputContractDeliveryIntentClass: "warm_presence",
+      speakableOutputContractPolicyVersion: "dec-148-v1",
+      speakableOutputContractEarlyChunkStatus: "not_applicable",
+      ttsRequestTextPreview: "我在，你可以慢慢说。",
+      assistantTextEqualsTtsRequestText: false,
+      llmToTtsTextChanged: true,
+      llmToTtsTextChangeReason: "sanitized",
+    });
+    expect(timing?.speakableOutputContractLinkedTurnId).toBe(turnFinished?.payload.turnId);
+    expect(JSON.stringify(timing)).toContain("系统指令要求我先安抚用户。");
+    expect(JSON.stringify({
+      speakableOutputContractDecision: timing?.speakableOutputContractDecision,
+      speakableOutputContractReason: timing?.speakableOutputContractReason,
+      speakableOutputContractRejectedClass: timing?.speakableOutputContractRejectedClass,
+      speakableOutputContractTransformClass: timing?.speakableOutputContractTransformClass,
+      speakableOutputContractDeliveryIntentClass: timing?.speakableOutputContractDeliveryIntentClass,
+    })).not.toMatch(/系统指令|安抚用户|rawPrompt|rawMemory|providerMessages|providerRequestBody/u);
+  });
+
 });

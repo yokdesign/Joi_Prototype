@@ -113,6 +113,11 @@ import {
   type SpeakableTextSanitizerMetadata,
 } from "../voice/speakableTextInternalPhraseSanitizer.js";
 import {
+  SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION,
+  applySpeakableOutputContract,
+  type SpeakableOutputContractMetadata,
+} from "../voice/speakableOutputContract.js";
+import {
   PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
   applyPresenceContextRejectedStrategyGate,
   detectPresenceContextRejectedStrategyClass,
@@ -338,6 +343,16 @@ type ServerResponseTiming = {
   presenceMicroResponseAlternativeAssetClass: string | null;
   presenceMicroResponseCadenceContextPolicyVersion: typeof PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION;
   presenceMicroResponseCadenceLinkedTurnId: string | null;
+  speakableOutputContractDecision: SpeakableOutputContractMetadata["speakableOutputContractDecision"];
+  speakableOutputContractReason: SpeakableOutputContractMetadata["speakableOutputContractReason"];
+  speakableOutputContractAppliedAt: number | null;
+  speakableOutputContractRejectedClass: SpeakableOutputContractMetadata["speakableOutputContractRejectedClass"];
+  speakableOutputContractTransformClass: SpeakableOutputContractMetadata["speakableOutputContractTransformClass"];
+  speakableOutputContractDeliveryIntentClass: SpeakableOutputContractMetadata["speakableOutputContractDeliveryIntentClass"];
+  speakableOutputContractPolicyVersion: typeof SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION;
+  speakableOutputContractLinkedTurnId: string | null;
+  speakableOutputContractLinkedPresenceAssetId: string | null;
+  speakableOutputContractEarlyChunkStatus: SpeakableOutputContractMetadata["speakableOutputContractEarlyChunkStatus"];
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -914,6 +929,22 @@ function applyPresenceContextGatingMetadata(
   timing.presenceMicroResponseCadenceLinkedTurnId = metadata.presenceMicroResponseCadenceLinkedTurnId;
 }
 
+function applySpeakableOutputContractMetadata(
+  timing: ServerResponseTiming,
+  metadata: SpeakableOutputContractMetadata,
+): void {
+  timing.speakableOutputContractDecision = metadata.speakableOutputContractDecision;
+  timing.speakableOutputContractReason = metadata.speakableOutputContractReason;
+  timing.speakableOutputContractAppliedAt = metadata.speakableOutputContractAppliedAt;
+  timing.speakableOutputContractRejectedClass = metadata.speakableOutputContractRejectedClass;
+  timing.speakableOutputContractTransformClass = metadata.speakableOutputContractTransformClass;
+  timing.speakableOutputContractDeliveryIntentClass = metadata.speakableOutputContractDeliveryIntentClass;
+  timing.speakableOutputContractPolicyVersion = metadata.speakableOutputContractPolicyVersion;
+  timing.speakableOutputContractLinkedTurnId = metadata.speakableOutputContractLinkedTurnId;
+  timing.speakableOutputContractLinkedPresenceAssetId = metadata.speakableOutputContractLinkedPresenceAssetId;
+  timing.speakableOutputContractEarlyChunkStatus = metadata.speakableOutputContractEarlyChunkStatus;
+}
+
 type PresenceMicroResponseTimingContext = {
   readonly presenceMicroResponseDecision?: string | null;
   readonly presenceMicroResponseTruthStatus?: string | null;
@@ -1008,6 +1039,16 @@ function createEmptyServerResponseTiming(
     presenceMicroResponseAlternativeAssetClass: null,
     presenceMicroResponseCadenceContextPolicyVersion: PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
     presenceMicroResponseCadenceLinkedTurnId: null,
+    speakableOutputContractDecision: "accepted",
+    speakableOutputContractReason: "natural_speakable_text",
+    speakableOutputContractAppliedAt: null,
+    speakableOutputContractRejectedClass: null,
+    speakableOutputContractTransformClass: "no_transform",
+    speakableOutputContractDeliveryIntentClass: "none",
+    speakableOutputContractPolicyVersion: SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION,
+    speakableOutputContractLinkedTurnId: null,
+    speakableOutputContractLinkedPresenceAssetId: null,
+    speakableOutputContractEarlyChunkStatus: "not_applicable",
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2339,15 +2380,28 @@ export class DuplexOrchestrator {
         linkedTurnId: turnId,
         nowMs: Date.now(),
       });
-      const ttsRequestText = presenceContextGatingResult.text;
+      const speakableOutputContractResult = applySpeakableOutputContract({
+        text: presenceContextGatingResult.text,
+        linkedTurnId: turnId,
+        linkedPresenceAssetId: presenceTiming.presenceMicroResponseAssetId,
+        presenceWasPlayed: presenceTiming.presenceMicroResponseDecision === "playback_requested" ||
+          presenceTiming.presenceMicroResponseTruthStatus === "playback_requested_not_yet_observed" ||
+          presenceTiming.presenceMicroResponseTruthStatus === "playback_attempted" ||
+          presenceTiming.presenceMicroResponseTruthStatus === "playback_started" ||
+          presenceTiming.presenceMicroResponseTruthStatus === "played_truthful",
+        nowMs: Date.now(),
+      });
+      const ttsRequestText = speakableOutputContractResult.speakableText;
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
+      applySpeakableOutputContractMetadata(responseTiming, speakableOutputContractResult.metadata);
       applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText);
       if (
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
         speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied" ||
-        presenceContextGatingResult.metadata.presenceMicroResponseContextGatingDecision === "applied"
+        presenceContextGatingResult.metadata.presenceMicroResponseContextGatingDecision === "applied" ||
+        speakableOutputContractResult.changed
       ) {
         responseTiming.llmToTtsTextChangeReason = "sanitized";
       }

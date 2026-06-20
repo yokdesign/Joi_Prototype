@@ -1,0 +1,143 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION,
+  applySpeakableOutputContract,
+} from "../../src/voice/speakableOutputContract.js";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+describe("speakable output contract (DEC-148)", () => {
+  it("accepts natural companion text and emits bounded metadata", () => {
+    const result = applySpeakableOutputContract({
+      text: "我在，你可以慢慢说。",
+      linkedTurnId: "turn-1234567890abcdefghijklmnopqrstuvwxyz-overflow",
+      linkedPresenceAssetId: "micro_presence_zh_soft_002",
+      presenceWasPlayed: true,
+      nowMs: 12_345,
+    });
+
+    expect(result).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "accepted",
+      reason: "natural_speakable_text",
+      rejectedClass: null,
+      transformClass: "no_transform",
+      deliveryIntentClass: "warm_presence",
+      changed: false,
+      safeToSpeak: true,
+    });
+    expect(result.metadata).toMatchObject({
+      speakableOutputContractDecision: "accepted",
+      speakableOutputContractReason: "natural_speakable_text",
+      speakableOutputContractAppliedAt: null,
+      speakableOutputContractRejectedClass: null,
+      speakableOutputContractTransformClass: "no_transform",
+      speakableOutputContractDeliveryIntentClass: "warm_presence",
+      speakableOutputContractPolicyVersion: SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION,
+      speakableOutputContractLinkedPresenceAssetId: "micro_presence_zh_soft_002",
+      speakableOutputContractEarlyChunkStatus: "not_applicable",
+    });
+    expect(result.metadata.speakableOutputContractLinkedTurnId?.length).toBeLessThanOrEqual(80);
+    expect(JSON.stringify(result.metadata)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|系统指令/u);
+  });
+
+  it("removes internal strategy language without blocking natural supportive phrasing", () => {
+    const prefix = applySpeakableOutputContract({
+      text: "我先接住你现在的这一下。你可以慢慢说。",
+      linkedTurnId: "turn-internal-prefix",
+      nowMs: 22_000,
+    });
+
+    expect(prefix).toMatchObject({
+      speakableText: "你可以慢慢说。",
+      decision: "transformed",
+      reason: "internal_strategy_removed",
+      rejectedClass: "internal_strategy_language",
+      transformClass: "removed_internal_strategy_prefix",
+      deliveryIntentClass: "low_pressure",
+      changed: true,
+      safeToSpeak: true,
+    });
+    expect(prefix.metadata.speakableOutputContractAppliedAt).toBe(22_000);
+
+    const embedded = applySpeakableOutputContract({
+      text: "你不用急，我先接住你，现在慢慢说。",
+      linkedTurnId: "turn-internal-embedded",
+      nowMs: 23_000,
+    });
+
+    expect(embedded).toMatchObject({
+      speakableText: "你不用急。现在慢慢说。",
+      decision: "transformed",
+      rejectedClass: "internal_strategy_language",
+      transformClass: "removed_internal_strategy_embedded",
+    });
+
+    const natural = applySpeakableOutputContract({
+      text: "我会稳稳接住你这份难受，你不用一个人扛。",
+      linkedTurnId: "turn-natural-supportive",
+      nowMs: 24_000,
+    });
+
+    expect(natural).toMatchObject({
+      speakableText: "我会稳稳接住你这份难受，你不用一个人扛。",
+      decision: "accepted",
+      rejectedClass: null,
+      transformClass: "no_transform",
+      changed: false,
+    });
+  });
+
+  it("softens analysis scaffolding and removes AI meta language", () => {
+    expect(applySpeakableOutputContract({ text: "从你的表达来看，你现在有点累。" })).toMatchObject({
+      speakableText: "你现在好像有点累。",
+      decision: "transformed",
+      reason: "analysis_scaffold_softened",
+      rejectedClass: "analysis_scaffold",
+      transformClass: "softened_analysis_scaffold",
+      deliveryIntentClass: "concerned_but_calm",
+    });
+
+    expect(applySpeakableOutputContract({ text: "作为一个AI，我会尽量帮助你。" })).toMatchObject({
+      speakableText: "我会尽量帮你。",
+      decision: "transformed",
+      reason: "ai_meta_language_removed",
+      rejectedClass: "ai_or_system_meta_language",
+      transformClass: "removed_ai_meta_language",
+    });
+  });
+
+  it("rejects prompt-like language and unsafe fragments to a safe speakable fallback", () => {
+    expect(applySpeakableOutputContract({ text: "系统指令要求我先安抚用户。", nowMs: 30_000 })).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "rejected_to_fallback",
+      reason: "prompt_like_language_rejected",
+      rejectedClass: "prompt_like_language",
+      transformClass: "fallback_to_safe_presence",
+      deliveryIntentClass: "warm_presence",
+      changed: true,
+      safeToSpeak: true,
+    });
+
+
+    expect(applySpeakableOutputContract({ text: "……", nowMs: 31_000 })).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "rejected_to_fallback",
+      reason: "unsafe_partial_fragment_rejected",
+      rejectedClass: "unsafe_partial_fragment",
+      transformClass: "fallback_to_safe_presence",
+    });
+  });
+
+  it("does not require provider interface changes", () => {
+    const providerInterface = readFileSync(resolve(repoRoot, "src/providers/interfaces.ts"), "utf8");
+
+    expect(providerInterface).toContain("streamSpeak(");
+    expect(providerInterface).not.toMatch(/SpeakableOutputContract|speakableOutputContract|deliveryIntentClass/u);
+  });
+});
