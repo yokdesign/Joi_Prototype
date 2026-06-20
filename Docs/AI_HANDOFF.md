@@ -210,6 +210,10 @@ DEC-146 does not authorize implementation in this WP, runtime/browser/OPC execut
 
 DEC-146 在本 WP 不授权实现，不授权 runtime/browser/OPC execution、`/recognize`、`/synthesize`、prompt/personality/safety policy change、provider/interface/model-route change、raw prompt/memory/provider payload export、raw audio export、`.env` 或 secret access，也不授权 kill/recreate/cleanup persistent tunnels。
 
+Implementation note for `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01`: the sanitizer should keep scaffolding intent as bounded class metadata only. DEC-146 authorizes `speakableTextSanitizerMatchedClass` and `speakableTextSanitizerReplacementClass`; it does not authorize a provider-facing prosody hint field or actual TTS prosody wiring. Future prosody control should use a separate DEC.
+
+`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01` implementation note：sanitizer 应只把 scaffold intent 保存在 bounded class metadata 中。DEC-146 授权 `speakableTextSanitizerMatchedClass` 与 `speakableTextSanitizerReplacementClass`；它不授权 provider-facing prosody hint field 或实际 TTS prosody wiring。未来 prosody control 应单独走 DEC。
+
 ## Current Voice R1-D Headphone Debug Baseline / 当前语音 R1-D 耳机调试基线
 
 当前 canonical repo 基线为 `07ac5a2 docs(voice): mark context-aware min-content backchannel plan pending`。当前语音调试证据基线仍为 `f6f188674a230d32e6cdd11da397d732df71f7f2`（`f6f1886 fix(voice): align audio artifact probe semantics`）。正式 R1-D 25-turn 浏览器复测已经归档为 Doc 218 / DEC-136；结论是 R1-D headphone debug baseline accepted，但 product-grade realtime voice not accepted。

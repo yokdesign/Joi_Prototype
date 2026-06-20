@@ -108,6 +108,10 @@ import {
   deduplicatePresenceMainResponseOpening,
   type PresenceMainSemanticDedupMetadata,
 } from "../voice/presenceMainSemanticDedup.js";
+import {
+  sanitizeSpeakableTextInternalPhrases,
+  type SpeakableTextSanitizerMetadata,
+} from "../voice/speakableTextInternalPhraseSanitizer.js";
 
 /**
  * DEC-061 / Doc 42 §5 / OQ-B: orchestrator-local duplicate of the
@@ -309,6 +313,13 @@ type ServerResponseTiming = {
   presenceMainSemanticDedupReplacementClass: PresenceMainSemanticDedupMetadata["presenceMainSemanticDedupReplacementClass"];
   presenceMainSemanticDedupLinkedPresenceAssetId: string | null;
   presenceMainSemanticDedupLinkedTurnId: string | null;
+  speakableTextSanitizerDecision: SpeakableTextSanitizerMetadata["speakableTextSanitizerDecision"];
+  speakableTextSanitizerReason: SpeakableTextSanitizerMetadata["speakableTextSanitizerReason"];
+  speakableTextSanitizerAppliedAt: number | null;
+  speakableTextSanitizerMatchedClass: SpeakableTextSanitizerMetadata["speakableTextSanitizerMatchedClass"];
+  speakableTextSanitizerReplacementClass: SpeakableTextSanitizerMetadata["speakableTextSanitizerReplacementClass"];
+  speakableTextSanitizerLinkedTurnId: string | null;
+  speakableTextSanitizerPolicyVersion: string;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -861,6 +872,19 @@ function applyPresenceMainSemanticDedupMetadata(
   timing.presenceMainSemanticDedupLinkedTurnId = metadata.presenceMainSemanticDedupLinkedTurnId;
 }
 
+function applySpeakableTextSanitizerMetadata(
+  timing: ServerResponseTiming,
+  metadata: SpeakableTextSanitizerMetadata,
+): void {
+  timing.speakableTextSanitizerDecision = metadata.speakableTextSanitizerDecision;
+  timing.speakableTextSanitizerReason = metadata.speakableTextSanitizerReason;
+  timing.speakableTextSanitizerAppliedAt = metadata.speakableTextSanitizerAppliedAt;
+  timing.speakableTextSanitizerMatchedClass = metadata.speakableTextSanitizerMatchedClass;
+  timing.speakableTextSanitizerReplacementClass = metadata.speakableTextSanitizerReplacementClass;
+  timing.speakableTextSanitizerLinkedTurnId = metadata.speakableTextSanitizerLinkedTurnId;
+  timing.speakableTextSanitizerPolicyVersion = metadata.speakableTextSanitizerPolicyVersion;
+}
+
 type PresenceMicroResponseTimingContext = {
   readonly presenceMicroResponseDecision?: string | null;
   readonly presenceMicroResponseTruthStatus?: string | null;
@@ -936,6 +960,13 @@ function createEmptyServerResponseTiming(
     presenceMainSemanticDedupReplacementClass: null,
     presenceMainSemanticDedupLinkedPresenceAssetId: null,
     presenceMainSemanticDedupLinkedTurnId: null,
+    speakableTextSanitizerDecision: "not_applicable",
+    speakableTextSanitizerReason: "no_internal_phrase_matched",
+    speakableTextSanitizerAppliedAt: null,
+    speakableTextSanitizerMatchedClass: null,
+    speakableTextSanitizerReplacementClass: null,
+    speakableTextSanitizerLinkedTurnId: null,
+    speakableTextSanitizerPolicyVersion: "dec-146-v1",
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2256,10 +2287,19 @@ export class DuplexOrchestrator {
         presenceMicroResponseLinkedTurnId: presenceTiming.presenceMicroResponseLinkedTurnId,
         nowMs: Date.now(),
       });
-      const ttsRequestText = dedupedMainResponse.text;
+      const speakableTextSanitizerResult = sanitizeSpeakableTextInternalPhrases({
+        text: dedupedMainResponse.text,
+        linkedTurnId: turnId,
+        nowMs: Date.now(),
+      });
+      const ttsRequestText = speakableTextSanitizerResult.text;
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
+      applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText);
-      if (dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied") {
+      if (
+        dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
+        speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied"
+      ) {
         responseTiming.llmToTtsTextChangeReason = "sanitized";
       }
       responseTiming.ttsRequestStartedAt = Date.now();

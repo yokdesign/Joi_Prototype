@@ -204,6 +204,39 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     expect(fixture.tts.calls).toBe(1);
   });
 
+  it("sanitizes internal speakable-text scaffolding after dedup and before TTS handoff", async () => {
+    setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
+    const fixture = makeFixedReplyFixture("在的。我先接住你现在的这一下。你可以慢慢说。", "presence-sanitizer-session");
+    fixture.orchestrator.startSession(fixture.sessionId, "dev");
+    fixture.orchestrator.injectTextTurn(fixture.sessionId, "jo你在吗？");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const turnFinished = fixture.sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    const timing = turnFinished?.payload.transcript.responseTiming;
+
+    expect(fixture.tts.texts).toEqual(["你可以慢慢说。"]);
+    expect(turnFinished?.payload.assistantText).toBe("你可以慢慢说。");
+    expect(timing).toMatchObject({
+      presenceMainSemanticDedupDecision: "applied",
+      presenceMainSemanticDedupSuppressedOpening: "在的",
+      speakableTextSanitizerDecision: "applied",
+      speakableTextSanitizerReason: "internal_phrase_sanitized",
+      speakableTextSanitizerMatchedClass: "internal_holding_framing",
+      speakableTextSanitizerReplacementClass: "gentle_presence",
+      speakableTextSanitizerPolicyVersion: "dec-146-v1",
+      ttsRequestTextPreview: "你可以慢慢说。",
+      assistantTextEqualsTtsRequestText: false,
+      llmToTtsTextChanged: true,
+      llmToTtsTextChangeReason: "sanitized",
+    });
+    expect(timing?.speakableTextSanitizerLinkedTurnId).toBe(turnFinished?.payload.turnId);
+    expect(JSON.stringify(timing)).not.toMatch(
+      /rawPrompt|rawMemory|providerMessages|providerRequestBody|prosodyHint|\/data\/joi-voice-lab/i,
+    );
+  });
+
   it("deduplicates equivalent main-response acknowledgement after audible Presence is requested", async () => {
     setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
     const fixture = makeFixedReplyFixture("在的。怎么了？", "presence-dedup-session");

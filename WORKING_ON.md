@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-DEC-01` |
-| 名称 / Name | Voice Speakable Text Internal Phrase Sanitizer DEC |
+| ID | `WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01` |
+| 名称 / Name | Voice Speakable Text Internal Phrase Sanitizer Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `eac85e0` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `e862d50` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-20（UTC+8） |
-| 状态 / Status | **IN PROGRESS（governance-only DEC; no implementation / no commit）**：本 WP 只创建 DEC-146 与 frozen-exception ledger `DEC-146_VOICE_SPEAKABLE_TEXT_INTERNAL_PHRASE_SANITIZER`，授权后续窄实现处理 TTS handoff 前的 speakable text internal phrase sanitizer。证据来自 semantic-dedup 后的 Owner UX follow-up：主 TTS 不再重复 Presence opening，但仍读出 `我先接住你现在的这一下` 这类 internal holding / response strategy / analysis scaffold / system-meta 话术；这些应指导 JOI 内部生成，而不是作为可朗读文本。未来实现顺序应为 LLM text -> DEC-145 semantic dedup -> DEC-146 sanitizer -> TTS handoff；必须保留事实内容和情绪意图，并避免 Presence acknowledgement 重复。本 WP 不改 `src/**`、`public/**`、`tests/**`，不运行 runtime/browser/OPC，不跑 `/synthesize` 或 `/recognize`，不改 provider/schema/model route，不读/改 `.env`，不杀/重建 persistent tunnels，不提交不推送。Walla WEM untouched。推荐下一 WP：`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-IMPLEMENT-01`。 |
+| 状态 / Status | **IN PROGRESS（code + tests; REVIEW READY / NO_COMMIT target）**：本 WP 基于 DEC-146 实现窄 speakable text internal phrase sanitizer：在 DEC-145 semantic dedup 之后、TTS handoff 之前处理 `我先接住你现在的这一下`、`从你的表达来看`、`这背后可能是`、`作为一个AI`、`根据你的输入` 等固定 internal strategy / analysis / system-meta scaffold，TTS 只收到 sanitized speakable text；intent 只保存在 bounded `matchedClass` / `replacementClass` metadata 中。不会新增真实 TTS prosody provider wiring；如需 prosody hint lane，推荐后续 DEC。不得运行 runtime/browser/OPC，不调用 `/synthesize` 或 `/recognize`，不杀/重建 persistent tunnels，不提交不推送，Walla WEM untouched。推荐下一 WP：`WP-JOI-VOICE-SPEAKABLE-TEXT-INTERNAL-PHRASE-SANITIZER-E2E-SMOKE-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
