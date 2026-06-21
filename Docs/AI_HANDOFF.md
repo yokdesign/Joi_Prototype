@@ -9,6 +9,21 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+
+## Realtime Voice One-Week Demo Gate Plan / 实时语音一周 Demo Gate 冲刺计划
+
+Doc 231 (`Docs/231_JOI_Realtime_Voice_One_Week_Demo_Gate_Plan_zh.md`) is the current one-week sprint gate extraction from Doc 230. It does not replace Doc 230; it compresses the next seven days into a controlled single-Owner demo path.
+
+Doc 231（`Docs/231_JOI_Realtime_Voice_One_Week_Demo_Gate_Plan_zh.md`）是当前从 Doc 230 提取的一周冲刺 gate 计划。它不替代 Doc 230；它只把未来七天压缩为受控 single-Owner demo path。
+
+The critical path is: Day 1 DEC-148 Speakable Output Contract E2E smoke, Day 2 realtime voice latency baseline, Day 3 First Speakable Chunk / Early TTS DEC, Day 4 minimal early TTS implementation, Day 5 first segment / browser playback evidence, Day 6 minimal controlled barge-in/cancel hardening, and Day 7 final Owner E2E demo gate.
+
+关键路径为：Day 1 DEC-148 Speakable Output Contract E2E smoke，Day 2 realtime voice latency baseline，Day 3 First Speakable Chunk / Early TTS DEC，Day 4 minimal early TTS implementation，Day 5 first segment / browser playback evidence，Day 6 minimal controlled barge-in/cancel hardening，Day 7 final Owner E2E demo gate。
+
+The sprint explicitly forbids local LLM route swaps, broad provider comparisons, new TTS providers, multi-speaker/group mode, biometric speaker ID, full AEC/noise-suppression implementation, raw audio retention, prosody provider fields, and product-system backlog expansion unless a future WP separately authorizes them.
+
+该 sprint 明确禁止 local LLM route swap、broad provider comparison、new TTS provider、multi-speaker/group mode、biometric speaker ID、full AEC/noise suppression implementation、raw audio retention、prosody provider fields，以及未经后续 WP 授权的 product-system backlog 扩张。
+
 ## Realtime Voice Product System Plan / 实时语音产品系统方案
 
 Doc 230 (`Docs/230_JOI_Realtime_Voice_Product_System_Plan_zh.md`) is the current canonical docs-only product-system plan for JOI realtime voice after DEC-144 through DEC-148. It is not a DEC and does not authorize implementation, but it should guide the next 1-2 months of voice WPs.

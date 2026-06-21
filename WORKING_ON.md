@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-REALTIME-VOICE-PRODUCT-SYSTEM-PLAN-AND-GAP-DISCOVERY-01` |
-| 名称 / Name | JOI Realtime Voice Product System Plan and Gap Discovery |
+| ID | `WP-JOI-REALTIME-VOICE-ONE-WEEK-DEMO-GATE-PLAN-01` |
+| 名称 / Name | JOI Realtime Voice One-Week Demo Gate Plan |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c5534bb` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `5a46e7c` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-20（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 Doc 230 `JOI Realtime Voice Product System Plan / JOI 实时语音产品系统方案`，把 DEC-144..DEC-148 之后的 realtime voice 工作升级为产品系统方案。方案覆盖 acoustic frontend、interrupt classification、target speaker / multi-speaker policy、environmental audio event、speakable output、early TTS readiness、barge-in/cancel、playback truth、privacy/retention、voice memory eligibility、degraded mode、evidence/export、milestones、contract map、roadmap、test fixture backlog、Owner decisions 与 future DEC requirements。Docs-only；未实现代码，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env`、persistent tunnels、Google Drive mirror 或 Walla WEM；不提交不推送。推荐下一步：Owner review/landing authorization；landing 后按 Doc 230 优先跑 speakable E2E / latency baseline，再进入 acoustic/interrupt 与 target-speaker governance。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 Doc 231 `JOI Realtime Voice One-Week Demo Gate Plan / JOI 实时语音一周 Demo Gate 冲刺计划`，从 Doc 230 product-system master plan 中压缩出一周 demo gate critical path。计划将 Day 1 DEC-148 E2E proof、Day 2 latency baseline、Day 3 first speakable chunk / early TTS DEC、Day 4 minimal early TTS implementation、Day 5 segment/playback evidence、Day 6 controlled barge-in/cancel、Day 7 final Owner E2E demo gate 串成受控单 Owner 冲刺路线，并明确 product-system backlog、forbidden sprint scope、daily decision gate、evidence requirements 与 pass/fail criteria。Docs-only；未实现代码，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env`、persistent tunnels、Google Drive mirror 或 Walla WEM；不提交不推送。推荐下一步：Owner review/landing authorization；landing 后优先重跑 `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
