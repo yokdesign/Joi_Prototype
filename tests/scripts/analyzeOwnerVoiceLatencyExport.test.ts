@@ -235,6 +235,24 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("does not treat pre-contract assistant previews as spoken playback text", async () => {
+    await withExportFixture([
+      timeline({
+        assistantTextPreview: "我先接住你现在的这一下。你可以慢慢说。",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].playbackTextPreview).toBe("");
+      expect(JSON.stringify(analysis.turns[0])).not.toContain("我先接住");
+      expect(analysis.forbiddenMarkerScan.countsByClass.internal_scaffold).toBeGreaterThanOrEqual(1);
+      expect(analysis.forbiddenMarkerScan.matches[0]).toMatchObject({
+        markerClass: "internal_scaffold",
+        fieldName: "assistantTextPreview",
+      });
+    });
+  });
+
   it("does not treat provider status text as provider request body leakage", async () => {
     await withExportFixture([timeline({ providerStatus: "provider request completed" })], async (dir) => {
       const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });

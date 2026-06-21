@@ -30,6 +30,8 @@ const AGGREGATE_FIELDS = Object.freeze([
 const SAFE_TEXT_FIELDS = new Set([
   "utterancePreview",
   "playbackTextPreview",
+  "actualPlaybackTextPreview",
+  "verifiedSpeakableTextPreview",
   "finalTextPreview",
   "asrFinalTextPreview",
   "firstTranscriptPartialPreview",
@@ -253,7 +255,7 @@ function normalizeTurnTimeline(raw, playbackByTurnId) {
   return {
     turnId,
     utterancePreview: boundedPreview(firstString(turn, ["finalTextPreview", "asrFinalTextPreview", "firstTranscriptPartialPreview"])),
-    playbackTextPreview: boundedPreview(firstString(turn, ["ttsSpeechTextPreview", "ttsRequestTextPreview", "assistantTextPreview", "ttsInputPreview"])),
+    playbackTextPreview: boundedPreview(firstString(turn, ["ttsSpeechTextPreview", "ttsRequestTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview", "ttsInputPreview"])),
     speechEndToAsrFinalMs: durationFromFields(
       turn,
       ["speechEndToAsrFinalMs", "serverSpeechEndToAsrFinalMs", "clientSpeechEndToAsrFinalMs"],

@@ -139,6 +139,15 @@ class DiagnosticLlm implements StreamingLLMProvider {
   abort(): void { /* no-op */ }
 }
 
+class InternalScaffoldLlm implements StreamingLLMProvider {
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await sleep(5);
+    yield chunk(input, "我先接住你现在的这一下。你可以慢慢说。");
+  }
+
+  abort(): void { /* no-op */ }
+}
+
 class DelayedTts implements StreamingTTSProvider {
   async streamSpeak(
     _sessionId: string,
@@ -276,6 +285,38 @@ describe("server LLM/TTS response timing attribution", () => {
       Number(timing?.assistantTurnDispatchStartedAt),
     );
     expect(JSON.stringify(timing)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|OPENAI_API_KEY|Bearer|rawPrompt/i);
+  });
+
+  it("redacts raw internal scaffold diagnostics and reports verified speakable preview", async () => {
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(
+      new EventBus(),
+      new SessionManager(),
+      (message) => sent.push(message),
+      undefined,
+      { llm: new InternalScaffoldLlm(), tts: new DelayedTts() },
+    );
+
+    orchestrator.startSession("internal-scaffold-redaction-session", "dev");
+    orchestrator.injectTextTurn("internal-scaffold-redaction-session", "我有点乱");
+    await sleep(900);
+
+    const finished = sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    expect(finished).toBeDefined();
+    const timing = (finished!.payload.transcript as CurrentTurnTranscript & { responseTiming?: Record<string, unknown> }).responseTiming;
+    const serializedTiming = JSON.stringify(timing);
+
+    expect(finished!.payload.assistantText).toBe("你可以慢慢说。");
+    expect(timing?.assistantTextPreview).toBe("你可以慢慢说。");
+    expect(timing?.ttsRequestTextPreview).toBe("你可以慢慢说。");
+    expect(timing?.llmOutputPreview).not.toContain("我先接住");
+    expect(timing?.llmOutputEndingPreview).not.toContain("我先接住");
+    expect(timing?.llmOutputPreviewRedactionClass).toBe("internal_strategy_language");
+    expect(timing?.speakableTextSanitizerMatchedClass).toBe("internal_holding_framing");
+    expect(serializedTiming).not.toContain("我先接住");
+    expect(serializedTiming).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 
   it("exports bounded LLM finish, usage, truncation, and TTS handoff diagnostics", async () => {

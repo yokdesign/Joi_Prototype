@@ -281,6 +281,7 @@ type EarlyTtsReconciliationStatus =
   | "prefix_removed_from_final_tts"
   | "final_tts_unchanged"
   | "final_tts_suppressed_empty_after_prefix";
+type EvidencePreviewRedactionClass = Exclude<SpeakableOutputContractMetadata["speakableOutputContractRejectedClass"], null> | null;
 
 type ServerResponseTiming = {
   version: "server-response-timing-v1";
@@ -317,6 +318,7 @@ type ServerResponseTiming = {
   llmOutputCharLength: number;
   llmOutputPreview: string;
   llmOutputEndingPreview: string;
+  llmOutputPreviewRedactionClass: EvidencePreviewRedactionClass;
   llmOutputLooksTruncated: boolean;
   llmOutputTruncationReason: LlmOutputTruncationReason;
   assistantTextReadyAt: number | null;
@@ -887,10 +889,36 @@ function looksLikeUnfinishedLlmOutput(text: string): boolean {
   return false;
 }
 
+function classifyEvidencePreviewRedaction(text: string): EvidencePreviewRedactionClass {
+  const normalized = text.trim();
+  if (!normalized) return null;
+  if (/rawPrompt|rawMemory|providerMessages|providerRequestBody|tool_call|function_call|assistant_delta|messages\s*[:=]|provider\s+(?:request|body)|base64|PCM|wav blob|<\|[^>]+\|>/iu.test(normalized)) {
+    return "raw_tool_or_provider_artifact";
+  }
+  if (/系统指令|开发者指令|提示词|prompt|system\s+message|developer\s+message|根据(?:系统|开发者).{0,12}(?:要求|指令)|要求我先安抚用户|先安抚用户/iu.test(normalized)) {
+    return "prompt_like_language";
+  }
+  if (/^你(?:刚刚|刚才)说的是\s*[：:]?/u.test(normalized)) return "main_tts_echo_scaffold";
+  if (/^你说的是(?!不)\s*[：:]?/u.test(normalized)) return "transcript_confirmation_without_need";
+  if (/^(?:我听到的是|识别(?:结果)?是|转写(?:结果)?是)\s*[：:]?/u.test(normalized)) return "debug_echo_response";
+  if (/^我在[，,。\s]*你可以继续说[。！？?!]*$/u.test(normalized)) return "scaffold_acknowledgement_loop";
+  if (/我先接住|先接住|接住你现在的这一下|先把你这句话接住|先承接你/u.test(normalized)) {
+    return "internal_strategy_language";
+  }
+  if (/从你的表达来看|我先做一个判断|这背后可能是/u.test(normalized)) return "analysis_scaffold";
+  if (/作为(?:一个)?\s*(?:AI|人工智能|语言模型)/iu.test(normalized)) return "ai_or_system_meta_language";
+  if (/我先回应你的情绪|我先确认一下你的状态|我会用一种.{0,24}方式(?:来)?(?:回应你|陪你|回答你)?/u.test(normalized)) {
+    return "meta_response_strategy";
+  }
+  return null;
+}
+
 function applyLlmOutputDiagnostics(timing: ServerResponseTiming, text: string): void {
   timing.llmOutputCharLength = text.length;
-  timing.llmOutputPreview = previewResponseText(text);
-  timing.llmOutputEndingPreview = previewEndingText(text);
+  const redactionClass = classifyEvidencePreviewRedaction(text);
+  timing.llmOutputPreviewRedactionClass = redactionClass;
+  timing.llmOutputPreview = redactionClass ? "" : previewResponseText(text);
+  timing.llmOutputEndingPreview = redactionClass ? "" : previewEndingText(text);
   const finishReason = timing.llmFinishReason?.toLowerCase() ?? "";
   const stopReason = timing.llmStopReason?.toLowerCase() ?? "";
   const usageNearMax = timing.llmUsageOutputTokens !== null && timing.llmMaxOutputTokens !== null
@@ -914,8 +942,15 @@ function applyLlmOutputDiagnostics(timing: ServerResponseTiming, text: string): 
   }
 }
 
-function applyTtsHandoffDiagnostics(timing: ServerResponseTiming, assistantText: string, ttsRequestText: string): void {
+function applyTtsHandoffDiagnostics(
+  timing: ServerResponseTiming,
+  assistantText: string,
+  ttsRequestText: string,
+  actualPlaybackText = ttsRequestText,
+): void {
   timing.assistantTextCharLength = assistantText.length;
+  timing.assistantTextLength = actualPlaybackText.length;
+  timing.assistantTextPreview = previewResponseText(actualPlaybackText);
   timing.ttsRequestTextCharLength = ttsRequestText.length;
   timing.ttsRequestTextPreview = previewResponseText(ttsRequestText);
   timing.assistantTextEqualsTtsRequestText = assistantText === ttsRequestText;
@@ -1118,6 +1153,7 @@ function createEmptyServerResponseTiming(
     llmOutputCharLength: 0,
     llmOutputPreview: "",
     llmOutputEndingPreview: "",
+    llmOutputPreviewRedactionClass: null,
     llmOutputLooksTruncated: false,
     llmOutputTruncationReason: "not_truncated",
     assistantTextReadyAt: null,
@@ -2654,7 +2690,8 @@ export class DuplexOrchestrator {
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
       applySpeakableOutputContractMetadata(responseTiming, speakableOutputContractResult.metadata);
-      applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText);
+      const assistantTextForTurn = earlyTtsText ? `${earlyTtsText}${ttsRequestText}` : ttsRequestText;
+      applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText, assistantTextForTurn);
       if (
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
         speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied" ||
@@ -2670,7 +2707,6 @@ export class DuplexOrchestrator {
         if (earlyTtsError) throw earlyTtsError;
       }
       if (ttsRequestText) {
-        const assistantTextForTurn = earlyTtsText ? `${earlyTtsText}${ttsRequestText}` : ttsRequestText;
         const finalTtsResult = await streamTtsSegment(turnId, ttsRequestText, "final", assistantTextForTurn);
         applyTtsSynthesisDiagnostics(
           responseTiming,

@@ -266,6 +266,10 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
       speakableOutputContractRejectedClass: "transcript_confirmation_without_need",
       speakableOutputContractTransformClass: "replaced_echo_scaffold_with_natural_response",
       ttsRequestTextPreview: "我在，你可以慢慢说。",
+      assistantTextPreview: "我在，你可以慢慢说。",
+      llmOutputPreview: "",
+      llmOutputEndingPreview: "",
+      llmOutputPreviewRedactionClass: "transcript_confirmation_without_need",
       assistantTextEqualsTtsRequestText: false,
       llmToTtsTextChanged: true,
       llmToTtsTextChangeReason: "sanitized",
@@ -366,12 +370,16 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
       speakableOutputContractPolicyVersion: "dec-148-v1",
       speakableOutputContractEarlyChunkStatus: "not_applicable",
       ttsRequestTextPreview: "我在，你可以慢慢说。",
+      assistantTextPreview: "我在，你可以慢慢说。",
+      llmOutputPreview: "",
+      llmOutputEndingPreview: "",
+      llmOutputPreviewRedactionClass: "prompt_like_language",
       assistantTextEqualsTtsRequestText: false,
       llmToTtsTextChanged: true,
       llmToTtsTextChangeReason: "sanitized",
     });
     expect(timing?.speakableOutputContractLinkedTurnId).toBe(turnFinished?.payload.turnId);
-    expect(JSON.stringify(timing)).toContain("系统指令要求我先安抚用户。");
+    expect(JSON.stringify(timing)).not.toContain("系统指令要求我先安抚用户。");
     expect(JSON.stringify({
       speakableOutputContractDecision: timing?.speakableOutputContractDecision,
       speakableOutputContractReason: timing?.speakableOutputContractReason,

@@ -246,5 +246,11 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       earlyTtsBeforeFinalPayload: false,
     });
     expect(timing?.earlyTtsSegmentId).toBeNull();
+    expect(timing?.assistantTextPreview).toBe("我在，你可以慢慢说。");
+    expect(timing?.ttsRequestTextPreview).toBe("我在，你可以慢慢说。");
+    expect(timing?.llmOutputPreview).not.toContain("你刚刚说的是");
+    expect(timing?.llmOutputPreviewRedactionClass).toBe("main_tts_echo_scaffold");
+    expect(JSON.stringify(timing)).not.toContain("你刚刚说的是");
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 });

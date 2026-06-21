@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-REALTIME-VOICE-LATENCY-EXPORT-OFFLINE-ANALYZER-01` |
-| 名称 / Name | Realtime Voice Latency Export Offline Analyzer |
+| ID | `WP-JOI-VOICE-EVIDENCE-PREVIEW-SEMANTICS-REDACTION-IMPLEMENT-01` |
+| 名称 / Name | Voice Evidence Preview Semantics Redaction |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `18d466d` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `3aaa6aa` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：P2 offline analyzer 已完成 RED/GREEN targeted tests，并新增 `scripts/debug/analyzeOwnerVoiceLatencyExport.mjs` 与 `tests/scripts/analyzeOwnerVoiceLatencyExport.test.ts`。脚本离线读取 Owner Continuous 五件套 export folder（manifest + transcript/log/latency/downlink JSON），输出 turn/playback counts、bounded per-turn latency、aggregate min/p50/p90/max、dominant bottleneck、Early TTS evidence fields 与 forbidden marker class/count summary，并只把 bounded JSON 写入 `/tmp/joi-latency-export-analysis/<timestamp>/analysis.json`。验证：`git diff --check` 通过，DOC_MANIFEST JSON 通过，targeted analyzer tests 10 passed，`npm run build` 通过，`JOI_FROZEN_EXCEPTION=DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS npm run after:verify` 通过（2906 passed / 2 skipped）。可选历史 export `/tmp/joi-owner-continuous-exports/debug-iym7wv/1782025533469` 已离线分析，输出 `/tmp/joi-latency-export-analysis/20260621T102000Z/analysis.json`，dominant bottleneck=`tts_artifact_generation`。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未读取音频，未改 src/public/provider/interface，未改 `.env`，未触 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已按 TDD 修正 responseTiming / latency export preview 语义，避免 raw pre-contract / pre-sanitizer candidate text（如内部“先接住”话术、main TTS echo scaffold）被显示成 spoken playback text。`assistantTextPreview` 现在反映 post-contract actual playback / speakable text；unsafe `llmOutputPreview` / ending preview 会清空并以 bounded `llmOutputPreviewRedactionClass` 记录类别；P2 offline analyzer 不再把 `assistantTextPreview` 当作 playback fallback。公共 debug console 未改；provider routes/models/interfaces 未改；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 `.env`，未触 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
 
 
 
