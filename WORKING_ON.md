@@ -13,12 +13,13 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01` |
-| 名称 / Name | JOI First Speakable Chunk / Early TTS Implementation |
+| ID | `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-SYNTHETIC-EVIDENCE-HARNESS-01` |
+| 名称 / Name | JOI First Speakable Chunk / Early TTS Synthetic Evidence Harness |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `bf6a9a4` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `d8fdd82` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已实现 DEC-150 的最小 first speakable chunk / early TTS 纵切。新增 pure helper `src/voice/firstSpeakableChunk.ts` 与 default-off env gate `JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true`；orchestrator 在 LLM stream 中检测首个完整安全 speakable chunk，先经过 DEC-145/146/147/148/149-compatible guard，再用 derived `turnId:early:0` 发起 early TTS；full finalPayload 后继续主 TTS，并在 exact-prefix 安全匹配时移除已提前说过的首句，避免盲目重复。新增 bounded responseTiming metadata：firstSpeakableChunk decision/reason/policy/detected/verified/rejected/transform/length，earlyTts request/firstChunk/end/segment/textClass/suppression/beforeFinal，以及 reconciliation status；不导出 raw prompt/raw memory/provider body/raw audio。Targeted tests 已覆盖 helper 与 orchestrator early/final 身份、unsafe suppression、final continuation、prefix dedup；旧 DEC-072 单次主 TTS、Presence/Contract、responseTiming targeted tests 与 `npm run build` 已通过。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider interface/route/model，未提交未推送；Walla WEM untouched。推荐下一步：Owner landing authorization；landing 后进入 `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-EVIDENCE-01` 或 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-E2E-SMOKE-01`。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：当前 P0 synthetic evidence harness 已完成离线实现与 RED/GREEN targeted tests。新增 `scripts/debug/firstSpeakableChunkEarlyTtsSyntheticEvidence.mjs`，在不启动 runtime/browser/OPC、不调用 `/recognize` 或 `/synthesize`、不使用真实音频的情况下模拟 LLM streamed deltas 与 TTS call capture；复用 DEC-150 first-speakable helper、DEC-145/146/147/148/149-compatible text guards，生成 `/tmp/joi-early-tts-synthetic-evidence/<timestamp>/early-tts-synthetic-evidence.json`。覆盖 6 个 synthetic scenarios：safe first chunk before finalPayload、internal scaffold suppression、echo scaffold suppression、AI/meta suppression、final exact-prefix reconciliation、no-candidate fragment。输出只含 bounded metadata/counts/segment ids，不包含 raw prompt/raw memory/provider body/raw text/audio。已到 REVIEW READY；等待 Owner review/landing authorization。P0 landing 前不得启动 P1/P2/P3，也不得在 dirty P0 worktree 上继续后续 WP。 |
+
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
