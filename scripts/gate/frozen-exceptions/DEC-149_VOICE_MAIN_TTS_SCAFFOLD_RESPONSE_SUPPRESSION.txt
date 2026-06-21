@@ -1,0 +1,85 @@
+# DEC-149_VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-149 — JOI Voice Main TTS Scaffold Response Suppression Authorization
+#   WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-149_VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION
+#
+# Authorized work:
+#   A later implementation WP may add bounded detection / transform / rejection for
+#   main TTS scaffold responses before JOI voice TTS handoff.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to connect the
+#     existing post-DEC-145/146/147/148 main-response text, TTS handoff path,
+#     responseTiming metadata, and debug/evidence surfaces to a bounded scaffold
+#     response suppression policy.
+#
+# Non-frozen helper / projection / test note:
+#   Non-frozen helper files under src/voice/..., Owner Continuous projection files,
+#   and relevant tests are not frozen-gate paths and are not listed below. DEC-149
+#   allows them only if needed to implement fixed scaffold-response suppression and
+#   project the same bounded metadata into existing debug/export surfaces.
+#
+# Authorized purpose:
+#   - Prevent main TTS from speaking transcript echo / debug harness / mock fallback
+#     style responses as product UX.
+#   - Preserve legitimate transcript confirmation when the user explicitly asks,
+#     ASR confidence is low, or safety-critical clarification is required.
+#   - Extend the DEC-148 Speakable Output Contract with product-invalid but not
+#     necessarily unsafe response classes.
+#   - Keep evidence bounded, metadata-only, and non-content-bearing.
+#   - Clarify latency/export preview semantics so verified speakableText is not
+#     confused with raw/pre-contract candidate text.
+#
+# Allowed metadata examples:
+#   - mainTtsScaffoldSuppressionDecision
+#   - mainTtsScaffoldSuppressionReason
+#   - mainTtsScaffoldRejectedClass
+#   - mainTtsScaffoldTransformClass
+#   - mainTtsScaffoldPolicyVersion
+#   - mainTtsScaffoldEvidenceSource
+#   - speakableOutputContractDecision
+#   - speakableOutputContractRejectedClass
+#   - speakableOutputContractTransformClass
+#   - candidateTextPreview (only when safe and bounded)
+#   - speakableTextPreview (only when verified)
+#
+# Candidate rejection / transform classes:
+#   - main_tts_echo_scaffold
+#   - debug_echo_response
+#   - low_semantic_echo_response
+#   - transcript_confirmation_without_need
+#   - scaffold_acknowledgement_loop
+#
+# Relationship with DEC-145 through DEC-148:
+#   - DEC-145 handles same-turn Presence/main acknowledgement dedup.
+#   - DEC-146 handles internal scaffold phrase sanitizer / confirmed leakage guard.
+#   - DEC-147 handles cross-turn Presence cadence and context gating.
+#   - DEC-148 defines the durable Speakable Output Contract.
+#   - DEC-149 extends the output contract to reject or transform product-invalid
+#     echo/debug/test scaffold responses before TTS handoff.
+#
+# Explicitly NOT covered:
+#   - code implementation in the DEC-only WP itself
+#   - raw prompt, raw memory, raw internalStrategy, provider messages, provider
+#     request body, secrets, .env
+#   - raw audio, PCM, base64, WAV/blob export
+#   - unrestricted transcript dump beyond existing bounded transcript behavior
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - TTS voice changes, asset synthesis, local LLM deployment, cloud provider swap
+#   - broad prompt/personality/safety rewrite or user-content censorship
+#   - early TTS implementation or latency-baseline execution
+#   - arbitrary assistant-text rewriting or unbounded phrase blacklist expansion
+#   - OPC execution, runtime restart/start, browser smoke, /synthesize, /recognize
+#   - persistent tunnel kill/recreate/cleanup or broad PID filtering
+#   - commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-149_VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

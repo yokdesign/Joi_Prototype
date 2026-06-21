@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-REALTIME-VOICE-ONE-WEEK-DEMO-GATE-PLAN-01` |
-| 名称 / Name | JOI Realtime Voice One-Week Demo Gate Plan |
+| ID | `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-DEC-01` |
+| 名称 / Name | JOI Voice Main TTS Scaffold Response Suppression DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `5a46e7c` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-20（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 Doc 231 `JOI Realtime Voice One-Week Demo Gate Plan / JOI 实时语音一周 Demo Gate 冲刺计划`，从 Doc 230 product-system master plan 中压缩出一周 demo gate critical path。计划将 Day 1 DEC-148 E2E proof、Day 2 latency baseline、Day 3 first speakable chunk / early TTS DEC、Day 4 minimal early TTS implementation、Day 5 segment/playback evidence、Day 6 controlled barge-in/cancel、Day 7 final Owner E2E demo gate 串成受控单 Owner 冲刺路线，并明确 product-system backlog、forbidden sprint scope、daily decision gate、evidence requirements 与 pass/fail criteria。Docs-only；未实现代码，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env`、persistent tunnels、Google Drive mirror 或 Walla WEM；不提交不推送。推荐下一步：Owner review/landing authorization；landing 后优先重跑 `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01`。 |
+| 基线 commit / Baseline | `56ca1da` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-21（UTC+8） |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 `DEC-149_VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION`，治理 Day 1 Speakable Output Contract E2E 失败中主 TTS 可听见的 debug/echo scaffold speech（`你刚刚说的是 xxxx` + `我在，你可以继续说`）。DEC-149 扩展 DEC-148 Speakable Output Contract，授权未来 implementation 在 TTS handoff 前检测/转换/拒绝 `main_tts_echo_scaffold`、`debug_echo_response`、`low_semantic_echo_response`、`transcript_confirmation_without_need` 与 `scaffold_acknowledgement_loop`，并治理 latency/export preview 语义，避免 raw pre-contract text 被当作 playback text。Governance-only；未改 `src/**`、`public/**`、`tests/**`，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env`、persistent tunnels、Google Drive mirror 或 Walla WEM；不提交不推送。推荐下一步：Owner review/landing authorization；landing 后进入 `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 

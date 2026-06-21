@@ -432,6 +432,24 @@ The future plan must separate `suppressed_as_filler`, `acknowledged_no_reply`, `
 
 Recommended priority is P1/P2: after latency / ASR timing diagnostics, before product-grade conversation polish. It is related to R1-C barge-in/playback boundaries and memory/co-presence, but should be planned independently.
 
+## Voice Main TTS Scaffold Response Suppression / 主 TTS 脚手架式回复抑制
+
+`WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-DEC-01` has prepared DEC-149 after the Day 1 Speakable Output Contract E2E smoke failed product UX. The failed session was `debug-sqfnab`: ASR/TTS recovered (`sensevoice` and `cosyvoice` health OK), the auto-export bundle existed, and four playback records were present, but the Owner audibly confirmed that all four main TTS replies sounded like a debug echo harness: `你刚刚说的是 xxxx` / `你说的是 xxxx`, followed by `我在，你可以继续说`.
+
+`WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-DEC-01` 已在 Day 1 Speakable Output Contract E2E smoke 因产品 UX 失败后起草 DEC-149。失败 session 为 `debug-sqfnab`：ASR/TTS 已恢复（`sensevoice` 与 `cosyvoice` health OK），auto-export bundle 存在，且有 4 条 playback records；但 Owner 明确听到四轮主 TTS 都像 debug echo harness：`你刚刚说的是 xxxx` / `你说的是 xxxx`，然后接 `我在，你可以继续说`。
+
+DEC-149 extends DEC-148. It treats product-invalid echo/debug/test scaffold responses as bounded rejection/transform classes such as `main_tts_echo_scaffold`, `debug_echo_response`, `low_semantic_echo_response`, `transcript_confirmation_without_need`, and `scaffold_acknowledgement_loop`. Legitimate transcript confirmation remains allowed only when the user explicitly asks what JOI heard, ASR confidence is low and confirmation is needed, or a safety-critical clarification is required.
+
+DEC-149 扩展 DEC-148。它把产品无效的 echo/debug/test scaffold responses 归为有界 rejection/transform classes，例如 `main_tts_echo_scaffold`、`debug_echo_response`、`low_semantic_echo_response`、`transcript_confirmation_without_need` 与 `scaffold_acknowledgement_loop`。合法转写确认仅在用户明确询问 JOI 听到了什么、ASR confidence 低且需要确认、或安全关键澄清必要时允许。
+
+DEC-149 also records a preview-semantics issue: latency/export raw preview fields must not present raw pre-contract or pre-sanitizer candidate text as product playback text. Future export evidence should distinguish safe bounded `candidateTextPreview`, verified `speakableTextPreview`, `transformClass`, `rejectedClass`, `contractDecision`, and `evidenceSource`, while avoiding raw prompt, raw memory, provider messages, provider request body, raw internal strategy, or ambiguous user-facing raw preview fields.
+
+DEC-149 还记录 preview semantics 问题：latency/export raw preview 字段不得把 raw pre-contract 或 pre-sanitizer candidate text 呈现为 product playback text。未来 export evidence 应区分 safe bounded `candidateTextPreview`、已验证 `speakableTextPreview`、`transformClass`、`rejectedClass`、`contractDecision` 与 `evidenceSource`，并避免 raw prompt、raw memory、provider messages、provider request body、raw internal strategy 或含糊的 user-facing raw preview 字段。
+
+Day 1 remains failed. Do not proceed to latency baseline or early TTS until DEC-149 lands, `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` fixes the main TTS scaffold output, and `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01` is rerun successfully with Owner audible confirmation.
+
+Day 1 仍为失败。DEC-149 landing、`WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` 修复主 TTS scaffold output、并成功重跑 `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01` 且获得 Owner 听感确认之前，不得进入 latency baseline 或 early TTS。
+
 ## Current Priority
 
 The current engineering priority is:
