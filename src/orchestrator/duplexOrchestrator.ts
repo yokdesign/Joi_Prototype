@@ -368,6 +368,13 @@ type ServerResponseTiming = {
   speakableOutputContractLinkedTurnId: string | null;
   speakableOutputContractLinkedPresenceAssetId: string | null;
   speakableOutputContractEarlyChunkStatus: SpeakableOutputContractMetadata["speakableOutputContractEarlyChunkStatus"];
+  parentheticalAsideDecision: SpeakableOutputContractMetadata["parentheticalAsideDecision"];
+  parentheticalAsideClass: SpeakableOutputContractMetadata["parentheticalAsideClass"];
+  innerStateClass: SpeakableOutputContractMetadata["innerStateClass"];
+  deliveryIntentClass: SpeakableOutputContractMetadata["deliveryIntentClass"];
+  pauseRhythmClass: SpeakableOutputContractMetadata["pauseRhythmClass"];
+  presentationIntentClass: SpeakableOutputContractMetadata["presentationIntentClass"];
+  speakableRenderingClass: SpeakableOutputContractMetadata["speakableRenderingClass"];
   firstSpeakableChunkDecision: FirstSpeakableChunkTimingDecision;
   firstSpeakableChunkReason: string;
   firstSpeakableChunkPolicyVersion: typeof FIRST_SPEAKABLE_CHUNK_POLICY_VERSION;
@@ -1094,6 +1101,13 @@ function applySpeakableOutputContractMetadata(
   timing.speakableOutputContractLinkedTurnId = metadata.speakableOutputContractLinkedTurnId;
   timing.speakableOutputContractLinkedPresenceAssetId = metadata.speakableOutputContractLinkedPresenceAssetId;
   timing.speakableOutputContractEarlyChunkStatus = metadata.speakableOutputContractEarlyChunkStatus;
+  timing.parentheticalAsideDecision = metadata.parentheticalAsideDecision;
+  timing.parentheticalAsideClass = metadata.parentheticalAsideClass;
+  timing.innerStateClass = metadata.innerStateClass;
+  timing.deliveryIntentClass = metadata.deliveryIntentClass;
+  timing.pauseRhythmClass = metadata.pauseRhythmClass;
+  timing.presentationIntentClass = metadata.presentationIntentClass;
+  timing.speakableRenderingClass = metadata.speakableRenderingClass;
 }
 
 type PresenceMicroResponseTimingContext = {
@@ -1201,6 +1215,13 @@ function createEmptyServerResponseTiming(
     speakableOutputContractLinkedTurnId: null,
     speakableOutputContractLinkedPresenceAssetId: null,
     speakableOutputContractEarlyChunkStatus: "not_applicable",
+    parentheticalAsideDecision: "none",
+    parentheticalAsideClass: "no_parenthetical_present",
+    innerStateClass: "none",
+    deliveryIntentClass: "none",
+    pauseRhythmClass: "none",
+    presentationIntentClass: "none",
+    speakableRenderingClass: "none",
     firstSpeakableChunkDecision: "disabled",
     firstSpeakableChunkReason: "early_tts_disabled",
     firstSpeakableChunkPolicyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,

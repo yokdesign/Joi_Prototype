@@ -55,6 +55,25 @@ const FORBIDDEN_MARKER_CLASSES = Object.freeze({
   raw_payload_marker: Object.freeze(["provider request", "provider body", "base64", "PCM", "wav blob"]),
 });
 
+const PARENTHETICAL_ASIDE_CLASSES = Object.freeze([
+  "semantic_parenthetical_allowed",
+  "semantic_parenthetical_rendered",
+  "inner_state_aside_extracted",
+  "delivery_instruction_extracted",
+  "stage_direction_extracted",
+  "meta_parenthetical_suppressed",
+  "debug_or_latency_parenthetical_suppressed",
+  "system_or_prompt_parenthetical_suppressed",
+  "unsafe_parenthetical_suppressed",
+  "no_parenthetical_present",
+  "no_parenthetical_transform",
+]);
+const PARENTHETICAL_RENDERING_CLASSES = Object.freeze([
+  "parenthetical_to_natural_speech",
+  "aside_intent_extracted",
+  "none",
+]);
+
 function asRecord(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -523,6 +542,17 @@ function scanForbiddenMarkers(rawTimelines, normalizedTurns) {
   return { matches, countsByClass };
 }
 
+function countBoundedTimelineValues(rawTimelines, fieldName, allowedValues) {
+  const allowed = new Set(allowedValues);
+  const counts = {};
+  for (const turn of rawTimelines) {
+    const value = asRecord(turn)[fieldName];
+    if (typeof value !== "string" || !allowed.has(value)) continue;
+    counts[value] = (counts[value] || 0) + 1;
+  }
+  return counts;
+}
+
 function stripPrivateInternals(turn) {
   const out = { ...turn };
   delete out._timingAnchors;
@@ -569,6 +599,8 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const missingKinds = REQUIRED_EXPORT_KINDS.filter((kind) => !loaded.payloads[kind]);
   const incomplete = missingKinds.length > 0;
   const forbiddenMarkerScan = scanForbiddenMarkers(rawTimelines, turns);
+  const parentheticalAsideClassCounts = countBoundedTimelineValues(rawTimelines, "parentheticalAsideClass", PARENTHETICAL_ASIDE_CLASSES);
+  const speakableRenderingClassCounts = countBoundedTimelineValues(rawTimelines, "speakableRenderingClass", PARENTHETICAL_RENDERING_CLASSES);
   const warnings = new Set(loaded.warnings);
   for (const turn of turns) {
     if (
@@ -593,6 +625,8 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     bottleneckClassification: classifyOverall(turns, incomplete),
     warnings: [...warnings],
     forbiddenMarkerScan,
+    parentheticalAsideClassCounts,
+    speakableRenderingClassCounts,
     noRawPayloadPrinted: true,
     analysisJsonPath: null,
   };
@@ -607,10 +641,14 @@ function formatMaybeNumber(value) {
   return number === null ? "-" : String(Math.round(number));
 }
 
-function formatForbiddenCounts(scan) {
-  const counts = asRecord(scan.countsByClass);
+function formatClassCounts(countsInput) {
+  const counts = asRecord(countsInput);
   const entries = Object.keys(counts).sort().map((key) => `${key}:${counts[key]}`);
   return entries.length ? entries.join(",") : "none";
+}
+
+function formatForbiddenCounts(scan) {
+  return formatClassCounts(asRecord(scan.countsByClass));
 }
 
 export function renderOwnerVoiceLatencyAnalysis(analysis) {
@@ -623,6 +661,8 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
     `PLAYED_TRUE_COUNT=${analysis.playedTrueCount}`,
     `DOMINANT_BOTTLENECK=${analysis.bottleneckClassification}`,
     `FORBIDDEN_MARKERS=${formatForbiddenCounts(analysis.forbiddenMarkerScan)}`,
+    `PARENTHETICAL_ASIDES=${formatClassCounts(analysis.parentheticalAsideClassCounts)}`,
+    `PARENTHETICAL_RENDERING=${formatClassCounts(analysis.speakableRenderingClassCounts)}`,
     `ANALYSIS_JSON=${analysis.analysisJsonPath || "not_written"}`,
     "PER_TURN=turnId|speechEndToFirstMainPlaybackMs|speechEndToAsrFinalMs|llmRequestToFirstTokenMs|ttsRequestToFirstArtifactMs|artifactReadyToPlaybackStartMs|dominantBottleneck",
   ];

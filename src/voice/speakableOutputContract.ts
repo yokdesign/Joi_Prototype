@@ -1,6 +1,13 @@
 import {
   suppressNonSpeakableParentheticals,
+  type ParentheticalAsideClass,
+  type ParentheticalAsideDecision,
+  type ParentheticalAsideSuppressionResult,
+  type ParentheticalInnerStateClass,
+  type ParentheticalPauseRhythmClass,
+  type ParentheticalPresentationIntentClass,
   type ParentheticalRejectedClass,
+  type ParentheticalSpeakableRenderingClass,
   type ParentheticalSuppressionClass,
 } from "./parentheticalAsideSuppression.js";
 
@@ -63,6 +70,14 @@ export type SpeakableOutputContractDeliveryIntentClass =
   | "warm_presence"
   | "low_pressure"
   | "concerned_but_calm"
+  | "soft"
+  | "slower"
+  | "gentle_pause"
+  | "warm_grounding"
+  | "low_pressure_support"
+  | "concise_reassurance"
+  | "reflective"
+  | "do_not_rush_user"
   | "none";
 export type SpeakableOutputContractEarlyChunkStatus = "not_applicable";
 
@@ -77,6 +92,13 @@ export interface SpeakableOutputContractMetadata {
   readonly speakableOutputContractLinkedTurnId: string | null;
   readonly speakableOutputContractLinkedPresenceAssetId: string | null;
   readonly speakableOutputContractEarlyChunkStatus: SpeakableOutputContractEarlyChunkStatus;
+  readonly parentheticalAsideDecision: ParentheticalAsideDecision;
+  readonly parentheticalAsideClass: ParentheticalAsideClass;
+  readonly innerStateClass: ParentheticalInnerStateClass;
+  readonly deliveryIntentClass: SpeakableOutputContractDeliveryIntentClass;
+  readonly pauseRhythmClass: ParentheticalPauseRhythmClass;
+  readonly presentationIntentClass: ParentheticalPresentationIntentClass;
+  readonly speakableRenderingClass: ParentheticalSpeakableRenderingClass;
 }
 
 export interface SpeakableOutputContractInput {
@@ -160,6 +182,7 @@ function metadata(
   transformClass: SpeakableOutputContractTransformClass,
   deliveryIntentClass: SpeakableOutputContractDeliveryIntentClass,
   appliedAt: number | null,
+  parenthetical: ParentheticalAsideSuppressionResult | null = null,
 ): SpeakableOutputContractMetadata {
   return {
     speakableOutputContractDecision: decision,
@@ -172,6 +195,15 @@ function metadata(
     speakableOutputContractLinkedTurnId: boundedString(input.linkedTurnId),
     speakableOutputContractLinkedPresenceAssetId: boundedString(input.linkedPresenceAssetId),
     speakableOutputContractEarlyChunkStatus: "not_applicable",
+    parentheticalAsideDecision: parenthetical?.parentheticalAsideDecision ?? "none",
+    parentheticalAsideClass: parenthetical?.parentheticalAsideClass ?? "no_parenthetical_present",
+    innerStateClass: parenthetical?.innerStateClass ?? "none",
+    deliveryIntentClass: parenthetical?.deliveryIntentClass && parenthetical.deliveryIntentClass !== "none"
+      ? parenthetical.deliveryIntentClass
+      : deliveryIntentClass,
+    pauseRhythmClass: parenthetical?.pauseRhythmClass ?? "none",
+    presentationIntentClass: parenthetical?.presentationIntentClass ?? "none",
+    speakableRenderingClass: parenthetical?.speakableRenderingClass ?? "none",
   };
 }
 
@@ -183,6 +215,7 @@ function result(
   rejectedClass: SpeakableOutputContractRejectedClass,
   transformClass: SpeakableOutputContractTransformClass,
   deliveryIntentClass: SpeakableOutputContractDeliveryIntentClass = classifyDeliveryIntent(speakableText),
+  parenthetical: ParentheticalAsideSuppressionResult | null = null,
 ): SpeakableOutputContractResult {
   const normalizedSpeakableText = ensureTerminal(speakableText);
   const originalText = normalizeSpeakableText(input.text);
@@ -205,6 +238,7 @@ function result(
       transformClass,
       deliveryIntentClass,
       appliedAt,
+      parenthetical,
     ),
   };
 }
@@ -213,6 +247,7 @@ function fallbackResult(
   input: SpeakableOutputContractInput,
   reason: SpeakableOutputContractReason,
   rejectedClass: Exclude<SpeakableOutputContractRejectedClass, null>,
+  parenthetical: ParentheticalAsideSuppressionResult | null = null,
 ): SpeakableOutputContractResult {
   return result(
     input,
@@ -222,6 +257,7 @@ function fallbackResult(
     rejectedClass,
     "fallback_to_safe_presence",
     "warm_presence",
+    parenthetical,
   );
 }
 
@@ -367,6 +403,7 @@ export function applySpeakableOutputContract(input: SpeakableOutputContractInput
         input,
         "parenthetical_aside_suppressed",
         parentheticalSuppression.firstRejectedClass || "parenthetical_aside",
+        parentheticalSuppression,
       );
     }
   }
@@ -442,14 +479,18 @@ export function applySpeakableOutputContract(input: SpeakableOutputContractInput
 
   const deliveryIntentClass = classifyDeliveryIntent(text);
   if (parentheticalSuppression.changed) {
+    const parentheticalDeliveryIntent = parentheticalSuppression.deliveryIntentClass !== "none"
+      ? parentheticalSuppression.deliveryIntentClass
+      : deliveryIntentClass;
     return result(
       input,
       text,
       "transformed",
       "parenthetical_aside_suppressed",
-      parentheticalSuppression.firstRejectedClass || "parenthetical_aside",
+      parentheticalSuppression.firstRejectedClass,
       parentheticalSuppression.firstSuppressionClass,
-      deliveryIntentClass,
+      parentheticalDeliveryIntent,
+      parentheticalSuppression,
     );
   }
 

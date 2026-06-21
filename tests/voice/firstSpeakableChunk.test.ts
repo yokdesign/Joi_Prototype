@@ -88,6 +88,19 @@ describe("first speakable chunk candidate detection (DEC-150)", () => {
     });
   });
 
+
+  it("renders semantic parentheticals before selecting an early TTS candidate", () => {
+    expect(detectFirstSpeakableChunkCandidate({
+      accumulatedText: "时间感（也就是早晨醒来、夜晚入睡那种变化）其实很重要。后面继续。",
+      maxChars: 80,
+    })).toMatchObject({
+      decision: "candidate_ready",
+      reason: "safe_complete_sentence",
+      candidateText: "时间感，也就是早晨醒来、夜晚入睡那种变化，其实很重要。",
+      rejectedClass: null,
+    });
+  });
+
   it("avoids duplicate presence acknowledgement where Presence already played", () => {
     expect(detectFirstSpeakableChunkCandidate({
       accumulatedText: "我在，你慢慢说。",

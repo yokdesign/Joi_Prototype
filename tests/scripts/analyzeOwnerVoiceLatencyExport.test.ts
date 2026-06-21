@@ -377,6 +377,29 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+
+  it("counts bounded parenthetical extraction and rendering classes without exposing raw aside text", async () => {
+    await withExportFixture([
+      timeline({
+        parentheticalAsideClass: "inner_state_aside_extracted",
+        innerStateClass: "patient_waiting",
+        deliveryIntentClass: "do_not_rush_user",
+      }),
+      timeline({
+        parentheticalAsideClass: "semantic_parenthetical_rendered",
+        speakableRenderingClass: "parenthetical_to_natural_speech",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.parentheticalAsideClassCounts).toMatchObject({
+        inner_state_aside_extracted: 1,
+        semantic_parenthetical_rendered: 1,
+      });
+      expect(JSON.stringify(analysis)).not.toContain("我先不急着打断你");
+    });
+  });
+
   it("does not treat pre-contract assistant previews as spoken playback text", async () => {
     await withExportFixture([
       timeline({

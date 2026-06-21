@@ -250,19 +250,19 @@ describe("speakable output contract (DEC-148)", () => {
     }
   });
 
-  it("preserves natural semantic parentheticals that are part of the spoken content", () => {
+  it("renders natural semantic parentheticals that are part of the spoken content", () => {
     const result = applySpeakableOutputContract({
       text: "我们可以从“时间感”（也就是你刚刚说的早晚变化）开始聊。",
       nowMs: 150_220,
     });
 
     expect(result).toMatchObject({
-      speakableText: "我们可以从“时间感”（也就是你刚刚说的早晚变化）开始聊。",
-      decision: "accepted",
-      reason: "natural_speakable_text",
+      speakableText: "我们可以从“时间感”，也就是你刚刚说的早晚变化，开始聊。",
+      decision: "transformed",
+      reason: "parenthetical_aside_suppressed",
       rejectedClass: null,
-      transformClass: "no_transform",
-      changed: false,
+      transformClass: "semantic_parenthetical_rendered",
+      changed: true,
     });
   });
 
@@ -298,6 +298,82 @@ describe("speakable output contract (DEC-148)", () => {
       rejectedClass: null,
       transformClass: "no_transform",
     });
+  });
+
+
+  it("extracts delivery instruction parentheticals into bounded intent metadata", () => {
+    const result = applySpeakableOutputContract({
+      text: "（轻声说）我在。",
+      linkedTurnId: "turn-dec151-soft-delivery",
+      nowMs: 151_001,
+    });
+
+    expect(result).toMatchObject({
+      speakableText: "我在。",
+      decision: "transformed",
+      reason: "parenthetical_aside_suppressed",
+      rejectedClass: "stage_direction",
+      transformClass: "delivery_instruction_extracted",
+      deliveryIntentClass: "soft",
+      changed: true,
+      safeToSpeak: true,
+    });
+    expect(result.metadata).toMatchObject({
+      parentheticalAsideDecision: "extracted",
+      parentheticalAsideClass: "delivery_instruction_extracted",
+      deliveryIntentClass: "soft",
+      pauseRhythmClass: "gentle_pause",
+      speakableRenderingClass: "aside_intent_extracted",
+    });
+    expect(JSON.stringify(result.metadata)).not.toContain("轻声说");
+  });
+
+  it("extracts inner-state parentheticals without speaking raw aside text", () => {
+    const result = applySpeakableOutputContract({
+      text: "（我先不急着打断你）你可以慢慢说。",
+      linkedTurnId: "turn-dec151-patient-waiting",
+      nowMs: 151_002,
+    });
+
+    expect(result).toMatchObject({
+      speakableText: "你可以慢慢说。",
+      decision: "transformed",
+      rejectedClass: "parenthetical_aside",
+      transformClass: "inner_state_aside_extracted",
+      deliveryIntentClass: "do_not_rush_user",
+    });
+    expect(result.metadata).toMatchObject({
+      parentheticalAsideClass: "inner_state_aside_extracted",
+      innerStateClass: "patient_waiting",
+      deliveryIntentClass: "do_not_rush_user",
+      speakableRenderingClass: "aside_intent_extracted",
+    });
+    expect(result.speakableText).not.toContain("打断");
+    expect(JSON.stringify(result.metadata)).not.toContain("打断");
+  });
+
+  it("renders semantic parentheticals into natural speakable text", () => {
+    const result = applySpeakableOutputContract({
+      text: "时间感（也就是早晨醒来、夜晚入睡那种变化）其实很重要。",
+      linkedTurnId: "turn-dec151-semantic-rendering",
+      nowMs: 151_003,
+    });
+
+    expect(result).toMatchObject({
+      speakableText: "时间感，也就是早晨醒来、夜晚入睡那种变化，其实很重要。",
+      decision: "transformed",
+      reason: "parenthetical_aside_suppressed",
+      rejectedClass: null,
+      transformClass: "semantic_parenthetical_rendered",
+      changed: true,
+      safeToSpeak: true,
+    });
+    expect(result.metadata).toMatchObject({
+      parentheticalAsideDecision: "rendered",
+      parentheticalAsideClass: "semantic_parenthetical_rendered",
+      speakableRenderingClass: "parenthetical_to_natural_speech",
+    });
+    expect(result.speakableText).not.toMatch(/[（）()]/u);
   });
 
   it("does not require provider interface changes", () => {

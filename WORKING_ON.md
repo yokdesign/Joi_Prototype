@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-PARENTHETICAL-ASIDE-TO-DELIVERY-INTENT-DEC-01` |
-| 名称 / Name | Parenthetical Aside Intent Extraction and Speakable Rendering DEC |
+| ID | `WP-JOI-VOICE-PARENTHETICAL-ASIDE-TO-DELIVERY-INTENT-IMPLEMENT-01` |
+| 名称 / Name | Parenthetical Aside Delivery Intent Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `ff9e3b136f66f4d836778326d93ef081f200b962` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `8a7f8570403835a96bf180c5efdc3309b548b030` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-22（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only DEC draft。基于 `ff9e3b1` safety hotfix，起草 DEC-151 / Doc 232：raw parenthetical aside 仍禁止进入 TTS、spoken preview、memory、public debug、Unity raw text 或 transcript；有用意图只能作为 bounded `innerState` / `deliveryIntent` / pause-rhythm / future `presentationIntent` / safe natural `speakableText` rendering 输入。未改 `src/**`、`public/**`、`tests/**`，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：DEC-151 implementation + tests。Raw parenthetical aside 仍禁止朗读；delivery/stage/inner-state parentheticals 会被提取为 bounded metadata，semantic user-facing parentheticals 会渲染为自然可朗读中文标点。Early TTS candidate 与 offline latency analyzer 已接入 bounded parenthetical decision/class evidence。TDD RED 已观察，targeted tests/build/after:verify 已通过。未改 provider route/model/interface、public debug console 或 `.env`；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
