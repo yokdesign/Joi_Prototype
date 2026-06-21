@@ -1,5 +1,12 @@
 export const SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION = "dec-148-v1" as const;
 
+export type SpeakableOutputContractUserIntentClass =
+  | "normal_conversation"
+  | "transcript_confirmation_requested"
+  | "low_confidence_clarification_needed"
+  | "safety_critical_clarification_needed"
+  | "debug_transcript_confirmation_mode";
+
 export type SpeakableOutputContractDecision = "accepted" | "transformed" | "rejected_to_fallback";
 export type SpeakableOutputContractReason =
   | "natural_speakable_text"
@@ -10,7 +17,8 @@ export type SpeakableOutputContractReason =
   | "prompt_like_language_rejected"
   | "unsafe_partial_fragment_rejected"
   | "provider_artifact_rejected"
-  | "internal_boundary_disclaimer_softened";
+  | "internal_boundary_disclaimer_softened"
+  | "main_tts_scaffold_suppressed";
 export type SpeakableOutputContractRejectedClass =
   | "internal_strategy_language"
   | "therapeutic_technique_description"
@@ -22,6 +30,11 @@ export type SpeakableOutputContractRejectedClass =
   | "acknowledgement_duplicate_after_presence"
   | "internal_boundary_disclaimer"
   | "raw_tool_or_provider_artifact"
+  | "main_tts_echo_scaffold"
+  | "debug_echo_response"
+  | "low_semantic_echo_response"
+  | "transcript_confirmation_without_need"
+  | "scaffold_acknowledgement_loop"
   | null;
 export type SpeakableOutputContractTransformClass =
   | "no_transform"
@@ -31,7 +44,10 @@ export type SpeakableOutputContractTransformClass =
   | "removed_ai_meta_language"
   | "removed_meta_response_strategy"
   | "softened_internal_boundary_disclaimer"
-  | "fallback_to_safe_presence";
+  | "fallback_to_safe_presence"
+  | "removed_transcript_echo_scaffold"
+  | "replaced_echo_scaffold_with_natural_response"
+  | "fallback_to_product_presence";
 export type SpeakableOutputContractDeliveryIntentClass =
   | "neutral_companion"
   | "soft_grounding"
@@ -60,6 +76,7 @@ export interface SpeakableOutputContractInput {
   readonly linkedPresenceAssetId?: string | null;
   readonly presenceWasPlayed?: boolean | null;
   readonly nowMs?: number | null;
+  readonly userIntentClass?: SpeakableOutputContractUserIntentClass | null;
 }
 
 export interface SpeakableOutputContractResult {
@@ -207,6 +224,38 @@ function hasPromptLikeLanguage(text: string): boolean {
   return /系统指令|开发者指令|提示词|prompt|system\s+message|developer\s+message|根据(?:系统|开发者).{0,12}(?:要求|指令)|要求我先安抚用户|先安抚用户/iu.test(text);
 }
 
+function allowsTranscriptConfirmation(input: SpeakableOutputContractInput): boolean {
+  return input.userIntentClass === "transcript_confirmation_requested" ||
+    input.userIntentClass === "low_confidence_clarification_needed" ||
+    input.userIntentClass === "safety_critical_clarification_needed" ||
+    input.userIntentClass === "debug_transcript_confirmation_mode";
+}
+
+function detectMainTtsScaffoldClass(text: string): Exclude<SpeakableOutputContractRejectedClass, null> | null {
+  const normalized = normalizeSpeakableText(text);
+  if (/^你(?:刚刚|刚才)说的是\s*[：:]?/u.test(normalized)) return "main_tts_echo_scaffold";
+  if (/^你说的是(?!不)\s*[：:]?/u.test(normalized)) return "transcript_confirmation_without_need";
+  if (/^(?:我听到的是|识别(?:结果)?是|转写(?:结果)?是)\s*[：:]?/u.test(normalized)) return "debug_echo_response";
+  if (/^我在[，,。\s]*你可以继续说[。！？?!]*$/u.test(normalized)) return "scaffold_acknowledgement_loop";
+  if (/^(?:收到|好的|嗯)[，,。\s]*你可以继续说[。！？?!]*$/u.test(normalized)) return "low_semantic_echo_response";
+  return null;
+}
+
+function mainTtsScaffoldSuppressionResult(
+  input: SpeakableOutputContractInput,
+  rejectedClass: Exclude<SpeakableOutputContractRejectedClass, null>,
+): SpeakableOutputContractResult {
+  return result(
+    input,
+    FALLBACK_SPEAKABLE_TEXT,
+    "transformed",
+    "main_tts_scaffold_suppressed",
+    rejectedClass,
+    "replaced_echo_scaffold_with_natural_response",
+    "warm_presence",
+  );
+}
+
 function softenYouObservation(value: string): string {
   const text = cleanLeadingSeparators(value);
   if (!text) return text;
@@ -309,6 +358,13 @@ export function applySpeakableOutputContract(input: SpeakableOutputContractInput
   }
   if (hasPromptLikeLanguage(text)) {
     return fallbackResult(input, "prompt_like_language_rejected", "prompt_like_language");
+  }
+
+  if (!allowsTranscriptConfirmation(input)) {
+    const mainTtsScaffoldClass = detectMainTtsScaffoldClass(text);
+    if (mainTtsScaffoldClass) {
+      return mainTtsScaffoldSuppressionResult(input, mainTtsScaffoldClass);
+    }
   }
 
   const internalStrategyRemoved = removeInternalStrategy(text);

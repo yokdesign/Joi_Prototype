@@ -134,6 +134,86 @@ describe("speakable output contract (DEC-148)", () => {
     });
   });
 
+  it("suppresses main TTS transcript echo scaffolds in normal product conversation", () => {
+    const quotedEcho = applySpeakableOutputContract({
+      text: "你刚刚说的是‘我现在有点乱’，我在，你可以继续说。",
+      linkedTurnId: "turn-dec149-quoted-echo",
+      userIntentClass: "normal_conversation",
+      nowMs: 149_001,
+    });
+
+    expect(quotedEcho).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "transformed",
+      reason: "main_tts_scaffold_suppressed",
+      rejectedClass: "main_tts_echo_scaffold",
+      transformClass: "replaced_echo_scaffold_with_natural_response",
+      deliveryIntentClass: "warm_presence",
+      changed: true,
+      safeToSpeak: true,
+    });
+    expect(quotedEcho.metadata.speakableOutputContractAppliedAt).toBe(149_001);
+    expect(JSON.stringify(quotedEcho.metadata)).not.toMatch(/我现在有点乱|rawPrompt|rawMemory|providerMessages|providerRequestBody/u);
+
+    expect(applySpeakableOutputContract({
+      text: "你说的是我现在有点乱。你可以继续说。",
+      linkedTurnId: "turn-dec149-direct-echo",
+      nowMs: 149_002,
+    })).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "transformed",
+      reason: "main_tts_scaffold_suppressed",
+      rejectedClass: "transcript_confirmation_without_need",
+      transformClass: "replaced_echo_scaffold_with_natural_response",
+    });
+
+    expect(applySpeakableOutputContract({
+      text: "你刚才说的是：Joi，你在吗？",
+      linkedTurnId: "turn-dec149-colon-echo",
+      nowMs: 149_003,
+    })).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "transformed",
+      reason: "main_tts_scaffold_suppressed",
+      rejectedClass: "main_tts_echo_scaffold",
+      transformClass: "replaced_echo_scaffold_with_natural_response",
+    });
+  });
+
+  it("classifies low-semantic acknowledgement loops while preserving allowed transcript confirmation", () => {
+    expect(applySpeakableOutputContract({
+      text: "我在，你可以继续说。",
+      userIntentClass: "normal_conversation",
+      nowMs: 149_010,
+    })).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "transformed",
+      reason: "main_tts_scaffold_suppressed",
+      rejectedClass: "scaffold_acknowledgement_loop",
+      transformClass: "replaced_echo_scaffold_with_natural_response",
+    });
+
+    expect(applySpeakableOutputContract({
+      text: "我听到了，我们慢慢来。",
+      userIntentClass: "normal_conversation",
+    })).toMatchObject({
+      speakableText: "我听到了，我们慢慢来。",
+      decision: "accepted",
+      rejectedClass: null,
+      transformClass: "no_transform",
+    });
+
+    expect(applySpeakableOutputContract({
+      text: "你刚刚说的是‘我现在有点乱’，我在，你可以继续说。",
+      userIntentClass: "transcript_confirmation_requested",
+    })).toMatchObject({
+      speakableText: "你刚刚说的是‘我现在有点乱’，我在，你可以继续说。",
+      decision: "accepted",
+      rejectedClass: null,
+      transformClass: "no_transform",
+    });
+  });
+
   it("does not require provider interface changes", () => {
     const providerInterface = readFileSync(resolve(repoRoot, "src/providers/interfaces.ts"), "utf8");
 

@@ -237,7 +237,7 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     );
   });
 
-  it("sanitizes embedded internal holding phrasing from the TTS handoff text", async () => {
+  it("suppresses debug echo scaffold after internal holding phrasing is removed", async () => {
     setEnv({ [PRESENCE_MICRO_RESPONSE_AUDIBLE_LANE_ENV_GATE]: "true" });
     const fixture = makeFixedReplyFixture(
       "你说的是：jo你在吗？。我在。你可以继续说，我先接住你现在的这一下。",
@@ -252,19 +252,31 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
     );
     const timing = turnFinished?.payload.transcript.responseTiming;
 
-    expect(fixture.tts.texts).toEqual(["你说的是：jo你在吗？。我在。你可以继续说。"]);
-    expect(turnFinished?.payload.assistantText).toBe("你说的是：jo你在吗？。我在。你可以继续说。");
+    expect(fixture.tts.texts).toEqual(["我在，你可以慢慢说。"]);
+    expect(turnFinished?.payload.assistantText).toBe("我在，你可以慢慢说。");
     expect(fixture.tts.texts[0]).not.toMatch(/接住你|先接住/u);
+    expect(fixture.tts.texts[0]).not.toMatch(/你说的是|你刚刚说的是|你刚才说的是|你可以继续说/u);
     expect(timing).toMatchObject({
       speakableTextSanitizerDecision: "applied",
       speakableTextSanitizerReason: "internal_phrase_sanitized",
       speakableTextSanitizerMatchedClass: "internal_holding_framing",
       speakableTextSanitizerReplacementClass: "gentle_presence",
-      ttsRequestTextPreview: "你说的是：jo你在吗？。我在。你可以继续说。",
+      speakableOutputContractDecision: "transformed",
+      speakableOutputContractReason: "main_tts_scaffold_suppressed",
+      speakableOutputContractRejectedClass: "transcript_confirmation_without_need",
+      speakableOutputContractTransformClass: "replaced_echo_scaffold_with_natural_response",
+      ttsRequestTextPreview: "我在，你可以慢慢说。",
       assistantTextEqualsTtsRequestText: false,
       llmToTtsTextChanged: true,
       llmToTtsTextChangeReason: "sanitized",
     });
+    expect(JSON.stringify({
+      speakableOutputContractDecision: timing?.speakableOutputContractDecision,
+      speakableOutputContractReason: timing?.speakableOutputContractReason,
+      speakableOutputContractRejectedClass: timing?.speakableOutputContractRejectedClass,
+      speakableOutputContractTransformClass: timing?.speakableOutputContractTransformClass,
+      ttsRequestTextPreview: timing?.ttsRequestTextPreview,
+    })).not.toMatch(/jo你在吗|rawPrompt|rawMemory|providerMessages|providerRequestBody/u);
   });
 
   it("deduplicates equivalent main-response acknowledgement after audible Presence is requested", async () => {

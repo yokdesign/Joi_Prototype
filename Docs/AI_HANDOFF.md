@@ -56,6 +56,18 @@ DEC-146 remains valid as a transitional sanitizer and hotfix guard, but DEC-148 
 
 DEC-146 仍作为 transitional sanitizer 与 hotfix guard 有效，但 DEC-148 取代“把 blacklist 当 architecture”的做法。未来实现必须分类识别 `internal_strategy_language`、`therapeutic_technique_description`、`analysis_scaffold`、`meta_response_strategy`、`ai_or_system_meta_language`、`prompt_like_language`、`unsafe_partial_fragment`、`acknowledgement_duplicate_after_presence`、`internal_boundary_disclaimer`、`raw_tool_or_provider_artifact` 等类别，而不是无限追加精确短语。
 
+DEC-149 (`VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION`) now extends the same contract for the Day 1 E2E failure where main TTS audibly said scaffold or echo phrases such as `你刚刚说的是...`, `你说的是...`, and `我在，你可以继续说`. The implementation keeps the route/provider/interface unchanged and adds bounded `userIntentClass` handling plus scaffold classes before TTS handoff. Non-allowed scaffold replies are transformed to the product fallback `我在，你可以慢慢说。`; transcript confirmation wording is allowed only when a bounded transcript-confirmation intent explicitly requests it.
+
+DEC-149（`VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION`）现已在同一契约层扩展 Day 1 E2E 失败项：主 TTS 曾可听见 `你刚刚说的是...`、`你说的是...`、`我在，你可以继续说` 这类 scaffold / echo phrase。实现保持 route / provider / interface 不变，在 TTS handoff 前增加 bounded `userIntentClass` 与 scaffold classes。非授权 scaffold 回复会被转换为产品 fallback `我在，你可以慢慢说。`；只有 bounded transcript-confirmation intent 明确要求时，才允许 transcript confirmation 句式通过。
+
+ResponseTiming and latency preview semantics are not broadened in this implementation. The existing TTS request preview remains post-contract verified; any future redaction or renaming of raw assistant / LLM preview fields should use a separate evidence-preview semantics WP so public debug/export surfaces are changed deliberately.
+
+本实现不扩展 responseTiming / latency preview 语义。现有 TTS request preview 仍是 post-contract verified；如需对 raw assistant / LLM preview fields 做 redaction 或命名调整，应另起 evidence-preview semantics WP，避免顺手改变 public debug/export surfaces。
+
+Day 1 voice gate remains failed until DEC-149 lands and the Speakable Output Contract E2E smoke is rerun with explicit Owner audible confirmation.
+
+Day 1 voice gate 仍未通过，直到 DEC-149 implementation landing，并重新运行 Speakable Output Contract E2E smoke，且获得 Owner 明确听感确认。
+
 ## TTS First-audio Latency Diagnostics / TTS 首音频延迟诊断
 
 Doc 226 / DEC-140 covers `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`. The current implementation adds bounded CosyVoice TTS diagnostics for first chunk start/completion, chunk duration distribution, slowest chunk, WAV merge, artifact write, artifact readiness, and the artifact-after-completion limitation.
