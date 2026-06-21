@@ -10,6 +10,18 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+## Parenthetical Aside Intent Extraction / 括号旁白意图提取
+
+DEC-151 (`VOICE_PARENTHETICAL_ASIDE_TO_DELIVERY_INTENT`) is drafted as Doc 232 after `ff9e3b1`. It keeps the safety baseline that raw parenthetical aside is never `speakableText` and must not enter TTS, spoken preview, memory, public debug output, Unity raw text, or user-visible transcript.
+
+DEC-151（`VOICE_PARENTHETICAL_ASIDE_TO_DELIVERY_INTENT`）已作为 Doc 232 起草，承接 `ff9e3b1`。它保留安全 baseline：raw parenthetical aside 永远不是 `speakableText`，不得进入 TTS、spoken preview、memory、public debug output、Unity raw text 或 user-visible transcript。
+
+Useful parenthetical intent may only become bounded `innerStateClass`, `deliveryIntentClass`, pause/rhythm hint, future `presentationIntent`, or safe natural rendering for user-facing semantic parentheticals. Metadata must be bounded class names only; no prompt/system/tool/provider/debug/latency/raw memory leakage.
+
+有用括号意图只能成为 bounded `innerStateClass`、`deliveryIntentClass`、pause/rhythm hint、future `presentationIntent`，或 user-facing semantic parenthetical 的安全自然渲染。Metadata 只能是 bounded class names；不得泄漏 prompt/system/tool/provider/debug/latency/raw memory。
+
+Relationship: DEC-148 remains the TTS speakable-output gate, DEC-149 scaffold echo suppression remains required, DEC-150 early TTS may only use verified speakable candidates, DEC-146 remains a transitional sanitizer, and `ff9e3b1` remains the safety baseline. Existing code named `parentheticalAsideSuppression` may remain as safety-layer naming; product architecture should say Parenthetical Aside Intent Extraction and Speakable Rendering.
+
 ## Realtime Voice One-Week Demo Gate Plan / 实时语音一周 Demo Gate 冲刺计划
 
 Doc 231 (`Docs/231_JOI_Realtime_Voice_One_Week_Demo_Gate_Plan_zh.md`) is the current one-week sprint gate extraction from Doc 230. It does not replace Doc 230; it compresses the next seven days into a controlled single-Owner demo path.

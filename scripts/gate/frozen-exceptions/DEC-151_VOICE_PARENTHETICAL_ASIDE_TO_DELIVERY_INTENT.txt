@@ -1,0 +1,56 @@
+# DEC-151_VOICE_PARENTHETICAL_ASIDE_TO_DELIVERY_INTENT — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-151 — JOI Voice Parenthetical Aside Intent Extraction and Speakable Rendering
+#   WP-JOI-VOICE-PARENTHETICAL-ASIDE-TO-DELIVERY-INTENT-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-151_VOICE_PARENTHETICAL_ASIDE_TO_DELIVERY_INTENT
+#
+# Authorized work:
+#   A later implementation WP may extract useful parenthetical-aside intent into
+#   bounded metadata while preserving the hard rule that raw parenthetical asides
+#   never enter TTS, spoken previews, memory content, public debug output, Unity
+#   raw text, or user-visible transcript.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only if bounded
+#     metadata propagation is needed for existing responseTiming / TTS handoff /
+#     evidence-export paths.
+#
+# Non-frozen helper / analyzer / test note:
+#   Non-frozen helper files under src/voice/..., scripts/debug analyzer files, and
+#   relevant tests are not frozen-gate paths and are not listed below. DEC-151
+#   allows them only if needed to classify/extract/suppress/render parenthetical
+#   asides, keep `speakableText` safe, and report bounded evidence.
+#
+# Required bounded class examples:
+#   - semantic_parenthetical_allowed
+#   - semantic_parenthetical_rendered
+#   - inner_state_aside_extracted
+#   - delivery_instruction_extracted
+#   - stage_direction_extracted
+#   - meta_parenthetical_suppressed
+#   - debug_or_latency_parenthetical_suppressed
+#   - system_or_prompt_parenthetical_suppressed
+#   - unsafe_parenthetical_suppressed
+#   - no_parenthetical_present
+#   - no_parenthetical_transform
+#
+# Explicitly NOT covered:
+#   - raw parenthetical aside speech or raw aside export
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - provider-facing prosody fields or prosody lane implementation
+#   - Unity / Presentation Layer implementation
+#   - memory eligibility expansion beyond existing memory rules
+#   - prompt/system/tool/provider/debug/latency/raw memory leakage
+#   - OPC execution, runtime restart/start, browser smoke, /synthesize, /recognize
+#   - persistent tunnel kill/recreate/cleanup, roadshow signal, Walla WEM edit
+#   - commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-151_VOICE_PARENTHETICAL_ASIDE_TO_DELIVERY_INTENT npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts
