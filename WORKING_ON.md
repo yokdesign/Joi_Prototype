@@ -13,12 +13,13 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-SYNTHETIC-EVIDENCE-HARNESS-01` |
-| 名称 / Name | JOI First Speakable Chunk / Early TTS Synthetic Evidence Harness |
+| ID | `WP-JOI-OWNER-CONTINUOUS-EARLY-TTS-E2E-URL-PRESET-01` |
+| 名称 / Name | Owner Continuous Early TTS E2E URL Preset |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d8fdd82` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `eb20122` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：当前 P0 synthetic evidence harness 已完成离线实现与 RED/GREEN targeted tests。新增 `scripts/debug/firstSpeakableChunkEarlyTtsSyntheticEvidence.mjs`，在不启动 runtime/browser/OPC、不调用 `/recognize` 或 `/synthesize`、不使用真实音频的情况下模拟 LLM streamed deltas 与 TTS call capture；复用 DEC-150 first-speakable helper、DEC-145/146/147/148/149-compatible text guards，生成 `/tmp/joi-early-tts-synthetic-evidence/<timestamp>/early-tts-synthetic-evidence.json`。覆盖 6 个 synthetic scenarios：safe first chunk before finalPayload、internal scaffold suppression、echo scaffold suppression、AI/meta suppression、final exact-prefix reconciliation、no-candidate fragment。输出只含 bounded metadata/counts/segment ids，不包含 raw prompt/raw memory/provider body/raw text/audio。已到 REVIEW READY；等待 Owner review/landing authorization。P0 landing 前不得启动 P1/P2/P3，也不得在 dirty P0 worktree 上继续后续 WP。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：当前 P1 URL preset 已完成 RED/GREEN targeted tests。新增 canonical Owner Continuous preset `early-tts-e2e`，生成根路径 debug panel URL：`/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1`；验证命令为 `node scripts/debug/ownerContinuousUrl.mjs validate "$OWNER_URL" --preset early-tts-e2e --strict-port 8894`。该 preset 只准备未来 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-E2E-SMOKE-01` 的 URL 与 export/latency 证据入口，不启用 server-side Early TTS；runtime enablement 仍必须由 `JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true` 控制。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 src/public/provider/interface；等待 Owner review/landing authorization。P1 landing 前不得启动 P2。 |
+
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

@@ -11,6 +11,9 @@ import {
 const PRESENCE_CADENCE_URL =
   "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
 
+const EARLY_TTS_E2E_URL =
+  "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+
 describe("ownerContinuousUrl canonical generator", () => {
   it("builds presence-cadence-e2e with ownerContinuousAutoExportV0=1", () => {
     const url = buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8894 });
@@ -37,6 +40,24 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(url).toContain("ownerContinuousAutoExportV0=1");
   });
 
+  it("builds early-tts-e2e as an evidence URL without pretending URL enables server early TTS", () => {
+    const url = buildOwnerContinuousUrl("early-tts-e2e", { port: 8894 });
+
+    expect(url).toBe(EARLY_TTS_E2E_URL);
+    expect(url).toContain("ownerContinuousVoiceV0=1");
+    expect(url).toContain("realtimeLatencyV0=1");
+    expect(url).toContain("downlinkLagV0=1");
+    expect(url).toContain("ownerContinuousAutoExportV0=1");
+    expect(url).not.toContain("presenceMicroResponseAudibleLaneV0=1");
+    expect(url).not.toMatch(/firstSpeakable|earlyTts|JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0/u);
+    expect(requiredFlagsForPreset("early-tts-e2e")).toEqual([
+      "ownerContinuousVoiceV0",
+      "realtimeLatencyV0",
+      "downlinkLagV0",
+      "ownerContinuousAutoExportV0",
+    ]);
+  });
+
   it("default CLI output for presence-cadence-e2e is a raw URL", () => {
     const logs: string[] = [];
     const io = {
@@ -46,6 +67,17 @@ describe("ownerContinuousUrl canonical generator", () => {
 
     expect(runOwnerContinuousUrlCli(["presence-cadence-e2e", "--port", "8894"], io)).toBe(0);
     expect(logs[0]).toBe(PRESENCE_CADENCE_URL);
+  });
+
+  it("default CLI output for early-tts-e2e is a raw URL", () => {
+    const logs: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: () => {},
+    };
+
+    expect(runOwnerContinuousUrlCli(["early-tts-e2e", "--port", "8894"], io)).toBe(0);
+    expect(logs[0]).toBe(EARLY_TTS_E2E_URL);
   });
 
   it("--format raw outputs a raw URL", () => {
@@ -70,6 +102,17 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(logs[0]).toBe(formatMarkdownLink(PRESENCE_CADENCE_URL));
   });
 
+  it("--format markdown remains compatible for early-tts-e2e", () => {
+    const logs: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: () => {},
+    };
+
+    expect(runOwnerContinuousUrlCli(["early-tts-e2e", "--port", "8894", "--format", "markdown"], io)).toBe(0);
+    expect(logs[0]).toBe(formatMarkdownLink(EARLY_TTS_E2E_URL));
+  });
+
   it("validator accepts raw URL input", () => {
     expect(validateOwnerContinuousUrl(PRESENCE_CADENCE_URL, {
       preset: "presence-cadence-e2e",
@@ -81,6 +124,19 @@ describe("ownerContinuousUrl canonical generator", () => {
   it("validator accepts a Markdown link by extracting the href", () => {
     expect(validateOwnerContinuousUrl(formatMarkdownLink(PRESENCE_CADENCE_URL), {
       preset: "presence-cadence-e2e",
+      port: 8894,
+      strictPort: true,
+    }).ok).toBe(true);
+  });
+
+  it("validator accepts early-tts-e2e URL and Markdown input with strict port", () => {
+    expect(validateOwnerContinuousUrl(EARLY_TTS_E2E_URL, {
+      preset: "early-tts-e2e",
+      port: 8894,
+      strictPort: true,
+    }).ok).toBe(true);
+    expect(validateOwnerContinuousUrl(formatMarkdownLink(EARLY_TTS_E2E_URL), {
+      preset: "early-tts-e2e",
       port: 8894,
       strictPort: true,
     }).ok).toBe(true);
@@ -132,9 +188,32 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(result.errors).toContain("port must be 8894; got 8895");
   });
 
+  it("validator rejects early-tts-e2e wrong strict port and missing auto export", () => {
+    const wrongPort = buildOwnerContinuousUrl("early-tts-e2e", { port: 8895 });
+    const missingAutoExport =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1";
+
+    expect(validateOwnerContinuousUrl(wrongPort, {
+      preset: "early-tts-e2e",
+      port: 8894,
+      strictPort: true,
+    }).errors).toContain("port must be 8894; got 8895");
+    expect(validateOwnerContinuousUrl(missingAutoExport, {
+      preset: "early-tts-e2e",
+    }).errors).toContain("missing required flag ownerContinuousAutoExportV0=1");
+  });
+
   it("validator rejects /debug.html because the debug panel is served from root", () => {
     const wrongPath = PRESENCE_CADENCE_URL.replace("8894/?", "8894/debug.html?");
     const result = validateOwnerContinuousUrl(wrongPath, { preset: "presence-cadence-e2e" });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain("path must be /; /debug.html does not serve the debug panel");
+  });
+
+  it("validator rejects /debug.html for early-tts-e2e", () => {
+    const wrongPath = EARLY_TTS_E2E_URL.replace("8894/?", "8894/debug.html?");
+    const result = validateOwnerContinuousUrl(wrongPath, { preset: "early-tts-e2e" });
 
     expect(result.ok).toBe(false);
     expect(result.errors).toContain("path must be /; /debug.html does not serve the debug panel");
@@ -156,6 +235,18 @@ describe("ownerContinuousUrl canonical generator", () => {
       "downlinkLagV0",
       "ownerContinuousAutoExportV0",
     ]);
+  });
+
+  it("keeps existing preset URLs stable after adding early-tts-e2e", () => {
+    expect(buildOwnerContinuousUrl("owner-continuous-basic", { port: 8894 })).toBe(
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1",
+    );
+    expect(buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8894 })).toBe(PRESENCE_CADENCE_URL);
+    expect(buildOwnerContinuousUrl("sanitizer-e2e", { port: 8894 })).toBe(PRESENCE_CADENCE_URL);
+    expect(buildOwnerContinuousUrl("latency-baseline-v2", { port: 8894 })).toBe(
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1",
+    );
+    expect(buildOwnerContinuousUrl("manual-audible-playback", { port: 8894 })).toBe(PRESENCE_CADENCE_URL);
   });
 
   it("does not emit private paths or secrets", () => {

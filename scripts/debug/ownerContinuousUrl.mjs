@@ -34,6 +34,10 @@ export const OWNER_CONTINUOUS_URL_PRESETS = Object.freeze({
     description: "Realtime latency baseline V2 evidence capture with automatic export.",
     flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...EVIDENCE_FLAGS]),
   }),
+  "early-tts-e2e": Object.freeze({
+    description: "First Speakable Chunk / Early TTS E2E smoke URL; server early TTS remains controlled by JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true.",
+    flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...EVIDENCE_FLAGS]),
+  }),
   "manual-audible-playback": Object.freeze({
     description: "Owner manual audible playback confirmation with presence lane and export evidence.",
     flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...PRESENCE_FLAGS, ...EVIDENCE_FLAGS]),
