@@ -24,6 +24,24 @@ The sprint explicitly forbids local LLM route swaps, broad provider comparisons,
 
 该 sprint 明确禁止 local LLM route swap、broad provider comparison、new TTS provider、multi-speaker/group mode、biometric speaker ID、full AEC/noise suppression implementation、raw audio retention、prosody provider fields，以及未经后续 WP 授权的 product-system backlog 扩张。
 
+## First Speakable Chunk / Early TTS / 首个可朗读语义块与提前 TTS
+
+DEC-150 (`FIRST_SPEAKABLE_CHUNK_EARLY_TTS`) has been prepared as the Day 3 governance gate for the one-week realtime voice demo sprint. It is based on the Day 2 latency baseline `debug-iym7wv` / `/tmp/joi-owner-continuous-exports/debug-iym7wv/1782025533469`, where speech end -> main playback start measured about `10057ms` p50 and `20228ms` max, TTS request -> artifact ready measured about `5024ms` p50 and `13784ms` max, LLM request -> final measured about `2545ms` p50, and browser artifact-ready -> playback start measured about `2ms` p50.
+
+DEC-150（`FIRST_SPEAKABLE_CHUNK_EARLY_TTS`）已作为一周 realtime voice demo sprint 的 Day 3 governance gate 起草。它基于 Day 2 latency baseline `debug-iym7wv` / `/tmp/joi-owner-continuous-exports/debug-iym7wv/1782025533469`：speech end -> main playback start 约 `10057ms` p50、`20228ms` max；TTS request -> artifact ready 约 `5024ms` p50、`13784ms` max；LLM request -> final 约 `2545ms` p50；browser artifact-ready -> playback start 约 `2ms` p50。
+
+The key decision is that future early TTS may start from the first verified safe speakable semantic chunk before full LLM finalPayload, but it must never speak raw LLM deltas. Every early chunk must pass DEC-145 Presence/main dedup when relevant, DEC-146 transitional sanitizer, DEC-148 Speakable Output Contract, and DEC-149 scaffold/echo suppression before TTS handoff.
+
+核心决策是：未来 early TTS 可以在 full LLM finalPayload 完成前，从第一个已验证安全的 speakable semantic chunk 开始；但绝不得朗读 raw LLM delta。每个 early chunk 在进入 TTS handoff 前，必须按需通过 DEC-145 Presence/main dedup、DEC-146 transitional sanitizer、DEC-148 Speakable Output Contract 与 DEC-149 scaffold/echo suppression。
+
+The future implementation must prove early TTS request and first segment / first artifact truth, define early segment ids that cannot collide with final turn ids, reconcile early speech with the final answer, mark stale/canceled audio honestly, and avoid fake streaming claims if the current CosyVoice route only exposes a final artifact.
+
+未来实现必须证明 early TTS request 与 first segment / first artifact truth，定义不会与 final turn id 冲突的 early segment id，把 early speech 与 final answer reconciliation，诚实标记 stale/canceled audio，并且如果当前 CosyVoice 路线只能暴露 final artifact，不得伪造 streaming claims。
+
+Recommended next WP after DEC-150 landing: `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`.
+
+DEC-150 landing 后推荐下一 WP：`WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`。
+
 ## Realtime Voice Product System Plan / 实时语音产品系统方案
 
 Doc 230 (`Docs/230_JOI_Realtime_Voice_Product_System_Plan_zh.md`) is the current canonical docs-only product-system plan for JOI realtime voice after DEC-144 through DEC-148. It is not a DEC and does not authorize implementation, but it should guide the next 1-2 months of voice WPs.
@@ -34,9 +52,9 @@ The plan reframes the work as an integrated system rather than separate latency/
 
 该方案把 voice 工作从零散 latency/TTS/playback 修补重构为一体化产品系统。必要 lane 包括 Acoustic Frontend、Input/ASR、Turn State、User Interrupt Classification、Target Speaker / Owner Speech、Multi-Speaker Presence、Environmental Audio Event、Presence、Semantic LLM、Speakable Output Contract、TTS Segment、Playback Truth、Barge-in / Cancel、Evidence / Export、Privacy / Retention、Voice Memory Eligibility、Device Capability、Degraded Mode 与 Future Prosody。
 
-Immediate recommendation: do not continue feature-level patching, do not start local LLM first, and do not start early TTS before speakable/E2E and product-system contracts are landed. After Doc 230 lands, the next technical WP should be a speakable contract E2E smoke/regression path or `WP-JOI-REALTIME-VOICE-LATENCY-BASELINE-V2-01`; future First Speakable Chunk / Early TTS governance must use the next available DEC id after checking `DECISION_LOG.md`, likely DEC-149.
+Immediate recommendation: do not continue feature-level patching, do not start local LLM first, and do not start early TTS before speakable/E2E and product-system contracts are landed. After Doc 230 lands, the next technical WP should be a speakable contract E2E smoke/regression path or `WP-JOI-REALTIME-VOICE-LATENCY-BASELINE-V2-01`; First Speakable Chunk / Early TTS governance has now been prepared as DEC-150 after checking `DECISION_LOG.md`.
 
-即时建议：不要继续 feature-level patching，不要先启动 local LLM，也不要在 speakable/E2E 与产品系统契约 landing 前启动 early TTS。Doc 230 landing 后，下一技术 WP 应为 speakable contract E2E smoke/regression path 或 `WP-JOI-REALTIME-VOICE-LATENCY-BASELINE-V2-01`；未来 First Speakable Chunk / Early TTS governance 必须先检查 `DECISION_LOG.md` 的下一个可用 DEC id，预计可能是 DEC-149。
+即时建议：不要继续 feature-level patching，不要先启动 local LLM，也不要在 speakable/E2E 与产品系统契约 landing 前启动 early TTS。Doc 230 landing 后，下一技术 WP 应为 speakable contract E2E smoke/regression path 或 `WP-JOI-REALTIME-VOICE-LATENCY-BASELINE-V2-01`；First Speakable Chunk / Early TTS governance 已在检查 `DECISION_LOG.md` 后以 DEC-150 起草。
 
 ## Speakable Output Contract / 可朗读输出契约
 
@@ -64,9 +82,9 @@ ResponseTiming and latency preview semantics are not broadened in this implement
 
 本实现不扩展 responseTiming / latency preview 语义。现有 TTS request preview 仍是 post-contract verified；如需对 raw assistant / LLM preview fields 做 redaction 或命名调整，应另起 evidence-preview semantics WP，避免顺手改变 public debug/export surfaces。
 
-Day 1 voice gate remains failed until DEC-149 lands and the Speakable Output Contract E2E smoke is rerun with explicit Owner audible confirmation.
+Day 1 voice gate has since passed after DEC-149 implementation landed and the real LLM Speakable Output Contract E2E smoke was rerun with explicit Owner audible confirmation.
 
-Day 1 voice gate 仍未通过，直到 DEC-149 implementation landing，并重新运行 Speakable Output Contract E2E smoke，且获得 Owner 明确听感确认。
+Day 1 voice gate 已在 DEC-149 implementation landing 后，通过 real LLM Speakable Output Contract E2E smoke 重跑与 Owner 明确听感确认。
 
 ## TTS First-audio Latency Diagnostics / TTS 首音频延迟诊断
 
@@ -458,9 +476,9 @@ DEC-149 also records a preview-semantics issue: latency/export raw preview field
 
 DEC-149 还记录 preview semantics 问题：latency/export raw preview 字段不得把 raw pre-contract 或 pre-sanitizer candidate text 呈现为 product playback text。未来 export evidence 应区分 safe bounded `candidateTextPreview`、已验证 `speakableTextPreview`、`transformClass`、`rejectedClass`、`contractDecision` 与 `evidenceSource`，并避免 raw prompt、raw memory、provider messages、provider request body、raw internal strategy 或含糊的 user-facing raw preview 字段。
 
-Day 1 remains failed. Do not proceed to latency baseline or early TTS until DEC-149 lands, `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` fixes the main TTS scaffold output, and `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01` is rerun successfully with Owner audible confirmation.
+Day 1 has since passed after DEC-149 landed, `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` fixed the main TTS scaffold output, and the real LLM E2E smoke was rerun with Owner audible confirmation. Day 2 latency baseline also passed with warnings, making DEC-150 the current Day 3 governance step.
 
-Day 1 仍为失败。DEC-149 landing、`WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` 修复主 TTS scaffold output、并成功重跑 `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01` 且获得 Owner 听感确认之前，不得进入 latency baseline 或 early TTS。
+Day 1 已在 DEC-149 landing、`WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` 修复主 TTS scaffold output、并以 real LLM E2E smoke 重跑且获得 Owner 听感确认后通过。Day 2 latency baseline 也已带 warning 通过，因此 DEC-150 是当前 Day 3 governance step。
 
 ## Current Priority
 

@@ -1,0 +1,96 @@
+# DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS — frozen-exception allowlist
+#
+# Governance source:
+#   DEC-150 — JOI Voice First Speakable Chunk / Early TTS Authorization
+#   WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-DEC-01
+#
+# Default-off semantics:
+#   This ledger is ignored unless the caller explicitly sets:
+#     JOI_FROZEN_EXCEPTION=DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS
+#
+# Authorized work:
+#   A later implementation WP may add a bounded first-speakable-chunk / early-TTS
+#   path that starts TTS from the first verified safe speakable semantic chunk
+#   before the full LLM finalPayload is complete.
+#
+# Authorized frozen-sensitive scope:
+#   - src/orchestrator/duplexOrchestrator.ts may be modified only to connect the
+#     existing LLM stream / responseTiming / TTS handoff / segment playback
+#     evidence path to a bounded first-speakable-chunk early-TTS policy.
+#
+# Non-frozen helper / projection / test note:
+#   Non-frozen helper files under src/voice/..., Owner Continuous projection files,
+#   and relevant tests are not frozen-gate paths and are not listed below. DEC-150
+#   allows them only if needed to detect first speakable chunks, verify them through
+#   existing speakable contracts, emit bounded timing metadata, and test the same
+#   behavior.
+#
+# Authorized purpose:
+#   - Reduce speech end -> first main semantic audio from the Day 2 baseline.
+#   - Request TTS before full LLM finalPayload only after a candidate chunk passes
+#     DEC-145/146/148/149 verification.
+#   - Prove early TTS request, first segment / first artifact readiness, browser
+#     playback truth, and final reconciliation.
+#   - Avoid fake streaming claims when only final artifact truth is available.
+#   - Keep evidence bounded, metadata-only, and non-content-bearing.
+#
+# Allowed metadata examples:
+#   - firstSpeakableChunkDecision
+#   - firstSpeakableChunkReason
+#   - firstSpeakableChunkDetectedAt
+#   - firstSpeakableChunkVerifiedAt
+#   - firstSpeakableChunkRejectedClass
+#   - firstSpeakableChunkTransformClass
+#   - firstSpeakableChunkTextCharLength
+#   - earlyTtsRequestStartedAt
+#   - earlyTtsFirstSegmentArtifactReadyAt
+#   - earlyTtsFinalArtifactReadyAt
+#   - earlyTtsPlaybackStartedAt
+#   - earlyTtsSegmentId
+#   - earlyTtsFinalTtsId
+#   - earlyTtsPlaybackAudioId
+#   - earlyTtsStaleStatus
+#   - earlyTtsCancelReason
+#   - earlyTtsReconciliationStatus
+#   - earlyTtsPolicyVersion
+#
+# Candidate rejection / transform classes:
+#   - unsafe_partial_fragment
+#   - internal_strategy_language
+#   - prompt_like_language
+#   - transcript_echo_scaffold
+#   - acknowledgement_duplicate_after_presence
+#   - scaffold_or_debug_echo_response
+#   - contradicted_by_final_answer
+#   - too_short_for_tts
+#   - too_long_for_early_tts
+#
+# Relationship with DEC-145 through DEC-149:
+#   - DEC-145 handles same-turn Presence/main acknowledgement dedup.
+#   - DEC-146 sanitizes internal strategy/meta/scaffold phrases.
+#   - DEC-147 governs Presence cadence/context gating.
+#   - DEC-148 defines the durable Speakable Output Contract.
+#   - DEC-149 rejects or transforms main TTS scaffold / echo responses.
+#   - DEC-150 requires early chunks to pass those contracts before TTS.
+#
+# Explicitly NOT covered:
+#   - code implementation in the DEC-only WP itself
+#   - raw LLM delta speech before contract verification
+#   - provider interface/schema/runtime contract/WebSocket/endpoint changes
+#   - ASR/TTS/LLM behavior or model-route changes
+#   - TTS provider switch, voice change, asset synthesis, or local LLM deployment
+#   - provider-facing prosody fields or prosody lane implementation
+#   - full barge-in/cancel implementation, acoustic frontend, or multi-speaker mode
+#   - raw prompt, raw memory, raw internalStrategy, provider messages, provider
+#     request body, secrets, .env
+#   - raw audio, PCM, base64, WAV/blob export beyond existing bounded artifact paths
+#   - fake streaming claims when only final artifact readiness is available
+#   - broad prompt/personality/safety rewrite or user-content censorship
+#   - OPC execution, runtime restart/start, browser smoke, /synthesize, /recognize
+#   - persistent tunnel kill/recreate/cleanup or broad PID filtering
+#   - commit, push
+#
+# Gate usage:
+#   JOI_FROZEN_EXCEPTION=DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS npm run after:verify
+#
+src/orchestrator/duplexOrchestrator.ts

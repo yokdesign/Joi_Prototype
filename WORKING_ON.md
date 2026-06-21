@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` |
-| 名称 / Name | JOI Voice Main TTS Scaffold Response Suppression Implementation |
+| ID | `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-DEC-01` |
+| 名称 / Name | JOI First Speakable Chunk / Early TTS DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `cbe4287` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `7e8fbf5` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已实现 `DEC-149_VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION`。实现复用 DEC-148 `applySpeakableOutputContract` 作为 TTS handoff 前的唯一可朗读契约门，增加 bounded `userIntentClass`、`main_tts_echo_scaffold` / `debug_echo_response` / `low_semantic_echo_response` / `transcript_confirmation_without_need` / `scaffold_acknowledgement_loop` 分类，并把非授权 scaffold/echo 主 TTS 文本转换为自然 fallback `我在，你可以慢慢说。`；只有明确 transcript-confirmation intent 才允许“你刚刚说的是...”类确认句通过。TDD RED 已先复现 scaffold 泄漏，targeted tests 现为 `14 passed`，`git diff --check`、`npm run build`、`JOI_FROZEN_EXCEPTION=DEC-149_VOICE_MAIN_TTS_SCAFFOLD_RESPONSE_SUPPRESSION npm run after:verify` 均通过（full unit `2876 passed | 2 skipped`）。未改 provider route/model/interface、public debug console、`.env`、persistent tunnels 或 Walla WEM；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`；不提交不推送。Day 1 voice gate 仍需后续 E2E smoke 与 Owner audible confirmation。推荐下一步：Owner review/landing authorization；landing 后 rerun `WP-JOI-VOICE-SPEAKABLE-OUTPUT-CONTRACT-E2E-SMOKE-01`。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 `DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS`，基于 Day 2 latency baseline `debug-iym7wv` / `/tmp/joi-owner-continuous-exports/debug-iym7wv/1782025533469` 授权后续 first speakable chunk / early TTS 实现。关键依据：speech end -> main playback start p50 `10057ms` / max `20228ms`，TTS request -> artifact ready p50 `5024ms` / max `13784ms`，LLM request -> final p50 `2545ms`，browser playback startup p50 `2ms`，瓶颈主要在 CosyVoice TTS synthesis / waiting for full artifact，其次是 post-ASR handoff 与 full LLM final wait。DEC-150 要求未来实现不得朗读 raw LLM delta，early chunk 必须先通过 DEC-145/146/148/149，必须区分 early segment / final artifact / browser playback truth，并定义 turn/sub-turn ids、reconciliation、stale/canceled metadata 与 no-self-trigger evidence。不实现代码，不运行 runtime/browser/OPC，不调用 `/recognize` 或 `/synthesize`，不提交不推送；Walla WEM untouched。推荐下一步：Owner review/landing authorization；landing 后进入 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 
