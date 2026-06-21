@@ -223,15 +223,31 @@ function mapPlaybackRecords(records) {
   return byTurnId;
 }
 
+function recordIdsForTurnIndex(record) {
+  const ids = [
+    record.turnId,
+    record.parentTurnId,
+    record.segmentId,
+    record.earlyTtsSegmentId,
+  ].filter((value) => typeof value === "string" && value);
+  for (const id of [...ids]) {
+    const baseTurnId = baseTurnIdFromEarlySegmentId(id);
+    if (baseTurnId) ids.push(baseTurnId);
+  }
+  return [...new Set(ids)];
+}
+
 function mapRecordsByTurnId(records) {
   const byTurnId = new Map();
   for (const raw of records) {
     const record = asRecord(raw);
-    const turnId = typeof record.turnId === "string" ? record.turnId : "";
-    if (!turnId) continue;
-    const current = byTurnId.get(turnId) || [];
-    current.push(record);
-    byTurnId.set(turnId, current);
+    const ids = recordIdsForTurnIndex(record);
+    if (!ids.length) continue;
+    for (const turnId of ids) {
+      const current = byTurnId.get(turnId) || [];
+      if (!current.includes(record)) current.push(record);
+      byTurnId.set(turnId, current);
+    }
   }
   return byTurnId;
 }
@@ -569,6 +585,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     sessionId: typeof asRecord(loaded.manifest).sessionId === "string" ? loaded.manifest.sessionId : null,
     turnCount: turnCountFrom(loaded.manifest, loaded.payloads, rawTimelines),
     playbackRecordCount: playbackRecords.length,
+    segmentPlaybackRecordCount: segmentPlaybackRecords.length,
     playedTrueCount: playbackRecords.filter((record) => asRecord(record).played === true).length,
     turns,
     aggregate: buildAggregate(turns),
@@ -601,6 +618,7 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
     `SESSION_ID=${analysis.sessionId || "unknown"}`,
     `TURN_COUNT=${analysis.turnCount}`,
     `PLAYBACK_RECORD_COUNT=${analysis.playbackRecordCount}`,
+    `SEGMENT_PLAYBACK_RECORD_COUNT=${analysis.segmentPlaybackRecordCount || 0}`,
     `PLAYED_TRUE_COUNT=${analysis.playedTrueCount}`,
     `DOMINANT_BOTTLENECK=${analysis.bottleneckClassification}`,
     `FORBIDDEN_MARKERS=${formatForbiddenCounts(analysis.forbiddenMarkerScan)}`,

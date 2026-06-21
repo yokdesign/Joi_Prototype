@@ -191,6 +191,43 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer/i);
   });
 
+  it("records early TTS segment playback under the parent turn with bounded identity", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    api.registerVoiceTurn("turn-early");
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-early:early:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-early_early_0-seg-000.wav",
+      textPreview: "我听到了。",
+      isFinalSegment: false,
+    });
+    api.recordSegmentPlaybackAttempt({ turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackStart({ turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackEnd("natural", { turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
+
+    expect(api.hasSegmentPlaybackForTurn("turn-early")).toBe(true);
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-early",
+      parentTurnId: "turn-early",
+      segmentId: "turn-early:early:0",
+      earlyTtsSegmentId: "turn-early:early:0",
+      lane: "early_tts",
+      attempted: true,
+      played: true,
+      segmentPlaybackState: "ended",
+      playbackEndReason: "streaming_segment_end_natural",
+    });
+    expect(typeof log.segmentPlaybackRecords[0].requestedAt).toBe("number");
+    expect(typeof log.segmentPlaybackRecords[0].attemptedAt).toBe("number");
+
+    const timeline = api.getLatencyTurnTimelines()[0];
+    expect(timeline.segmentPlaybackRecordCount).toBe(1);
+    expect(timeline.segmentPlaybackTruthStatus).toBe("truthful");
+  });
+
   it("marks unplayed streaming segments as canceled without fake played=true", () => {
     const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1");
     api.recordSegmentPlaybackReady({ turnId: "turn-cancel", generation: 1, segmentIndex: 1, audioUri: "/audio/tts-audio/debug-x/turn-cancel-seg-001.wav" });
@@ -199,6 +236,10 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(log.segmentPlaybackRecords).toHaveLength(1);
     expect(log.segmentPlaybackRecords[0]).toMatchObject({
       played: false,
+      segmentPlaybackState: "canceled",
+      status: "canceled",
+      disabledReason: "owner_live_barge_in",
+      segmentPlaybackDisabledReason: "owner_live_barge_in",
       playbackEndReason: "streaming_segment_canceled_owner_live_barge_in",
     });
   });

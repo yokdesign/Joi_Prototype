@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-EARLY-TTS-PLAYBACK-TRUTH-AND-RECONCILIATION-FIX-01` |
-| 名称 / Name | Early TTS Playback Truth and Reconciliation Fix |
+| ID | `WP-JOI-EARLY-TTS-BROWSER-SEGMENT-PLAYBACK-WIRING-FIX-01` |
+| 名称 / Name | Early TTS Browser Segment Playback Wiring Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `a3c9559` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `a961737` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Owner E2E rerun `debug-obbykl` 证明 `a3c9559` 仍不够：server early TTS 与 downlink `turnId:early:0` 出现，但 browser `segmentPlaybackRecords=0`，final TTS 仍删除自然开场。当前 WP 已按 TDD 收紧 DEC-150：final exact-prefix removal 必须有 browser playback truth；server completion、chunk emitted、downlink delivered 均不算 audible truth。新增 bounded responseTiming reconciliation/playback-truth metadata，并让离线 analyzer 对历史 export 输出 `WARNINGS=early_tts_playback_truth_missing`。验证通过：targeted tests 39 passed，historical analyzer rerun passed，`git diff --check` passed，`npm run build` passed，`JOI_FROZEN_EXCEPTION=DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS npm run after:verify` passed（2917 passed / 2 skipped）。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、public debug console、`.env` 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Previous E2E `debug-aic6vh` 证明 server early `turnId:early:0` TTS 与 downlink 已存在，但 browser `segmentPlaybackRecords=0`、`streamingVoiceRequested=false`、`segmentPlaybackDisabledReason=streaming_flag_absent`，Owner 没有更早听到 semantic audio。当前 WP 按 TDD 修正浏览器证据通道：canonical `early-tts-e2e` URL 现在包含并验证 `ttsStreamingVerticalSliceV0=1`；Owner Continuous client 将 early segment 归属到 parent turn，记录 bounded `sessionId`/`turnId`/`parentTurnId`/`earlyTtsSegmentId`/`lane`/requested-attempted-started-ended/status/disabledReason；offline analyzer 能识别 parent-owned early segment playback truth，历史缺记录 export 仍报告 `early_tts_playback_truth_missing`。已验证 targeted tests 166 passed；后续还需 `git diff --check`、`npm run build`、扩大 targeted vitest、`after:verify`。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env` 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。Prosody/pause rendering defer 到 `WP-JOI-VOICE-TTS-PROSODY-PAUSE-RENDERING-GAP-DEC-01`。 |
 
 
 

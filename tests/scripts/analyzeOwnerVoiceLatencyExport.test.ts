@@ -283,6 +283,43 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("accepts parent-owned early segment playback records as browser playback truth", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-early",
+        earlyTtsSegmentId: "turn-early:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsSegmentId: "turn-early:early:0",
+        earlyTtsDownlinkDelivered: true,
+        earlyTtsBrowserPlaybackRecordCount: 1,
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackStartedAt: 3_100,
+        earlyTtsPlaybackEndedAt: 3_900,
+      });
+      expect(analysis.warnings).not.toContain("early_tts_playback_truth_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-early",
+        parentTurnId: "turn-early",
+        segmentId: "turn-early:early:0",
+        earlyTtsSegmentId: "turn-early:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 3_100,
+        endedAt: 3_900,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-early:early:0" }],
+    });
+  });
+
   it("writes bounded JSON analysis under /tmp when writeJson is enabled", async () => {
     await withExportFixture([timeline()], async (dir) => {
       const outputRoot = await mkdtemp(join(tmpdir(), "joi-latency-export-analysis-test-"));

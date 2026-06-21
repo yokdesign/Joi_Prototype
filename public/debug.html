@@ -3461,6 +3461,11 @@
         const candidate = streamingSegmentAudioCandidate(msg.sessionId || sessionId, turnId, segmentIndex);
         const info = {
           turnId,
+          parentTurnId: String(turnId).includes(":early:") ? String(turnId).slice(0, String(turnId).indexOf(":early:")) : "",
+          segmentId: String(turnId).includes(":early:") ? String(turnId) : "",
+          earlyTtsSegmentId: String(turnId).includes(":early:") ? String(turnId) : "",
+          lane: String(turnId).includes(":early:") ? "early_tts" : "main_tts",
+          sessionId: msg.sessionId || sessionId,
           generation: typeof ownerVoiceTurn.generation === "number" ? ownerVoiceTurn.generation : null,
           segmentIndex,
           audioUri: candidate.url,

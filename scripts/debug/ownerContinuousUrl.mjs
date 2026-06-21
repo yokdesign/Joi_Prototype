@@ -8,6 +8,7 @@ const DEFAULT_PROTOCOL = "http";
 const FLAG_ORDER = [
   "ownerContinuousVoiceV0",
   "presenceMicroResponseAudibleLaneV0",
+  "ttsStreamingVerticalSliceV0",
   "realtimeLatencyV0",
   "downlinkLagV0",
   "ownerContinuousAutoExportV0",
@@ -15,6 +16,7 @@ const FLAG_ORDER = [
 
 const OWNER_CONTINUOUS_FLAGS = ["ownerContinuousVoiceV0"];
 const PRESENCE_FLAGS = ["presenceMicroResponseAudibleLaneV0"];
+const TTS_STREAMING_SEGMENT_FLAGS = ["ttsStreamingVerticalSliceV0"];
 const EVIDENCE_FLAGS = ["realtimeLatencyV0", "downlinkLagV0", "ownerContinuousAutoExportV0"];
 
 export const OWNER_CONTINUOUS_URL_PRESETS = Object.freeze({
@@ -36,7 +38,7 @@ export const OWNER_CONTINUOUS_URL_PRESETS = Object.freeze({
   }),
   "early-tts-e2e": Object.freeze({
     description: "First Speakable Chunk / Early TTS E2E smoke URL; server early TTS remains controlled by JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true.",
-    flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...EVIDENCE_FLAGS]),
+    flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...TTS_STREAMING_SEGMENT_FLAGS, ...EVIDENCE_FLAGS]),
   }),
   "manual-audible-playback": Object.freeze({
     description: "Owner manual audible playback confirmation with presence lane and export evidence.",

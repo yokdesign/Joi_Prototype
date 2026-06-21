@@ -12,7 +12,7 @@ const PRESENCE_CADENCE_URL =
   "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&presenceMicroResponseAudibleLaneV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
 
 const EARLY_TTS_E2E_URL =
-  "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+  "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
 
 describe("ownerContinuousUrl canonical generator", () => {
   it("builds presence-cadence-e2e with ownerContinuousAutoExportV0=1", () => {
@@ -45,6 +45,7 @@ describe("ownerContinuousUrl canonical generator", () => {
 
     expect(url).toBe(EARLY_TTS_E2E_URL);
     expect(url).toContain("ownerContinuousVoiceV0=1");
+    expect(url).toContain("ttsStreamingVerticalSliceV0=1");
     expect(url).toContain("realtimeLatencyV0=1");
     expect(url).toContain("downlinkLagV0=1");
     expect(url).toContain("ownerContinuousAutoExportV0=1");
@@ -52,6 +53,7 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(url).not.toMatch(/firstSpeakable|earlyTts|JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0/u);
     expect(requiredFlagsForPreset("early-tts-e2e")).toEqual([
       "ownerContinuousVoiceV0",
+      "ttsStreamingVerticalSliceV0",
       "realtimeLatencyV0",
       "downlinkLagV0",
       "ownerContinuousAutoExportV0",
@@ -191,7 +193,9 @@ describe("ownerContinuousUrl canonical generator", () => {
   it("validator rejects early-tts-e2e wrong strict port and missing auto export", () => {
     const wrongPort = buildOwnerContinuousUrl("early-tts-e2e", { port: 8895 });
     const missingAutoExport =
-      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1";
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1&downlinkLagV0=1";
+    const missingStreamingFlag =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
 
     expect(validateOwnerContinuousUrl(wrongPort, {
       preset: "early-tts-e2e",
@@ -201,6 +205,9 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(validateOwnerContinuousUrl(missingAutoExport, {
       preset: "early-tts-e2e",
     }).errors).toContain("missing required flag ownerContinuousAutoExportV0=1");
+    expect(validateOwnerContinuousUrl(missingStreamingFlag, {
+      preset: "early-tts-e2e",
+    }).errors).toContain("missing required flag ttsStreamingVerticalSliceV0=1");
   });
 
   it("validator rejects /debug.html because the debug panel is served from root", () => {

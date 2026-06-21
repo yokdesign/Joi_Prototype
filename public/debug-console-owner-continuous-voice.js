@@ -570,6 +570,21 @@
     var cycles = groupLatencyMarksByCycle();
     var out = [];
     var transcripts = getTurnTranscripts();
+    var transcriptTurnIds = Object.create(null);
+    for (var transcriptIndex = 0; transcriptIndex < transcripts.length; transcriptIndex += 1) {
+      if (transcripts[transcriptIndex] && transcripts[transcriptIndex].turnId) {
+        transcriptTurnIds[transcripts[transcriptIndex].turnId] = true;
+      }
+    }
+    Object.keys(turnDiagnosticsByTurnId).forEach(function (turnId) {
+      if (!turnId || transcriptTurnIds[turnId]) return;
+      transcripts.push({
+        turnId: turnId,
+        generation: nullableNumber(turnDiagnosticsByTurnId[turnId] && turnDiagnosticsByTurnId[turnId].generation),
+        status: "diagnostic_only",
+      });
+      transcriptTurnIds[turnId] = true;
+    });
     for (var i = 0; i < transcripts.length; i += 1) {
       var entry = transcripts[i];
       if (!entry || !entry.turnId) continue;
@@ -2507,14 +2522,51 @@
     return n !== null && n >= 0 ? Math.floor(n) : 0;
   }
 
-  function segmentRecordKey(turnId, segmentIndex) {
-    return stringOrEmpty(turnId) + ":" + normalizeSegmentIndex(segmentIndex);
+  function segmentRecordKey(turnId, segmentIndex, segmentId) {
+    return stringOrEmpty(turnId) + ":" + stringOrEmpty(segmentId) + ":" + normalizeSegmentIndex(segmentIndex);
+  }
+
+  function segmentRecordKeyFromInfo(info) {
+    info = info || {};
+    return segmentRecordKey(info.turnId, info.segmentIndex, info.segmentId || info.earlyTtsSegmentId);
+  }
+
+  function sameSegmentRecord(a, b) {
+    return segmentRecordKeyFromInfo(a) === segmentRecordKeyFromInfo(b);
+  }
+
+  function parentTurnIdFromEarlySegmentId(value) {
+    var raw = stringOrEmpty(value);
+    var marker = ":early:";
+    var markerIndex = raw.indexOf(marker);
+    return markerIndex > 0 ? raw.slice(0, markerIndex) : "";
+  }
+
+  function normalizeSegmentLane(value, fallback) {
+    var lane = stringOrEmpty(value);
+    if (lane === "early_tts" || lane === "main_tts" || lane === "presence_micro_response") return lane;
+    return fallback || "main_tts";
   }
 
   function segmentInfoFrom(info) {
     info = info || {};
+    var rawTurnId = stringOrEmpty(info.turnId || state.activeTurnId);
+    var explicitSegmentId = stringOrEmpty(info.segmentId || info.earlyTtsSegmentId);
+    var earlySegmentFromTurn = parentTurnIdFromEarlySegmentId(rawTurnId) ? rawTurnId : "";
+    var earlySegmentFromExplicitId = parentTurnIdFromEarlySegmentId(explicitSegmentId) ? explicitSegmentId : "";
+    var earlyTtsSegmentId = earlySegmentFromExplicitId || earlySegmentFromTurn;
+    var inferredParentTurnId = parentTurnIdFromEarlySegmentId(earlyTtsSegmentId || rawTurnId);
+    var parentTurnId = stringOrEmpty(info.parentTurnId) || inferredParentTurnId || rawTurnId;
+    var lane = normalizeSegmentLane(info.lane, earlyTtsSegmentId ? "early_tts" : "main_tts");
+    var segmentId = explicitSegmentId || (lane === "early_tts" ? rawTurnId : "");
     return {
-      turnId: stringOrEmpty(info.turnId || state.activeTurnId),
+      sessionId: stringOrEmpty(info.sessionId),
+      turnId: parentTurnId,
+      parentTurnId: parentTurnId,
+      rawTurnId: rawTurnId,
+      segmentId: segmentId,
+      earlyTtsSegmentId: lane === "early_tts" ? (earlyTtsSegmentId || segmentId) : "",
+      lane: lane,
       generation: nullableNumber(info.generation) !== null ? nullableNumber(info.generation) : state.activeGeneration,
       segmentIndex: normalizeSegmentIndex(info.segmentIndex),
       audioUri: stringOrEmpty(info.audioUri),
@@ -2537,7 +2589,7 @@
       }
     });
     if (state.currentSegmentRecord) {
-      var currentKey = segmentRecordKey(state.currentSegmentRecord.turnId, state.currentSegmentRecord.segmentIndex);
+      var currentKey = segmentRecordKeyFromInfo(state.currentSegmentRecord);
       if (!seen[currentKey]) out.push(state.currentSegmentRecord);
     }
     return out;
@@ -2547,12 +2599,12 @@
     var out = segmentPlaybackRecords.slice();
     var seen = Object.create(null);
     for (var i = 0; i < out.length; i += 1) {
-      if (out[i]) seen[segmentRecordKey(out[i].turnId, out[i].segmentIndex)] = true;
+      if (out[i]) seen[segmentRecordKeyFromInfo(out[i])] = true;
     }
     var live = liveSegmentRecords();
     for (var j = 0; j < live.length; j += 1) {
       if (!live[j]) continue;
-      var key = segmentRecordKey(live[j].turnId, live[j].segmentIndex);
+      var key = segmentRecordKeyFromInfo(live[j]);
       if (!seen[key]) out.push(live[j]);
     }
     return out.map(function (rec) { return Object.assign({}, rec); });
@@ -2563,10 +2615,13 @@
     rec.played = false;
     rec.attempted = false;
     rec.segmentPlaybackState = "ready";
-    rec.readyAt = Date.now();
+    rec.status = "ready";
+    rec.requestedAt = Date.now();
+    rec.segmentPlaybackRequestedAt = rec.requestedAt;
+    rec.readyAt = rec.requestedAt;
     rec.playbackStartTurnId = null;
     rec.playbackEndReason = null;
-    pendingSegmentPlaybackRecords[segmentRecordKey(rec.turnId, rec.segmentIndex)] = rec;
+    pendingSegmentPlaybackRecords[segmentRecordKeyFromInfo(rec)] = rec;
     var diag = ensureTurnDiagnostic(rec.turnId);
     if (diag) {
       diag.generation = rec.generation;
@@ -2579,6 +2634,10 @@
     }
     log("streaming_segment_audio_ready", {
       turnId: rec.turnId,
+      parentTurnId: rec.parentTurnId,
+      rawTurnId: rec.rawTurnId,
+      segmentId: rec.segmentId,
+      lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
@@ -2590,13 +2649,15 @@
 
   function recordSegmentPlaybackAttempt(info) {
     var base = segmentInfoFrom(info);
-    var key = segmentRecordKey(base.turnId, base.segmentIndex);
-    var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex ? state.currentSegmentRecord : base);
+    var key = segmentRecordKeyFromInfo(base);
+    var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base) ? state.currentSegmentRecord : base);
     delete pendingSegmentPlaybackRecords[key];
     rec.played = rec.played === true;
     rec.attempted = true;
     rec.segmentPlaybackState = "attempting";
+    rec.status = "attempting";
     rec.segmentPlaybackAttemptedAt = Date.now();
+    rec.attemptedAt = rec.segmentPlaybackAttemptedAt;
     rec.playbackStartTurnId = null;
     rec.playbackEndReason = null;
     state.currentSegmentRecord = rec;
@@ -2607,6 +2668,10 @@
     }
     log("streaming_segment_playback_attempt", {
       turnId: rec.turnId,
+      parentTurnId: rec.parentTurnId,
+      rawTurnId: rec.rawTurnId,
+      segmentId: rec.segmentId,
+      lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
@@ -2616,14 +2681,15 @@
 
   function recordSegmentPlaybackStart(info) {
     var base = segmentInfoFrom(info);
-    var key = segmentRecordKey(base.turnId, base.segmentIndex);
-    var rec = state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex
+    var key = segmentRecordKeyFromInfo(base);
+    var rec = state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base)
       ? state.currentSegmentRecord
       : (pendingSegmentPlaybackRecords[key] || base);
     delete pendingSegmentPlaybackRecords[key];
     rec.played = true;
     rec.attempted = rec.attempted === true;
     rec.segmentPlaybackState = "playing";
+    rec.status = "playing";
     rec.segmentPlaybackPlayResolvedAt = Date.now();
     rec.startedAt = rec.segmentPlaybackPlayResolvedAt;
     rec.playbackStartTurnId = rec.turnId;
@@ -2636,6 +2702,10 @@
     }
     log("streaming_segment_playback_start", {
       turnId: rec.turnId,
+      parentTurnId: rec.parentTurnId,
+      rawTurnId: rec.rawTurnId,
+      segmentId: rec.segmentId,
+      lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
@@ -2645,15 +2715,17 @@
 
   function recordSegmentPlaybackEnd(reason, info) {
     var base = segmentInfoFrom(info);
-    var rec = state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex
+    var key = segmentRecordKeyFromInfo(base);
+    var rec = state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base)
       ? state.currentSegmentRecord
-      : (pendingSegmentPlaybackRecords[segmentRecordKey(base.turnId, base.segmentIndex)] || base);
-    delete pendingSegmentPlaybackRecords[segmentRecordKey(base.turnId, base.segmentIndex)];
+      : (pendingSegmentPlaybackRecords[key] || base);
+    delete pendingSegmentPlaybackRecords[key];
     rec.played = rec.played === true;
     rec.segmentPlaybackState = "ended";
+    rec.status = "ended";
     rec.endedAt = Date.now();
     rec.playbackEndReason = reason === "natural" ? "streaming_segment_end_natural" : "streaming_segment_" + stringOrEmpty(reason || "ended");
-    if (state.currentSegmentRecord && state.currentSegmentRecord.turnId === rec.turnId && state.currentSegmentRecord.segmentIndex === rec.segmentIndex) {
+    if (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, rec)) {
       state.currentSegmentRecord = null;
     }
     var diag = ensureTurnDiagnostic(rec.turnId);
@@ -2666,6 +2738,10 @@
     if (segmentPlaybackRecords.length > 500) segmentPlaybackRecords.shift();
     log("streaming_segment_playback_end", {
       turnId: rec.turnId,
+      parentTurnId: rec.parentTurnId,
+      rawTurnId: rec.rawTurnId,
+      segmentId: rec.segmentId,
+      lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       reason: rec.playbackEndReason,
@@ -2677,19 +2753,23 @@
   function recordSegmentPlaybackCanceled(info) {
     info = info || {};
     var base = segmentInfoFrom(info);
-    var key = segmentRecordKey(base.turnId, base.segmentIndex);
-    var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && state.currentSegmentRecord.turnId === base.turnId && state.currentSegmentRecord.segmentIndex === base.segmentIndex ? state.currentSegmentRecord : base);
+    var key = segmentRecordKeyFromInfo(base);
+    var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base) ? state.currentSegmentRecord : base);
     delete pendingSegmentPlaybackRecords[key];
-    if (state.currentSegmentRecord && state.currentSegmentRecord.turnId === rec.turnId && state.currentSegmentRecord.segmentIndex === rec.segmentIndex) state.currentSegmentRecord = null;
+    if (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, rec)) state.currentSegmentRecord = null;
     rec.played = rec.played === true;
     rec.segmentPlaybackState = "canceled";
+    rec.status = "canceled";
     rec.endedAt = Date.now();
-    rec.playbackEndReason = "streaming_segment_canceled_" + stringOrEmpty(info && info.reason ? info.reason : "unknown");
+    rec.disabledReason = safeSegmentDiagnosticText(info && info.reason ? info.reason : "unknown", 80);
+    rec.segmentPlaybackDisabledReason = rec.disabledReason;
+    rec.playbackEndReason = "streaming_segment_canceled_" + rec.disabledReason;
     if (info.reason === "autoplay_rejected" || info.rejectionName || info.rejectionMessage) {
       rec.attempted = true;
       if (nullableNumber(rec.segmentPlaybackAttemptedAt) === null) rec.segmentPlaybackAttemptedAt = rec.endedAt;
       rec.segmentPlaybackPlayRejectedAt = rec.endedAt;
       rec.segmentPlaybackRejectName = safeSegmentDiagnosticText(info.rejectionName || "Error", 80);
+      rec.errorClass = rec.segmentPlaybackRejectName;
       rec.segmentPlaybackRejectMessage = safeSegmentDiagnosticText(info.rejectionMessage || "play rejected", 240);
     }
     var diag = ensureTurnDiagnostic(rec.turnId);
@@ -2705,6 +2785,10 @@
     if (segmentPlaybackRecords.length > 500) segmentPlaybackRecords.shift();
     log("streaming_segment_playback_canceled", {
       turnId: rec.turnId,
+      parentTurnId: rec.parentTurnId,
+      rawTurnId: rec.rawTurnId,
+      segmentId: rec.segmentId,
+      lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       reason: rec.playbackEndReason,
@@ -2718,8 +2802,17 @@
   function segmentPlaybackRecordsForTurn(turnId) {
     var out = [];
     var records = allSegmentPlaybackRecords();
+    var id = stringOrEmpty(turnId);
     for (var i = 0; i < records.length; i += 1) {
-      if (records[i] && records[i].turnId === turnId) out.push(Object.assign({}, records[i]));
+      if (!records[i]) continue;
+      if (
+        records[i].turnId === id
+        || records[i].parentTurnId === id
+        || records[i].segmentId === id
+        || records[i].earlyTtsSegmentId === id
+      ) {
+        out.push(Object.assign({}, records[i]));
+      }
     }
     return out;
   }
@@ -2734,8 +2827,15 @@
 
   function hasPendingOrActiveSegmentPlaybackForTurn(turnId) {
     var records = liveSegmentRecords();
+    var id = stringOrEmpty(turnId);
     for (var i = 0; i < records.length; i += 1) {
-      if (records[i] && records[i].turnId === turnId) return true;
+      if (!records[i]) continue;
+      if (
+        records[i].turnId === id
+        || records[i].parentTurnId === id
+        || records[i].segmentId === id
+        || records[i].earlyTtsSegmentId === id
+      ) return true;
     }
     return false;
   }
