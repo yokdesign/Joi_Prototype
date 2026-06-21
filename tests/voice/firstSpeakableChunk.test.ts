@@ -65,6 +65,29 @@ describe("first speakable chunk candidate detection (DEC-150)", () => {
     });
   });
 
+  it("rejects a first speakable chunk that is only a parenthetical aside", () => {
+    expect(detectFirstSpeakableChunkCandidate({
+      accumulatedText: "（关于延迟的事...我在这儿，会等你说完的。）",
+    })).toMatchObject({
+      decision: "rejected_unsafe",
+      reason: "parenthetical_aside_rejected",
+      candidateText: null,
+      rejectedClass: "meta_parenthetical",
+    });
+  });
+
+  it("skips a leading suppressed parenthetical aside and keeps the first safe candidate", () => {
+    expect(detectFirstSpeakableChunkCandidate({
+      accumulatedText: "（轻声说）我会陪你慢慢说。后面继续。",
+      minChars: 4,
+    })).toMatchObject({
+      decision: "candidate_ready",
+      reason: "safe_complete_sentence",
+      candidateText: "我会陪你慢慢说。",
+      rejectedClass: null,
+    });
+  });
+
   it("avoids duplicate presence acknowledgement where Presence already played", () => {
     expect(detectFirstSpeakableChunkCandidate({
       accumulatedText: "我在，你慢慢说。",

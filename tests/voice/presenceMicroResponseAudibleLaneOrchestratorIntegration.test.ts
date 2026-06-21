@@ -344,6 +344,45 @@ describe("presence micro-response audible lane orchestrator integration (DEC-144
   });
 
 
+  it("suppresses parenthetical asides before streamSpeak and bounded playback previews", async () => {
+    setEnv({});
+    const fixture = makeFixedReplyFixture(
+      "嗯，我听到了。很多东西缠在一起的时候，确实很难理清。不用急着说清楚。（关于延迟的事...我在这儿，会等你说完的。）你现在最想说的是什么？",
+      "parenthetical-aside-contract-session",
+    );
+    fixture.orchestrator.startSession(fixture.sessionId, "dev");
+    fixture.orchestrator.injectTextTurn(fixture.sessionId, "实时延迟已经达到9秒了。 ");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const turnFinished = fixture.sent.find(
+      (message): message is Extract<ServerMessage, { type: "turn_finished" }> => message.type === "turn_finished",
+    );
+    const timing = turnFinished?.payload.transcript.responseTiming;
+
+    expect(fixture.tts.texts).toEqual([
+      "嗯，我听到了。很多东西缠在一起的时候，确实很难理清。不用急着说清楚。你现在最想说的是什么？",
+    ]);
+    expect(fixture.tts.texts[0]).not.toContain("关于延迟");
+    expect(fixture.tts.texts[0]).not.toMatch(/[()（）]/u);
+    expect(turnFinished?.payload.assistantText).toBe(fixture.tts.texts[0]);
+    expect(timing).toMatchObject({
+      speakableOutputContractDecision: "transformed",
+      speakableOutputContractReason: "parenthetical_aside_suppressed",
+      speakableOutputContractRejectedClass: "meta_parenthetical",
+      speakableOutputContractTransformClass: "meta_parenthetical_suppressed",
+      ttsRequestTextPreview: "嗯，我听到了。很多东西缠在一起的时候，确实很难理清。不用急着说清楚。你现在最想说的是什么？",
+      assistantTextEqualsTtsRequestText: false,
+      llmToTtsTextChanged: true,
+      llmToTtsTextChangeReason: "sanitized",
+    });
+    expect(JSON.stringify({
+      ttsRequestTextPreview: timing?.ttsRequestTextPreview,
+      assistantTextPreview: timing?.assistantTextPreview,
+      speakableOutputContractRejectedClass: timing?.speakableOutputContractRejectedClass,
+      speakableOutputContractTransformClass: timing?.speakableOutputContractTransformClass,
+    })).not.toMatch(/关于延迟|会等你说完|rawPrompt|rawMemory|providerMessages|providerRequestBody/u);
+  });
+
   it("applies the DEC-148 speakable output contract as the final TTS handoff guard", async () => {
     setEnv({});
     const fixture = makeFixedReplyFixture(

@@ -51,6 +51,7 @@ const FORBIDDEN_MARKER_CLASSES = Object.freeze({
   internal_scaffold: Object.freeze(["我先接住", "先接住", "接住你现在的这一下", "从你的表达来看", "这背后可能是"]),
   prompt_like_or_ai_meta: Object.freeze(["作为一个AI", "系统指令", "提示词", "tool call", "raw prompt", "memory context"]),
   scaffold_echo: Object.freeze(["你刚刚说的是", "你刚才说的是", "你说的是", "我听到的是", "我在，你可以继续说"]),
+  parenthetical_aside: Object.freeze(["（关于延迟", "（停顿", "（轻声", "（系统提示", "（内部备注", "(processing", "(pause"]),
   raw_payload_marker: Object.freeze(["provider request", "provider body", "base64", "PCM", "wav blob"]),
 });
 

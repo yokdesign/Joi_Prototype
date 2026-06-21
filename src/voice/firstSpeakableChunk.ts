@@ -1,3 +1,5 @@
+import { suppressNonSpeakableParentheticals } from "./parentheticalAsideSuppression.js";
+
 export const FIRST_SPEAKABLE_CHUNK_POLICY_VERSION = "dec-150-v1" as const;
 export const FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE = "JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0" as const;
 
@@ -51,6 +53,7 @@ export type FirstSpeakableChunkReason =
   | "transcript_echo_scaffold_rejected"
   | "prompt_like_or_ai_meta_rejected"
   | "presence_acknowledgement_duplicate_rejected"
+  | "parenthetical_aside_rejected"
   | "early_chunk_already_emitted";
 export type FirstSpeakableChunkRejectedClass =
   | "unsafe_partial_fragment"
@@ -61,6 +64,9 @@ export type FirstSpeakableChunkRejectedClass =
   | "scaffold_or_debug_echo_response"
   | "too_short_for_tts"
   | "too_long_for_early_tts"
+  | "parenthetical_aside"
+  | "stage_direction"
+  | "meta_parenthetical"
   | null;
 
 export interface FirstSpeakableChunkInput {
@@ -166,11 +172,17 @@ export function detectFirstSpeakableChunkCandidate(input: FirstSpeakableChunkInp
     };
   }
 
-  const candidate = firstCompleteCandidate(input.accumulatedText);
+  const parentheticalSuppression = suppressNonSpeakableParentheticals(input.accumulatedText);
+  if (parentheticalSuppression.changed && !parentheticalSuppression.text) {
+    return rejected("parenthetical_aside_rejected", parentheticalSuppression.firstRejectedClass || "parenthetical_aside");
+  }
+
+  const candidateSource = parentheticalSuppression.changed ? parentheticalSuppression.text : input.accumulatedText;
+  const candidate = firstCompleteCandidate(candidateSource);
   if (!candidate) {
     return {
       decision: "no_candidate",
-      reason: input.accumulatedText.trim() ? "no_complete_boundary" : "awaiting_complete_candidate",
+      reason: candidateSource.trim() ? "no_complete_boundary" : "awaiting_complete_candidate",
       candidateText: null,
       rejectedClass: null,
       policyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,

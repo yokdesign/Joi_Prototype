@@ -200,6 +200,72 @@ describe("speakable output contract (DEC-148)", () => {
     });
   });
 
+  it("suppresses parenthetical asides before TTS while preserving surrounding speakable text", () => {
+    const observed = applySpeakableOutputContract({
+      text: "嗯，我听到了。很多东西缠在一起的时候，确实很难理清。不用急着说清楚。（关于延迟的事...我在这儿，会等你说完的。）你现在最想说的是什么？",
+      linkedTurnId: "turn-parenthetical-observed",
+      nowMs: 150_200,
+    });
+
+    expect(observed).toMatchObject({
+      speakableText: "嗯，我听到了。很多东西缠在一起的时候，确实很难理清。不用急着说清楚。你现在最想说的是什么？",
+      decision: "transformed",
+      reason: "parenthetical_aside_suppressed",
+      rejectedClass: "meta_parenthetical",
+      transformClass: "meta_parenthetical_suppressed",
+      changed: true,
+      safeToSpeak: true,
+    });
+    expect(observed.speakableText).not.toContain("关于延迟");
+    expect(JSON.stringify(observed.metadata)).not.toContain("关于延迟");
+
+    expect(applySpeakableOutputContract({
+      text: "我会陪你慢慢说。（关于延迟的事...我在这儿，会等你说完的。）你不用急。",
+      nowMs: 150_201,
+    })).toMatchObject({
+      speakableText: "我会陪你慢慢说。你不用急。",
+      reason: "parenthetical_aside_suppressed",
+      rejectedClass: "meta_parenthetical",
+    });
+  });
+
+  it("suppresses stage direction and meta parentheticals without speaking the raw aside", () => {
+    for (const text of [
+      "（停顿一下）",
+      "（轻声说）",
+      "（系统提示：先安抚用户）",
+      "（内部备注：等待生成完成）",
+      "(processing latency note)",
+    ]) {
+      const result = applySpeakableOutputContract({ text, nowMs: 150_210 });
+
+      expect(result).toMatchObject({
+        speakableText: "我在，你可以慢慢说。",
+        decision: "rejected_to_fallback",
+        reason: "parenthetical_aside_suppressed",
+        changed: true,
+        safeToSpeak: true,
+      });
+      expect(result.speakableText).not.toMatch(/[()（）]/u);
+    }
+  });
+
+  it("preserves natural semantic parentheticals that are part of the spoken content", () => {
+    const result = applySpeakableOutputContract({
+      text: "我们可以从“时间感”（也就是你刚刚说的早晚变化）开始聊。",
+      nowMs: 150_220,
+    });
+
+    expect(result).toMatchObject({
+      speakableText: "我们可以从“时间感”（也就是你刚刚说的早晚变化）开始聊。",
+      decision: "accepted",
+      reason: "natural_speakable_text",
+      rejectedClass: null,
+      transformClass: "no_transform",
+      changed: false,
+    });
+  });
+
   it("classifies low-semantic acknowledgement loops while preserving allowed transcript confirmation", () => {
     expect(applySpeakableOutputContract({
       text: "我在，你可以继续说。",

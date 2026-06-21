@@ -358,6 +358,25 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("classifies unsafe parenthetical aside previews without printing the full aside", async () => {
+    await withExportFixture([
+      timeline({
+        ttsRequestTextPreview: "嗯，我听到了。（关于延迟的事...我在这儿，会等你说完的。）你慢慢说。",
+      }),
+    ], async (dir) => {
+      const logs: string[] = [];
+      const code = await runOwnerVoiceLatencyExportAnalyzerCli([dir, "--no-write"], {
+        log: (value: string) => logs.push(value),
+        error: (value: string) => logs.push(value),
+      });
+      const output = logs.join("\n");
+
+      expect(code).toBe(0);
+      expect(output).toContain("parenthetical_aside:1");
+      expect(output).not.toContain("会等你说完");
+    });
+  });
+
   it("does not treat pre-contract assistant previews as spoken playback text", async () => {
     await withExportFixture([
       timeline({

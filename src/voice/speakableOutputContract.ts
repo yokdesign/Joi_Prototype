@@ -1,3 +1,9 @@
+import {
+  suppressNonSpeakableParentheticals,
+  type ParentheticalRejectedClass,
+  type ParentheticalSuppressionClass,
+} from "./parentheticalAsideSuppression.js";
+
 export const SPEAKABLE_OUTPUT_CONTRACT_POLICY_VERSION = "dec-148-v1" as const;
 
 export type SpeakableOutputContractUserIntentClass =
@@ -18,7 +24,8 @@ export type SpeakableOutputContractReason =
   | "unsafe_partial_fragment_rejected"
   | "provider_artifact_rejected"
   | "internal_boundary_disclaimer_softened"
-  | "main_tts_scaffold_suppressed";
+  | "main_tts_scaffold_suppressed"
+  | "parenthetical_aside_suppressed";
 export type SpeakableOutputContractRejectedClass =
   | "internal_strategy_language"
   | "therapeutic_technique_description"
@@ -35,6 +42,7 @@ export type SpeakableOutputContractRejectedClass =
   | "low_semantic_echo_response"
   | "transcript_confirmation_without_need"
   | "scaffold_acknowledgement_loop"
+  | ParentheticalRejectedClass
   | null;
 export type SpeakableOutputContractTransformClass =
   | "no_transform"
@@ -47,7 +55,8 @@ export type SpeakableOutputContractTransformClass =
   | "fallback_to_safe_presence"
   | "removed_transcript_echo_scaffold"
   | "replaced_echo_scaffold_with_natural_response"
-  | "fallback_to_product_presence";
+  | "fallback_to_product_presence"
+  | ParentheticalSuppressionClass;
 export type SpeakableOutputContractDeliveryIntentClass =
   | "neutral_companion"
   | "soft_grounding"
@@ -348,7 +357,19 @@ function removeMetaResponseStrategy(text: string): string | null {
 }
 
 export function applySpeakableOutputContract(input: SpeakableOutputContractInput): SpeakableOutputContractResult {
-  const text = normalizeSpeakableText(input.text);
+  let text = normalizeSpeakableText(input.text);
+  const parentheticalSuppression = suppressNonSpeakableParentheticals(text);
+
+  if (parentheticalSuppression.changed) {
+    text = normalizeSpeakableText(parentheticalSuppression.text);
+    if (!text) {
+      return fallbackResult(
+        input,
+        "parenthetical_aside_suppressed",
+        parentheticalSuppression.firstRejectedClass || "parenthetical_aside",
+      );
+    }
+  }
 
   if (hasRawToolOrProviderArtifact(text)) {
     return fallbackResult(input, "provider_artifact_rejected", "raw_tool_or_provider_artifact");
@@ -420,6 +441,18 @@ export function applySpeakableOutputContract(input: SpeakableOutputContractInput
   }
 
   const deliveryIntentClass = classifyDeliveryIntent(text);
+  if (parentheticalSuppression.changed) {
+    return result(
+      input,
+      text,
+      "transformed",
+      "parenthetical_aside_suppressed",
+      parentheticalSuppression.firstRejectedClass || "parenthetical_aside",
+      parentheticalSuppression.firstSuppressionClass,
+      deliveryIntentClass,
+    );
+  }
+
   return {
     speakableText: input.text,
     decision: "accepted",

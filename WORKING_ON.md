@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-EARLY-TTS-BROWSER-SEGMENT-PLAYBACK-WIRING-FIX-01` |
-| 名称 / Name | Early TTS Browser Segment Playback Wiring Fix |
+| ID | `WP-JOI-VOICE-SPEAKABLE-CONTRACT-PARENTHETICAL-ASIDE-SUPPRESSION-01` |
+| 名称 / Name | Speakable Contract Parenthetical Aside Suppression |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `a961737` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `0c0f8c1` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Previous E2E `debug-aic6vh` 证明 server early `turnId:early:0` TTS 与 downlink 已存在，但 browser `segmentPlaybackRecords=0`、`streamingVoiceRequested=false`、`segmentPlaybackDisabledReason=streaming_flag_absent`，Owner 没有更早听到 semantic audio。当前 WP 按 TDD 修正浏览器证据通道：canonical `early-tts-e2e` URL 现在包含并验证 `ttsStreamingVerticalSliceV0=1`；Owner Continuous client 将 early segment 归属到 parent turn，记录 bounded `sessionId`/`turnId`/`parentTurnId`/`earlyTtsSegmentId`/`lane`/requested-attempted-started-ended/status/disabledReason；offline analyzer 能识别 parent-owned early segment playback truth，历史缺记录 export 仍报告 `early_tts_playback_truth_missing`。已验证 targeted tests 166 passed；后续还需 `git diff --check`、`npm run build`、扩大 targeted vitest、`after:verify`。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env` 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。Prosody/pause rendering defer 到 `WP-JOI-VOICE-TTS-PROSODY-PAUSE-RENDERING-GAP-DEC-01`。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：E2E session `debug-24omuz` 中 turn `ba5cc895-8732-492e-9106-4b8ba515e33d` 证明括号旁白已进入 `assistantText` 与 `ttsRequestText` 并被播放，根因是 DEC-148 contract 将其接受为 `natural_speakable_text`。本 WP 按 TDD 新增 parenthetical aside suppression：主 TTS handoff 会移除 stage-direction/meta/debug/latency/internal-process parentheticals，保留自然语义括号；DEC-150 first-speakable chunk 会拒绝纯括号旁白并跳过 leading suppressed parenthetical；offline analyzer 增加 bounded `parenthetical_aside` forbidden marker class，不打印完整 raw aside。`git diff --check`、`npm run build`、完整 targeted vitest（55 passed）、`JOI_FROZEN_EXCEPTION=DEC-148_VOICE_SPEAKABLE_OUTPUT_CONTRACT npm run after:verify`（2926 passed / 2 skipped）均已通过；历史 export analyzer 复跑输出 bounded `FORBIDDEN_MARKERS=parenthetical_aside:7` 且未打印完整 raw aside。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、`.env`、public debug console 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。Early TTS browser playback truth 仍分离到 `WP-JOI-EARLY-TTS-BROWSER-SEGMENT-PLAYBACK-TRUTH-FIX-02`。 |
 
 
 

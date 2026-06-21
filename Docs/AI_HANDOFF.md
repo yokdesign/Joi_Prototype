@@ -110,6 +110,10 @@ Day 1 voice gate has since passed after DEC-149 implementation landed and the re
 
 Day 1 voice gate 已在 DEC-149 implementation landing 后，通过 real LLM Speakable Output Contract E2E smoke 重跑与 Owner 明确听感确认。
 
+`WP-JOI-VOICE-SPEAKABLE-CONTRACT-PARENTHETICAL-ASIDE-SUPPRESSION-01` closes a later DEC-148 gap found in Early TTS E2E session `debug-24omuz`: one turn placed a parenthetical aside in both assistant text and `ttsRequestText`, so CosyVoice correctly spoke it. The contract now suppresses non-speakable parentheticals before TTS handoff, including stage directions, internal/debug/latency/process annotations, and meta parentheticals, while preserving natural semantic parentheses. The same shared guard is used by DEC-150 first-speakable chunk detection so early TTS cannot start from a parenthetical aside.
+
+`WP-JOI-VOICE-SPEAKABLE-CONTRACT-PARENTHETICAL-ASIDE-SUPPRESSION-01` 关闭了 Early TTS E2E session `debug-24omuz` 暴露的 DEC-148 缺口：某一轮把括号旁白同时放进 assistant text 与 `ttsRequestText`，因此 CosyVoice 按请求正常读出。当前 contract 会在 TTS handoff 前抑制不可朗读括号内容，包括 stage direction、internal/debug/latency/process annotation 与 meta parenthetical，同时保留自然语义括号。DEC-150 first-speakable chunk detection 也复用同一 guard，避免 early TTS 从括号旁白启动。
+
 ## TTS First-audio Latency Diagnostics / TTS 首音频延迟诊断
 
 Doc 226 / DEC-140 covers `WP-VOICE-TTS-FIRST-AUDIO-LATENCY-DIAGNOSTICS-01`. The current implementation adds bounded CosyVoice TTS diagnostics for first chunk start/completion, chunk duration distribution, slowest chunk, WAV merge, artifact write, artifact readiness, and the artifact-after-completion limitation.
