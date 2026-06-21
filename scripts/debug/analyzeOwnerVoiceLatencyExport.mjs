@@ -1,0 +1,559 @@
+#!/usr/bin/env node
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const DEFAULT_OUTPUT_ROOT = "/tmp/joi-latency-export-analysis";
+const SAFE_PREVIEW_MAX = 48;
+
+const EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
+const REQUIRED_EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
+
+const FILE_PATTERNS = Object.freeze({
+  transcript: /^owner-continuous-voice-transcript-.*\.json$/,
+  log: /^owner-continuous-voice-log-.*\.json$/,
+  latency: /^realtime-latency-report-.*\.json$/,
+  downlink: /^downlink-lag-report-.*\.json$/,
+});
+
+const AGGREGATE_FIELDS = Object.freeze([
+  "speechEndToAsrFinalMs",
+  "asrFinalToTranscriptFinalMs",
+  "transcriptFinalToLlmRequestMs",
+  "llmRequestToFirstTokenMs",
+  "llmRequestToFinalMs",
+  "ttsRequestToFirstArtifactMs",
+  "artifactReadyToPlaybackStartMs",
+  "speechEndToFirstMainPlaybackMs",
+]);
+
+const SAFE_TEXT_FIELDS = new Set([
+  "utterancePreview",
+  "playbackTextPreview",
+  "finalTextPreview",
+  "asrFinalTextPreview",
+  "firstTranscriptPartialPreview",
+  "lastTranscriptPartialPreview",
+  "partialSequencePreview",
+  "assistantTextPreview",
+  "ttsRequestTextPreview",
+  "ttsInputPreview",
+  "ttsSpeechTextPreview",
+  "ttsFirstChunkTextPreview",
+  "llmOutputPreview",
+  "llmOutputEndingPreview",
+  "memoryTopPreview",
+]);
+
+const FORBIDDEN_MARKER_CLASSES = Object.freeze({
+  internal_scaffold: Object.freeze(["我先接住", "先接住", "接住你现在的这一下", "从你的表达来看", "这背后可能是"]),
+  prompt_like_or_ai_meta: Object.freeze(["作为一个AI", "系统指令", "提示词", "tool call", "raw prompt", "memory context"]),
+  scaffold_echo: Object.freeze(["你刚刚说的是", "你刚才说的是", "你说的是", "我听到的是", "我在，你可以继续说"]),
+  raw_payload_marker: Object.freeze(["provider request", "provider body", "base64", "PCM", "wav blob"]),
+});
+
+function asRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function toFiniteNumber(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function firstNumber(record, keys) {
+  const source = asRecord(record);
+  for (const key of keys) {
+    const value = toFiniteNumber(source[key]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+function firstString(record, keys) {
+  const source = asRecord(record);
+  for (const key of keys) {
+    if (typeof source[key] === "string" && source[key]) return source[key];
+  }
+  return "";
+}
+
+function positiveDurationMs(start, end) {
+  const a = toFiniteNumber(start);
+  const b = toFiniteNumber(end);
+  if (a === null || b === null) return null;
+  const value = b - a;
+  return value >= 0 && Number.isFinite(value) ? value : null;
+}
+
+function boundedPreview(value, max = SAFE_PREVIEW_MAX) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  const compact = value.replace(/\s+/g, " ").trim();
+  return compact.length <= max ? compact : `${compact.slice(0, max)}...`;
+}
+
+function safeTimestamp() {
+  return new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+async function readJsonFile(path) {
+  const raw = await readFile(path, "utf8");
+  return JSON.parse(raw);
+}
+
+function resolveExportFilePath(exportDir, spec) {
+  const record = asRecord(spec);
+  const rawPath = typeof record.path === "string" ? record.path : "";
+  const rawName = typeof record.name === "string" ? record.name : "";
+  if (rawPath) return resolve(rawPath);
+  if (rawName) return resolve(exportDir, rawName);
+  return null;
+}
+
+async function findExportFile(exportDir, kind) {
+  const entries = await readdir(exportDir, { withFileTypes: true });
+  const names = entries
+    .filter((entry) => entry.isFile() && FILE_PATTERNS[kind].test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+  return names.length ? resolve(exportDir, names[names.length - 1]) : null;
+}
+
+async function loadKindFromManifest(exportDir, manifest, kind, warnings, filesFound) {
+  const spec = asRecord(asRecord(manifest).files)[kind];
+  const filePath = resolveExportFilePath(exportDir, spec);
+  if (!filePath) {
+    warnings.push(`missing ${kind} export file`);
+    return null;
+  }
+  try {
+    const payload = await readJsonFile(filePath);
+    filesFound[kind] = filePath;
+    return payload;
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? error.code : "";
+    warnings.push(code === "ENOENT" ? `missing ${kind} export file` : `failed to read ${kind} export file: ${String(error.message || error)}`);
+    return null;
+  }
+}
+
+async function loadKindByDiscovery(exportDir, kind, warnings, filesFound) {
+  const filePath = await findExportFile(exportDir, kind);
+  if (!filePath) {
+    warnings.push(`missing ${kind} export file`);
+    return null;
+  }
+  try {
+    const payload = await readJsonFile(filePath);
+    filesFound[kind] = filePath;
+    return payload;
+  } catch (error) {
+    warnings.push(`failed to read ${kind} export file: ${String(error.message || error)}`);
+    return null;
+  }
+}
+
+export async function loadOwnerVoiceLatencyExport(inputExportPath) {
+  const exportDir = resolve(String(inputExportPath || ""));
+  const warnings = [];
+  const filesFound = {};
+  let manifest = null;
+
+  try {
+    manifest = await readJsonFile(join(exportDir, "manifest.json"));
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? error.code : "";
+    if (code !== "ENOENT") warnings.push(`failed to read manifest.json: ${String(error.message || error)}`);
+  }
+
+  const payloads = {};
+  for (const kind of EXPORT_KINDS) {
+    payloads[kind] = manifest
+      ? await loadKindFromManifest(exportDir, manifest, kind, warnings, filesFound)
+      : await loadKindByDiscovery(exportDir, kind, warnings, filesFound);
+  }
+
+  return { exportDir, manifest, payloads, warnings, filesFound };
+}
+
+function playbackRecordsFrom(payloads) {
+  const log = asRecord(payloads.log);
+  return asArray(log.playbackRecords);
+}
+
+function turnTimelinesFrom(payloads) {
+  const latency = asRecord(payloads.latency);
+  return asArray(latency.turnTimelines);
+}
+
+function turnCountFrom(manifest, payloads, timelines) {
+  const summaryCount = toFiniteNumber(asRecord(asRecord(manifest).summary).turnCount);
+  if (summaryCount !== null) return summaryCount;
+  if (timelines.length) return timelines.length;
+  return asArray(asRecord(payloads.transcript).turnTranscripts).length || asArray(asRecord(payloads.log).turnTranscripts).length;
+}
+
+function mapPlaybackRecords(records) {
+  const byTurnId = new Map();
+  for (const raw of records) {
+    const record = asRecord(raw);
+    const turnId = typeof record.turnId === "string" ? record.turnId : "";
+    if (turnId && !byTurnId.has(turnId)) byTurnId.set(turnId, record);
+  }
+  return byTurnId;
+}
+
+function durationFromFields(turn, durationKeys, startKeys, endKeys) {
+  const direct = firstNumber(turn, durationKeys);
+  if (direct !== null && direct >= 0) return direct;
+  return positiveDurationMs(firstNumber(turn, startKeys), firstNumber(turn, endKeys));
+}
+
+function normalizeTurnTimeline(raw, playbackByTurnId) {
+  const turn = asRecord(raw);
+  const turnId = typeof turn.turnId === "string" && turn.turnId ? turn.turnId : "unknown-turn";
+  const playback = playbackByTurnId.get(turnId) || {};
+  const playbackStartedAt = firstNumber(turn, ["playbackStartedAt", "ttsFirstSegmentPlaybackStartedAt"])
+    ?? firstNumber(playback, ["startedAt", "playbackStartedAt"]);
+  const audioArtifactReadyAt = firstNumber(turn, ["audioArtifactReadyAt", "serverAudioArtifactReadyAt", "ttsFirstSegmentArtifactReadyAt"]);
+  const speechEndedAt = firstNumber(turn, ["speechEndedAt", "speechEndAt"]);
+  const asrFinalAt = firstNumber(turn, ["asrFinalReceivedAt", "asrFinalAt"]);
+  const transcriptFinalAt = firstNumber(turn, ["transcriptFinalActionReceivedAt", "transcriptFinalAt", "transcriptFinalMergedAt"]);
+  const llmRequestStartedAt = firstNumber(turn, ["llmRequestStartedAt"]);
+  const llmFinalAt = firstNumber(turn, ["llmRequestEndedAt", "llmCompletedAt"]);
+  const ttsRequestStartedAt = firstNumber(turn, ["ttsRequestStartedAt"]);
+
+  const ttsRequestToFirstArtifactMs = durationFromFields(
+    turn,
+    ["ttsRequestToFirstArtifactMs", "ttsRequestToFirstChunkCompleteMs", "ttsRequestToFirstChunkMs"],
+    ["ttsRequestStartedAt"],
+    ["ttsFirstChunkCompletedAt", "ttsFirstSegmentArtifactReadyAt", "audioArtifactReadyAt"],
+  );
+  const ttsRequestToFinalArtifactMs = durationFromFields(
+    turn,
+    ["ttsRequestToFinalArtifactMs", "ttsRequestToArtifactReadyMs"],
+    ["ttsRequestStartedAt"],
+    ["audioArtifactReadyAt", "serverAudioArtifactReadyAt"],
+  );
+  const artifactReadyToPlaybackStartMs = durationFromFields(
+    turn,
+    ["artifactReadyToPlaybackStartMs", "audioArtifactReadyToPlaybackStartMs", "ttsFirstSegmentReadyToPlaybackStartMs"],
+    ["audioArtifactReadyAt", "serverAudioArtifactReadyAt", "ttsFirstSegmentArtifactReadyAt"],
+    ["playbackStartedAt", "ttsFirstSegmentPlaybackStartedAt"],
+  ) ?? positiveDurationMs(audioArtifactReadyAt, playbackStartedAt);
+
+  return {
+    turnId,
+    utterancePreview: boundedPreview(firstString(turn, ["finalTextPreview", "asrFinalTextPreview", "firstTranscriptPartialPreview"])),
+    playbackTextPreview: boundedPreview(firstString(turn, ["ttsSpeechTextPreview", "ttsRequestTextPreview", "assistantTextPreview", "ttsInputPreview"])),
+    speechEndToAsrFinalMs: durationFromFields(
+      turn,
+      ["speechEndToAsrFinalMs", "serverSpeechEndToAsrFinalMs", "clientSpeechEndToAsrFinalMs"],
+      ["speechEndedAt", "speechEndAt"],
+      ["asrFinalReceivedAt", "asrFinalAt"],
+    ),
+    asrFinalToTranscriptFinalMs: durationFromFields(
+      turn,
+      ["asrFinalToTranscriptFinalMs"],
+      ["asrFinalReceivedAt", "asrFinalAt"],
+      ["transcriptFinalActionReceivedAt", "transcriptFinalAt", "transcriptFinalMergedAt"],
+    ),
+    transcriptFinalToLlmRequestMs: durationFromFields(
+      turn,
+      ["transcriptFinalToLlmRequestMs"],
+      ["transcriptFinalActionReceivedAt", "transcriptFinalAt", "transcriptFinalMergedAt"],
+      ["llmRequestStartedAt"],
+    ),
+    llmRequestToFirstTokenMs: durationFromFields(
+      turn,
+      ["llmRequestToFirstTokenMs", "llmStartToFirstTokenMs"],
+      ["llmRequestStartedAt"],
+      ["llmFirstTokenAt"],
+    ),
+    llmRequestToFinalMs: durationFromFields(
+      turn,
+      ["llmRequestToFinalMs", "llmRequestDurationMs", "llmDurationMs"],
+      ["llmRequestStartedAt"],
+      ["llmRequestEndedAt", "llmCompletedAt"],
+    ),
+    llmFinalToTtsRequestMs: durationFromFields(
+      turn,
+      ["llmFinalToTtsRequestMs", "llmCompleteToTtsRequestStartMs"],
+      ["llmRequestEndedAt", "llmCompletedAt"],
+      ["ttsRequestStartedAt"],
+    ),
+    ttsRequestToFirstArtifactMs,
+    ttsRequestToFinalArtifactMs,
+    artifactReadyToPlaybackStartMs,
+    speechEndToFirstMainPlaybackMs: durationFromFields(
+      turn,
+      ["speechEndToFirstMainPlaybackMs"],
+      ["speechEndedAt", "speechEndAt"],
+      ["playbackStartedAt", "ttsFirstSegmentPlaybackStartedAt"],
+    ) ?? positiveDurationMs(speechEndedAt, playbackStartedAt),
+    transcriptFinalToFirstMainPlaybackMs: durationFromFields(
+      turn,
+      ["transcriptFinalToFirstMainPlaybackMs"],
+      ["transcriptFinalActionReceivedAt", "transcriptFinalAt", "transcriptFinalMergedAt"],
+      ["playbackStartedAt", "ttsFirstSegmentPlaybackStartedAt"],
+    ) ?? positiveDurationMs(transcriptFinalAt, playbackStartedAt),
+    firstSpeakableChunkDetectedAt: firstNumber(turn, ["firstSpeakableChunkDetectedAt"]),
+    earlyTtsRequestedAt: firstNumber(turn, ["earlyTtsRequestedAt", "earlyTtsRequestStartedAt"]),
+    earlyTtsBeforeFinalPayload: typeof turn.earlyTtsBeforeFinalPayload === "boolean" ? turn.earlyTtsBeforeFinalPayload : null,
+    earlyTtsSegmentId: typeof turn.earlyTtsSegmentId === "string" ? turn.earlyTtsSegmentId : null,
+    dominantBottleneck: "insufficient_data",
+    _timingAnchors: {
+      asrFinalAt,
+      transcriptFinalAt,
+      llmRequestStartedAt,
+      llmFinalAt,
+      ttsRequestStartedAt,
+      audioArtifactReadyAt,
+      playbackStartedAt,
+    },
+  };
+}
+
+function classifyTurnBottleneck(turn) {
+  const candidates = [
+    ["endpointing_or_asr", turn.speechEndToAsrFinalMs],
+    ["post_asr_handoff_or_grace", Math.max(turn.asrFinalToTranscriptFinalMs ?? -1, turn.transcriptFinalToLlmRequestMs ?? -1)],
+    ["llm_first_token", turn.llmRequestToFirstTokenMs],
+    ["full_llm_final_wait", turn.llmRequestToFinalMs],
+    ["tts_artifact_generation", Math.max(turn.ttsRequestToFirstArtifactMs ?? -1, turn.ttsRequestToFinalArtifactMs ?? -1)],
+    ["browser_playback_startup", turn.artifactReadyToPlaybackStartMs],
+  ]
+    .map(([bucket, value]) => ({ bucket, value: toFiniteNumber(value) }))
+    .filter((entry) => entry.value !== null && entry.value >= 0);
+
+  if (!candidates.length) return "insufficient_data";
+  candidates.sort((a, b) => b.value - a.value);
+  return candidates[0].bucket;
+}
+
+function classifyOverall(turns, incomplete) {
+  if (incomplete) return "export_missing_or_incomplete";
+  const buckets = turns.map((turn) => turn.dominantBottleneck).filter((bucket) => bucket && bucket !== "insufficient_data");
+  if (!buckets.length) return "insufficient_data";
+  const counts = new Map();
+  for (const bucket of buckets) counts.set(bucket, (counts.get(bucket) || 0) + 1);
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (ranked.length === 1 || ranked[0][1] > ranked[1][1]) return ranked[0][0];
+  return "mixed";
+}
+
+function percentileNearestRank(values, q) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const index = Math.max(0, Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1));
+  return sorted[index];
+}
+
+function aggregateField(turns, field) {
+  const values = turns.map((turn) => toFiniteNumber(turn[field])).filter((value) => value !== null && value >= 0);
+  if (!values.length) return { count: 0, min: null, p50: null, p90: null, max: null };
+  const sorted = [...values].sort((a, b) => a - b);
+  return {
+    count: sorted.length,
+    min: sorted[0],
+    p50: percentileNearestRank(sorted, 0.5),
+    p90: sorted.length >= 3 ? percentileNearestRank(sorted, 0.9) : null,
+    max: sorted[sorted.length - 1],
+  };
+}
+
+function buildAggregate(turns) {
+  const aggregate = {};
+  for (const field of AGGREGATE_FIELDS) {
+    aggregate[field] = aggregateField(turns, field);
+  }
+  return aggregate;
+}
+
+function scanTextValue(value, turnId, fieldName, matchesByKey) {
+  if (typeof value !== "string" || !value) return;
+  for (const [markerClass, markers] of Object.entries(FORBIDDEN_MARKER_CLASSES)) {
+    for (const marker of markers) {
+      if (!value.includes(marker)) continue;
+      const key = `${markerClass}\u0000${turnId}\u0000${fieldName}`;
+      const existing = matchesByKey.get(key) || { markerClass, turnId, fieldName, count: 0 };
+      existing.count += 1;
+      matchesByKey.set(key, existing);
+    }
+  }
+}
+
+function scanForbiddenMarkers(rawTimelines, normalizedTurns) {
+  const matchesByKey = new Map();
+  for (let index = 0; index < rawTimelines.length; index += 1) {
+    const raw = asRecord(rawTimelines[index]);
+    const normalized = normalizedTurns[index] || {};
+    const turnId = normalized.turnId || (typeof raw.turnId === "string" ? raw.turnId : "unknown-turn");
+    for (const [fieldName, value] of Object.entries(raw)) {
+      if (!SAFE_TEXT_FIELDS.has(fieldName)) continue;
+      if (Array.isArray(value)) {
+        value.slice(0, 8).forEach((entry) => scanTextValue(String(entry), turnId, fieldName, matchesByKey));
+      } else {
+        scanTextValue(value, turnId, fieldName, matchesByKey);
+      }
+    }
+  }
+
+  const matches = [...matchesByKey.values()].sort((a, b) => (
+    a.markerClass.localeCompare(b.markerClass) || a.turnId.localeCompare(b.turnId) || a.fieldName.localeCompare(b.fieldName)
+  ));
+  const countsByClass = {};
+  for (const match of matches) countsByClass[match.markerClass] = (countsByClass[match.markerClass] || 0) + match.count;
+  return { matches, countsByClass };
+}
+
+function stripPrivateInternals(turn) {
+  const out = { ...turn };
+  delete out._timingAnchors;
+  return out;
+}
+
+function ensureOutputRoot(path) {
+  const resolved = resolve(path || DEFAULT_OUTPUT_ROOT);
+  if (!resolved.startsWith("/tmp/joi-")) {
+    throw new Error("analysis output root must be under /tmp/joi-*");
+  }
+  return resolved;
+}
+
+async function maybeWriteAnalysisJson(analysis, options) {
+  if (options.writeJson === false) return null;
+  const outputRoot = ensureOutputRoot(options.outputRoot || DEFAULT_OUTPUT_ROOT);
+  const timestamp = options.timestamp || safeTimestamp();
+  const outputDir = join(outputRoot, timestamp);
+  await mkdir(outputDir, { recursive: true });
+  const outputPath = join(outputDir, "analysis.json");
+  await writeFile(outputPath, JSON.stringify({ ...analysis, analysisJsonPath: outputPath }, null, 2) + "\n", "utf8");
+  return outputPath;
+}
+
+export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = {}) {
+  const loaded = await loadOwnerVoiceLatencyExport(inputExportPath);
+  const playbackRecords = playbackRecordsFrom(loaded.payloads);
+  const playbackByTurnId = mapPlaybackRecords(playbackRecords);
+  const rawTimelines = turnTimelinesFrom(loaded.payloads);
+  const normalizedTurns = rawTimelines.map((turn) => normalizeTurnTimeline(turn, playbackByTurnId));
+  for (const turn of normalizedTurns) {
+    turn.dominantBottleneck = classifyTurnBottleneck(turn);
+  }
+  const turns = normalizedTurns.map(stripPrivateInternals);
+  const missingKinds = REQUIRED_EXPORT_KINDS.filter((kind) => !loaded.payloads[kind]);
+  const incomplete = missingKinds.length > 0;
+  const forbiddenMarkerScan = scanForbiddenMarkers(rawTimelines, turns);
+
+  const analysis = {
+    inputExportPath: loaded.exportDir,
+    sessionId: typeof asRecord(loaded.manifest).sessionId === "string" ? loaded.manifest.sessionId : null,
+    turnCount: turnCountFrom(loaded.manifest, loaded.payloads, rawTimelines),
+    playbackRecordCount: playbackRecords.length,
+    playedTrueCount: playbackRecords.filter((record) => asRecord(record).played === true).length,
+    turns,
+    aggregate: buildAggregate(turns),
+    bottleneckClassification: classifyOverall(turns, incomplete),
+    warnings: [...loaded.warnings],
+    forbiddenMarkerScan,
+    noRawPayloadPrinted: true,
+    analysisJsonPath: null,
+  };
+
+  const outputPath = await maybeWriteAnalysisJson(analysis, options);
+  if (outputPath) analysis.analysisJsonPath = outputPath;
+  return analysis;
+}
+
+function formatMaybeNumber(value) {
+  const number = toFiniteNumber(value);
+  return number === null ? "-" : String(Math.round(number));
+}
+
+function formatForbiddenCounts(scan) {
+  const counts = asRecord(scan.countsByClass);
+  const entries = Object.keys(counts).sort().map((key) => `${key}:${counts[key]}`);
+  return entries.length ? entries.join(",") : "none";
+}
+
+export function renderOwnerVoiceLatencyAnalysis(analysis) {
+  const lines = [
+    `EXPORT_PATH=${analysis.inputExportPath}`,
+    `SESSION_ID=${analysis.sessionId || "unknown"}`,
+    `TURN_COUNT=${analysis.turnCount}`,
+    `PLAYBACK_RECORD_COUNT=${analysis.playbackRecordCount}`,
+    `PLAYED_TRUE_COUNT=${analysis.playedTrueCount}`,
+    `DOMINANT_BOTTLENECK=${analysis.bottleneckClassification}`,
+    `FORBIDDEN_MARKERS=${formatForbiddenCounts(analysis.forbiddenMarkerScan)}`,
+    `ANALYSIS_JSON=${analysis.analysisJsonPath || "not_written"}`,
+    "PER_TURN=turnId|speechEndToFirstMainPlaybackMs|speechEndToAsrFinalMs|llmRequestToFirstTokenMs|ttsRequestToFirstArtifactMs|artifactReadyToPlaybackStartMs|dominantBottleneck",
+  ];
+  for (const turn of analysis.turns) {
+    lines.push([
+      turn.turnId,
+      formatMaybeNumber(turn.speechEndToFirstMainPlaybackMs),
+      formatMaybeNumber(turn.speechEndToAsrFinalMs),
+      formatMaybeNumber(turn.llmRequestToFirstTokenMs),
+      formatMaybeNumber(turn.ttsRequestToFirstArtifactMs),
+      formatMaybeNumber(turn.artifactReadyToPlaybackStartMs),
+      turn.dominantBottleneck,
+    ].join("|"));
+  }
+  lines.push(`WARNINGS=${analysis.warnings.length ? analysis.warnings.join(";") : "none"}`);
+  return lines.join("\n");
+}
+
+function usage() {
+  return [
+    "Usage:",
+    "  node scripts/debug/analyzeOwnerVoiceLatencyExport.mjs <export_bundle_dir> [--no-write] [--output-root /tmp/joi-*] [--timestamp 20260621T101010Z]",
+    "",
+    "Reads Owner Continuous five-piece JSON exports only. Does not read audio blobs or print raw payloads.",
+  ].join("\n");
+}
+
+function parseCliArgs(argv) {
+  const positionals = [];
+  const options = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--help" || arg === "-h") options.help = true;
+    else if (arg === "--no-write") options.writeJson = false;
+    else if (arg === "--output-root") options.outputRoot = argv[++index];
+    else if (arg === "--timestamp") options.timestamp = argv[++index];
+    else if (arg.startsWith("--")) throw new Error(`unknown option: ${arg}`);
+    else positionals.push(arg);
+  }
+  return { positionals, options };
+}
+
+export async function runOwnerVoiceLatencyExportAnalyzerCli(argv = process.argv.slice(2), io = console) {
+  try {
+    const { positionals, options } = parseCliArgs(argv);
+    if (options.help) {
+      io.log(usage());
+      return 0;
+    }
+    if (positionals.length !== 1) throw new Error("export_bundle_dir is required");
+    const analysis = await analyzeOwnerVoiceLatencyExport(positionals[0], options);
+    io.log(renderOwnerVoiceLatencyAnalysis(analysis));
+    return 0;
+  } catch (error) {
+    io.error(String(error && error.message ? error.message : error));
+    return 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const code = await runOwnerVoiceLatencyExportAnalyzerCli();
+  process.exitCode = code;
+}

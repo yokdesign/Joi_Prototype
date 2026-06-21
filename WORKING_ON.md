@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-OWNER-CONTINUOUS-EARLY-TTS-E2E-URL-PRESET-01` |
-| 名称 / Name | Owner Continuous Early TTS E2E URL Preset |
+| ID | `WP-JOI-REALTIME-VOICE-LATENCY-EXPORT-OFFLINE-ANALYZER-01` |
+| 名称 / Name | Realtime Voice Latency Export Offline Analyzer |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `eb20122` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `18d466d` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：当前 P1 URL preset 已完成 RED/GREEN targeted tests。新增 canonical Owner Continuous preset `early-tts-e2e`，生成根路径 debug panel URL：`/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1`；验证命令为 `node scripts/debug/ownerContinuousUrl.mjs validate "$OWNER_URL" --preset early-tts-e2e --strict-port 8894`。该 preset 只准备未来 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-E2E-SMOKE-01` 的 URL 与 export/latency 证据入口，不启用 server-side Early TTS；runtime enablement 仍必须由 `JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true` 控制。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 src/public/provider/interface；等待 Owner review/landing authorization。P1 landing 前不得启动 P2。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：P2 offline analyzer 已完成 RED/GREEN targeted tests，并新增 `scripts/debug/analyzeOwnerVoiceLatencyExport.mjs` 与 `tests/scripts/analyzeOwnerVoiceLatencyExport.test.ts`。脚本离线读取 Owner Continuous 五件套 export folder（manifest + transcript/log/latency/downlink JSON），输出 turn/playback counts、bounded per-turn latency、aggregate min/p50/p90/max、dominant bottleneck、Early TTS evidence fields 与 forbidden marker class/count summary，并只把 bounded JSON 写入 `/tmp/joi-latency-export-analysis/<timestamp>/analysis.json`。验证：`git diff --check` 通过，DOC_MANIFEST JSON 通过，targeted analyzer tests 10 passed，`npm run build` 通过，`JOI_FROZEN_EXCEPTION=DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS npm run after:verify` 通过（2906 passed / 2 skipped）。可选历史 export `/tmp/joi-owner-continuous-exports/debug-iym7wv/1782025533469` 已离线分析，输出 `/tmp/joi-latency-export-analysis/20260621T102000Z/analysis.json`，dominant bottleneck=`tts_artifact_generation`。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未读取音频，未改 src/public/provider/interface，未改 `.env`，未触 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
 
 
 

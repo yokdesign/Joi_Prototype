@@ -1,0 +1,254 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  analyzeOwnerVoiceLatencyExport,
+  runOwnerVoiceLatencyExportAnalyzerCli,
+} from "../../scripts/debug/analyzeOwnerVoiceLatencyExport.mjs";
+
+type TimelineOverrides = Record<string, unknown>;
+
+async function withExportFixture<T>(
+  timelines: TimelineOverrides[],
+  fn: (dir: string) => Promise<T>,
+  options: { playbackRecords?: Array<Record<string, unknown>>; omitLatency?: boolean } = {},
+): Promise<T> {
+  const root = await mkdtemp(join(tmpdir(), "joi-latency-export-analyzer-test-"));
+  const exportedAt = 1782025533469;
+  const files = {
+    transcript: {
+      name: `owner-continuous-voice-transcript-${exportedAt}.json`,
+      path: join(root, `owner-continuous-voice-transcript-${exportedAt}.json`),
+      bytes: 0,
+    },
+    log: {
+      name: `owner-continuous-voice-log-${exportedAt}.json`,
+      path: join(root, `owner-continuous-voice-log-${exportedAt}.json`),
+      bytes: 0,
+    },
+    latency: {
+      name: `realtime-latency-report-${exportedAt}.json`,
+      path: join(root, `realtime-latency-report-${exportedAt}.json`),
+      bytes: 0,
+    },
+    downlink: {
+      name: `downlink-lag-report-${exportedAt}.json`,
+      path: join(root, `downlink-lag-report-${exportedAt}.json`),
+      bytes: 0,
+    },
+  };
+
+  const transcript = {
+    version: "owner-continuous-voice-v0-client-v1",
+    turnTranscripts: timelines.map((entry, index) => ({
+      turnId: String(entry.turnId || `turn-${index + 1}`),
+      transcriptTextFinal: `Owner turn ${index + 1}`,
+      assistantText: `JOI response ${index + 1}`,
+      status: "completed",
+    })),
+  };
+  const log = {
+    version: "owner-continuous-voice-v0-client-v1",
+    logs: [{ event: "provider_status", data: { status: "provider request timing observed" } }],
+    playbackRecords: options.playbackRecords ?? timelines.map((entry, index) => ({
+      turnId: String(entry.turnId || `turn-${index + 1}`),
+      played: index !== 1,
+      startedAt: entry.playbackStartedAt,
+      endedAt: Number(entry.playbackStartedAt || 0) + 600,
+      playbackEndReason: "playback_end_natural",
+    })),
+    turnTranscripts: [],
+  };
+  const latency = {
+    version: "realtime-latency-v1",
+    marks: [],
+    turnTimelines: timelines,
+  };
+  const downlink = {
+    version: "debug-console-downlink-lag-v1",
+    report: { snapshotBytesRatio: 0.41 },
+  };
+  const manifest = {
+    version: "owner-continuous-auto-export-v1",
+    sessionId: "debug-offline-fixture",
+    captureId: "capture-offline-fixture",
+    reason: "turn_finished",
+    exportedAt,
+    files,
+    http: {},
+    summary: {
+      turnCount: timelines.length,
+      playbackRecordsCount: log.playbackRecords.length,
+      hasPlayedTrue: log.playbackRecords.some((record) => record.played === true),
+      snapshotBytesRatio: 0.41,
+    },
+  };
+
+  await Promise.all([
+    writeFile(files.transcript.path, JSON.stringify(transcript, null, 2)),
+    writeFile(files.log.path, JSON.stringify(log, null, 2)),
+    options.omitLatency ? Promise.resolve() : writeFile(files.latency.path, JSON.stringify(latency, null, 2)),
+    writeFile(files.downlink.path, JSON.stringify(downlink, null, 2)),
+    writeFile(join(root, "manifest.json"), JSON.stringify(manifest, null, 2)),
+  ]);
+
+  try {
+    return await fn(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+function timeline(overrides: TimelineOverrides = {}): TimelineOverrides {
+  return {
+    turnId: "turn-1",
+    finalTextPreview: "我想快一点听到你回应",
+    assistantTextPreview: "我在，慢慢说。",
+    speechEndedAt: 1_000,
+    asrFinalReceivedAt: 1_250,
+    transcriptFinalActionReceivedAt: 1_350,
+    llmRequestStartedAt: 1_500,
+    llmFirstTokenAt: 1_900,
+    llmRequestEndedAt: 2_400,
+    ttsRequestStartedAt: 2_450,
+    ttsFirstChunkCompletedAt: 5_450,
+    audioArtifactReadyAt: 6_450,
+    playbackStartedAt: 6_500,
+    ...overrides,
+  };
+}
+
+describe("analyzeOwnerVoiceLatencyExport", () => {
+  it("parses a synthetic complete export bundle and reports turn and playback counts", async () => {
+    await withExportFixture([timeline(), timeline({ turnId: "turn-2", playbackStartedAt: 7_000 })], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.sessionId).toBe("debug-offline-fixture");
+      expect(analysis.turnCount).toBe(2);
+      expect(analysis.playbackRecordCount).toBe(2);
+      expect(analysis.playedTrueCount).toBe(1);
+      expect(analysis.turns[0].turnId).toBe("turn-1");
+    });
+  });
+
+  it("computes min, p50, p90, and max for known latency fields", async () => {
+    await withExportFixture([
+      timeline({ turnId: "turn-1", speechEndToAsrFinalMs: 100 }),
+      timeline({ turnId: "turn-2", speechEndToAsrFinalMs: 300 }),
+      timeline({ turnId: "turn-3", speechEndToAsrFinalMs: 500 }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.aggregate.speechEndToAsrFinalMs).toMatchObject({
+        count: 3,
+        min: 100,
+        p50: 300,
+        p90: 500,
+        max: 500,
+      });
+    });
+  });
+
+  it("classifies tts_artifact_generation when TTS dominates", async () => {
+    await withExportFixture([timeline({ ttsRequestStartedAt: 2_000, audioArtifactReadyAt: 9_200, playbackStartedAt: 9_240 })], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].dominantBottleneck).toBe("tts_artifact_generation");
+      expect(analysis.bottleneckClassification).toBe("tts_artifact_generation");
+    });
+  });
+
+  it("classifies browser_playback_startup when playback startup dominates", async () => {
+    await withExportFixture([timeline({ audioArtifactReadyAt: 2_800, playbackStartedAt: 7_800 })], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].dominantBottleneck).toBe("browser_playback_startup");
+      expect(analysis.bottleneckClassification).toBe("browser_playback_startup");
+    });
+  });
+
+  it("handles missing optional early TTS fields gracefully", async () => {
+    await withExportFixture([timeline()], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].firstSpeakableChunkDetectedAt).toBeNull();
+      expect(analysis.warnings).not.toContain("missing_early_tts_fields");
+    });
+  });
+
+  it("preserves early TTS evidence fields when present", async () => {
+    await withExportFixture([
+      timeline({
+        firstSpeakableChunkDetectedAt: 1_760,
+        earlyTtsRequestedAt: 1_800,
+        earlyTtsBeforeFinalPayload: true,
+        earlyTtsSegmentId: "turn-1:early:0",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        firstSpeakableChunkDetectedAt: 1_760,
+        earlyTtsRequestedAt: 1_800,
+        earlyTtsBeforeFinalPayload: true,
+        earlyTtsSegmentId: "turn-1:early:0",
+      });
+    });
+  });
+
+  it("writes bounded JSON analysis under /tmp when writeJson is enabled", async () => {
+    await withExportFixture([timeline()], async (dir) => {
+      const outputRoot = await mkdtemp(join(tmpdir(), "joi-latency-export-analysis-test-"));
+      try {
+        const analysis = await analyzeOwnerVoiceLatencyExport(dir, {
+          outputRoot,
+          timestamp: "20260621T101010Z",
+          writeJson: true,
+        });
+        expect(analysis.analysisJsonPath).toBe(join(outputRoot, "20260621T101010Z", "analysis.json"));
+        const written = JSON.parse(await readFile(analysis.analysisJsonPath, "utf8"));
+        expect(written.noRawPayloadPrinted).toBe(true);
+        expect(written.turns[0].utterancePreview.length).toBeLessThanOrEqual(48);
+      } finally {
+        await rm(outputRoot, { recursive: true, force: true });
+      }
+    });
+  });
+
+  it("reports forbidden marker class and count without exposing full raw text", async () => {
+    await withExportFixture([
+      timeline({
+        assistantTextPreview: "你刚刚说的是一段很长很长很长很长很长很长的内容，后面还有很多不该完整打印的文本",
+      }),
+    ], async (dir) => {
+      const logs: string[] = [];
+      const code = await runOwnerVoiceLatencyExportAnalyzerCli([dir, "--no-write"], {
+        log: (value: string) => logs.push(value),
+        error: (value: string) => logs.push(value),
+      });
+      const output = logs.join("\n");
+
+      expect(code).toBe(0);
+      expect(output).toContain("scaffold_echo:1");
+      expect(output).not.toContain("后面还有很多不该完整打印的文本");
+    });
+  });
+
+  it("does not treat provider status text as provider request body leakage", async () => {
+    await withExportFixture([timeline({ providerStatus: "provider request completed" })], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.forbiddenMarkerScan.matches).toEqual([]);
+    });
+  });
+
+  it("handles incomplete exports with export_missing_or_incomplete", async () => {
+    await withExportFixture([timeline()], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.bottleneckClassification).toBe("export_missing_or_incomplete");
+      expect(analysis.warnings).toContain("missing latency export file");
+    }, { omitLatency: true });
+  });
+});
