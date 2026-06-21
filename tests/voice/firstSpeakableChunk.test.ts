@@ -15,6 +15,18 @@ describe("first speakable chunk candidate detection (DEC-150)", () => {
     });
   });
 
+  it("returns candidate_ready for natural JOI self-description openings", () => {
+    expect(detectFirstSpeakableChunkCandidate({
+      accumulatedText: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。但你刚才说的事情，我懂。",
+    })).toMatchObject({
+      decision: "candidate_ready",
+      reason: "safe_complete_sentence",
+      candidateText: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。",
+      rejectedClass: null,
+      policyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+    });
+  });
+
   it("returns candidate_ready for a short complete safe chunk", () => {
     expect(detectFirstSpeakableChunkCandidate({ accumulatedText: "好，我们一点点来。后面继续。" })).toMatchObject({
       decision: "candidate_ready",

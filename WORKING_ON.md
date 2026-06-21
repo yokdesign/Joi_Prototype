@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-EVIDENCE-PREVIEW-SEMANTICS-REDACTION-IMPLEMENT-01` |
-| 名称 / Name | Voice Evidence Preview Semantics Redaction |
+| ID | `WP-JOI-VOICE-SPEAKABLE-CONTRACT-OVERTRIM-OPENING-SENTENCE-FIX-01` |
+| 名称 / Name | Speakable Contract Overtrim Opening Sentence Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `3aaa6aa` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `b7a5097` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已按 TDD 修正 responseTiming / latency export preview 语义，避免 raw pre-contract / pre-sanitizer candidate text（如内部“先接住”话术、main TTS echo scaffold）被显示成 spoken playback text。`assistantTextPreview` 现在反映 post-contract actual playback / speakable text；unsafe `llmOutputPreview` / ending preview 会清空并以 bounded `llmOutputPreviewRedactionClass` 记录类别；P2 offline analyzer 不再把 `assistantTextPreview` 当作 playback fallback。公共 debug console 未改；provider routes/models/interfaces 未改；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 `.env`，未触 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已按 TDD 修复 DEC-150 early-TTS final reconciliation 过度删开场句问题。根因：final TTS exact-prefix reconciliation 只看 `earlyTtsText` 是否为 final 前缀，未要求 early segment 已实际产出 TTS chunk；因此合法自然开场（如“嗯...我确实不像你那样...”）会从 final TTS request 中被删掉。修复后只有 confirmed early TTS chunk count > 0 且无 early TTS error 时才移除 final 前缀；early silent/unavailable 时 final TTS 保留完整安全开场。目标测试 35 passed，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、public debug console、`.env` 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
 
 
 

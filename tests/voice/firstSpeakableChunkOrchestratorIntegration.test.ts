@@ -110,6 +110,20 @@ class UnsafeThenSafeLlm implements StreamingLLMProvider {
   abort(): void { /* no-op */ }
 }
 
+class NaturalOpeningLlm implements StreamingLLMProvider {
+  public finalPayloadCompleted = false;
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await sleep(5);
+    yield replyChunk(input, "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。");
+    await sleep(30);
+    this.finalPayloadCompleted = true;
+    yield replyChunk(input, "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。但你刚才说的\"度过一天\"，我好像懂你的意思。");
+  }
+
+  abort(): void { /* no-op */ }
+}
+
 type TtsCall = {
   readonly sessionId: string;
   readonly turnId: string;
@@ -120,7 +134,7 @@ type TtsCall = {
 class RecordingTts implements StreamingTTSProvider {
   public readonly calls: TtsCall[] = [];
 
-  constructor(private readonly isFinalPayloadComplete: () => boolean) {}
+  constructor(protected readonly isFinalPayloadComplete: () => boolean) {}
 
   async streamSpeak(
     sessionId: string,
@@ -138,6 +152,24 @@ class RecordingTts implements StreamingTTSProvider {
   }
 
   stop(): void { /* no-op */ }
+}
+
+class EarlySilentRecordingTts extends RecordingTts {
+  async streamSpeak(
+    sessionId: string,
+    turnId: string,
+    text: string,
+    onChunk?: (chunk: string, isFinal: boolean, timestamp: number) => void,
+  ): Promise<void> {
+    this.calls.push({
+      sessionId,
+      turnId,
+      text,
+      startedBeforeFinalPayload: !this.isFinalPayloadComplete(),
+    });
+    if (turnId.includes(":early:")) return;
+    onChunk?.(text, true, Date.now());
+  }
 }
 
 function setEnv(overrides: Readonly<Record<string, string | undefined>> = {}): void {
@@ -251,6 +283,38 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
     expect(timing?.llmOutputPreview).not.toContain("你刚刚说的是");
     expect(timing?.llmOutputPreviewRedactionClass).toBe("main_tts_echo_scaffold");
     expect(JSON.stringify(timing)).not.toContain("你刚刚说的是");
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
+  it("keeps a natural opening in final TTS when the early segment produced no chunks", async () => {
+    const llm = new NaturalOpeningLlm();
+    const tts = new EarlySilentRecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-natural-opening-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-natural-opening-session", "你也会度过一天吗");
+    await sleep(400);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+
+    expect(tts.calls[0]).toMatchObject({
+      text: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。",
+      startedBeforeFinalPayload: true,
+    });
+    expect(finalTtsCall?.text).toContain("嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。");
+    expect(finalTtsCall?.text).toContain("但你刚才说的\"度过一天\"，我好像懂你的意思。");
+    expect(timing).toMatchObject({
+      firstSpeakableChunkDecision: "early_tts_requested",
+      earlyTtsReconciliationStatus: "not_applicable",
+    });
+    expect(timing?.ttsRequestTextPreview).toContain("嗯...我确实不像你那样");
+    expect(timing?.llmOutputPreviewRedactionClass).toBeNull();
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 });

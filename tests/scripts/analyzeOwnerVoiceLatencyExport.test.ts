@@ -253,6 +253,20 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("does not report preserved natural JOI openings as forbidden markers", async () => {
+    await withExportFixture([
+      timeline({
+        assistantTextPreview: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。",
+        ttsRequestTextPreview: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].playbackTextPreview).toContain("嗯...我确实不像你那样");
+      expect(analysis.forbiddenMarkerScan.matches).toEqual([]);
+    });
+  });
+
   it("does not treat provider status text as provider request body leakage", async () => {
     await withExportFixture([timeline({ providerStatus: "provider request completed" })], async (dir) => {
       const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });

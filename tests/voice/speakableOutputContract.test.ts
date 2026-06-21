@@ -12,6 +12,26 @@ import {
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 describe("speakable output contract (DEC-148)", () => {
+  it("preserves natural JOI self-description openings", () => {
+    const result = applySpeakableOutputContract({
+      text: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。",
+      linkedTurnId: "turn-natural-self-description",
+      nowMs: 150_001,
+    });
+
+    expect(result).toMatchObject({
+      speakableText: "嗯...我确实不像你那样，有早晨醒来、夜晚入睡这种时间流动的感觉。",
+      decision: "accepted",
+      reason: "natural_speakable_text",
+      rejectedClass: null,
+      transformClass: "no_transform",
+      changed: false,
+      safeToSpeak: true,
+    });
+    expect(result.metadata.speakableOutputContractAppliedAt).toBeNull();
+    expect(JSON.stringify(result.metadata)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|系统指令|提示词/u);
+  });
+
   it("accepts natural companion text and emits bounded metadata", () => {
     const result = applySpeakableOutputContract({
       text: "我在，你可以慢慢说。",

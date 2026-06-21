@@ -975,6 +975,11 @@ type EarlyTtsVerificationResult = {
   readonly textClass: string | null;
 };
 
+type TtsSegmentStreamResult = {
+  readonly chunkCount: number;
+  readonly interChunkDurationsMs: readonly number[];
+};
+
 function verifyFirstSpeakableChunkForEarlyTts(input: {
   readonly candidateText: string;
   readonly linkedTurnId: string;
@@ -2466,14 +2471,14 @@ export class DuplexOrchestrator {
       }
       let earlyTtsRequested = false;
       let earlyTtsText: string | null = null;
-      let earlyTtsPromise: Promise<unknown> | null = null;
+      let earlyTtsPromise: Promise<TtsSegmentStreamResult | null> | null = null;
       let earlyTtsError: unknown = null;
       const streamTtsSegment = async (
         ttsTurnId: string,
         text: string,
         kind: "early" | "final",
         assistantTextForTurn: string,
-      ): Promise<{ readonly chunkCount: number; readonly interChunkDurationsMs: number[] }> => {
+      ): Promise<TtsSegmentStreamResult> => {
         if (kind === "early") responseTiming.earlyTtsRequestStartedAt = Date.now();
         else responseTiming.ttsRequestStartedAt = Date.now();
         let ttsChunkCount = 0;
@@ -2627,6 +2632,7 @@ export class DuplexOrchestrator {
               earlyTtsPromise = streamTtsSegment(earlyTtsTurnId, verified.text, "early", verified.text)
                 .catch((error: unknown) => {
                   earlyTtsError = error;
+                  return null;
                 });
             } else {
               responseTiming.firstSpeakableChunkDecision = "rejected_unsafe";
@@ -2683,14 +2689,21 @@ export class DuplexOrchestrator {
         nowMs: Date.now(),
       });
       let ttsRequestText = speakableOutputContractResult.speakableText;
-      const reconciliation = reconcileFinalTtsAfterEarlyChunk(ttsRequestText, earlyTtsText);
+      const earlyTtsResult = earlyTtsPromise ? await earlyTtsPromise : null;
+      if (earlyTtsError) {
+        responseTiming.earlyTtsSuppressedReason = responseTiming.earlyTtsSuppressedReason ?? "early_tts_stream_failed";
+      }
+      const confirmedEarlyTtsText = earlyTtsText && earlyTtsResult && earlyTtsResult.chunkCount > 0 && !earlyTtsError
+        ? earlyTtsText
+        : null;
+      const reconciliation = reconcileFinalTtsAfterEarlyChunk(ttsRequestText, confirmedEarlyTtsText);
       ttsRequestText = reconciliation.text;
       responseTiming.earlyTtsReconciliationStatus = reconciliation.status;
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
       applySpeakableOutputContractMetadata(responseTiming, speakableOutputContractResult.metadata);
-      const assistantTextForTurn = earlyTtsText ? `${earlyTtsText}${ttsRequestText}` : ttsRequestText;
+      const assistantTextForTurn = confirmedEarlyTtsText ? `${confirmedEarlyTtsText}${ttsRequestText}` : ttsRequestText;
       applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText, assistantTextForTurn);
       if (
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
@@ -2701,10 +2714,6 @@ export class DuplexOrchestrator {
         reconciliation.status === "final_tts_suppressed_empty_after_prefix"
       ) {
         responseTiming.llmToTtsTextChangeReason = "sanitized";
-      }
-      if (earlyTtsPromise) {
-        await earlyTtsPromise;
-        if (earlyTtsError) throw earlyTtsError;
       }
       if (ttsRequestText) {
         const finalTtsResult = await streamTtsSegment(turnId, ttsRequestText, "final", assistantTextForTurn);
