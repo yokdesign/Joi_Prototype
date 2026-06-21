@@ -121,6 +121,10 @@ import {
   FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
   detectFirstSpeakableChunkCandidate,
   isFirstSpeakableChunkEarlyTtsEnabled,
+  reconcileFinalTtsAfterEarlyPlaybackTruth,
+  type EarlyTtsPlaybackTruthStatus,
+  type FinalTtsReconciliationDecision,
+  type FinalTtsReconciliationReason,
   type FirstSpeakableChunkDecision,
 } from "../voice/firstSpeakableChunk.js";
 import {
@@ -276,11 +280,7 @@ type PostAsrHandoffTimingInput = {
 };
 
 type FirstSpeakableChunkTimingDecision = FirstSpeakableChunkDecision | "disabled" | "early_tts_requested";
-type EarlyTtsReconciliationStatus =
-  | "not_applicable"
-  | "prefix_removed_from_final_tts"
-  | "final_tts_unchanged"
-  | "final_tts_suppressed_empty_after_prefix";
+type EarlyTtsReconciliationStatus = FinalTtsReconciliationDecision;
 type EvidencePreviewRedactionClass = Exclude<SpeakableOutputContractMetadata["speakableOutputContractRejectedClass"], null> | null;
 
 type ServerResponseTiming = {
@@ -385,7 +385,15 @@ type ServerResponseTiming = {
   earlyTtsTextClass: string | null;
   earlyTtsSuppressedReason: string | null;
   earlyTtsBeforeFinalPayload: boolean | null;
+  earlyTtsServerCompleted: boolean;
+  earlyTtsChunkEmitted: boolean;
+  earlyTtsPlaybackTruthStatus: EarlyTtsPlaybackTruthStatus;
+  earlyTtsPlaybackStartedAt: number | null;
+  earlyTtsPlaybackEndedAt: number | null;
   earlyTtsReconciliationStatus: EarlyTtsReconciliationStatus;
+  finalTtsReconciliationDecision: FinalTtsReconciliationDecision;
+  finalTtsReconciliationReason: FinalTtsReconciliationReason;
+  finalTtsPrefixRemovalAllowed: boolean;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -1035,21 +1043,6 @@ function verifyFirstSpeakableChunkForEarlyTts(input: {
   };
 }
 
-function cleanFinalTtsRemainder(value: string): string {
-  return value.replace(/^[\s。！？?!，,、：:；;…]+/u, "").trimStart();
-}
-
-function reconcileFinalTtsAfterEarlyChunk(finalText: string, earlyText: string | null): {
-  readonly text: string;
-  readonly status: EarlyTtsReconciliationStatus;
-} {
-  if (!earlyText) return { text: finalText, status: "not_applicable" };
-  if (!finalText.startsWith(earlyText)) return { text: finalText, status: "final_tts_unchanged" };
-  const remainder = cleanFinalTtsRemainder(finalText.slice(earlyText.length));
-  if (!remainder) return { text: "", status: "final_tts_suppressed_empty_after_prefix" };
-  return { text: remainder, status: "prefix_removed_from_final_tts" };
-}
-
 function applyPresenceMainSemanticDedupMetadata(
   timing: ServerResponseTiming,
   metadata: PresenceMainSemanticDedupMetadata,
@@ -1225,7 +1218,15 @@ function createEmptyServerResponseTiming(
     earlyTtsTextClass: null,
     earlyTtsSuppressedReason: null,
     earlyTtsBeforeFinalPayload: null,
+    earlyTtsServerCompleted: false,
+    earlyTtsChunkEmitted: false,
+    earlyTtsPlaybackTruthStatus: "not_applicable",
+    earlyTtsPlaybackStartedAt: null,
+    earlyTtsPlaybackEndedAt: null,
     earlyTtsReconciliationStatus: "not_applicable",
+    finalTtsReconciliationDecision: "not_applicable",
+    finalTtsReconciliationReason: "no_early_tts_text",
+    finalTtsPrefixRemovalAllowed: false,
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2528,8 +2529,14 @@ export class DuplexOrchestrator {
           });
           this.syncAvatar(sessionId);
         });
-        if (kind === "early") responseTiming.earlyTtsRequestEndedAt = responseTiming.earlyTtsRequestEndedAt ?? Date.now();
-        else responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
+        if (kind === "early") {
+          responseTiming.earlyTtsRequestEndedAt = responseTiming.earlyTtsRequestEndedAt ?? Date.now();
+          responseTiming.earlyTtsServerCompleted = true;
+          responseTiming.earlyTtsChunkEmitted = ttsChunkCount > 0;
+          responseTiming.earlyTtsPlaybackTruthStatus = "playback_truth_missing";
+        } else {
+          responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
+        }
         return { chunkCount: ttsChunkCount, interChunkDurationsMs: ttsInterChunkDurationsMs };
       };
       applyLlmProviderIdentity(responseTiming, llm, activeRole);
@@ -2693,25 +2700,37 @@ export class DuplexOrchestrator {
       if (earlyTtsError) {
         responseTiming.earlyTtsSuppressedReason = responseTiming.earlyTtsSuppressedReason ?? "early_tts_stream_failed";
       }
-      const confirmedEarlyTtsText = earlyTtsText && earlyTtsResult && earlyTtsResult.chunkCount > 0 && !earlyTtsError
-        ? earlyTtsText
-        : null;
-      const reconciliation = reconcileFinalTtsAfterEarlyChunk(ttsRequestText, confirmedEarlyTtsText);
+      responseTiming.earlyTtsServerCompleted = Boolean(earlyTtsPromise && earlyTtsResult && !earlyTtsError);
+      responseTiming.earlyTtsChunkEmitted = Boolean(earlyTtsResult && earlyTtsResult.chunkCount > 0 && !earlyTtsError);
+      if (earlyTtsText && responseTiming.earlyTtsPlaybackTruthStatus === "not_applicable") {
+        responseTiming.earlyTtsPlaybackTruthStatus = "playback_truth_missing";
+      }
+      const reconciliation = reconcileFinalTtsAfterEarlyPlaybackTruth({
+        finalText: ttsRequestText,
+        earlyText: earlyTtsText,
+        earlyTtsServerCompleted: responseTiming.earlyTtsServerCompleted,
+        earlyTtsChunkEmitted: responseTiming.earlyTtsChunkEmitted,
+        earlyTtsPlaybackTruthStatus: responseTiming.earlyTtsPlaybackTruthStatus,
+        earlyTtsError: Boolean(earlyTtsError),
+      });
       ttsRequestText = reconciliation.text;
-      responseTiming.earlyTtsReconciliationStatus = reconciliation.status;
+      responseTiming.earlyTtsReconciliationStatus = reconciliation.decision;
+      responseTiming.finalTtsReconciliationDecision = reconciliation.decision;
+      responseTiming.finalTtsReconciliationReason = reconciliation.reason;
+      responseTiming.finalTtsPrefixRemovalAllowed = reconciliation.prefixRemovalAllowed;
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
       applySpeakableOutputContractMetadata(responseTiming, speakableOutputContractResult.metadata);
-      const assistantTextForTurn = confirmedEarlyTtsText ? `${confirmedEarlyTtsText}${ttsRequestText}` : ttsRequestText;
+      const assistantTextForTurn = reconciliation.prefixRemovalAllowed && earlyTtsText ? `${earlyTtsText}${ttsRequestText}` : ttsRequestText;
       applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText, assistantTextForTurn);
       if (
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
         speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied" ||
         presenceContextGatingResult.metadata.presenceMicroResponseContextGatingDecision === "applied" ||
         speakableOutputContractResult.changed ||
-        reconciliation.status === "prefix_removed_from_final_tts" ||
-        reconciliation.status === "final_tts_suppressed_empty_after_prefix"
+        reconciliation.decision === "prefix_removed_from_final_tts" ||
+        reconciliation.decision === "final_tts_suppressed_empty_after_prefix"
       ) {
         responseTiming.llmToTtsTextChangeReason = "sanitized";
       }

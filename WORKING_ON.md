@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-SPEAKABLE-CONTRACT-OVERTRIM-OPENING-SENTENCE-FIX-01` |
-| 名称 / Name | Speakable Contract Overtrim Opening Sentence Fix |
+| ID | `WP-JOI-EARLY-TTS-PLAYBACK-TRUTH-AND-RECONCILIATION-FIX-01` |
+| 名称 / Name | Early TTS Playback Truth and Reconciliation Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `b7a5097` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `a3c9559` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已按 TDD 修复 DEC-150 early-TTS final reconciliation 过度删开场句问题。根因：final TTS exact-prefix reconciliation 只看 `earlyTtsText` 是否为 final 前缀，未要求 early segment 已实际产出 TTS chunk；因此合法自然开场（如“嗯...我确实不像你那样...”）会从 final TTS request 中被删掉。修复后只有 confirmed early TTS chunk count > 0 且无 early TTS error 时才移除 final 前缀；early silent/unavailable 时 final TTS 保留完整安全开场。目标测试 35 passed，未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、public debug console、`.env` 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Owner E2E rerun `debug-obbykl` 证明 `a3c9559` 仍不够：server early TTS 与 downlink `turnId:early:0` 出现，但 browser `segmentPlaybackRecords=0`，final TTS 仍删除自然开场。当前 WP 已按 TDD 收紧 DEC-150：final exact-prefix removal 必须有 browser playback truth；server completion、chunk emitted、downlink delivered 均不算 audible truth。新增 bounded responseTiming reconciliation/playback-truth metadata，并让离线 analyzer 对历史 export 输出 `WARNINGS=early_tts_playback_truth_missing`。验证通过：targeted tests 39 passed，historical analyzer rerun passed，`git diff --check` passed，`npm run build` passed，`JOI_FROZEN_EXCEPTION=DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS npm run after:verify` passed（2917 passed / 2 skipped）。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider route/model/interface、public debug console、`.env` 或 persistent tunnels，未 stage/commit/push，Walla WEM untouched。 |
 
 
 

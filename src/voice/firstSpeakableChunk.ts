@@ -1,6 +1,44 @@
 export const FIRST_SPEAKABLE_CHUNK_POLICY_VERSION = "dec-150-v1" as const;
 export const FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE = "JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0" as const;
 
+export type EarlyTtsPlaybackTruthStatus =
+  | "not_applicable"
+  | "playback_truth_missing"
+  | "playback_started"
+  | "playback_ended";
+
+export type FinalTtsReconciliationDecision =
+  | "not_applicable"
+  | "prefix_removed_from_final_tts"
+  | "final_tts_unchanged"
+  | "final_tts_suppressed_empty_after_prefix";
+
+export type FinalTtsReconciliationReason =
+  | "no_early_tts_text"
+  | "early_tts_error"
+  | "early_tts_server_not_completed"
+  | "early_tts_no_chunk_emitted"
+  | "early_tts_playback_truth_missing"
+  | "early_tts_playback_truth_confirmed"
+  | "final_tts_does_not_start_with_early_text"
+  | "final_tts_empty_after_prefix_removal";
+
+export interface FinalTtsReconciliationInput {
+  readonly finalText: string;
+  readonly earlyText: string | null;
+  readonly earlyTtsServerCompleted: boolean;
+  readonly earlyTtsChunkEmitted: boolean;
+  readonly earlyTtsPlaybackTruthStatus: EarlyTtsPlaybackTruthStatus;
+  readonly earlyTtsError?: boolean | null;
+}
+
+export interface FinalTtsReconciliationResult {
+  readonly text: string;
+  readonly decision: FinalTtsReconciliationDecision;
+  readonly reason: FinalTtsReconciliationReason;
+  readonly prefixRemovalAllowed: boolean;
+}
+
 export type FirstSpeakableChunkDecision = "no_candidate" | "candidate_ready" | "rejected_unsafe" | "already_emitted";
 export type FirstSpeakableChunkReason =
   | "awaiting_complete_candidate"
@@ -158,5 +196,78 @@ export function detectFirstSpeakableChunkCandidate(input: FirstSpeakableChunkInp
     candidateText: candidate,
     rejectedClass: null,
     policyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+  };
+}
+function cleanFinalTtsRemainder(value: string): string {
+  return value.replace(LEADING_SEPARATOR_PATTERN, "").trimStart();
+}
+
+function hasEarlyPlaybackTruth(status: EarlyTtsPlaybackTruthStatus): boolean {
+  return status === "playback_started" || status === "playback_ended";
+}
+
+export function reconcileFinalTtsAfterEarlyPlaybackTruth(input: FinalTtsReconciliationInput): FinalTtsReconciliationResult {
+  if (!input.earlyText) {
+    return {
+      text: input.finalText,
+      decision: "not_applicable",
+      reason: "no_early_tts_text",
+      prefixRemovalAllowed: false,
+    };
+  }
+  if (input.earlyTtsError) {
+    return {
+      text: input.finalText,
+      decision: "final_tts_unchanged",
+      reason: "early_tts_error",
+      prefixRemovalAllowed: false,
+    };
+  }
+  if (!input.earlyTtsServerCompleted) {
+    return {
+      text: input.finalText,
+      decision: "final_tts_unchanged",
+      reason: "early_tts_server_not_completed",
+      prefixRemovalAllowed: false,
+    };
+  }
+  if (!input.earlyTtsChunkEmitted) {
+    return {
+      text: input.finalText,
+      decision: "final_tts_unchanged",
+      reason: "early_tts_no_chunk_emitted",
+      prefixRemovalAllowed: false,
+    };
+  }
+  if (!hasEarlyPlaybackTruth(input.earlyTtsPlaybackTruthStatus)) {
+    return {
+      text: input.finalText,
+      decision: "final_tts_unchanged",
+      reason: "early_tts_playback_truth_missing",
+      prefixRemovalAllowed: false,
+    };
+  }
+  if (!input.finalText.startsWith(input.earlyText)) {
+    return {
+      text: input.finalText,
+      decision: "final_tts_unchanged",
+      reason: "final_tts_does_not_start_with_early_text",
+      prefixRemovalAllowed: true,
+    };
+  }
+  const remainder = cleanFinalTtsRemainder(input.finalText.slice(input.earlyText.length));
+  if (!remainder) {
+    return {
+      text: "",
+      decision: "final_tts_suppressed_empty_after_prefix",
+      reason: "final_tts_empty_after_prefix_removal",
+      prefixRemovalAllowed: true,
+    };
+  }
+  return {
+    text: remainder,
+    decision: "prefix_removed_from_final_tts",
+    reason: "early_tts_playback_truth_confirmed",
+    prefixRemovalAllowed: true,
   };
 }

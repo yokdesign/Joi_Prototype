@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
   detectFirstSpeakableChunkCandidate,
+  reconcileFinalTtsAfterEarlyPlaybackTruth,
 } from "../../src/voice/firstSpeakableChunk.js";
 
 describe("first speakable chunk candidate detection (DEC-150)", () => {
@@ -84,6 +85,41 @@ describe("first speakable chunk candidate detection (DEC-150)", () => {
       decision: "already_emitted",
       reason: "early_chunk_already_emitted",
       candidateText: null,
+    });
+  });
+});
+
+
+describe("first speakable chunk final TTS reconciliation (DEC-150)", () => {
+  it("preserves final text when playback truth is missing even if server early TTS produced a chunk", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "我在，你慢慢说。我们继续。",
+      earlyText: "我在，你慢慢说。",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "我在，你慢慢说。我们继续。",
+      decision: "final_tts_unchanged",
+      reason: "early_tts_playback_truth_missing",
+      prefixRemovalAllowed: false,
+    });
+  });
+
+  it("allows exact-prefix removal only when browser playback truth exists", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "我在，你慢慢说。我们继续。",
+      earlyText: "我在，你慢慢说。",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "我们继续。",
+      decision: "prefix_removed_from_final_tts",
+      reason: "early_tts_playback_truth_confirmed",
+      prefixRemovalAllowed: true,
     });
   });
 });

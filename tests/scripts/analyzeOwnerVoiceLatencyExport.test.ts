@@ -12,7 +12,12 @@ type TimelineOverrides = Record<string, unknown>;
 async function withExportFixture<T>(
   timelines: TimelineOverrides[],
   fn: (dir: string) => Promise<T>,
-  options: { playbackRecords?: Array<Record<string, unknown>>; omitLatency?: boolean } = {},
+  options: {
+    playbackRecords?: Array<Record<string, unknown>>;
+    segmentPlaybackRecords?: Array<Record<string, unknown>>;
+    downlinkEntries?: Array<Record<string, unknown>>;
+    omitLatency?: boolean;
+  } = {},
 ): Promise<T> {
   const root = await mkdtemp(join(tmpdir(), "joi-latency-export-analyzer-test-"));
   const exportedAt = 1782025533469;
@@ -59,6 +64,7 @@ async function withExportFixture<T>(
       playbackEndReason: "playback_end_natural",
     })),
     turnTranscripts: [],
+    segmentPlaybackRecords: options.segmentPlaybackRecords ?? [],
   };
   const latency = {
     version: "realtime-latency-v1",
@@ -68,6 +74,7 @@ async function withExportFixture<T>(
   const downlink = {
     version: "debug-console-downlink-lag-v1",
     report: { snapshotBytesRatio: 0.41 },
+    lastEntries: options.downlinkEntries ?? [],
   };
   const manifest = {
     version: "owner-continuous-auto-export-v1",
@@ -194,6 +201,85 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         earlyTtsBeforeFinalPayload: true,
         earlyTtsSegmentId: "turn-1:early:0",
       });
+    });
+  });
+
+
+
+  it("warns when early TTS reaches downlink but browser playback truth is missing", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-early",
+        firstSpeakableChunkDetectedAt: 1_760,
+        earlyTtsRequestStartedAt: 1_800,
+        earlyTtsSegmentId: "turn-early:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+        finalTtsPrefixRemovalAllowed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsSegmentId: "turn-early:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsDownlinkDelivered: true,
+        earlyTtsBrowserPlaybackRecordCount: 0,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      });
+      expect(analysis.warnings).toContain("early_tts_playback_truth_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+      downlinkEntries: [{
+        type: "tts_chunk",
+        turnId: "turn-early:early:0",
+        eventName: "tts_chunk",
+      }],
+    });
+  });
+
+
+
+  it("derives legacy early TTS segment ids from downlink when latency export lacks explicit early fields", async () => {
+    await withExportFixture([
+      timeline({ turnId: "turn-legacy" }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsSegmentId: "turn-legacy:early:0",
+        earlyTtsDownlinkDelivered: true,
+        earlyTtsBrowserPlaybackRecordCount: 0,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      });
+      expect(analysis.warnings).toContain("early_tts_playback_truth_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-legacy:early:0" }],
+    });
+  });
+
+  it("does not count early server or downlink chunks as browser playback truth", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-early",
+        earlyTtsSegmentId: "turn-early:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].earlyTtsBrowserPlaybackRecordCount).toBe(0);
+      expect(analysis.turns[0].earlyTtsPlaybackTruthStatus).toBe("playback_truth_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-early:early:0" }],
     });
   });
 

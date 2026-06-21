@@ -258,6 +258,14 @@ describe("server LLM/TTS response timing attribution", () => {
       llmTimingStatus: "observed",
       ttsTimingStatus: "observed",
       postAsrTimingCompleteness: "complete",
+      earlyTtsServerCompleted: false,
+      earlyTtsChunkEmitted: false,
+      earlyTtsPlaybackTruthStatus: "not_applicable",
+      earlyTtsPlaybackStartedAt: null,
+      earlyTtsPlaybackEndedAt: null,
+      finalTtsReconciliationDecision: "not_applicable",
+      finalTtsReconciliationReason: "no_early_tts_text",
+      finalTtsPrefixRemovalAllowed: false,
     });
     expect(timing?.llmRequestStartedAt).toEqual(expect.any(Number));
     expect(timing?.llmFirstTokenAt).toEqual(expect.any(Number));

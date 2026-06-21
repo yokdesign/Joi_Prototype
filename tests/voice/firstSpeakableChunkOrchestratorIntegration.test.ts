@@ -209,7 +209,7 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
     previousEnv = {};
   });
 
-  it("requests early TTS before finalPayload completes and reconciles final TTS without duplicating the early chunk", async () => {
+  it("preserves final opening when early TTS produced server chunks but no browser playback truth exists", async () => {
     const llm = new SafeTwoStageLlm();
     const tts = new RecordingTts(() => llm.finalPayloadCompleted);
     const sent: ServerMessage[] = [];
@@ -232,7 +232,7 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
     });
     expect(tts.calls[0].turnId).toMatch(/:early:0$/u);
     expect(tts.calls[1]).toMatchObject({
-      text: "我们先把今天最重要的一件事说清楚。",
+      text: "我在，你慢慢说。我们先把今天最重要的一件事说清楚。",
       startedBeforeFinalPayload: false,
     });
     expect(tts.calls[1].turnId).not.toBe(tts.calls[0].turnId);
@@ -244,7 +244,15 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       firstSpeakableChunkTextCharLength: "我在，你慢慢说。".length,
       earlyTtsBeforeFinalPayload: true,
       earlyTtsSegmentId: expect.stringMatching(/:early:0$/u),
-      earlyTtsReconciliationStatus: "prefix_removed_from_final_tts",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      earlyTtsPlaybackStartedAt: null,
+      earlyTtsPlaybackEndedAt: null,
+      earlyTtsReconciliationStatus: "final_tts_unchanged",
+      finalTtsReconciliationDecision: "final_tts_unchanged",
+      finalTtsReconciliationReason: "early_tts_playback_truth_missing",
+      finalTtsPrefixRemovalAllowed: false,
     });
     expect(Number(timing?.earlyTtsRequestStartedAt)).toBeLessThan(Number(timing?.llmRequestEndedAt));
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
@@ -311,7 +319,12 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
     expect(finalTtsCall?.text).toContain("但你刚才说的\"度过一天\"，我好像懂你的意思。");
     expect(timing).toMatchObject({
       firstSpeakableChunkDecision: "early_tts_requested",
-      earlyTtsReconciliationStatus: "not_applicable",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: false,
+      earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      earlyTtsReconciliationStatus: "final_tts_unchanged",
+      finalTtsReconciliationReason: "early_tts_no_chunk_emitted",
+      finalTtsPrefixRemovalAllowed: false,
     });
     expect(timing?.ttsRequestTextPreview).toContain("嗯...我确实不像你那样");
     expect(timing?.llmOutputPreviewRedactionClass).toBeNull();

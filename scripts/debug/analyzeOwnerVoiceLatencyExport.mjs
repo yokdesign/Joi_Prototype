@@ -191,6 +191,16 @@ function playbackRecordsFrom(payloads) {
   return asArray(log.playbackRecords);
 }
 
+function segmentPlaybackRecordsFrom(payloads) {
+  const log = asRecord(payloads.log);
+  return asArray(log.segmentPlaybackRecords);
+}
+
+function downlinkEntriesFrom(payloads) {
+  const downlink = asRecord(payloads.downlink);
+  return [...asArray(downlink.entries), ...asArray(downlink.lastEntries)];
+}
+
 function turnTimelinesFrom(payloads) {
   const latency = asRecord(payloads.latency);
   return asArray(latency.turnTimelines);
@@ -213,13 +223,61 @@ function mapPlaybackRecords(records) {
   return byTurnId;
 }
 
+function mapRecordsByTurnId(records) {
+  const byTurnId = new Map();
+  for (const raw of records) {
+    const record = asRecord(raw);
+    const turnId = typeof record.turnId === "string" ? record.turnId : "";
+    if (!turnId) continue;
+    const current = byTurnId.get(turnId) || [];
+    current.push(record);
+    byTurnId.set(turnId, current);
+  }
+  return byTurnId;
+}
+
+function collectDownlinkTtsChunkTurnIds(entries) {
+  const turnIds = new Set();
+  for (const raw of entries) {
+    const entry = asRecord(raw);
+    const type = typeof entry.type === "string" ? entry.type : "";
+    const eventName = typeof entry.eventName === "string" ? entry.eventName : typeof entry.event_name === "string" ? entry.event_name : "";
+    const turnId = typeof entry.turnId === "string" ? entry.turnId : typeof entry.turn_id === "string" ? entry.turn_id : "";
+    if (turnId && (type === "tts_chunk" || eventName === "tts_chunk")) turnIds.add(turnId);
+  }
+  return turnIds;
+}
+
+function baseTurnIdFromEarlySegmentId(turnId) {
+  if (typeof turnId !== "string") return "";
+  const markerIndex = turnId.indexOf(":early:");
+  return markerIndex > 0 ? turnId.slice(0, markerIndex) : "";
+}
+
+function mapEarlySegmentIdsByBaseTurnId(turnIds) {
+  const byBaseTurnId = new Map();
+  for (const turnId of turnIds) {
+    const baseTurnId = baseTurnIdFromEarlySegmentId(turnId);
+    if (baseTurnId && !byBaseTurnId.has(baseTurnId)) byBaseTurnId.set(baseTurnId, turnId);
+  }
+  return byBaseTurnId;
+}
+
+function firstRecordNumber(records, keys) {
+  for (const record of records) {
+    const value = firstNumber(record, keys);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
 function durationFromFields(turn, durationKeys, startKeys, endKeys) {
   const direct = firstNumber(turn, durationKeys);
   if (direct !== null && direct >= 0) return direct;
   return positiveDurationMs(firstNumber(turn, startKeys), firstNumber(turn, endKeys));
 }
 
-function normalizeTurnTimeline(raw, playbackByTurnId) {
+function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const turn = asRecord(raw);
   const turnId = typeof turn.turnId === "string" && turn.turnId ? turn.turnId : "unknown-turn";
   const playback = playbackByTurnId.get(turnId) || {};
@@ -232,6 +290,27 @@ function normalizeTurnTimeline(raw, playbackByTurnId) {
   const llmRequestStartedAt = firstNumber(turn, ["llmRequestStartedAt"]);
   const llmFinalAt = firstNumber(turn, ["llmRequestEndedAt", "llmCompletedAt"]);
   const ttsRequestStartedAt = firstNumber(turn, ["ttsRequestStartedAt"]);
+  const explicitEarlyTtsSegmentId = typeof turn.earlyTtsSegmentId === "string" ? turn.earlyTtsSegmentId : null;
+  const derivedEarlyTtsSegmentId = earlyEvidence.downlinkEarlySegmentIdByBaseTurnId && earlyEvidence.downlinkEarlySegmentIdByBaseTurnId.get(turnId);
+  const earlyTtsSegmentId = explicitEarlyTtsSegmentId || derivedEarlyTtsSegmentId || null;
+  const earlySegmentRecords = earlyTtsSegmentId
+    ? asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(earlyTtsSegmentId))
+    : [];
+  const earlyTtsDownlinkDelivered = earlyTtsSegmentId
+    ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
+    : false;
+  const earlyTtsPlaybackStartedAt = firstRecordNumber(earlySegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
+  const earlyTtsPlaybackEndedAt = firstRecordNumber(earlySegmentRecords, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
+  const rawEarlyPlaybackTruthStatus = typeof turn.earlyTtsPlaybackTruthStatus === "string" ? turn.earlyTtsPlaybackTruthStatus : "";
+  const earlyTtsServerCompleted = typeof turn.earlyTtsServerCompleted === "boolean" ? turn.earlyTtsServerCompleted : null;
+  const earlyTtsChunkEmitted = typeof turn.earlyTtsChunkEmitted === "boolean" ? turn.earlyTtsChunkEmitted : null;
+  const earlyTtsPlaybackTruthStatus = earlyTtsPlaybackEndedAt !== null
+    ? "playback_ended"
+    : earlyTtsPlaybackStartedAt !== null
+      ? "playback_started"
+      : rawEarlyPlaybackTruthStatus || (earlyTtsSegmentId && (earlyTtsServerCompleted === true || earlyTtsChunkEmitted === true || earlyTtsDownlinkDelivered)
+        ? "playback_truth_missing"
+        : null);
 
   const ttsRequestToFirstArtifactMs = durationFromFields(
     turn,
@@ -310,7 +389,17 @@ function normalizeTurnTimeline(raw, playbackByTurnId) {
     firstSpeakableChunkDetectedAt: firstNumber(turn, ["firstSpeakableChunkDetectedAt"]),
     earlyTtsRequestedAt: firstNumber(turn, ["earlyTtsRequestedAt", "earlyTtsRequestStartedAt"]),
     earlyTtsBeforeFinalPayload: typeof turn.earlyTtsBeforeFinalPayload === "boolean" ? turn.earlyTtsBeforeFinalPayload : null,
-    earlyTtsSegmentId: typeof turn.earlyTtsSegmentId === "string" ? turn.earlyTtsSegmentId : null,
+    earlyTtsSegmentId,
+    earlyTtsServerCompleted,
+    earlyTtsChunkEmitted,
+    earlyTtsDownlinkDelivered,
+    earlyTtsBrowserPlaybackRecordCount: earlySegmentRecords.length,
+    earlyTtsPlaybackTruthStatus,
+    earlyTtsPlaybackStartedAt,
+    earlyTtsPlaybackEndedAt,
+    finalTtsReconciliationDecision: typeof turn.finalTtsReconciliationDecision === "string" ? turn.finalTtsReconciliationDecision : null,
+    finalTtsReconciliationReason: typeof turn.finalTtsReconciliationReason === "string" ? turn.finalTtsReconciliationReason : null,
+    finalTtsPrefixRemovalAllowed: typeof turn.finalTtsPrefixRemovalAllowed === "boolean" ? turn.finalTtsPrefixRemovalAllowed : null,
     dominantBottleneck: "insufficient_data",
     _timingAnchors: {
       asrFinalAt,
@@ -445,9 +534,17 @@ async function maybeWriteAnalysisJson(analysis, options) {
 export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = {}) {
   const loaded = await loadOwnerVoiceLatencyExport(inputExportPath);
   const playbackRecords = playbackRecordsFrom(loaded.payloads);
+  const segmentPlaybackRecords = segmentPlaybackRecordsFrom(loaded.payloads);
   const playbackByTurnId = mapPlaybackRecords(playbackRecords);
+  const segmentPlaybackByTurnId = mapRecordsByTurnId(segmentPlaybackRecords);
+  const downlinkTtsChunkTurnIds = collectDownlinkTtsChunkTurnIds(downlinkEntriesFrom(loaded.payloads));
+  const downlinkEarlySegmentIdByBaseTurnId = mapEarlySegmentIdsByBaseTurnId(downlinkTtsChunkTurnIds);
   const rawTimelines = turnTimelinesFrom(loaded.payloads);
-  const normalizedTurns = rawTimelines.map((turn) => normalizeTurnTimeline(turn, playbackByTurnId));
+  const normalizedTurns = rawTimelines.map((turn) => normalizeTurnTimeline(turn, playbackByTurnId, {
+    segmentPlaybackByTurnId,
+    downlinkTtsChunkTurnIds,
+    downlinkEarlySegmentIdByBaseTurnId,
+  }));
   for (const turn of normalizedTurns) {
     turn.dominantBottleneck = classifyTurnBottleneck(turn);
   }
@@ -455,6 +552,17 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const missingKinds = REQUIRED_EXPORT_KINDS.filter((kind) => !loaded.payloads[kind]);
   const incomplete = missingKinds.length > 0;
   const forbiddenMarkerScan = scanForbiddenMarkers(rawTimelines, turns);
+  const warnings = new Set(loaded.warnings);
+  for (const turn of turns) {
+    if (
+      turn.earlyTtsSegmentId &&
+      (turn.earlyTtsServerCompleted === true || turn.earlyTtsChunkEmitted === true || turn.earlyTtsDownlinkDelivered === true) &&
+      turn.earlyTtsBrowserPlaybackRecordCount === 0 &&
+      turn.earlyTtsPlaybackTruthStatus === "playback_truth_missing"
+    ) {
+      warnings.add("early_tts_playback_truth_missing");
+    }
+  }
 
   const analysis = {
     inputExportPath: loaded.exportDir,
@@ -465,7 +573,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     turns,
     aggregate: buildAggregate(turns),
     bottleneckClassification: classifyOverall(turns, incomplete),
-    warnings: [...loaded.warnings],
+    warnings: [...warnings],
     forbiddenMarkerScan,
     noRawPayloadPrinted: true,
     analysisJsonPath: null,
