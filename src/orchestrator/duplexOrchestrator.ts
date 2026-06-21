@@ -118,6 +118,12 @@ import {
   type SpeakableOutputContractMetadata,
 } from "../voice/speakableOutputContract.js";
 import {
+  FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+  detectFirstSpeakableChunkCandidate,
+  isFirstSpeakableChunkEarlyTtsEnabled,
+  type FirstSpeakableChunkDecision,
+} from "../voice/firstSpeakableChunk.js";
+import {
   PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
   applyPresenceContextRejectedStrategyGate,
   detectPresenceContextRejectedStrategyClass,
@@ -269,6 +275,13 @@ type PostAsrHandoffTimingInput = {
   runAssistantTurnStartedAt?: number | null;
 };
 
+type FirstSpeakableChunkTimingDecision = FirstSpeakableChunkDecision | "disabled" | "early_tts_requested";
+type EarlyTtsReconciliationStatus =
+  | "not_applicable"
+  | "prefix_removed_from_final_tts"
+  | "final_tts_unchanged"
+  | "final_tts_suppressed_empty_after_prefix";
+
 type ServerResponseTiming = {
   version: "server-response-timing-v1";
   asrFinalReceivedAt: number | null;
@@ -353,6 +366,24 @@ type ServerResponseTiming = {
   speakableOutputContractLinkedTurnId: string | null;
   speakableOutputContractLinkedPresenceAssetId: string | null;
   speakableOutputContractEarlyChunkStatus: SpeakableOutputContractMetadata["speakableOutputContractEarlyChunkStatus"];
+  firstSpeakableChunkDecision: FirstSpeakableChunkTimingDecision;
+  firstSpeakableChunkReason: string;
+  firstSpeakableChunkPolicyVersion: typeof FIRST_SPEAKABLE_CHUNK_POLICY_VERSION;
+  firstSpeakableChunkDetectedAt: number | null;
+  firstSpeakableChunkVerifiedAt: number | null;
+  firstSpeakableChunkRejectedClass: string | null;
+  firstSpeakableChunkTransformClass: string | null;
+  firstSpeakableChunkTextCharLength: number | null;
+  earlyTtsRequestStartedAt: number | null;
+  earlyTtsFirstChunkStartedAt: number | null;
+  earlyTtsFirstChunkCompletedAt: number | null;
+  earlyTtsRequestEndedAt: number | null;
+  earlyTtsRequestDurationMs: number | null;
+  earlyTtsSegmentId: string | null;
+  earlyTtsTextClass: string | null;
+  earlyTtsSuppressedReason: string | null;
+  earlyTtsBeforeFinalPayload: boolean | null;
+  earlyTtsReconciliationStatus: EarlyTtsReconciliationStatus;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -892,6 +923,93 @@ function applyTtsHandoffDiagnostics(timing: ServerResponseTiming, assistantText:
   timing.llmToTtsTextChangeReason = timing.llmToTtsTextChanged ? "unknown" : "none";
 }
 
+function presenceWasPlayedFromTiming(timing: PresenceMicroResponseTimingContext): boolean {
+  return timing.presenceMicroResponseDecision === "playback_requested" ||
+    timing.presenceMicroResponseTruthStatus === "playback_requested_not_yet_observed" ||
+    timing.presenceMicroResponseTruthStatus === "playback_attempted" ||
+    timing.presenceMicroResponseTruthStatus === "playback_started" ||
+    timing.presenceMicroResponseTruthStatus === "played_truthful";
+}
+
+type EarlyTtsVerificationResult = {
+  readonly accepted: boolean;
+  readonly text: string | null;
+  readonly reason: string;
+  readonly rejectedClass: string | null;
+  readonly transformClass: string | null;
+  readonly textClass: string | null;
+};
+
+function verifyFirstSpeakableChunkForEarlyTts(input: {
+  readonly candidateText: string;
+  readonly linkedTurnId: string;
+  readonly transcriptText: string;
+  readonly presenceTiming: PresenceMicroResponseTimingContext;
+  readonly nowMs: number;
+}): EarlyTtsVerificationResult {
+  const deduped = deduplicatePresenceMainResponseOpening({
+    mainResponseText: input.candidateText,
+    presenceMicroResponseDecision: input.presenceTiming.presenceMicroResponseDecision,
+    presenceMicroResponseTruthStatus: input.presenceTiming.presenceMicroResponseTruthStatus,
+    presenceMicroResponseAssetId: input.presenceTiming.presenceMicroResponseAssetId,
+    presenceMicroResponseLinkedTurnId: input.presenceTiming.presenceMicroResponseLinkedTurnId,
+    nowMs: input.nowMs,
+  });
+  const sanitized = sanitizeSpeakableTextInternalPhrases({
+    text: deduped.text,
+    linkedTurnId: input.linkedTurnId,
+    nowMs: input.nowMs,
+  });
+  const contextGated = applyPresenceContextRejectedStrategyGate({
+    text: sanitized.text,
+    rejectedStrategyClass: detectPresenceContextRejectedStrategyClass(input.transcriptText),
+    linkedTurnId: input.linkedTurnId,
+    nowMs: input.nowMs,
+  });
+  const contract = applySpeakableOutputContract({
+    text: contextGated.text,
+    linkedTurnId: input.linkedTurnId,
+    linkedPresenceAssetId: input.presenceTiming.presenceMicroResponseAssetId,
+    presenceWasPlayed: presenceWasPlayedFromTiming(input.presenceTiming),
+    nowMs: input.nowMs,
+  });
+
+  if (!contract.safeToSpeak || contract.decision === "rejected_to_fallback") {
+    return {
+      accepted: false,
+      text: null,
+      reason: contract.reason,
+      rejectedClass: contract.rejectedClass,
+      transformClass: contract.transformClass,
+      textClass: contract.deliveryIntentClass,
+    };
+  }
+
+  return {
+    accepted: true,
+    text: contract.speakableText,
+    reason: contract.reason,
+    rejectedClass: contract.rejectedClass,
+    transformClass: contract.transformClass,
+    textClass: contract.deliveryIntentClass,
+  };
+}
+
+function cleanFinalTtsRemainder(value: string): string {
+  return value.replace(/^[\s。！？?!，,、：:；;…]+/u, "").trimStart();
+}
+
+function reconcileFinalTtsAfterEarlyChunk(finalText: string, earlyText: string | null): {
+  readonly text: string;
+  readonly status: EarlyTtsReconciliationStatus;
+} {
+  if (!earlyText) return { text: finalText, status: "not_applicable" };
+  if (!finalText.startsWith(earlyText)) return { text: finalText, status: "final_tts_unchanged" };
+  const remainder = cleanFinalTtsRemainder(finalText.slice(earlyText.length));
+  if (!remainder) return { text: "", status: "final_tts_suppressed_empty_after_prefix" };
+  return { text: remainder, status: "prefix_removed_from_final_tts" };
+}
+
 function applyPresenceMainSemanticDedupMetadata(
   timing: ServerResponseTiming,
   metadata: PresenceMainSemanticDedupMetadata,
@@ -1049,6 +1167,24 @@ function createEmptyServerResponseTiming(
     speakableOutputContractLinkedTurnId: null,
     speakableOutputContractLinkedPresenceAssetId: null,
     speakableOutputContractEarlyChunkStatus: "not_applicable",
+    firstSpeakableChunkDecision: "disabled",
+    firstSpeakableChunkReason: "early_tts_disabled",
+    firstSpeakableChunkPolicyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+    firstSpeakableChunkDetectedAt: null,
+    firstSpeakableChunkVerifiedAt: null,
+    firstSpeakableChunkRejectedClass: null,
+    firstSpeakableChunkTransformClass: null,
+    firstSpeakableChunkTextCharLength: null,
+    earlyTtsRequestStartedAt: null,
+    earlyTtsFirstChunkStartedAt: null,
+    earlyTtsFirstChunkCompletedAt: null,
+    earlyTtsRequestEndedAt: null,
+    earlyTtsRequestDurationMs: null,
+    earlyTtsSegmentId: null,
+    earlyTtsTextClass: null,
+    earlyTtsSuppressedReason: null,
+    earlyTtsBeforeFinalPayload: null,
+    earlyTtsReconciliationStatus: "not_applicable",
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -1236,6 +1372,7 @@ function finalizeServerResponseTiming(timing: ServerResponseTiming): ServerRespo
   timing.asrFinalToAssistantTextReadyMs = finiteDurationMs(timing.asrFinalReceivedAt, timing.assistantTextReadyAt);
   timing.llmCompleteToTtsRequestStartMs = finiteDurationMs(timing.llmRequestEndedAt, timing.ttsRequestStartedAt);
   timing.ttsRequestDurationMs = timing.ttsRequestDurationMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsRequestEndedAt);
+  timing.earlyTtsRequestDurationMs = timing.earlyTtsRequestDurationMs ?? finiteDurationMs(timing.earlyTtsRequestStartedAt, timing.earlyTtsRequestEndedAt);
   timing.ttsRequestToFirstChunkMs = timing.ttsRequestToFirstChunkMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkStartedAt);
   timing.ttsRequestToFirstChunkStartMs = timing.ttsRequestToFirstChunkStartMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkStartedAt);
   timing.ttsRequestToFirstChunkCompleteMs = timing.ttsRequestToFirstChunkCompleteMs ?? finiteDurationMs(timing.ttsRequestStartedAt, timing.ttsFirstChunkCompletedAt);
@@ -2286,6 +2423,74 @@ export class DuplexOrchestrator {
       // loop byte-equivalent so the Presence Console / Unity still flip
       // to the "speaking" visual on the first LLM token.
       let finalPayload: ResponsePayload | undefined;
+      const firstSpeakableEarlyTtsEnabled = isFirstSpeakableChunkEarlyTtsEnabled(process.env);
+      if (firstSpeakableEarlyTtsEnabled) {
+        responseTiming.firstSpeakableChunkDecision = "no_candidate";
+        responseTiming.firstSpeakableChunkReason = "awaiting_complete_candidate";
+      }
+      let earlyTtsRequested = false;
+      let earlyTtsText: string | null = null;
+      let earlyTtsPromise: Promise<unknown> | null = null;
+      let earlyTtsError: unknown = null;
+      const streamTtsSegment = async (
+        ttsTurnId: string,
+        text: string,
+        kind: "early" | "final",
+        assistantTextForTurn: string,
+      ): Promise<{ readonly chunkCount: number; readonly interChunkDurationsMs: number[] }> => {
+        if (kind === "early") responseTiming.earlyTtsRequestStartedAt = Date.now();
+        else responseTiming.ttsRequestStartedAt = Date.now();
+        let ttsChunkCount = 0;
+        let previousTtsChunkAt: number | null = null;
+        const ttsInterChunkDurationsMs: number[] = [];
+        await this.responsePipeline.streamSpeak(sessionId, ttsTurnId, text, (ttsChunk, isFinal, timestamp) => {
+          if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
+          const chunkTimestamp = finiteNumber(timestamp) ?? Date.now();
+          ttsChunkCount += 1;
+          if (kind === "early") {
+            if (responseTiming.earlyTtsFirstChunkStartedAt === null) {
+              responseTiming.earlyTtsFirstChunkStartedAt = chunkTimestamp;
+              responseTiming.earlyTtsFirstChunkCompletedAt = chunkTimestamp;
+            }
+          } else if (responseTiming.ttsFirstChunkStartedAt === null) {
+            responseTiming.ttsFirstChunkStartedAt = chunkTimestamp;
+            responseTiming.ttsFirstChunkCompletedAt = chunkTimestamp;
+          }
+          if (previousTtsChunkAt !== null) {
+            const interChunk = finiteDurationMs(previousTtsChunkAt, chunkTimestamp);
+            if (interChunk !== null) ttsInterChunkDurationsMs.push(interChunk);
+          }
+          previousTtsChunkAt = chunkTimestamp;
+          this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
+          this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
+          this.metrics.emit(sessionId, turnId);
+          this.sessions.updateSpeechPlaybackState(sessionId, {
+            turn_id: ttsTurnId,
+            state: isFinal ? "ended" : "playing",
+            playback_id: `${ttsTurnId}-playback`,
+            elapsed_ms: Math.max(0, timestamp - (this.sessions.getTurn(sessionId, turnId)?.startedAt ?? timestamp)),
+            interruptible: true,
+            stop_reason: isFinal ? "completed" : undefined
+          });
+          this.sessions.appendAssistantText(sessionId, turnId, assistantTextForTurn);
+          this.send({
+            type: "tts_chunk",
+            sessionId,
+            seq: this.sessions.nextSeq(sessionId),
+            timestamp,
+            payload: {
+              turnId: ttsTurnId,
+              text: ttsChunk,
+              isFinal,
+              playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
+            }
+          });
+          this.syncAvatar(sessionId);
+        });
+        if (kind === "early") responseTiming.earlyTtsRequestEndedAt = responseTiming.earlyTtsRequestEndedAt ?? Date.now();
+        else responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
+        return { chunkCount: ttsChunkCount, interChunkDurationsMs: ttsInterChunkDurationsMs };
+      };
       applyLlmProviderIdentity(responseTiming, llm, activeRole);
       responseTiming.llmRequestStartedAt = Date.now();
       for await (const chunk of this.responsePipeline.streamReplyWith(llm, llmInput)) {
@@ -2344,6 +2549,57 @@ export class DuplexOrchestrator {
           this.syncAvatar(sessionId);
         }
 
+        if (firstSpeakableEarlyTtsEnabled && !earlyTtsRequested) {
+          const presenceTiming = responseTiming as ServerResponseTiming & PresenceMicroResponseTimingContext;
+          const candidate = detectFirstSpeakableChunkCandidate({
+            accumulatedText: chunk.responsePayload.text,
+            emittedAlready: earlyTtsRequested,
+            presenceAlreadyPlayed: presenceWasPlayedFromTiming(presenceTiming),
+          });
+          if (candidate.decision === "rejected_unsafe") {
+            responseTiming.firstSpeakableChunkDecision = candidate.decision;
+            responseTiming.firstSpeakableChunkReason = candidate.reason;
+            responseTiming.firstSpeakableChunkPolicyVersion = candidate.policyVersion;
+            responseTiming.firstSpeakableChunkDetectedAt = responseTiming.firstSpeakableChunkDetectedAt ?? chunkObservedAt;
+            responseTiming.firstSpeakableChunkRejectedClass = candidate.rejectedClass;
+            responseTiming.earlyTtsSuppressedReason = candidate.reason;
+            responseTiming.earlyTtsBeforeFinalPayload = false;
+          } else if (candidate.decision === "candidate_ready" && candidate.candidateText) {
+            responseTiming.firstSpeakableChunkDetectedAt = responseTiming.firstSpeakableChunkDetectedAt ?? chunkObservedAt;
+            const verifiedAt = Date.now();
+            const verified = verifyFirstSpeakableChunkForEarlyTts({
+              candidateText: candidate.candidateText,
+              linkedTurnId: turnId,
+              transcriptText: transcript.text_final || transcript.text_partial,
+              presenceTiming,
+              nowMs: verifiedAt,
+            });
+            responseTiming.firstSpeakableChunkVerifiedAt = verifiedAt;
+            responseTiming.firstSpeakableChunkReason = verified.accepted ? candidate.reason : verified.reason;
+            responseTiming.firstSpeakableChunkRejectedClass = verified.rejectedClass;
+            responseTiming.firstSpeakableChunkTransformClass = verified.transformClass;
+            responseTiming.earlyTtsTextClass = verified.textClass;
+            if (verified.accepted && verified.text) {
+              const earlyTtsTurnId = `${turnId}:early:0`;
+              earlyTtsRequested = true;
+              earlyTtsText = verified.text;
+              responseTiming.firstSpeakableChunkDecision = "early_tts_requested";
+              responseTiming.firstSpeakableChunkPolicyVersion = candidate.policyVersion;
+              responseTiming.firstSpeakableChunkTextCharLength = verified.text.length;
+              responseTiming.earlyTtsSegmentId = earlyTtsTurnId;
+              responseTiming.earlyTtsBeforeFinalPayload = responseTiming.llmRequestEndedAt === null;
+              earlyTtsPromise = streamTtsSegment(earlyTtsTurnId, verified.text, "early", verified.text)
+                .catch((error: unknown) => {
+                  earlyTtsError = error;
+                });
+            } else {
+              responseTiming.firstSpeakableChunkDecision = "rejected_unsafe";
+              responseTiming.earlyTtsSuppressedReason = verified.reason;
+              responseTiming.earlyTtsBeforeFinalPayload = false;
+            }
+          }
+        }
+
         finalPayload = chunk.responsePayload as ResponsePayload;
       }
       responseTiming.llmRequestEndedAt = Date.now();
@@ -2354,10 +2610,9 @@ export class DuplexOrchestrator {
       responseTiming.assistantTextPreview = previewResponseText(finalPayload?.text ?? "");
       applyLlmOutputDiagnostics(responseTiming, finalPayload?.text ?? "");
 
-      // DEC-072 / GAP-02-B: single streamSpeak per turn. Zero-chunk
-      // edge case (LLM yielded nothing) and post-loop interrupt
-      // guard both short-circuit before the TTS call, matching the
-      // earlier in-loop guards on the same conditions.
+      // DEC-072 / GAP-02-B remains the default path: a single final
+      // streamSpeak per turn. DEC-150 may add one gated early segment
+      // with a derived turn id before this final handoff.
       if (!finalPayload) return;
       if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
       const presenceTiming = responseTiming as ServerResponseTiming & PresenceMicroResponseTimingContext;
@@ -2391,7 +2646,10 @@ export class DuplexOrchestrator {
           presenceTiming.presenceMicroResponseTruthStatus === "played_truthful",
         nowMs: Date.now(),
       });
-      const ttsRequestText = speakableOutputContractResult.speakableText;
+      let ttsRequestText = speakableOutputContractResult.speakableText;
+      const reconciliation = reconcileFinalTtsAfterEarlyChunk(ttsRequestText, earlyTtsText);
+      ttsRequestText = reconciliation.text;
+      responseTiming.earlyTtsReconciliationStatus = reconciliation.status;
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
@@ -2401,60 +2659,27 @@ export class DuplexOrchestrator {
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||
         speakableTextSanitizerResult.metadata.speakableTextSanitizerDecision === "applied" ||
         presenceContextGatingResult.metadata.presenceMicroResponseContextGatingDecision === "applied" ||
-        speakableOutputContractResult.changed
+        speakableOutputContractResult.changed ||
+        reconciliation.status === "prefix_removed_from_final_tts" ||
+        reconciliation.status === "final_tts_suppressed_empty_after_prefix"
       ) {
         responseTiming.llmToTtsTextChangeReason = "sanitized";
       }
-      responseTiming.ttsRequestStartedAt = Date.now();
-      let ttsChunkCount = 0;
-      let previousTtsChunkAt: number | null = null;
-      const ttsInterChunkDurationsMs: number[] = [];
-      await this.responsePipeline.streamSpeak(sessionId, turnId, ttsRequestText, (ttsChunk, isFinal, timestamp) => {
-        if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
-        const chunkTimestamp = finiteNumber(timestamp) ?? Date.now();
-        ttsChunkCount += 1;
-        if (responseTiming.ttsFirstChunkStartedAt === null) {
-          responseTiming.ttsFirstChunkStartedAt = chunkTimestamp;
-          responseTiming.ttsFirstChunkCompletedAt = chunkTimestamp;
-        }
-        if (previousTtsChunkAt !== null) {
-          const interChunk = finiteDurationMs(previousTtsChunkAt, chunkTimestamp);
-          if (interChunk !== null) ttsInterChunkDurationsMs.push(interChunk);
-        }
-        previousTtsChunkAt = chunkTimestamp;
-        this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
-        this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
-        this.metrics.emit(sessionId, turnId);
-        this.sessions.updateSpeechPlaybackState(sessionId, {
-          turn_id: turnId,
-          state: isFinal ? "ended" : "playing",
-          playback_id: `${turnId}-playback`,
-          elapsed_ms: Math.max(0, timestamp - (this.sessions.getTurn(sessionId, turnId)?.startedAt ?? timestamp)),
-          interruptible: true,
-          stop_reason: isFinal ? "completed" : undefined
-        });
-        this.sessions.appendAssistantText(sessionId, turnId, ttsRequestText);
-        this.send({
-          type: "tts_chunk",
-          sessionId,
-          seq: this.sessions.nextSeq(sessionId),
-          timestamp,
-          payload: {
-            turnId,
-            text: ttsChunk,
-            isFinal,
-            playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
-          }
-        });
-        this.syncAvatar(sessionId);
-      });
-      applyTtsSynthesisDiagnostics(
-        responseTiming,
-        readTtsSynthesisDiagnostics(this.ttsProviderForDiagnostics, sessionId, turnId),
-      );
-      responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
-      responseTiming.ttsChunkCount = responseTiming.ttsChunkCount ?? ttsChunkCount;
-      responseTiming.ttsChunkDurationsMs = responseTiming.ttsChunkDurationsMs ?? summarizeDurations(ttsInterChunkDurationsMs);
+      if (earlyTtsPromise) {
+        await earlyTtsPromise;
+        if (earlyTtsError) throw earlyTtsError;
+      }
+      if (ttsRequestText) {
+        const assistantTextForTurn = earlyTtsText ? `${earlyTtsText}${ttsRequestText}` : ttsRequestText;
+        const finalTtsResult = await streamTtsSegment(turnId, ttsRequestText, "final", assistantTextForTurn);
+        applyTtsSynthesisDiagnostics(
+          responseTiming,
+          readTtsSynthesisDiagnostics(this.ttsProviderForDiagnostics, sessionId, turnId),
+        );
+        responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
+        responseTiming.ttsChunkCount = responseTiming.ttsChunkCount ?? finalTtsResult.chunkCount;
+        responseTiming.ttsChunkDurationsMs = responseTiming.ttsChunkDurationsMs ?? summarizeDurations(finalTtsResult.interChunkDurationsMs);
+      }
     };
 
     // DEC-073 / GAP-02-C: the inner try/catch/finally below preserves

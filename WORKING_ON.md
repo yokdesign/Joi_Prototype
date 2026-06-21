@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-DEC-01` |
-| 名称 / Name | JOI First Speakable Chunk / Early TTS DEC |
+| ID | `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01` |
+| 名称 / Name | JOI First Speakable Chunk / Early TTS Implementation |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `7e8fbf5` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `bf6a9a4` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-21（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：已起草 `DEC-150_FIRST_SPEAKABLE_CHUNK_EARLY_TTS`，基于 Day 2 latency baseline `debug-iym7wv` / `/tmp/joi-owner-continuous-exports/debug-iym7wv/1782025533469` 授权后续 first speakable chunk / early TTS 实现。关键依据：speech end -> main playback start p50 `10057ms` / max `20228ms`，TTS request -> artifact ready p50 `5024ms` / max `13784ms`，LLM request -> final p50 `2545ms`，browser playback startup p50 `2ms`，瓶颈主要在 CosyVoice TTS synthesis / waiting for full artifact，其次是 post-ASR handoff 与 full LLM final wait。DEC-150 要求未来实现不得朗读 raw LLM delta，early chunk 必须先通过 DEC-145/146/148/149，必须区分 early segment / final artifact / browser playback truth，并定义 turn/sub-turn ids、reconciliation、stale/canceled metadata 与 no-self-trigger evidence。不实现代码，不运行 runtime/browser/OPC，不调用 `/recognize` 或 `/synthesize`，不提交不推送；Walla WEM untouched。推荐下一步：Owner review/landing authorization；landing 后进入 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：已实现 DEC-150 的最小 first speakable chunk / early TTS 纵切。新增 pure helper `src/voice/firstSpeakableChunk.ts` 与 default-off env gate `JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true`；orchestrator 在 LLM stream 中检测首个完整安全 speakable chunk，先经过 DEC-145/146/147/148/149-compatible guard，再用 derived `turnId:early:0` 发起 early TTS；full finalPayload 后继续主 TTS，并在 exact-prefix 安全匹配时移除已提前说过的首句，避免盲目重复。新增 bounded responseTiming metadata：firstSpeakableChunk decision/reason/policy/detected/verified/rejected/transform/length，earlyTts request/firstChunk/end/segment/textClass/suppression/beforeFinal，以及 reconciliation status；不导出 raw prompt/raw memory/provider body/raw audio。Targeted tests 已覆盖 helper 与 orchestrator early/final 身份、unsafe suppression、final continuation、prefix dedup；旧 DEC-072 单次主 TTS、Presence/Contract、responseTiming targeted tests 与 `npm run build` 已通过。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未改 provider interface/route/model，未提交未推送；Walla WEM untouched。推荐下一步：Owner landing authorization；landing 后进入 `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-EVIDENCE-01` 或 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-E2E-SMOKE-01`。 |
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
 

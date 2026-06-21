@@ -38,9 +38,21 @@ The future implementation must prove early TTS request and first segment / first
 
 未来实现必须证明 early TTS request 与 first segment / first artifact truth，定义不会与 final turn id 冲突的 early segment id，把 early speech 与 final answer reconciliation，诚实标记 stale/canceled audio，并且如果当前 CosyVoice 路线只能暴露 final artifact，不得伪造 streaming claims。
 
-Recommended next WP after DEC-150 landing: `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`.
+DEC-150 implementation is now REVIEW READY / NO_COMMIT as `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`. It is intentionally default-off behind `JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true`. The pure helper `src/voice/firstSpeakableChunk.ts` detects only the first semantically complete safe sentence/utterance and rejects incomplete fragments, internal strategy language, transcript echo scaffolds, prompt/AI-meta language, too-short/too-long candidates, and duplicate Presence acknowledgements.
 
-DEC-150 landing 后推荐下一 WP：`WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01`。
+DEC-150 implementation 现已作为 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-IMPLEMENT-01` 到达 REVIEW READY / NO_COMMIT。它有意保持 default-off，需要 `JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true`。纯 helper `src/voice/firstSpeakableChunk.ts` 只检测第一个语义完整且安全的句子/短句，并拒绝 incomplete fragment、internal strategy language、transcript echo scaffold、prompt/AI-meta language、too-short/too-long candidate，以及重复 Presence acknowledgement。
+
+The orchestrator path keeps provider interfaces unchanged. When the gate is enabled, it accumulates streamed LLM text, verifies the candidate through the existing DEC-145/146/147/148/149-compatible text guards, starts early TTS with a derived `turnId:early:0` identity before full LLM finalPayload, then reconciles final TTS by removing an already-spoken exact prefix when safe. Final TTS still continues with the remainder; no raw LLM delta is spoken directly.
+
+Orchestrator path 保持 provider interface 不变。gate 开启时，它累计 LLM streamed text，经现有 DEC-145/146/147/148/149-compatible text guards 验证 candidate，用 derived `turnId:early:0` identity 在 full LLM finalPayload 前发起 early TTS，然后在安全 exact-prefix 匹配时从 final TTS 中移除已提前说过的首句。Final TTS 仍继续朗读剩余内容；不会直接朗读 raw LLM delta。
+
+Bounded responseTiming now records first-speakable and early-TTS truth fields: decision/reason/policy version, detected/verified timestamps, rejected/transform classes, safe text length only, early request/chunk/end timing, early segment id, text class, suppression reason, before-final truth, and reconciliation status. It does not export raw prompt, raw memory, provider messages/body, secrets, raw audio, PCM, base64, or blobs.
+
+Bounded responseTiming 现在记录 first-speakable 与 early-TTS truth fields：decision/reason/policy version、detected/verified timestamps、rejected/transform classes、仅安全文本长度、early request/chunk/end timing、early segment id、text class、suppression reason、before-final truth、reconciliation status。不导出 raw prompt、raw memory、provider messages/body、secrets、raw audio、PCM、base64 或 blob。
+
+Recommended next step after implementation landing: either `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-EVIDENCE-01` to prove first segment/artifact truth, or `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-E2E-SMOKE-01` if Owner wants an audible product smoke first.
+
+Implementation landing 后推荐下一步：进入 `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-EVIDENCE-01` 证明 first segment/artifact truth，或如果 Owner 想先听产品效果，则进入 `WP-JOI-FIRST-SPEAKABLE-CHUNK-EARLY-TTS-E2E-SMOKE-01`。
 
 ## Realtime Voice Product System Plan / 实时语音产品系统方案
 

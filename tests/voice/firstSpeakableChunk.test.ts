@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+  detectFirstSpeakableChunkCandidate,
+} from "../../src/voice/firstSpeakableChunk.js";
+
+describe("first speakable chunk candidate detection (DEC-150)", () => {
+  it("returns no_candidate for incomplete fragments", () => {
+    expect(detectFirstSpeakableChunkCandidate({ accumulatedText: "我在，" })).toMatchObject({
+      decision: "no_candidate",
+      reason: "no_complete_boundary",
+      candidateText: null,
+      policyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+    });
+  });
+
+  it("returns candidate_ready for a short complete safe chunk", () => {
+    expect(detectFirstSpeakableChunkCandidate({ accumulatedText: "好，我们一点点来。后面继续。" })).toMatchObject({
+      decision: "candidate_ready",
+      reason: "safe_complete_sentence",
+      candidateText: "好，我们一点点来。",
+      rejectedClass: null,
+      policyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
+    });
+  });
+
+  it("rejects internal scaffold chunks", () => {
+    expect(detectFirstSpeakableChunkCandidate({ accumulatedText: "我先接住你现在这一下。你慢慢说。" })).toMatchObject({
+      decision: "rejected_unsafe",
+      reason: "internal_strategy_language_rejected",
+      candidateText: null,
+      rejectedClass: "internal_strategy_language",
+    });
+  });
+
+  it("rejects transcript echo scaffold chunks", () => {
+    expect(detectFirstSpeakableChunkCandidate({ accumulatedText: "你刚刚说的是：我有点累。" })).toMatchObject({
+      decision: "rejected_unsafe",
+      reason: "transcript_echo_scaffold_rejected",
+      candidateText: null,
+      rejectedClass: "transcript_echo_scaffold",
+    });
+  });
+
+  it("rejects prompt-like or AI-meta chunks", () => {
+    expect(detectFirstSpeakableChunkCandidate({ accumulatedText: "作为一个AI，我不能真正感受。" })).toMatchObject({
+      decision: "rejected_unsafe",
+      reason: "prompt_like_or_ai_meta_rejected",
+      candidateText: null,
+      rejectedClass: "prompt_like_language",
+    });
+  });
+
+  it("avoids duplicate presence acknowledgement where Presence already played", () => {
+    expect(detectFirstSpeakableChunkCandidate({
+      accumulatedText: "我在，你慢慢说。",
+      presenceAlreadyPlayed: true,
+    })).toMatchObject({
+      decision: "rejected_unsafe",
+      reason: "presence_acknowledgement_duplicate_rejected",
+      candidateText: null,
+      rejectedClass: "acknowledgement_duplicate_after_presence",
+    });
+  });
+
+  it("returns already_emitted after the early chunk has already been requested", () => {
+    expect(detectFirstSpeakableChunkCandidate({
+      accumulatedText: "好，我们一点点来。",
+      emittedAlready: true,
+    })).toMatchObject({
+      decision: "already_emitted",
+      reason: "early_chunk_already_emitted",
+      candidateText: null,
+    });
+  });
+});
