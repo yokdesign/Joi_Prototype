@@ -216,6 +216,11 @@ function segmentPlaybackRecordsFrom(payloads) {
   return asArray(log.segmentPlaybackRecords);
 }
 
+function logEntriesFrom(payloads) {
+  const log = asRecord(payloads.log);
+  return asArray(log.logs);
+}
+
 function downlinkEntriesFrom(payloads) {
   const downlink = asRecord(payloads.downlink);
   return [...asArray(downlink.entries), ...asArray(downlink.lastEntries)];
@@ -297,6 +302,36 @@ function mapEarlySegmentIdsByBaseTurnId(turnIds) {
     if (baseTurnId && !byBaseTurnId.has(baseTurnId)) byBaseTurnId.set(baseTurnId, turnId);
   }
   return byBaseTurnId;
+}
+
+function hasStreamingSegmentHead404(logEntries) {
+  return logEntries.some((raw) => {
+    const entry = asRecord(raw);
+    const event = typeof entry.event === "string" ? entry.event : typeof entry.type === "string" ? entry.type : "";
+    if (event !== "streaming_segment_audio_missing" && event !== "streaming_segment_audio_probe_retry") return false;
+    const data = asRecord(entry.data);
+    const reason = typeof data.reason === "string" ? data.reason : "";
+    const audioUri = typeof data.audioUri === "string" ? data.audioUri : "";
+    return reason.includes("HEAD 404") && /-seg-\d{3}\.wav$/u.test(audioUri);
+  });
+}
+
+function hasFrontendStreamingRequested(rawTimelines) {
+  return rawTimelines.some((raw) => {
+    const turn = asRecord(raw);
+    return turn.streamingVoiceRequested === true ||
+      turn.streamingVoiceEnabled === true ||
+      turn.segmentPlaybackQueueEnabled === true;
+  });
+}
+
+function hasBackendStreamingGateEnabled(rawTimelines) {
+  return rawTimelines.some((raw) => {
+    const turn = asRecord(raw);
+    return turn.ttsStreamingVerticalSliceServerEnabled === true ||
+      turn.segmentArtifactWriterExpected === true ||
+      turn.segmentArtifactCount > 0;
+  });
 }
 
 function firstRecordNumber(records, keys) {
@@ -582,6 +617,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const loaded = await loadOwnerVoiceLatencyExport(inputExportPath);
   const playbackRecords = playbackRecordsFrom(loaded.payloads);
   const segmentPlaybackRecords = segmentPlaybackRecordsFrom(loaded.payloads);
+  const logEntries = logEntriesFrom(loaded.payloads);
   const playbackByTurnId = mapPlaybackRecords(playbackRecords);
   const segmentPlaybackByTurnId = mapRecordsByTurnId(segmentPlaybackRecords);
   const downlinkTtsChunkTurnIds = collectDownlinkTtsChunkTurnIds(downlinkEntriesFrom(loaded.payloads));
@@ -602,6 +638,21 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const parentheticalAsideClassCounts = countBoundedTimelineValues(rawTimelines, "parentheticalAsideClass", PARENTHETICAL_ASIDE_CLASSES);
   const speakableRenderingClassCounts = countBoundedTimelineValues(rawTimelines, "speakableRenderingClass", PARENTHETICAL_RENDERING_CLASSES);
   const warnings = new Set(loaded.warnings);
+  const earlyTtsPlaybackTruthMissing = turns.some((turn) =>
+    turn.earlyTtsSegmentId &&
+    (turn.earlyTtsServerCompleted === true || turn.earlyTtsChunkEmitted === true || turn.earlyTtsDownlinkDelivered === true) &&
+    turn.earlyTtsBrowserPlaybackRecordCount === 0 &&
+    turn.earlyTtsPlaybackTruthStatus === "playback_truth_missing"
+  );
+  if (
+    earlyTtsPlaybackTruthMissing &&
+    hasFrontendStreamingRequested(rawTimelines) &&
+    !hasBackendStreamingGateEnabled(rawTimelines) &&
+    segmentPlaybackRecords.length === 0 &&
+    hasStreamingSegmentHead404(logEntries)
+  ) {
+    warnings.add("early_tts_backend_streaming_gate_missing");
+  }
   for (const turn of turns) {
     if (
       turn.earlyTtsSegmentId &&

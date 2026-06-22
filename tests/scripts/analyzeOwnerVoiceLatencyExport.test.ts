@@ -16,6 +16,7 @@ async function withExportFixture<T>(
     playbackRecords?: Array<Record<string, unknown>>;
     segmentPlaybackRecords?: Array<Record<string, unknown>>;
     downlinkEntries?: Array<Record<string, unknown>>;
+    logEntries?: Array<Record<string, unknown>>;
     omitLatency?: boolean;
   } = {},
 ): Promise<T> {
@@ -55,7 +56,7 @@ async function withExportFixture<T>(
   };
   const log = {
     version: "owner-continuous-voice-v0-client-v1",
-    logs: [{ event: "provider_status", data: { status: "provider request timing observed" } }],
+    logs: options.logEntries ?? [{ event: "provider_status", data: { status: "provider request timing observed" } }],
     playbackRecords: options.playbackRecords ?? timelines.map((entry, index) => ({
       turnId: String(entry.turnId || `turn-${index + 1}`),
       played: index !== 1,
@@ -238,6 +239,80 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         turnId: "turn-early:early:0",
         eventName: "tts_chunk",
       }],
+    });
+  });
+
+
+  it("warns when frontend streaming is requested but backend segment artifacts are missing", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-mismatch",
+        streamingVoiceRequested: true,
+        streamingVoiceEnabled: true,
+        segmentPlaybackQueueEnabled: true,
+        segmentPlaybackDisabledReason: null,
+        firstSpeakableChunkDetectedAt: 1_760,
+        earlyTtsRequestStartedAt: 1_800,
+        earlyTtsSegmentId: "turn-mismatch:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_playback_truth_missing");
+      expect(analysis.warnings).toContain("early_tts_backend_streaming_gate_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-mismatch:early:0" }],
+      logEntries: [
+        {
+          event: "streaming_segment_audio_missing",
+          data: {
+            turnId: "turn-mismatch:early:0",
+            reason: "HEAD 404 wav segment",
+            audioUri: "/audio/tts-audio/debug-test/turn-mismatch_early_0-seg-000.wav",
+          },
+        },
+      ],
+    });
+  });
+
+
+  it("does not warn backend gate missing when server segment writer is explicitly enabled", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-enabled",
+        streamingVoiceRequested: true,
+        streamingVoiceEnabled: true,
+        firstSpeakableChunkDetectedAt: 1_760,
+        earlyTtsSegmentId: "turn-enabled:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+        ttsStreamingVerticalSliceServerEnabled: true,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_playback_truth_missing");
+      expect(analysis.warnings).not.toContain("early_tts_backend_streaming_gate_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-enabled:early:0" }],
+      logEntries: [
+        {
+          event: "streaming_segment_audio_missing",
+          data: {
+            turnId: "turn-enabled:early:0",
+            reason: "HEAD 404 wav segment",
+            audioUri: "/audio/tts-audio/debug-test/turn-enabled_early_0-seg-000.wav",
+          },
+        },
+      ],
     });
   });
 

@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-PARENTHETICAL-ASIDE-TO-DELIVERY-INTENT-IMPLEMENT-01` |
-| 名称 / Name | Parenthetical Aside Delivery Intent Implementation |
+| ID | `WP-JOI-EARLY-TTS-BACKEND-STREAMING-GATE-ALIGNMENT-FIX-01` |
+| 名称 / Name | Early TTS Backend Streaming Gate Alignment Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `8a7f8570403835a96bf180c5efdc3309b548b030` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `a78e33b43628132ee771979efb32c430589321d3` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-22（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：DEC-151 implementation + tests。Raw parenthetical aside 仍禁止朗读；delivery/stage/inner-state parentheticals 会被提取为 bounded metadata，semantic user-facing parentheticals 会渲染为自然可朗读中文标点。Early TTS candidate 与 offline latency analyzer 已接入 bounded parenthetical decision/class evidence。TDD RED 已观察，targeted tests/build/after:verify 已通过。未改 provider route/model/interface、public debug console 或 `.env`；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：修复 `early-tts-e2e` 前端 streaming gate 与后端 segment artifact writer gate 的配置错配。Canonical URL helper 现在能输出 non-secret runtime env lines：`JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true` + `JOI_TTS_STREAMING_VERTICAL_SLICE_V0=true`；offline analyzer 对 session `debug-79ihwh` 这类 frontend streaming + early TTS evidence + segment HEAD 404 + zero segment playback records 形态新增 `early_tts_backend_streaming_gate_missing` warning。TDD RED 已观察，后续 validation 已通过：`git diff --check`、`npm run build`、targeted vitest `84 passed`、`after:verify` `2936 passed / 2 skipped`。未改 public debug console、provider interface、provider route/model 或 `.env`；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

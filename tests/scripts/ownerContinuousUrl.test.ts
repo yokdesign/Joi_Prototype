@@ -4,6 +4,8 @@ import {
   formatMarkdownLink,
   listOwnerContinuousUrlPresets,
   requiredFlagsForPreset,
+  runtimeEnvForPreset,
+  runtimeEnvLinesForPreset,
   runOwnerContinuousUrlCli,
   validateOwnerContinuousUrl,
 } from "../../scripts/debug/ownerContinuousUrl.mjs";
@@ -58,6 +60,29 @@ describe("ownerContinuousUrl canonical generator", () => {
       "downlinkLagV0",
       "ownerContinuousAutoExportV0",
     ]);
+  });
+
+  it("declares both backend runtime gates required by early-tts-e2e", () => {
+    expect(runtimeEnvForPreset("early-tts-e2e")).toEqual({
+      JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0: "true",
+      JOI_TTS_STREAMING_VERTICAL_SLICE_V0: "true",
+    });
+    expect(runtimeEnvLinesForPreset("early-tts-e2e")).toEqual([
+      "JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true",
+      "JOI_TTS_STREAMING_VERTICAL_SLICE_V0=true",
+    ]);
+  });
+
+  it("CLI prints early-tts-e2e backend runtime gates without secrets", () => {
+    const logs: string[] = [];
+    const io = {
+      log: (value: string) => logs.push(value),
+      error: () => {},
+    };
+
+    expect(runOwnerContinuousUrlCli(["runtime-env", "early-tts-e2e"], io)).toBe(0);
+    expect(logs[0]).toBe("JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true\nJOI_TTS_STREAMING_VERTICAL_SLICE_V0=true");
+    expect(logs[0]).not.toMatch(/API|KEY|SECRET|TOKEN|PASSWORD/i);
   });
 
   it("default CLI output for presence-cadence-e2e is a raw URL", () => {
