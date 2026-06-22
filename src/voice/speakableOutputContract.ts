@@ -319,7 +319,9 @@ function removeLeadingPattern(text: string, pattern: RegExp): string | null {
 function removeEmbeddedPattern(text: string, pattern: RegExp): string | null {
   const match = pattern.exec(text);
   if (!match) return null;
-  const before = text.slice(0, match.index).replace(TRAILING_WEAK_SEPARATOR_PATTERN, "").trimEnd();
+  const consumedPrefix = match[0].charAt(0);
+  const beforeEnd = /[。！？?!]/u.test(consumedPrefix) ? match.index + consumedPrefix.length : match.index;
+  const before = text.slice(0, beforeEnd).replace(TRAILING_WEAK_SEPARATOR_PATTERN, "").trimEnd();
   const after = cleanLeadingSeparators(text.slice(match.index + match[0].length));
   const separator = before && after && !STRONG_TERMINATOR_PATTERN.test(before) ? "。" : "";
   const joined = before && after ? `${before}${separator}${after}` : before || after;
@@ -331,6 +333,8 @@ function removeInternalStrategy(text: string): {
   readonly transformClass: "removed_internal_strategy_prefix" | "removed_internal_strategy_embedded";
 } | null {
   const leadingPatterns = [
+    /^\s*(?:嗯[，,。！？?!\s]*)?我在听(?:你说话)?[\s。！？?!，,、：:；;…]+你想说(?:什么都可以|的话[\s，,、：:；;…]*(?:我)?(?:先)?接住(?:你)?(?:这句话|这些话|这份感受)?)(?:[\s。！？?!，,、：:；;…]+|$)/u,
+    /^\s*(?:嗯[，,。！？?!\s]*)?你想说(?:什么都可以|的话[\s，,、：:；;…]*(?:我)?(?:先)?接住(?:你)?(?:这句话|这些话|这份感受)?)(?:[\s。！？?!，,、：:；;…]+|$)/u,
     /^\s*(?:我)?先接住(?:你)?(?:现在的这一下|这一下|现在这一下)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
     /^\s*(?:我)?先把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
     /^\s*把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
@@ -342,6 +346,7 @@ function removeInternalStrategy(text: string): {
   }
 
   const embeddedPatterns = [
+    /(?:^|[\s。！？?!，,、：:；;…])(?:我在听(?:你说话)?[\s。！？?!，,、：:；;…]+)?你想说(?:什么都可以|的话[\s，,、：:；;…]*(?:我)?(?:先)?接住(?:你)?(?:这句话|这些话|这份感受)?)(?:[\s。！？?!，,、：:；;…]+|$)/u,
     /(?:^|[\s。！？?!，,、：:；;…])(?:我)?先接住(?:你)?(?:现在的这一下|这一下|现在这一下)?(?:[\s。！？?!，,、：:；;…]+|$)/u,
     /(?:^|[\s。！？?!，,、：:；;…])(?:我)?先把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,
     /(?:^|[\s。！？?!，,、：:；;…])把你这句话接住(?:[\s。！？?!，,、：:；;…]+|$)/u,

@@ -266,6 +266,43 @@ describe("speakable output contract (DEC-148)", () => {
     });
   });
 
+  it("removes internal presence scaffold phrases observed in Owner E2E from TTS handoff", () => {
+    const observed = applySpeakableOutputContract({
+      text: `我听到了。你说得对，我可能不完全明白你心里那个"我"是什么。是让你失望的某个人？还是你对自己的某种感觉？我在听。你想说的话，我接住。`,
+      linkedTurnId: "turn-owner-e2e-internal-presence-scaffold",
+      nowMs: 152_001,
+    });
+
+    expect(observed).toMatchObject({
+      speakableText: `我听到了。你说得对，我可能不完全明白你心里那个"我"是什么。是让你失望的某个人？还是你对自己的某种感觉？`,
+      decision: "transformed",
+      reason: "internal_strategy_removed",
+      rejectedClass: "internal_strategy_language",
+      transformClass: "removed_internal_strategy_embedded",
+      changed: true,
+      safeToSpeak: true,
+    });
+    expect(observed.speakableText).not.toMatch(/接住|我在听|想说的话/u);
+    expect(JSON.stringify(observed.metadata)).not.toMatch(/接住|我在听|想说的话|rawPrompt|providerMessages|providerRequestBody/u);
+
+    const bare = applySpeakableOutputContract({
+      text: "嗯，我在听。你想说什么都可以。",
+      linkedTurnId: "turn-owner-e2e-bare-internal-presence-scaffold",
+      nowMs: 152_002,
+    });
+
+    expect(bare).toMatchObject({
+      speakableText: "我在，你可以慢慢说。",
+      decision: "rejected_to_fallback",
+      reason: "internal_strategy_removed",
+      rejectedClass: "internal_strategy_language",
+      transformClass: "fallback_to_safe_presence",
+      deliveryIntentClass: "warm_presence",
+      changed: true,
+      safeToSpeak: true,
+    });
+  });
+
   it("classifies low-semantic acknowledgement loops while preserving allowed transcript confirmation", () => {
     expect(applySpeakableOutputContract({
       text: "我在，你可以继续说。",
