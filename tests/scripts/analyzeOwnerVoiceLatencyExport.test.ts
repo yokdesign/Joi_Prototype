@@ -404,6 +404,7 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         earlyTtsChunkEmitted: true,
         earlyTtsPlaybackTruthStatus: "playback_truth_missing",
         ttsRequestTextPreview: "我在，你慢慢说。我们继续。",
+        assistantTextPreview: "我在，你慢慢说。我们继续。",
         finalTtsReconciliationDecision: "final_tts_unchanged",
         finalTtsReconciliationReason: "early_tts_playback_truth_missing",
         finalTtsPrefixRemovalAllowed: false,
@@ -412,10 +413,17 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
       const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
 
       expect(analysis.warnings).toContain("early_tts_final_prefix_duplicate");
+      expect(analysis.warnings).toContain("early_tts_final_whole_turn_replay");
+      expect(analysis.warnings).toContain("early_tts_final_continuation_gap");
+      expect(analysis.warnings).toContain("early_tts_playback_truth_not_consumed_by_server");
       expect(analysis.turns[0]).toMatchObject({
         earlyTtsPlaybackTruthStatus: "playback_ended",
+        serverEarlyTtsPlaybackTruthStatus: "playback_truth_missing",
         earlyTtsBrowserPlaybackRecordCount: 1,
         earlyTtsFinalPrefixDuplicate: true,
+        earlyTtsFinalDuplicateType: "whole_turn_replay",
+        earlyTtsFinalContinuationGap: true,
+        earlyTtsPlaybackEndToMainPlaybackStartMs: 1700,
       });
     }, {
       playbackRecords: [],
@@ -429,8 +437,63 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         startedAt: 3_100,
         endedAt: 3_900,
         textPreview: "我在，你慢慢说。",
+      }, {
+        turnId: "turn-prefix-dup",
+        parentTurnId: "turn-prefix-dup",
+        lane: "main_tts",
+        played: true,
+        startedAt: 5_600,
+        endedAt: 6_500,
+        textPreview: "我在，你慢慢说。我们继续。",
       }],
       downlinkEntries: [{ type: "tts_chunk", turnId: "turn-prefix-dup:early:0" }],
+    });
+  });
+
+  it("classifies multi-sentence early duplicate without raw transcript leakage", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-multi-dup",
+        earlyTtsSegmentId: "turn-multi-dup:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        ttsRequestTextPreview: "我在。你慢慢说。我们继续。",
+        assistantTextPreview: "我们继续。",
+        finalTtsReconciliationDecision: "final_tts_unchanged",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_final_multi_sentence_duplicate");
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsFinalDuplicateType: "multi_sentence_prefix",
+        earlyTtsFinalPrefixDuplicate: true,
+        earlyTtsPlaybackTextLengthClass: "short",
+        finalMainTtsRequestTextLengthClass: "short",
+      });
+      expect(analysis.noRawPayloadPrinted).toBe(true);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-multi-dup",
+        parentTurnId: "turn-multi-dup",
+        segmentId: "turn-multi-dup:early:0",
+        earlyTtsSegmentId: "turn-multi-dup:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 2_000,
+        endedAt: 2_700,
+        textPreview: "我在。你慢慢说。",
+      }, {
+        turnId: "turn-multi-dup",
+        parentTurnId: "turn-multi-dup",
+        lane: "main_tts",
+        played: true,
+        startedAt: 3_000,
+        endedAt: 4_000,
+        textPreview: "我在。你慢慢说。我们继续。",
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-multi-dup:early:0" }],
     });
   });
 

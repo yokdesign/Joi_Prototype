@@ -1,3 +1,5 @@
+import type { AddressInfo } from "node:net";
+import WebSocket from "ws";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { DuplexOrchestrator } from "../../src/orchestrator/duplexOrchestrator.js";
@@ -10,6 +12,7 @@ import type {
 import { SessionManager } from "../../src/session/sessionManager.js";
 import type { CurrentTurnTranscript, ResponsePayload, ServerMessage } from "../../src/types.js";
 import { EventBus } from "../../src/utils/events.js";
+import { startWebSocketServer, type RunningServer } from "../../src/websocket/server.js";
 import { FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE } from "../../src/voice/firstSpeakableChunk.js";
 
 const ENV_KEYS = [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE, "FALLBACK_DELAY_MS", "MOCK_LLM_DELAY_MS"] as const;
@@ -102,6 +105,20 @@ class SafeTwoStageLlm implements StreamingLLMProvider {
     await sleep(30);
     this.finalPayloadCompleted = true;
     yield replyChunk(input, "我在，你慢慢说。我们先把今天最重要的一件事说清楚。");
+  }
+
+  abort(): void { /* no-op */ }
+}
+
+class SameEarlyAndFinalLlm implements StreamingLLMProvider {
+  public finalPayloadCompleted = false;
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await sleep(5);
+    yield replyChunk(input, "我在，你慢慢说。");
+    await sleep(30);
+    this.finalPayloadCompleted = true;
+    yield replyChunk(input, "我在，你慢慢说。");
   }
 
   abort(): void { /* no-op */ }
@@ -207,6 +224,11 @@ function findTurnFinished(sent: readonly ServerMessage[]): Extract<ServerMessage
   );
 }
 
+async function waitForListening(server: RunningServer["server"]): Promise<void> {
+  if ((server.address() as AddressInfo | null)?.port) return;
+  await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+}
+
 describe("first speakable chunk early TTS orchestrator integration (DEC-150)", () => {
   let previousEnv: Record<string, string | undefined> = {};
 
@@ -231,7 +253,7 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
 
     orchestrator.startSession("first-speakable-safe-session", "dev");
     orchestrator.injectTextTurn("first-speakable-safe-session", "我有点乱");
-    await sleep(1900);
+    await waitForCondition(() => tts.calls.length === 2, 2800);
 
     const finished = findTurnFinished(sent);
     const timing = finished?.payload.transcript.responseTiming;
@@ -264,6 +286,10 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       finalTtsReconciliationDecision: "final_tts_unchanged",
       finalTtsReconciliationReason: "early_tts_playback_truth_missing",
       finalTtsPrefixRemovalAllowed: false,
+      earlyTtsPlaybackTruthWaitResult: "timeout",
+      earlyTtsPlaybackTruthMatched: false,
+      finalTtsPrefixRemovalApplied: false,
+      finalTtsPrefixDuplicateRisk: true,
     });
     expect(Number(timing?.earlyTtsRequestStartedAt)).toBeLessThan(Number(timing?.llmRequestEndedAt));
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
@@ -360,6 +386,206 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
       finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
       finalTtsPrefixRemovalAllowed: true,
+    });
+  });
+
+  it("consumes matching early playback truth sent through the WebSocket protocol before final TTS", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const running = startWebSocketServer({ port: 0, providers: { llm, tts } });
+    await waitForListening(running.server);
+    const addr = running.server.address() as AddressInfo;
+    const ws = new WebSocket(`ws://127.0.0.1:${addr.port}`);
+    const sessionId = "first-speakable-ws-truth-session";
+    const messages: ServerMessage[] = [];
+    let seq = 0;
+
+    try {
+      await new Promise<void>((resolve) => ws.once("open", () => resolve()));
+      ws.on("message", (raw) => {
+        const message = JSON.parse(raw.toString()) as ServerMessage;
+        messages.push(message);
+        if (message.type !== "tts_chunk" || !message.payload.turnId.includes(":early:")) return;
+        ws.send(JSON.stringify({
+          type: "early_tts_playback_truth",
+          sessionId,
+          seq: seq++,
+          timestamp: Date.now(),
+          payload: {
+            parentTurnId: message.payload.turnId.split(":early:")[0],
+            segmentId: message.payload.turnId,
+            lane: "early_tts",
+            playbackState: "playback_started",
+            eventAt: Date.now(),
+          },
+        }));
+      });
+      ws.send(JSON.stringify({
+        type: "start_session",
+        sessionId,
+        seq: seq++,
+        timestamp: Date.now(),
+        payload: { mode: "dev" },
+      }));
+      ws.send(JSON.stringify({
+        type: "inject_text_turn",
+        sessionId,
+        seq: seq++,
+        timestamp: Date.now(),
+        payload: { text: "我有点乱" },
+      }));
+
+      await waitForCondition(() => messages.some((message) => message.type === "turn_finished"), 2200);
+
+      const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+      const finished = findTurnFinished(messages);
+      const timing = finished?.payload.transcript.responseTiming;
+
+      expect(finalTtsCall).toMatchObject({
+        text: "我们先把今天最重要的一件事说清楚。",
+        startedBeforeFinalPayload: false,
+      });
+      expect(timing).toMatchObject({
+        earlyTtsPlaybackTruthStatus: "playback_started",
+        finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+        finalTtsPrefixRemovalAllowed: true,
+        finalTtsDuplicateType: "exact_prefix",
+        finalTtsContinuationMode: "continuation_only",
+        finalTtsContinuationTextGenerated: true,
+        finalTtsSkippedBecauseEarlyCoveredFullFinal: false,
+      });
+    } finally {
+      ws.close();
+      await running.close();
+    }
+  });
+
+  it("waits long enough for observed browser playback start lag before final TTS", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-observed-playback-lag-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-observed-playback-lag-session", "我有点乱");
+    await waitForCondition(() => tts.calls.some((call) => call.turnId.includes(":early:")));
+
+    const earlyCall = tts.calls.find((call) => call.turnId.includes(":early:"));
+    expect(earlyCall).toBeTruthy();
+    setTimeout(() => {
+      orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-observed-playback-lag-session", {
+        parentTurnId: earlyCall?.turnId.split(":early:")[0] ?? "",
+        segmentId: earlyCall?.turnId ?? "",
+        lane: "early_tts",
+        playbackState: "playback_started",
+        eventAt: Date.now(),
+      });
+    }, 1750);
+
+    await sleep(2600);
+
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(finalTtsCall).toMatchObject({
+      text: "我们先把今天最重要的一件事说清楚。",
+      startedBeforeFinalPayload: false,
+    });
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      finalTtsPrefixRemovalAllowed: true,
+    });
+  });
+
+  it("skips final TTS when confirmed early playback already covers the full final text", async () => {
+    const llm = new SameEarlyAndFinalLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-final-noop-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-final-noop-session", "我有点乱");
+    await waitForCondition(() => tts.calls.length === 1, 600);
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-final-noop-session", {
+      parentTurnId: tts.calls[0].turnId.replace(/:early:0$/u, ""),
+      segmentId: tts.calls[0].turnId,
+      lane: "early_tts",
+      playbackState: "playback_ended",
+      eventAt: Date.now(),
+    });
+    await waitForCondition(() => sent.some((message) => message.type === "turn_finished"), 1200);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(tts.calls).toHaveLength(1);
+    expect(tts.calls[0].turnId).toMatch(/:early:0$/u);
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_ended",
+      finalTtsReconciliationDecision: "final_tts_suppressed_empty_after_prefix",
+      finalTtsDuplicateType: "whole_turn_replay",
+      finalTtsContinuationMode: "skipped_noop",
+      finalTtsContinuationTextGenerated: false,
+      finalTtsSkippedBecauseEarlyCoveredFullFinal: true,
+    });
+  });
+
+  it("ignores early playback truth with the wrong turn, segment, or lane and keeps full final TTS", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-wrong-truth-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-wrong-truth-session", "我有点乱");
+    await waitForCondition(() => tts.calls.length === 1, 600);
+    const parentTurnId = tts.calls[0].turnId.replace(/:early:0$/u, "");
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-wrong-truth-session", {
+      parentTurnId: `${parentTurnId}-wrong`,
+      segmentId: tts.calls[0].turnId,
+      lane: "early_tts",
+      playbackState: "playback_started",
+      eventAt: Date.now(),
+    });
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-wrong-truth-session", {
+      parentTurnId,
+      segmentId: `${tts.calls[0].turnId}-wrong`,
+      lane: "early_tts",
+      playbackState: "playback_started",
+      eventAt: Date.now(),
+    });
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-wrong-truth-session", {
+      parentTurnId,
+      segmentId: tts.calls[0].turnId,
+      lane: "main_tts" as "early_tts",
+      playbackState: "playback_started",
+      eventAt: Date.now(),
+    });
+    await waitForCondition(() => tts.calls.length === 2, 2800);
+
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(finalTtsCall?.text).toBe("我在，你慢慢说。我们先把今天最重要的一件事说清楚。");
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+      earlyTtsPlaybackTruthMatched: false,
+      earlyTtsPlaybackTruthWaitResult: "timeout",
+      finalTtsReconciliationDecision: "final_tts_unchanged",
+      finalTtsContinuationMode: "full_final",
+      finalTtsContinuationTextGenerated: true,
     });
   });
 

@@ -122,7 +122,9 @@ import {
   detectFirstSpeakableChunkCandidate,
   isFirstSpeakableChunkEarlyTtsEnabled,
   reconcileFinalTtsAfterEarlyPlaybackTruth,
+  type EarlyTtsFinalDuplicateType,
   type EarlyTtsPlaybackTruthStatus,
+  type FinalTtsContinuationMode,
   type FinalTtsReconciliationDecision,
   type FinalTtsReconciliationReason,
   type FirstSpeakableChunkDecision,
@@ -283,6 +285,8 @@ type FirstSpeakableChunkTimingDecision = FirstSpeakableChunkDecision | "disabled
 type EarlyTtsReconciliationStatus = FinalTtsReconciliationDecision;
 type EvidencePreviewRedactionClass = Exclude<SpeakableOutputContractMetadata["speakableOutputContractRejectedClass"], null> | null;
 
+type SpeakableTextLengthClass = "none" | "short" | "medium" | "long";
+
 type ServerResponseTiming = {
   version: "server-response-timing-v1";
   asrFinalReceivedAt: number | null;
@@ -401,6 +405,23 @@ type ServerResponseTiming = {
   finalTtsReconciliationDecision: FinalTtsReconciliationDecision;
   finalTtsReconciliationReason: FinalTtsReconciliationReason;
   finalTtsPrefixRemovalAllowed: boolean;
+  earlyTtsPlaybackTruthReceived: boolean;
+  earlyTtsPlaybackTruthMatched: boolean;
+  earlyTtsPlaybackTruthWaitMs: number | null;
+  earlyTtsPlaybackTruthWaitResult: "not_applicable" | "not_waited" | "matched" | "timeout";
+  earlyTtsPlayedTextCharLength: number | null;
+  earlyTtsPlayedTextLengthClass: SpeakableTextLengthClass;
+  finalTtsPreReconciliationTextCharLength: number | null;
+  finalTtsPostReconciliationTextCharLength: number | null;
+  finalTtsRequestTextLengthClass: SpeakableTextLengthClass;
+  finalTtsDuplicateType: EarlyTtsFinalDuplicateType;
+  finalTtsContinuationMode: FinalTtsContinuationMode;
+  finalTtsContinuationTextGenerated: boolean;
+  finalTtsSkippedBecauseEarlyCoveredFullFinal: boolean;
+  earlyTtsPlaybackEndToFinalTtsRequestStartMs: number | null;
+  finalTtsPrefixRemovalApplied: boolean;
+  finalTtsPrefixRemovalReason: string | null;
+  finalTtsPrefixDuplicateRisk: boolean;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -580,6 +601,14 @@ function finiteDurationMs(start: unknown, end: unknown): number | null {
   if (s === null || e === null) return null;
   const value = e - s;
   return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function classifySpeakableTextLength(value: string | null | undefined): SpeakableTextLengthClass {
+  const length = typeof value === "string" ? value.trim().length : 0;
+  if (length <= 0) return "none";
+  if (length <= 24) return "short";
+  if (length <= 80) return "medium";
+  return "long";
 }
 
 function previewResponseText(text: string, maxChars = 120): string {
@@ -1011,7 +1040,7 @@ type EarlyTtsPlaybackTruthRecord = {
 };
 
 const EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR = "::early-tts-truth::";
-const EARLY_TTS_PLAYBACK_TRUTH_WAIT_TIMEOUT_MS = 1500;
+const EARLY_TTS_PLAYBACK_TRUTH_WAIT_TIMEOUT_MS = 2200;
 
 function earlyTtsPlaybackTruthKey(sessionId: string, parentTurnId: string, segmentId: string): string {
   return [sessionId, parentTurnId, segmentId].join(EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR);
@@ -1270,6 +1299,23 @@ function createEmptyServerResponseTiming(
     finalTtsReconciliationDecision: "not_applicable",
     finalTtsReconciliationReason: "no_early_tts_text",
     finalTtsPrefixRemovalAllowed: false,
+    earlyTtsPlaybackTruthReceived: false,
+    earlyTtsPlaybackTruthMatched: false,
+    earlyTtsPlaybackTruthWaitMs: null,
+    earlyTtsPlaybackTruthWaitResult: "not_applicable",
+    earlyTtsPlayedTextCharLength: null,
+    earlyTtsPlayedTextLengthClass: "none",
+    finalTtsPreReconciliationTextCharLength: null,
+    finalTtsPostReconciliationTextCharLength: null,
+    finalTtsRequestTextLengthClass: "none",
+    finalTtsDuplicateType: "none",
+    finalTtsContinuationMode: "not_applicable",
+    finalTtsContinuationTextGenerated: false,
+    finalTtsSkippedBecauseEarlyCoveredFullFinal: false,
+    earlyTtsPlaybackEndToFinalTtsRequestStartMs: null,
+    finalTtsPrefixRemovalApplied: false,
+    finalTtsPrefixRemovalReason: null,
+    finalTtsPrefixDuplicateRisk: false,
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2786,13 +2832,24 @@ export class DuplexOrchestrator {
         responseTiming.earlyTtsPlaybackTruthStatus = "playback_truth_missing";
       }
       if (earlyTtsText && responseTiming.earlyTtsSegmentId && responseTiming.earlyTtsChunkEmitted) {
+        const truthWaitStartedAt = Date.now();
         const truth = await this.waitForEarlyTtsPlaybackTruth(sessionId, turnId, responseTiming.earlyTtsSegmentId);
+        responseTiming.earlyTtsPlaybackTruthWaitMs = Math.max(0, Date.now() - truthWaitStartedAt);
+        responseTiming.earlyTtsPlaybackTruthReceived = Boolean(truth);
+        responseTiming.earlyTtsPlaybackTruthMatched = Boolean(truth);
+        responseTiming.earlyTtsPlaybackTruthWaitResult = truth ? "matched" : "timeout";
         if (truth) {
           responseTiming.earlyTtsPlaybackTruthStatus = truth.status;
           responseTiming.earlyTtsPlaybackStartedAt = truth.startedAt;
           responseTiming.earlyTtsPlaybackEndedAt = truth.endedAt;
+          responseTiming.earlyTtsPlayedTextCharLength = earlyTtsText.length;
+          responseTiming.earlyTtsPlayedTextLengthClass = classifySpeakableTextLength(earlyTtsText);
         }
+      } else if (earlyTtsText) {
+        responseTiming.earlyTtsPlaybackTruthWaitResult = "not_waited";
       }
+      const preReconciliationTtsRequestText = ttsRequestText;
+      responseTiming.finalTtsPreReconciliationTextCharLength = preReconciliationTtsRequestText.length;
       const reconciliation = reconcileFinalTtsAfterEarlyPlaybackTruth({
         finalText: ttsRequestText,
         earlyText: earlyTtsText,
@@ -2806,6 +2863,21 @@ export class DuplexOrchestrator {
       responseTiming.finalTtsReconciliationDecision = reconciliation.decision;
       responseTiming.finalTtsReconciliationReason = reconciliation.reason;
       responseTiming.finalTtsPrefixRemovalAllowed = reconciliation.prefixRemovalAllowed;
+      responseTiming.finalTtsDuplicateType = reconciliation.duplicateType;
+      responseTiming.finalTtsContinuationMode = reconciliation.continuationMode;
+      responseTiming.finalTtsContinuationTextGenerated = Boolean(ttsRequestText);
+      responseTiming.finalTtsSkippedBecauseEarlyCoveredFullFinal = reconciliation.continuationMode === "skipped_noop";
+      responseTiming.finalTtsPostReconciliationTextCharLength = ttsRequestText.length;
+      responseTiming.finalTtsRequestTextLengthClass = classifySpeakableTextLength(ttsRequestText);
+      responseTiming.finalTtsPrefixRemovalApplied = reconciliation.decision === "prefix_removed_from_final_tts" ||
+        reconciliation.decision === "final_tts_suppressed_empty_after_prefix";
+      responseTiming.finalTtsPrefixRemovalReason = reconciliation.reason;
+      responseTiming.finalTtsPrefixDuplicateRisk = Boolean(
+        earlyTtsText &&
+        responseTiming.earlyTtsChunkEmitted &&
+        !responseTiming.finalTtsPrefixRemovalApplied &&
+        preReconciliationTtsRequestText.startsWith(earlyTtsText),
+      );
       applyPresenceMainSemanticDedupMetadata(responseTiming, dedupedMainResponse.metadata);
       applySpeakableTextSanitizerMetadata(responseTiming, speakableTextSanitizerResult.metadata);
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
@@ -2824,6 +2896,10 @@ export class DuplexOrchestrator {
       }
       if (ttsRequestText) {
         const finalTtsResult = await streamTtsSegment(turnId, ttsRequestText, "final", assistantTextForTurn);
+        responseTiming.earlyTtsPlaybackEndToFinalTtsRequestStartMs = finiteDurationMs(
+          responseTiming.earlyTtsPlaybackEndedAt,
+          responseTiming.ttsRequestStartedAt,
+        );
         applyTtsSynthesisDiagnostics(
           responseTiming,
           readTtsSynthesisDiagnostics(this.ttsProviderForDiagnostics, sessionId, turnId),

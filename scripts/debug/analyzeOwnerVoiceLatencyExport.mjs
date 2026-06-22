@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_OUTPUT_ROOT = "/tmp/joi-latency-export-analysis";
 const SAFE_PREVIEW_MAX = 48;
+const EARLY_TTS_CONTINUATION_GAP_WARN_MS = 1500;
 
 const EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
 const REQUIRED_EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
@@ -359,10 +360,36 @@ function isFinalPrefixReconciled(turn) {
     turn.finalTtsReconciliationDecision === "final_tts_suppressed_empty_after_prefix";
 }
 
+function compactSpeakableText(value) {
+  return typeof value === "string" ? value.replace(/\s+/g, "").trim() : "";
+}
+
+function sentenceBoundaryCount(value) {
+  return (typeof value === "string" ? value.match(/[。！？!?；;]/gu) : null)?.length ?? 0;
+}
+
+function textLengthClass(value) {
+  const length = typeof value === "string" ? value.trim().length : 0;
+  if (length <= 0) return "none";
+  if (length <= 24) return "short";
+  if (length <= 80) return "medium";
+  return "long";
+}
+
 function hasExactRepeatedEarlyPrefix(finalText, earlyText) {
-  const finalValue = typeof finalText === "string" ? finalText.trim() : "";
-  const earlyValue = typeof earlyText === "string" ? earlyText.trim() : "";
+  const finalValue = compactSpeakableText(finalText);
+  const earlyValue = compactSpeakableText(earlyText);
   return Boolean(finalValue && earlyValue && finalValue.startsWith(earlyValue));
+}
+
+function classifyEarlyTtsFinalDuplicateType(finalText, earlyText, assistantText) {
+  const finalValue = compactSpeakableText(finalText);
+  const earlyValue = compactSpeakableText(earlyText);
+  const assistantValue = compactSpeakableText(assistantText);
+  if (!finalValue || !earlyValue || !finalValue.startsWith(earlyValue)) return "none";
+  if (finalValue === earlyValue) return "whole_turn_replay";
+  if (assistantValue && assistantValue === finalValue && assistantValue.startsWith(earlyValue)) return "whole_turn_replay";
+  return sentenceBoundaryCount(earlyText) >= 2 ? "multi_sentence_prefix" : "exact_prefix";
 }
 
 function durationFromFields(turn, durationKeys, startKeys, endKeys) {
@@ -387,15 +414,21 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const explicitEarlyTtsSegmentId = typeof turn.earlyTtsSegmentId === "string" ? turn.earlyTtsSegmentId : null;
   const derivedEarlyTtsSegmentId = earlyEvidence.downlinkEarlySegmentIdByBaseTurnId && earlyEvidence.downlinkEarlySegmentIdByBaseTurnId.get(turnId);
   const earlyTtsSegmentId = explicitEarlyTtsSegmentId || derivedEarlyTtsSegmentId || null;
+  const parentSegmentRecords = asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(turnId));
   const earlySegmentRecords = earlyTtsSegmentId
     ? asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(earlyTtsSegmentId))
+      .filter((record) => asRecord(record).lane === "early_tts" || asRecord(record).segmentId === earlyTtsSegmentId || asRecord(record).earlyTtsSegmentId === earlyTtsSegmentId)
     : [];
+  const mainSegmentRecords = parentSegmentRecords.filter((record) => asRecord(record).lane === "main_tts" || (!asRecord(record).earlyTtsSegmentId && asRecord(record).segmentId !== earlyTtsSegmentId));
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
     : false;
   const earlyTtsPlaybackStartedAt = firstRecordNumber(earlySegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
   const earlyTtsPlaybackEndedAt = firstRecordNumber(earlySegmentRecords, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
+  const mainTtsPlaybackStartedAt = firstRecordNumber(mainSegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
+  const earlyTtsPlaybackEndToMainPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, mainTtsPlaybackStartedAt);
   const rawEarlyPlaybackTruthStatus = typeof turn.earlyTtsPlaybackTruthStatus === "string" ? turn.earlyTtsPlaybackTruthStatus : "";
+  const serverEarlyTtsPlaybackTruthStatus = rawEarlyPlaybackTruthStatus || null;
   const earlyTtsServerCompleted = typeof turn.earlyTtsServerCompleted === "boolean" ? turn.earlyTtsServerCompleted : null;
   const earlyTtsChunkEmitted = typeof turn.earlyTtsChunkEmitted === "boolean" ? turn.earlyTtsChunkEmitted : null;
   const earlyTtsPlaybackTruthStatus = earlyTtsPlaybackEndedAt !== null
@@ -405,11 +438,20 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
       : rawEarlyPlaybackTruthStatus || (earlyTtsSegmentId && (earlyTtsServerCompleted === true || earlyTtsChunkEmitted === true || earlyTtsDownlinkDelivered)
         ? "playback_truth_missing"
         : null);
-  const earlyTtsPlaybackTextPreview = boundedPreview(firstRecordString(earlySegmentRecords, ["textPreview", "ttsTextPreview", "text"]));
-  const finalTtsRequestTextPreview = boundedPreview(firstString(turn, ["ttsRequestTextPreview", "ttsSpeechTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview", "ttsInputPreview"]));
-  const earlyTtsFinalPrefixDuplicate = hasConfirmedEarlyPlayback(earlyTtsPlaybackTruthStatus) &&
-    !isFinalPrefixReconciled(turn) &&
-    hasExactRepeatedEarlyPrefix(finalTtsRequestTextPreview, earlyTtsPlaybackTextPreview);
+  const earlyTtsPlaybackTextRaw = firstRecordString(earlySegmentRecords, ["textPreview", "ttsTextPreview", "text"]);
+  const mainTtsPlaybackTextRaw = firstRecordString(mainSegmentRecords, ["textPreview", "ttsTextPreview", "text"]);
+  const finalTtsRequestTextRaw = firstString(turn, ["ttsRequestTextPreview", "ttsSpeechTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview", "ttsInputPreview"]) || mainTtsPlaybackTextRaw;
+  const assistantTextRaw = firstString(turn, ["assistantTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview"]);
+  const earlyTtsPlaybackTextPreview = boundedPreview(earlyTtsPlaybackTextRaw);
+  const mainTtsPlaybackTextPreview = boundedPreview(mainTtsPlaybackTextRaw);
+  const finalTtsRequestTextPreview = boundedPreview(finalTtsRequestTextRaw);
+  const earlyTtsFinalDuplicateType = hasConfirmedEarlyPlayback(earlyTtsPlaybackTruthStatus) && !isFinalPrefixReconciled(turn)
+    ? classifyEarlyTtsFinalDuplicateType(finalTtsRequestTextRaw, earlyTtsPlaybackTextRaw, assistantTextRaw)
+    : "none";
+  const earlyTtsFinalPrefixDuplicate = earlyTtsFinalDuplicateType !== "none" &&
+    hasExactRepeatedEarlyPrefix(finalTtsRequestTextRaw, earlyTtsPlaybackTextRaw);
+  const earlyTtsFinalContinuationGap = earlyTtsPlaybackEndToMainPlaybackStartMs !== null &&
+    earlyTtsPlaybackEndToMainPlaybackStartMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS;
 
   const ttsRequestToFirstArtifactMs = durationFromFields(
     turn,
@@ -494,14 +536,31 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     earlyTtsDownlinkDelivered,
     earlyTtsBrowserPlaybackRecordCount: earlySegmentRecords.length,
     earlyTtsPlaybackTruthStatus,
+    serverEarlyTtsPlaybackTruthStatus,
+    earlyTtsPlaybackTruthReceived: typeof turn.earlyTtsPlaybackTruthReceived === "boolean" ? turn.earlyTtsPlaybackTruthReceived : null,
+    earlyTtsPlaybackTruthMatched: typeof turn.earlyTtsPlaybackTruthMatched === "boolean" ? turn.earlyTtsPlaybackTruthMatched : null,
+    earlyTtsPlaybackTruthWaitMs: firstNumber(turn, ["earlyTtsPlaybackTruthWaitMs"]),
+    earlyTtsPlaybackTruthWaitResult: typeof turn.earlyTtsPlaybackTruthWaitResult === "string" ? turn.earlyTtsPlaybackTruthWaitResult : null,
     earlyTtsPlaybackStartedAt,
     earlyTtsPlaybackEndedAt,
     earlyTtsPlaybackTextPreview,
+    earlyTtsPlaybackTextCharLength: earlyTtsPlaybackTextRaw.length || null,
+    earlyTtsPlaybackTextLengthClass: textLengthClass(earlyTtsPlaybackTextRaw),
+    mainTtsPlaybackStartedAt,
+    mainTtsPlaybackTextPreview,
     finalTtsRequestTextPreview,
+    finalMainTtsRequestTextCharLength: finalTtsRequestTextRaw.length || null,
+    finalMainTtsRequestTextLengthClass: textLengthClass(finalTtsRequestTextRaw),
+    earlyTtsFinalDuplicateType,
     earlyTtsFinalPrefixDuplicate,
+    earlyTtsPlaybackEndToMainPlaybackStartMs,
+    earlyTtsFinalContinuationGap,
     finalTtsReconciliationDecision: typeof turn.finalTtsReconciliationDecision === "string" ? turn.finalTtsReconciliationDecision : null,
     finalTtsReconciliationReason: typeof turn.finalTtsReconciliationReason === "string" ? turn.finalTtsReconciliationReason : null,
     finalTtsPrefixRemovalAllowed: typeof turn.finalTtsPrefixRemovalAllowed === "boolean" ? turn.finalTtsPrefixRemovalAllowed : null,
+    finalTtsPrefixRemovalApplied: typeof turn.finalTtsPrefixRemovalApplied === "boolean" ? turn.finalTtsPrefixRemovalApplied : null,
+    finalTtsPrefixRemovalReason: typeof turn.finalTtsPrefixRemovalReason === "string" ? turn.finalTtsPrefixRemovalReason : null,
+    finalTtsPrefixDuplicateRisk: typeof turn.finalTtsPrefixDuplicateRisk === "boolean" ? turn.finalTtsPrefixDuplicateRisk : null,
     dominantBottleneck: "insufficient_data",
     _timingAnchors: {
       asrFinalAt,
@@ -693,8 +752,23 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     ) {
       warnings.add("early_tts_playback_truth_missing");
     }
+    if (turn.earlyTtsFinalContinuationGap === true) {
+      warnings.add("early_tts_final_continuation_gap");
+    }
     if (turn.earlyTtsFinalPrefixDuplicate === true) {
       warnings.add("early_tts_final_prefix_duplicate");
+      if (turn.earlyTtsFinalDuplicateType === "multi_sentence_prefix") {
+        warnings.add("early_tts_final_multi_sentence_duplicate");
+      }
+      if (turn.earlyTtsFinalDuplicateType === "whole_turn_replay") {
+        warnings.add("early_tts_final_whole_turn_replay");
+      }
+      if (!hasConfirmedEarlyPlayback(turn.serverEarlyTtsPlaybackTruthStatus)) {
+        warnings.add("early_tts_playback_truth_not_consumed_by_server");
+      }
+      if (turn.earlyTtsPlaybackTruthWaitResult === "timeout") {
+        warnings.add("early_tts_truth_wait_timeout");
+      }
     }
   }
 

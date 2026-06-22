@@ -140,6 +140,8 @@ describe("first speakable chunk final TTS reconciliation (DEC-150)", () => {
       decision: "final_tts_unchanged",
       reason: "early_tts_playback_truth_missing",
       prefixRemovalAllowed: false,
+      duplicateType: "none",
+      continuationMode: "full_final",
     });
   });
 
@@ -156,6 +158,56 @@ describe("first speakable chunk final TTS reconciliation (DEC-150)", () => {
       decision: "prefix_removed_from_final_tts",
       reason: "early_tts_playback_truth_confirmed",
       prefixRemovalAllowed: true,
+      duplicateType: "exact_prefix",
+      continuationMode: "continuation_only",
+    });
+  });
+
+  it("continues after a multi-sentence early-played prefix", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "我在。你慢慢说。我们继续看这件事。",
+      earlyText: "我在。你慢慢说。",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_ended",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "我们继续看这件事。",
+      decision: "prefix_removed_from_final_tts",
+      duplicateType: "multi_sentence_prefix",
+      continuationMode: "continuation_only",
+    });
+  });
+
+  it("skips final TTS when early playback already covered the full final text", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "我在。你慢慢说。",
+      earlyText: "我在。你慢慢说。",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_ended",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "",
+      decision: "final_tts_suppressed_empty_after_prefix",
+      duplicateType: "whole_turn_replay",
+      continuationMode: "skipped_noop",
+    });
+  });
+
+  it("skips final TTS when a single early sentence equals the final text", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "我在，你慢慢说。",
+      earlyText: "我在，你慢慢说。",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "",
+      decision: "final_tts_suppressed_empty_after_prefix",
+      duplicateType: "whole_turn_replay",
+      continuationMode: "skipped_noop",
     });
   });
 
@@ -172,6 +224,8 @@ describe("first speakable chunk final TTS reconciliation (DEC-150)", () => {
       decision: "final_tts_unchanged",
       reason: "early_tts_prefix_boundary_unsafe",
       prefixRemovalAllowed: true,
+      duplicateType: "none",
+      continuationMode: "full_final",
     });
   });
 });

@@ -15,6 +15,9 @@ export type FinalTtsReconciliationDecision =
   | "final_tts_unchanged"
   | "final_tts_suppressed_empty_after_prefix";
 
+export type EarlyTtsFinalDuplicateType = "none" | "exact_prefix" | "multi_sentence_prefix" | "whole_turn_replay";
+export type FinalTtsContinuationMode = "not_applicable" | "full_final" | "continuation_only" | "skipped_noop";
+
 export type FinalTtsReconciliationReason =
   | "no_early_tts_text"
   | "early_tts_error"
@@ -40,6 +43,8 @@ export interface FinalTtsReconciliationResult {
   readonly decision: FinalTtsReconciliationDecision;
   readonly reason: FinalTtsReconciliationReason;
   readonly prefixRemovalAllowed: boolean;
+  readonly duplicateType: EarlyTtsFinalDuplicateType;
+  readonly continuationMode: FinalTtsContinuationMode;
 }
 
 export type FirstSpeakableChunkDecision = "no_candidate" | "candidate_ready" | "rejected_unsafe" | "already_emitted";
@@ -228,63 +233,56 @@ function hasEarlyPlaybackTruth(status: EarlyTtsPlaybackTruthStatus): boolean {
   return status === "playback_started" || status === "playback_ended";
 }
 
+function sentenceBoundaryCount(value: string): number {
+  return (value.match(/[。！？!?；;]/gu) ?? []).length;
+}
+
+function classifyEarlyTtsDuplicateType(finalText: string, earlyText: string): EarlyTtsFinalDuplicateType {
+  if (!finalText.startsWith(earlyText) || !isSafeFinalPrefixBoundary(finalText, earlyText)) return "none";
+  if (finalText.trim() === earlyText.trim()) return "whole_turn_replay";
+  return sentenceBoundaryCount(earlyText) >= 2 ? "multi_sentence_prefix" : "exact_prefix";
+}
+
+function unchangedResult(
+  input: FinalTtsReconciliationInput,
+  decision: FinalTtsReconciliationDecision,
+  reason: FinalTtsReconciliationReason,
+  prefixRemovalAllowed: boolean,
+  continuationMode: FinalTtsContinuationMode = "full_final",
+): FinalTtsReconciliationResult {
+  return {
+    text: input.finalText,
+    decision,
+    reason,
+    prefixRemovalAllowed,
+    duplicateType: "none",
+    continuationMode,
+  };
+}
+
 export function reconcileFinalTtsAfterEarlyPlaybackTruth(input: FinalTtsReconciliationInput): FinalTtsReconciliationResult {
   if (!input.earlyText) {
-    return {
-      text: input.finalText,
-      decision: "not_applicable",
-      reason: "no_early_tts_text",
-      prefixRemovalAllowed: false,
-    };
+    return unchangedResult(input, "not_applicable", "no_early_tts_text", false, "not_applicable");
   }
   if (input.earlyTtsError) {
-    return {
-      text: input.finalText,
-      decision: "final_tts_unchanged",
-      reason: "early_tts_error",
-      prefixRemovalAllowed: false,
-    };
+    return unchangedResult(input, "final_tts_unchanged", "early_tts_error", false);
   }
   if (!input.earlyTtsServerCompleted) {
-    return {
-      text: input.finalText,
-      decision: "final_tts_unchanged",
-      reason: "early_tts_server_not_completed",
-      prefixRemovalAllowed: false,
-    };
+    return unchangedResult(input, "final_tts_unchanged", "early_tts_server_not_completed", false);
   }
   if (!input.earlyTtsChunkEmitted) {
-    return {
-      text: input.finalText,
-      decision: "final_tts_unchanged",
-      reason: "early_tts_no_chunk_emitted",
-      prefixRemovalAllowed: false,
-    };
+    return unchangedResult(input, "final_tts_unchanged", "early_tts_no_chunk_emitted", false);
   }
   if (!hasEarlyPlaybackTruth(input.earlyTtsPlaybackTruthStatus)) {
-    return {
-      text: input.finalText,
-      decision: "final_tts_unchanged",
-      reason: "early_tts_playback_truth_missing",
-      prefixRemovalAllowed: false,
-    };
+    return unchangedResult(input, "final_tts_unchanged", "early_tts_playback_truth_missing", false);
   }
   if (!input.finalText.startsWith(input.earlyText)) {
-    return {
-      text: input.finalText,
-      decision: "final_tts_unchanged",
-      reason: "final_tts_does_not_start_with_early_text",
-      prefixRemovalAllowed: true,
-    };
+    return unchangedResult(input, "final_tts_unchanged", "final_tts_does_not_start_with_early_text", true);
   }
   if (!isSafeFinalPrefixBoundary(input.finalText, input.earlyText)) {
-    return {
-      text: input.finalText,
-      decision: "final_tts_unchanged",
-      reason: "early_tts_prefix_boundary_unsafe",
-      prefixRemovalAllowed: true,
-    };
+    return unchangedResult(input, "final_tts_unchanged", "early_tts_prefix_boundary_unsafe", true);
   }
+  const duplicateType = classifyEarlyTtsDuplicateType(input.finalText, input.earlyText);
   const remainder = cleanFinalTtsRemainder(input.finalText.slice(input.earlyText.length));
   if (!remainder) {
     return {
@@ -292,6 +290,8 @@ export function reconcileFinalTtsAfterEarlyPlaybackTruth(input: FinalTtsReconcil
       decision: "final_tts_suppressed_empty_after_prefix",
       reason: "final_tts_empty_after_prefix_removal",
       prefixRemovalAllowed: true,
+      duplicateType,
+      continuationMode: "skipped_noop",
     };
   }
   return {
@@ -299,5 +299,7 @@ export function reconcileFinalTtsAfterEarlyPlaybackTruth(input: FinalTtsReconcil
     decision: "prefix_removed_from_final_tts",
     reason: "early_tts_playback_truth_confirmed",
     prefixRemovalAllowed: true,
+    duplicateType,
+    continuationMode: "continuation_only",
   };
 }

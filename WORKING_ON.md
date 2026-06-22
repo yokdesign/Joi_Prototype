@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-EARLY-TTS-BACKEND-STREAMING-GATE-ALIGNMENT-FIX-01` |
-| 名称 / Name | Early TTS Backend Streaming Gate Alignment Fix |
+| ID | `WP-JOI-EARLY-TTS-FINAL-PREFIX-RECONCILIATION-SERVER-TRUTH-FIX-02` |
+| 名称 / Name | Early TTS Final Prefix Reconciliation Server Truth Fix 02 |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `a78e33b43628132ee771979efb32c430589321d3` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `c76a89073b765438d9d05115e638d704f76927ce` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-22（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：修复 `early-tts-e2e` 前端 streaming gate 与后端 segment artifact writer gate 的配置错配。Canonical URL helper 现在能输出 non-secret runtime env lines：`JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0=true` + `JOI_TTS_STREAMING_VERTICAL_SLICE_V0=true`；offline analyzer 对 session `debug-79ihwh` 这类 frontend streaming + early TTS evidence + segment HEAD 404 + zero segment playback records 形态新增 `early_tts_backend_streaming_gate_missing` warning。TDD RED 已观察，后续 validation 已通过：`git diff --check`、`npm run build`、targeted vitest `84 passed`、`after:verify` `2936 passed / 2 skipped`。未改 public debug console、provider interface、provider route/model 或 `.env`；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：修复 Owner addendum 明确的 Early TTS -> final/main TTS continuation handoff 失败：体验是 early A -> gap -> main A+B/C whole-turn replay，而不只是首句重复。根因不是 WebSocket ingress/key mismatch；真实问题是浏览器 early playback truth 到达约 `1758ms`，超过旧 `1500ms` bounded wait，且证据只标 prefix duplicate。服务器现在最多等 `2200ms` 的 same-turn / same-segment / early-lane truth，匹配后把 final/main TTS 处理为 `continuation_only` 或 `skipped_noop`；truth 缺失或 wrong turn/segment/lane 时仍保留 full final。Analyzer 新增 `early_tts_final_prefix_duplicate`、`early_tts_final_multi_sentence_duplicate`、`early_tts_final_whole_turn_replay`、`early_tts_final_continuation_gap` 分类。旧 export `debug-q18ghl` 的问题轮被标为 `whole_turn_replay`，early length `43`、final/main length `62`、early end -> main start gap `2566ms`。TDD RED 已复现 observed-lag duplicate，并覆盖 exact prefix、多句 prefix、整轮 skip/no-op、truth missing、wrong truth、boundary guard；validation 已通过：`git diff --check`、`npm run build`、targeted vitest `92 passed`、`after:verify` `2948 passed / 2 skipped`。未改 public debug console、provider interface、provider route/model 或 `.env`；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
