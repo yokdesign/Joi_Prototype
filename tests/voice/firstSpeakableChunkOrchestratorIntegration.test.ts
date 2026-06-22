@@ -231,7 +231,7 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
 
     orchestrator.startSession("first-speakable-safe-session", "dev");
     orchestrator.injectTextTurn("first-speakable-safe-session", "我有点乱");
-    await sleep(400);
+    await sleep(1900);
 
     const finished = findTurnFinished(sent);
     const timing = finished?.payload.transcript.responseTiming;
@@ -317,6 +317,50 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       finalTtsPrefixRemovalAllowed: true,
     });
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
+  it("waits a bounded window for delayed browser playback truth before final TTS", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-delayed-prefix-truth-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-delayed-prefix-truth-session", "我有点乱");
+    await waitForCondition(() => tts.calls.some((call) => call.turnId.includes(":early:")));
+
+    const earlyCall = tts.calls.find((call) => call.turnId.includes(":early:"));
+    expect(earlyCall).toBeTruthy();
+    setTimeout(() => {
+      orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-delayed-prefix-truth-session", {
+        parentTurnId: earlyCall?.turnId.split(":early:")[0] ?? "",
+        segmentId: earlyCall?.turnId ?? "",
+        lane: "early_tts",
+        playbackState: "playback_started",
+        eventAt: Date.now(),
+      });
+    }, 250);
+
+    await sleep(1900);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+
+    expect(finalTtsCall).toMatchObject({
+      text: "我们先把今天最重要的一件事说清楚。",
+      startedBeforeFinalPayload: false,
+    });
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      earlyTtsReconciliationStatus: "prefix_removed_from_final_tts",
+      finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
+      finalTtsPrefixRemovalAllowed: true,
+    });
   });
 
   it("does not send unsafe streamed first chunks to early TTS before DEC-148/149-compatible gates", async () => {

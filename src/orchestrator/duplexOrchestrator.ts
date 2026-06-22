@@ -1011,6 +1011,7 @@ type EarlyTtsPlaybackTruthRecord = {
 };
 
 const EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR = "::early-tts-truth::";
+const EARLY_TTS_PLAYBACK_TRUTH_WAIT_TIMEOUT_MS = 1500;
 
 function earlyTtsPlaybackTruthKey(sessionId: string, parentTurnId: string, segmentId: string): string {
   return [sessionId, parentTurnId, segmentId].join(EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR);
@@ -1887,7 +1888,7 @@ export class DuplexOrchestrator {
     sessionId: string,
     parentTurnId: string,
     segmentId: string,
-    timeoutMs = 80,
+    timeoutMs = EARLY_TTS_PLAYBACK_TRUTH_WAIT_TIMEOUT_MS,
   ): Promise<EarlyTtsPlaybackTruthRecord | null> {
     const deadline = Date.now() + timeoutMs;
     let record = this.readEarlyTtsPlaybackTruth(sessionId, parentTurnId, segmentId);
