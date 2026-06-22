@@ -50,6 +50,7 @@ import {
 import {
   audioChunkSchema,
   debugSnapshotSchema,
+  earlyTtsPlaybackTruthSchema,
   heartbeatSchema,
   injectTextTurnSchema,
   parseClientMessage,
@@ -362,6 +363,12 @@ export function startWebSocketServer(optionsOrPort: number | ServerOptions = 878
               updateRuntimeStatusSourceFromSession(runtimeStatusSource, snapshot.payload.session);
             }
             send(snapshot);
+            return;
+          }
+
+          if ((parsed as any).type === "early_tts_playback_truth") {
+            const safe = earlyTtsPlaybackTruthSchema.parse(parsed);
+            orch.recordEarlyTtsPlaybackTruth(safe.sessionId, safe.payload);
             return;
           }
 

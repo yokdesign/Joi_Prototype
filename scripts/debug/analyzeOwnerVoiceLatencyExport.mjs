@@ -342,6 +342,29 @@ function firstRecordNumber(records, keys) {
   return null;
 }
 
+function firstRecordString(records, keys) {
+  for (const record of records) {
+    const value = firstString(record, keys);
+    if (value) return value;
+  }
+  return "";
+}
+
+function hasConfirmedEarlyPlayback(status) {
+  return status === "playback_started" || status === "playback_ended";
+}
+
+function isFinalPrefixReconciled(turn) {
+  return turn.finalTtsReconciliationDecision === "prefix_removed_from_final_tts" ||
+    turn.finalTtsReconciliationDecision === "final_tts_suppressed_empty_after_prefix";
+}
+
+function hasExactRepeatedEarlyPrefix(finalText, earlyText) {
+  const finalValue = typeof finalText === "string" ? finalText.trim() : "";
+  const earlyValue = typeof earlyText === "string" ? earlyText.trim() : "";
+  return Boolean(finalValue && earlyValue && finalValue.startsWith(earlyValue));
+}
+
 function durationFromFields(turn, durationKeys, startKeys, endKeys) {
   const direct = firstNumber(turn, durationKeys);
   if (direct !== null && direct >= 0) return direct;
@@ -382,6 +405,11 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
       : rawEarlyPlaybackTruthStatus || (earlyTtsSegmentId && (earlyTtsServerCompleted === true || earlyTtsChunkEmitted === true || earlyTtsDownlinkDelivered)
         ? "playback_truth_missing"
         : null);
+  const earlyTtsPlaybackTextPreview = boundedPreview(firstRecordString(earlySegmentRecords, ["textPreview", "ttsTextPreview", "text"]));
+  const finalTtsRequestTextPreview = boundedPreview(firstString(turn, ["ttsRequestTextPreview", "ttsSpeechTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview", "ttsInputPreview"]));
+  const earlyTtsFinalPrefixDuplicate = hasConfirmedEarlyPlayback(earlyTtsPlaybackTruthStatus) &&
+    !isFinalPrefixReconciled(turn) &&
+    hasExactRepeatedEarlyPrefix(finalTtsRequestTextPreview, earlyTtsPlaybackTextPreview);
 
   const ttsRequestToFirstArtifactMs = durationFromFields(
     turn,
@@ -468,6 +496,9 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     earlyTtsPlaybackTruthStatus,
     earlyTtsPlaybackStartedAt,
     earlyTtsPlaybackEndedAt,
+    earlyTtsPlaybackTextPreview,
+    finalTtsRequestTextPreview,
+    earlyTtsFinalPrefixDuplicate,
     finalTtsReconciliationDecision: typeof turn.finalTtsReconciliationDecision === "string" ? turn.finalTtsReconciliationDecision : null,
     finalTtsReconciliationReason: typeof turn.finalTtsReconciliationReason === "string" ? turn.finalTtsReconciliationReason : null,
     finalTtsPrefixRemovalAllowed: typeof turn.finalTtsPrefixRemovalAllowed === "boolean" ? turn.finalTtsPrefixRemovalAllowed : null,
@@ -661,6 +692,9 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
       turn.earlyTtsPlaybackTruthStatus === "playback_truth_missing"
     ) {
       warnings.add("early_tts_playback_truth_missing");
+    }
+    if (turn.earlyTtsFinalPrefixDuplicate === true) {
+      warnings.add("early_tts_final_prefix_duplicate");
     }
   }
 

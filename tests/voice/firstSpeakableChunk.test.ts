@@ -158,4 +158,20 @@ describe("first speakable chunk final TTS reconciliation (DEC-150)", () => {
       prefixRemovalAllowed: true,
     });
   });
+
+  it("preserves final text when the early prefix match is not boundary safe", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "你好像还没有完全说完。",
+      earlyText: "你好",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "你好像还没有完全说完。",
+      decision: "final_tts_unchanged",
+      reason: "early_tts_prefix_boundary_unsafe",
+      prefixRemovalAllowed: true,
+    });
+  });
 });

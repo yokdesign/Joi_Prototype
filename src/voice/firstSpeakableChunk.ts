@@ -22,6 +22,7 @@ export type FinalTtsReconciliationReason =
   | "early_tts_no_chunk_emitted"
   | "early_tts_playback_truth_missing"
   | "early_tts_playback_truth_confirmed"
+  | "early_tts_prefix_boundary_unsafe"
   | "final_tts_does_not_start_with_early_text"
   | "final_tts_empty_after_prefix_removal";
 
@@ -214,6 +215,15 @@ function cleanFinalTtsRemainder(value: string): string {
   return value.replace(LEADING_SEPARATOR_PATTERN, "").trimStart();
 }
 
+function isSafeFinalPrefixBoundary(finalText: string, earlyText: string): boolean {
+  if (finalText.length === earlyText.length) return true;
+  const previous = earlyText.at(-1) ?? "";
+  const next = finalText.at(earlyText.length) ?? "";
+  if (!next) return true;
+  if (LEADING_SEPARATOR_PATTERN.test(next)) return true;
+  return LEADING_SEPARATOR_PATTERN.test(previous);
+}
+
 function hasEarlyPlaybackTruth(status: EarlyTtsPlaybackTruthStatus): boolean {
   return status === "playback_started" || status === "playback_ended";
 }
@@ -264,6 +274,14 @@ export function reconcileFinalTtsAfterEarlyPlaybackTruth(input: FinalTtsReconcil
       text: input.finalText,
       decision: "final_tts_unchanged",
       reason: "final_tts_does_not_start_with_early_text",
+      prefixRemovalAllowed: true,
+    };
+  }
+  if (!isSafeFinalPrefixBoundary(input.finalText, input.earlyText)) {
+    return {
+      text: input.finalText,
+      decision: "final_tts_unchanged",
+      reason: "early_tts_prefix_boundary_unsafe",
       prefixRemovalAllowed: true,
     };
   }

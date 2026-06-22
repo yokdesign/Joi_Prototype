@@ -3140,6 +3140,23 @@
         ws.send(JSON.stringify({ sessionId, seq: seq++, timestamp: Date.now(), ...payload }));
       };
 
+      const reportEarlyTtsPlaybackTruth = (info, playbackState, eventAt) => {
+        const parentTurnId = String(info && (info.parentTurnId || info.turnId) || "");
+        const segmentId = String(info && (info.segmentId || info.earlyTtsSegmentId) || "");
+        if (!parentTurnId || !segmentId || playbackState !== "playback_started" && playbackState !== "playback_ended") return;
+        send({
+          type: "early_tts_playback_truth",
+          payload: {
+            parentTurnId,
+            segmentId,
+            lane: "early_tts",
+            playbackState,
+            eventAt: Number.isFinite(eventAt) && eventAt >= 0 ? Math.floor(eventAt) : Date.now(),
+          },
+        });
+      };
+      window.__joiEarlyTtsPlaybackTruthReporter = reportEarlyTtsPlaybackTruth;
+
       const setText = (id, value) => {
         el(id).textContent = value ?? "-";
       };

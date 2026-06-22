@@ -395,6 +395,45 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("warns when early playback truth exists but final TTS still repeats the early prefix", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-prefix-dup",
+        earlyTtsSegmentId: "turn-prefix-dup:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+        ttsRequestTextPreview: "我在，你慢慢说。我们继续。",
+        finalTtsReconciliationDecision: "final_tts_unchanged",
+        finalTtsReconciliationReason: "early_tts_playback_truth_missing",
+        finalTtsPrefixRemovalAllowed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_final_prefix_duplicate");
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsBrowserPlaybackRecordCount: 1,
+        earlyTtsFinalPrefixDuplicate: true,
+      });
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-prefix-dup",
+        parentTurnId: "turn-prefix-dup",
+        segmentId: "turn-prefix-dup:early:0",
+        earlyTtsSegmentId: "turn-prefix-dup:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 3_100,
+        endedAt: 3_900,
+        textPreview: "我在，你慢慢说。",
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-prefix-dup:early:0" }],
+    });
+  });
+
   it("writes bounded JSON analysis under /tmp when writeJson is enabled", async () => {
     await withExportFixture([timeline()], async (dir) => {
       const outputRoot = await mkdtemp(join(tmpdir(), "joi-latency-export-analysis-test-"));

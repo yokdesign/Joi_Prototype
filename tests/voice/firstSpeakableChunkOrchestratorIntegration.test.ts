@@ -18,6 +18,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function waitForCondition(predicate: () => boolean, timeoutMs = 200): Promise<void> {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (predicate()) return;
+    await sleep(5);
+  }
+  if (!predicate()) {
+    throw new Error("condition was not met before timeout");
+  }
+}
+
 function transcript(input: LLMReplyInput): CurrentTurnTranscript {
   const now = Date.now();
   return {
@@ -255,6 +266,56 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       finalTtsPrefixRemovalAllowed: false,
     });
     expect(Number(timing?.earlyTtsRequestStartedAt)).toBeLessThan(Number(timing?.llmRequestEndedAt));
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
+  it("removes an already-played early prefix from final TTS after browser playback truth", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-prefix-reconciliation-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-prefix-reconciliation-session", "我有点乱");
+    await waitForCondition(() => tts.calls.some((call) => call.turnId.includes(":early:")));
+
+    const earlyCall = tts.calls.find((call) => call.turnId.includes(":early:"));
+    expect(earlyCall).toBeTruthy();
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-prefix-reconciliation-session", {
+      parentTurnId: earlyCall?.turnId.split(":early:")[0] ?? "",
+      segmentId: earlyCall?.turnId ?? "",
+      lane: "early_tts",
+      playbackState: "playback_started",
+      eventAt: Date.now(),
+    });
+
+    await sleep(400);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+
+    expect(tts.calls).toHaveLength(2);
+    expect(tts.calls[0]).toMatchObject({
+      text: "我在，你慢慢说。",
+      startedBeforeFinalPayload: true,
+    });
+    expect(finalTtsCall).toMatchObject({
+      text: "我们先把今天最重要的一件事说清楚。",
+      startedBeforeFinalPayload: false,
+    });
+    expect(finished?.payload.assistantText).toBe("我在，你慢慢说。我们先把今天最重要的一件事说清楚。");
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      earlyTtsPlaybackStartedAt: expect.any(Number),
+      earlyTtsReconciliationStatus: "prefix_removed_from_final_tts",
+      finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
+      finalTtsPrefixRemovalAllowed: true,
+    });
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 

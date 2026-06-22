@@ -65,6 +65,20 @@ export const debugSnapshotSchema = z.object({
   payload: z.object({}).optional()
 });
 
+export const earlyTtsPlaybackTruthSchema = z.object({
+  type: z.literal("early_tts_playback_truth"),
+  sessionId: z.string().min(1),
+  seq: z.number().int().nonnegative(),
+  timestamp: z.number().int().nonnegative(),
+  payload: z.object({
+    parentTurnId: z.string().min(1),
+    segmentId: z.string().min(1),
+    lane: z.literal("early_tts"),
+    playbackState: z.enum(["playback_started", "playback_ended"]),
+    eventAt: z.number().int().nonnegative()
+  })
+});
+
 export function parseClientMessage(raw: string): ClientMessage {
   return JSON.parse(raw) as ClientMessage;
 }

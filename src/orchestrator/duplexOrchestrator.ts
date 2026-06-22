@@ -995,6 +995,27 @@ type TtsSegmentStreamResult = {
   readonly interChunkDurationsMs: readonly number[];
 };
 
+type EarlyTtsPlaybackTruthPayload = {
+  readonly parentTurnId: string;
+  readonly segmentId: string;
+  readonly lane: "early_tts";
+  readonly playbackState: "playback_started" | "playback_ended";
+  readonly eventAt: number;
+};
+
+type EarlyTtsPlaybackTruthRecord = {
+  readonly status: "playback_started" | "playback_ended";
+  readonly startedAt: number | null;
+  readonly endedAt: number | null;
+  readonly receivedAt: number;
+};
+
+const EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR = "::early-tts-truth::";
+
+function earlyTtsPlaybackTruthKey(sessionId: string, parentTurnId: string, segmentId: string): string {
+  return [sessionId, parentTurnId, segmentId].join(EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR);
+}
+
 function verifyFirstSpeakableChunkForEarlyTts(input: {
   readonly candidateText: string;
   readonly linkedTurnId: string;
@@ -1558,6 +1579,7 @@ export class DuplexOrchestrator {
   private readonly avatarControllers = new Map<string, AvatarRuntimeController>();
   private readonly microResponseRuntimeDryRunResultSinks = new Map<string, MicroResponseRuntimeDryRunResultSink>();
   private readonly presenceMicroResponseRuntimeStates = new Map<string, PresenceMicroResponseRuntimeState>();
+  private readonly earlyTtsPlaybackTruthRecords = new Map<string, EarlyTtsPlaybackTruthRecord>();
   /**
    * DEC-131 rule 10: wall-clock time of the last THROTTLED snapshot push per
    * session. Only the high-frequency lane consults this map; lifecycle pushes
@@ -1767,6 +1789,9 @@ export class DuplexOrchestrator {
     this.interruptionManager.reset(sessionId);
     this.snapshotRecovery.removeSnapshot(sessionId);
     this.recoveryContexts.delete(sessionId);
+    for (const key of this.earlyTtsPlaybackTruthRecords.keys()) {
+      if (key.startsWith(`${sessionId}${EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR}`)) this.earlyTtsPlaybackTruthRecords.delete(key);
+    }
     this.snapshotFloodLastPushAt.delete(sessionId);
     this.microResponseRuntimeDryRunResultSinks.delete(sessionId);
     this.presenceMicroResponseRuntimeStates.delete(sessionId);
@@ -1838,6 +1863,39 @@ export class DuplexOrchestrator {
    */
   recordNetworkRtt(sessionId: string, rttMs: number): void {
     this.networkProbe.recordRtt(sessionId, rttMs);
+  }
+
+  recordEarlyTtsPlaybackTruth(sessionId: string, payload: EarlyTtsPlaybackTruthPayload): void {
+    if (payload.lane !== "early_tts" || !payload.parentTurnId || !payload.segmentId) return;
+    const eventAt = finiteNumber(payload.eventAt) ?? Date.now();
+    const key = earlyTtsPlaybackTruthKey(sessionId, payload.parentTurnId, payload.segmentId);
+    const existing = this.earlyTtsPlaybackTruthRecords.get(key);
+    const status = payload.playbackState === "playback_ended" ? "playback_ended" : (existing?.status ?? "playback_started");
+    this.earlyTtsPlaybackTruthRecords.set(key, {
+      status,
+      startedAt: existing?.startedAt ?? (payload.playbackState === "playback_started" ? eventAt : null),
+      endedAt: payload.playbackState === "playback_ended" ? eventAt : (existing?.endedAt ?? null),
+      receivedAt: Date.now(),
+    });
+  }
+
+  private readEarlyTtsPlaybackTruth(sessionId: string, parentTurnId: string, segmentId: string): EarlyTtsPlaybackTruthRecord | null {
+    return this.earlyTtsPlaybackTruthRecords.get(earlyTtsPlaybackTruthKey(sessionId, parentTurnId, segmentId)) ?? null;
+  }
+
+  private async waitForEarlyTtsPlaybackTruth(
+    sessionId: string,
+    parentTurnId: string,
+    segmentId: string,
+    timeoutMs = 80,
+  ): Promise<EarlyTtsPlaybackTruthRecord | null> {
+    const deadline = Date.now() + timeoutMs;
+    let record = this.readEarlyTtsPlaybackTruth(sessionId, parentTurnId, segmentId);
+    while (!record && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      record = this.readEarlyTtsPlaybackTruth(sessionId, parentTurnId, segmentId);
+    }
+    return record;
   }
 
   injectTextTurn(sessionId: string, text: string, explicitRiskFlag?: RiskFlag): void {
@@ -2725,6 +2783,14 @@ export class DuplexOrchestrator {
       responseTiming.earlyTtsChunkEmitted = Boolean(earlyTtsResult && earlyTtsResult.chunkCount > 0 && !earlyTtsError);
       if (earlyTtsText && responseTiming.earlyTtsPlaybackTruthStatus === "not_applicable") {
         responseTiming.earlyTtsPlaybackTruthStatus = "playback_truth_missing";
+      }
+      if (earlyTtsText && responseTiming.earlyTtsSegmentId && responseTiming.earlyTtsChunkEmitted) {
+        const truth = await this.waitForEarlyTtsPlaybackTruth(sessionId, turnId, responseTiming.earlyTtsSegmentId);
+        if (truth) {
+          responseTiming.earlyTtsPlaybackTruthStatus = truth.status;
+          responseTiming.earlyTtsPlaybackStartedAt = truth.startedAt;
+          responseTiming.earlyTtsPlaybackEndedAt = truth.endedAt;
+        }
       }
       const reconciliation = reconcileFinalTtsAfterEarlyPlaybackTruth({
         finalText: ttsRequestText,

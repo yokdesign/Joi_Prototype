@@ -2579,6 +2579,21 @@
     return previewText(stringOrEmpty(value).replace(/[\r\n\t]+/g, " ").trim(), maxChars || 160);
   }
 
+  function reportEarlyTtsPlaybackTruth(rec, playbackState, eventAt) {
+    if (!rec || rec.lane !== "early_tts") return;
+    var reporter = globalScope.__joiEarlyTtsPlaybackTruthReporter;
+    if (typeof reporter !== "function") return;
+    try {
+      reporter({
+        parentTurnId: rec.parentTurnId || rec.turnId,
+        segmentId: rec.segmentId || rec.earlyTtsSegmentId,
+        earlyTtsSegmentId: rec.earlyTtsSegmentId,
+      }, playbackState, eventAt);
+    } catch (_err) {
+      /* best-effort dev evidence uplink only */
+    }
+  }
+
   function liveSegmentRecords() {
     var out = [];
     var seen = Object.create(null);
@@ -2710,6 +2725,7 @@
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
     });
+    reportEarlyTtsPlaybackTruth(rec, "playback_started", rec.startedAt);
     return Object.assign({}, rec);
   }
 
@@ -2747,6 +2763,7 @@
       reason: rec.playbackEndReason,
       played: rec.played,
     });
+    reportEarlyTtsPlaybackTruth(rec, "playback_ended", rec.endedAt);
     return Object.assign({}, rec);
   }
 
