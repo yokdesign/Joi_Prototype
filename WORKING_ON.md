@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-EARLY-TTS-FINAL-PREFIX-RECONCILIATION-SERVER-TRUTH-FIX-02` |
-| 名称 / Name | Early TTS Final Prefix Reconciliation Server Truth Fix 02 |
+| ID | `WP-JOI-OPC-GEMMA31B-LOCAL-MODEL-SERVICE-HANDOFF-01` |
+| 名称 / Name | OPC Gemma-4-31B Local Model Service Handoff |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c76a89073b765438d9d05115e638d704f76927ce` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-22（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：修复 Owner addendum 明确的 Early TTS -> final/main TTS continuation handoff 失败：体验是 early A -> gap -> main A+B/C whole-turn replay，而不只是首句重复。根因不是 WebSocket ingress/key mismatch；真实问题是浏览器 early playback truth 到达约 `1758ms`，超过旧 `1500ms` bounded wait，且证据只标 prefix duplicate。服务器现在最多等 `2200ms` 的 same-turn / same-segment / early-lane truth，匹配后把 final/main TTS 处理为 `continuation_only` 或 `skipped_noop`；truth 缺失或 wrong turn/segment/lane 时仍保留 full final。Analyzer 新增 `early_tts_final_prefix_duplicate`、`early_tts_final_multi_sentence_duplicate`、`early_tts_final_whole_turn_replay`、`early_tts_final_continuation_gap` 分类。旧 export `debug-q18ghl` 的问题轮被标为 `whole_turn_replay`，early length `43`、final/main length `62`、early end -> main start gap `2566ms`。TDD RED 已复现 observed-lag duplicate，并覆盖 exact prefix、多句 prefix、整轮 skip/no-op、truth missing、wrong truth、boundary guard；validation 已通过：`git diff --check`、`npm run build`、targeted vitest `92 passed`、`after:verify` `2948 passed / 2 skipped`。未改 public debug console、provider interface、provider route/model 或 `.env`；未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未 stage/commit/push，Walla WEM untouched。 |
+| 基线 commit / Baseline | `6dca508cde732016168fa9358759eecb12470a6f` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-24（UTC+8） |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Docs-only handoff for the already deployed OPC Gemma-4-31B local model service. Adds Doc 233 as an experimental local persona/model candidate service record for `llama-server` model `gemma-4-31b-jang-crack-Q8_0`, OPC localhost endpoint `127.0.0.1:8088`, Win11 / Cherry Studio endpoint `http://127.0.0.1:18088/v1`, tmux session `joi-gemma31b-llama-8088`, log path `/data/joi-voice-lab/logs/gemma31b-llama-server.log`, GPU2/GPU3 allocation, 32K context, `q8_0` KV cache, Flash Attention on, reasoning off, systemd-offline/tmux caveat, bounded health checks, and provenance/licensing caution. This WP does not connect Gemma to JOI runtime, does not replace the current real LLM provider, does not change provider route/model/interface, does not run voice E2E, does not touch ASR/TTS tunnels, does not expose the service publicly, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

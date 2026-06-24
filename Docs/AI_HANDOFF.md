@@ -546,6 +546,20 @@ Day 1 has since passed after DEC-149 landed, `WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RES
 
 Day 1 已在 DEC-149 landing、`WP-JOI-VOICE-MAIN-TTS-SCAFFOLD-RESPONSE-SUPPRESSION-IMPLEMENT-01` 修复主 TTS scaffold output、并以 real LLM E2E smoke 重跑且获得 Owner 听感确认后通过。Day 2 latency baseline 也已带 warning 通过，因此 DEC-150 是当前 Day 3 governance step。
 
+## OPC Gemma-4-31B Local Model Service / OPC Gemma-4-31B 本地模型服务
+
+Doc 233 (`Docs/233_JOI_OPC_Gemma31B_Local_Model_Service_Handoff_zh.md`) records the current OPC Gemma-4-31B local model service as an experimental persona/model candidate only. The service is `llama-server`, model alias `gemma-4-31b-jang-crack-Q8_0`, bound locally on OPC at `127.0.0.1:8088`, and reachable from Win11 / Cherry Studio through `http://127.0.0.1:18088/v1`.
+
+Doc 233（`Docs/233_JOI_OPC_Gemma31B_Local_Model_Service_Handoff_zh.md`）记录当前 OPC Gemma-4-31B 本地模型服务，定位仅为实验性 persona/model candidate。服务为 `llama-server`，模型别名 `gemma-4-31b-jang-crack-Q8_0`，在 OPC 仅绑定 `127.0.0.1:8088`，Win11 / Cherry Studio 通过 `http://127.0.0.1:18088/v1` 访问。
+
+The service currently runs under tmux session `joi-gemma31b-llama-8088` with logs at `/data/joi-voice-lab/logs/gemma31b-llama-server.log`. OPC container `systemd` is offline, so restart after container reboot is manual until a separate tmux runbook WP canonicalizes start/stop/restart commands.
+
+当前服务运行在 tmux session `joi-gemma31b-llama-8088`，日志位于 `/data/joi-voice-lab/logs/gemma31b-llama-server.log`。OPC container 的 `systemd` 为 offline，因此容器重启后的恢复仍是手动流程；在单独 tmux runbook WP canonicalize start/stop/restart 命令前，不把它当作已固化 service procedure。
+
+Do not wire this service to JOI runtime, replace the current real LLM provider, change provider route/model/interface, run voice E2E, expose it publicly, or use it for roadshow without a separate WP and Owner authorization. Recommended next evaluation WP: `WP-JOI-VOICE-PERSONA-MODEL-CANDIDATE-EVAL-01`; provider-spike work, if any, should stay separate as `WP-JOI-LOCAL-OPENAI-COMPATIBLE-LLM-PROVIDER-SPIKE-01`.
+
+不得在没有单独 WP 与 Owner 授权的情况下把该服务接入 JOI runtime、替换当前真实 LLM provider、改变 provider route/model/interface、运行 voice E2E、公开暴露或用于 roadshow。推荐下一评估 WP 为 `WP-JOI-VOICE-PERSONA-MODEL-CANDIDATE-EVAL-01`；如果需要 provider spike，应另立 `WP-JOI-LOCAL-OPENAI-COMPATIBLE-LLM-PROVIDER-SPIKE-01`。
+
 ## Current Priority
 
 The current engineering priority is:
