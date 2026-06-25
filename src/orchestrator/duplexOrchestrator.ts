@@ -121,6 +121,7 @@ import {
   FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
   detectFirstSpeakableChunkCandidate,
   isFirstSpeakableChunkEarlyTtsEnabled,
+  planContinuationFirstSegment,
   reconcileFinalTtsAfterEarlyPlaybackTruth,
   type EarlyTtsFinalDuplicateType,
   type EarlyTtsPlaybackTruthStatus,
@@ -427,6 +428,20 @@ type ServerResponseTiming = {
   finalTtsPrefixRemovalApplied: boolean;
   finalTtsPrefixRemovalReason: string | null;
   finalTtsPrefixDuplicateRisk: boolean;
+  continuationFirstSegmentRequested: boolean;
+  continuationFirstSegmentId: string | null;
+  continuationFirstSegmentTextLengthClass: SpeakableTextLengthClass;
+  continuationFirstSegmentBeforeMainTts: boolean | null;
+  continuationRemainderTextLengthClass: SpeakableTextLengthClass;
+  continuationGapReductionDecision: string;
+  continuationGapReductionReason: string | null;
+  earlyToContinuationSegmentGapMs: number | null;
+  continuationSegmentArtifactReadyMs: number | null;
+  continuationSegmentPlaybackStarted: boolean;
+  continuationMainRemainderSkippedOrNoop: boolean;
+  continuationFirstSegmentRequestStartedAt: number | null;
+  continuationFirstSegmentFirstChunkStartedAt: number | null;
+  continuationFirstSegmentRequestEndedAt: number | null;
   memoryWriteAttempted: boolean;
   memoryWriteSucceeded: boolean;
   memoryWriteStatus: MemoryEvidenceStatus;
@@ -1341,6 +1356,20 @@ function createEmptyServerResponseTiming(
     finalTtsPrefixRemovalApplied: false,
     finalTtsPrefixRemovalReason: null,
     finalTtsPrefixDuplicateRisk: false,
+    continuationFirstSegmentRequested: false,
+    continuationFirstSegmentId: null,
+    continuationFirstSegmentTextLengthClass: "none",
+    continuationFirstSegmentBeforeMainTts: null,
+    continuationRemainderTextLengthClass: "none",
+    continuationGapReductionDecision: "not_applicable",
+    continuationGapReductionReason: null,
+    earlyToContinuationSegmentGapMs: null,
+    continuationSegmentArtifactReadyMs: null,
+    continuationSegmentPlaybackStarted: false,
+    continuationMainRemainderSkippedOrNoop: false,
+    continuationFirstSegmentRequestStartedAt: null,
+    continuationFirstSegmentFirstChunkStartedAt: null,
+    continuationFirstSegmentRequestEndedAt: null,
     memoryWriteAttempted: false,
     memoryWriteSucceeded: false,
     memoryWriteStatus: "not_available",
@@ -2631,10 +2660,11 @@ export class DuplexOrchestrator {
       const streamTtsSegment = async (
         ttsTurnId: string,
         text: string,
-        kind: "early" | "final",
+        kind: "early" | "continuation" | "final",
         assistantTextForTurn: string,
       ): Promise<TtsSegmentStreamResult> => {
         if (kind === "early") responseTiming.earlyTtsRequestStartedAt = Date.now();
+        else if (kind === "continuation") responseTiming.continuationFirstSegmentRequestStartedAt = Date.now();
         else responseTiming.ttsRequestStartedAt = Date.now();
         let ttsChunkCount = 0;
         let previousTtsChunkAt: number | null = null;
@@ -2647,6 +2677,14 @@ export class DuplexOrchestrator {
             if (responseTiming.earlyTtsFirstChunkStartedAt === null) {
               responseTiming.earlyTtsFirstChunkStartedAt = chunkTimestamp;
               responseTiming.earlyTtsFirstChunkCompletedAt = chunkTimestamp;
+            }
+          } else if (kind === "continuation") {
+            if (responseTiming.continuationFirstSegmentFirstChunkStartedAt === null) {
+              responseTiming.continuationFirstSegmentFirstChunkStartedAt = chunkTimestamp;
+              responseTiming.continuationSegmentArtifactReadyMs = finiteDurationMs(
+                responseTiming.continuationFirstSegmentRequestStartedAt,
+                chunkTimestamp,
+              );
             }
           } else if (responseTiming.ttsFirstChunkStartedAt === null) {
             responseTiming.ttsFirstChunkStartedAt = chunkTimestamp;
@@ -2688,6 +2726,12 @@ export class DuplexOrchestrator {
           responseTiming.earlyTtsServerCompleted = true;
           responseTiming.earlyTtsChunkEmitted = ttsChunkCount > 0;
           responseTiming.earlyTtsPlaybackTruthStatus = "playback_truth_missing";
+        } else if (kind === "continuation") {
+          responseTiming.continuationFirstSegmentRequestEndedAt = responseTiming.continuationFirstSegmentRequestEndedAt ?? Date.now();
+          responseTiming.continuationSegmentArtifactReadyMs = responseTiming.continuationSegmentArtifactReadyMs ?? finiteDurationMs(
+            responseTiming.continuationFirstSegmentRequestStartedAt,
+            responseTiming.continuationFirstSegmentFirstChunkStartedAt ?? responseTiming.continuationFirstSegmentRequestEndedAt,
+          );
         } else {
           responseTiming.ttsRequestEndedAt = responseTiming.ttsRequestEndedAt ?? Date.now();
         }
@@ -2902,7 +2946,6 @@ export class DuplexOrchestrator {
       responseTiming.finalTtsContinuationTextGenerated = Boolean(ttsRequestText);
       responseTiming.finalTtsSkippedBecauseEarlyCoveredFullFinal = reconciliation.continuationMode === "skipped_noop";
       responseTiming.finalTtsPostReconciliationTextCharLength = ttsRequestText.length;
-      responseTiming.finalTtsRequestTextLengthClass = classifySpeakableTextLength(ttsRequestText);
       responseTiming.finalTtsPrefixRemovalApplied = reconciliation.decision === "prefix_removed_from_final_tts" ||
         reconciliation.decision === "final_tts_suppressed_empty_after_prefix";
       responseTiming.finalTtsPrefixRemovalReason = reconciliation.reason;
@@ -2917,6 +2960,28 @@ export class DuplexOrchestrator {
       applyPresenceContextGatingMetadata(responseTiming, presenceContextGatingResult.metadata);
       applySpeakableOutputContractMetadata(responseTiming, speakableOutputContractResult.metadata);
       const assistantTextForTurn = reconciliation.prefixRemovalAllowed && earlyTtsText ? `${earlyTtsText}${ttsRequestText}` : ttsRequestText;
+      if (ttsRequestText && reconciliation.continuationMode === "continuation_only") {
+        const continuationPlan = planContinuationFirstSegment({ continuationText: ttsRequestText });
+        responseTiming.continuationGapReductionDecision = continuationPlan.decision;
+        responseTiming.continuationGapReductionReason = continuationPlan.reason;
+        responseTiming.continuationFirstSegmentTextLengthClass = continuationPlan.firstSegmentTextLengthClass;
+        responseTiming.continuationRemainderTextLengthClass = continuationPlan.remainderTextLengthClass;
+        responseTiming.continuationMainRemainderSkippedOrNoop = !continuationPlan.remainderText;
+        if (continuationPlan.decision === "continuation_first_segment_requested" && continuationPlan.firstSegmentText) {
+          const continuationTurnId = `${turnId}:continuation:0`;
+          responseTiming.continuationFirstSegmentRequested = true;
+          responseTiming.continuationFirstSegmentId = continuationTurnId;
+          responseTiming.continuationFirstSegmentBeforeMainTts = true;
+          await streamTtsSegment(continuationTurnId, continuationPlan.firstSegmentText, "continuation", assistantTextForTurn);
+          responseTiming.earlyToContinuationSegmentGapMs = finiteDurationMs(
+            responseTiming.earlyTtsPlaybackEndedAt,
+            responseTiming.continuationFirstSegmentRequestStartedAt,
+          );
+          ttsRequestText = continuationPlan.remainderText;
+          responseTiming.continuationMainRemainderSkippedOrNoop = !ttsRequestText;
+        }
+      }
+      responseTiming.finalTtsRequestTextLengthClass = classifySpeakableTextLength(ttsRequestText);
       applyTtsHandoffDiagnostics(responseTiming, finalPayload.text, ttsRequestText, assistantTextForTurn);
       if (
         dedupedMainResponse.metadata.presenceMainSemanticDedupDecision === "applied" ||

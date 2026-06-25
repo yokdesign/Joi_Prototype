@@ -501,6 +501,76 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+
+  it("reports continuation first segment timing and attributes remaining gap without duplicate warnings", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-continuation",
+        earlyTtsSegmentId: "turn-continuation:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: true,
+        finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+        finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
+        finalTtsContinuationMode: "continuation_only",
+        continuationFirstSegmentRequested: true,
+        continuationFirstSegmentId: "turn-continuation:continuation:0",
+        continuationGapReductionDecision: "continuation_first_segment_requested",
+        continuationGapReductionReason: "safe_sentence_boundary",
+        continuationMainRemainderSkippedOrNoop: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsFinalDuplicateType: "none",
+        earlyTtsFinalPrefixDuplicate: false,
+        continuationFirstSegmentRequested: true,
+        continuationFirstSegmentId: "turn-continuation:continuation:0",
+        continuationFirstSegmentPlaybackStarted: true,
+        earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs: 700,
+        continuationFirstSegmentEndToMainPlaybackStartMs: 1700,
+        continuationGapDominantCause: "main_tts_artifact_generation",
+      });
+      expect(analysis.warnings).not.toContain("early_tts_final_prefix_duplicate");
+      expect(analysis.warnings).not.toContain("early_tts_final_whole_turn_replay");
+      expect(analysis.warnings).toContain("early_tts_final_continuation_gap");
+      expect(analysis.noRawPayloadPrinted).toBe(true);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-continuation",
+        parentTurnId: "turn-continuation",
+        segmentId: "turn-continuation:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 2_000,
+        endedAt: 2_800,
+        textPreview: "我在，你慢慢说。",
+      }, {
+        turnId: "turn-continuation:continuation:0",
+        parentTurnId: "turn-continuation",
+        segmentId: "turn-continuation:continuation:0",
+        lane: "continuation_tts",
+        played: true,
+        startedAt: 3_500,
+        endedAt: 4_000,
+        textPreview: "我们先确认第一件事。",
+      }, {
+        turnId: "turn-continuation",
+        parentTurnId: "turn-continuation",
+        lane: "main_tts",
+        played: true,
+        startedAt: 5_700,
+        endedAt: 6_500,
+        textPreview: "然后再看第二件事。",
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-continuation:early:0" }],
+    });
+  });
+
   it("does not claim server not-received when upstream truth was sent but server evidence fields are absent", async () => {
     await withExportFixture([
       timeline({

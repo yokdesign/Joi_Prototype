@@ -110,6 +110,21 @@ class SafeTwoStageLlm implements StreamingLLMProvider {
   abort(): void { /* no-op */ }
 }
 
+
+class LongContinuationLlm implements StreamingLLMProvider {
+  public finalPayloadCompleted = false;
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await sleep(5);
+    yield replyChunk(input, "我在，你慢慢说。");
+    await sleep(30);
+    this.finalPayloadCompleted = true;
+    yield replyChunk(input, "我在，你慢慢说。我们先确认第一件事。然后再看第二件事。");
+  }
+
+  abort(): void { /* no-op */ }
+}
+
 class SameEarlyAndFinalLlm implements StreamingLLMProvider {
   public finalPayloadCompleted = false;
 
@@ -341,6 +356,67 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
       finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
       finalTtsPrefixRemovalAllowed: true,
+    });
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
+
+  it("plays a continuation first segment before the remaining main continuation after confirmed early truth", async () => {
+    const llm = new LongContinuationLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-continuation-first-segment-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-continuation-first-segment-session", "我有点乱");
+    await waitForCondition(() => tts.calls.some((call) => call.turnId.includes(":early:")));
+
+    const earlyCall = tts.calls.find((call) => call.turnId.includes(":early:"));
+    expect(earlyCall).toBeTruthy();
+    const parentTurnId = earlyCall?.turnId.split(":early:")[0] ?? "";
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-continuation-first-segment-session", {
+      parentTurnId,
+      segmentId: earlyCall?.turnId ?? "",
+      lane: "early_tts",
+      playbackState: "playback_ended",
+      eventAt: Date.now(),
+    });
+
+    await waitForCondition(() => tts.calls.length === 3, 2200);
+
+    const continuationCall = tts.calls.find((call) => call.turnId.endsWith(":continuation:0"));
+    const remainderCall = tts.calls.find((call) => call.turnId === parentTurnId);
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(tts.calls.map((call) => call.turnId)).toEqual([
+      `${parentTurnId}:early:0`,
+      `${parentTurnId}:continuation:0`,
+      parentTurnId,
+    ]);
+    expect(continuationCall).toMatchObject({
+      text: "我们先确认第一件事。",
+      startedBeforeFinalPayload: false,
+    });
+    expect(remainderCall).toMatchObject({
+      text: "然后再看第二件事。",
+      startedBeforeFinalPayload: false,
+    });
+    expect(remainderCall?.text).not.toContain(continuationCall?.text ?? "");
+    expect(finished?.payload.assistantText).toBe("我在，你慢慢说。我们先确认第一件事。然后再看第二件事。");
+    expect(timing).toMatchObject({
+      finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      finalTtsContinuationMode: "continuation_only",
+      continuationFirstSegmentRequested: true,
+      continuationFirstSegmentId: `${parentTurnId}:continuation:0`,
+      continuationFirstSegmentTextLengthClass: "short",
+      continuationRemainderTextLengthClass: "short",
+      continuationGapReductionDecision: "continuation_first_segment_requested",
+      continuationGapReductionReason: "safe_sentence_boundary",
+      continuationMainRemainderSkippedOrNoop: false,
     });
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });

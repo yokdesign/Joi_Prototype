@@ -257,7 +257,7 @@ function recordIdsForTurnIndex(record) {
     record.earlyTtsSegmentId,
   ].filter((value) => typeof value === "string" && value);
   for (const id of [...ids]) {
-    const baseTurnId = baseTurnIdFromEarlySegmentId(id);
+    const baseTurnId = baseTurnIdFromSegmentId(id);
     if (baseTurnId) ids.push(baseTurnId);
   }
   return [...new Set(ids)];
@@ -310,6 +310,15 @@ function collectEarlyTtsPlaybackTruthUpstreamStateByTurnId(logEntries) {
     if (!existing || statePriority[state] >= statePriority[existing]) byTurnId.set(parentTurnId, state);
   }
   return byTurnId;
+}
+
+function baseTurnIdFromSegmentId(turnId) {
+  if (typeof turnId !== "string") return "";
+  for (const marker of [":early:", ":continuation:"]) {
+    const markerIndex = turnId.indexOf(marker);
+    if (markerIndex > 0) return turnId.slice(0, markerIndex);
+  }
+  return "";
 }
 
 function baseTurnIdFromEarlySegmentId(turnId) {
@@ -441,14 +450,30 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     ? asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(earlyTtsSegmentId))
       .filter((record) => asRecord(record).lane === "early_tts" || asRecord(record).segmentId === earlyTtsSegmentId || asRecord(record).earlyTtsSegmentId === earlyTtsSegmentId)
     : [];
-  const mainSegmentRecords = parentSegmentRecords.filter((record) => asRecord(record).lane === "main_tts" || (!asRecord(record).earlyTtsSegmentId && asRecord(record).segmentId !== earlyTtsSegmentId));
+  const explicitContinuationFirstSegmentId = typeof turn.continuationFirstSegmentId === "string" ? turn.continuationFirstSegmentId : null;
+  const continuationSegmentRecords = explicitContinuationFirstSegmentId
+    ? asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(explicitContinuationFirstSegmentId))
+      .filter((record) => asRecord(record).lane === "continuation_tts" || asRecord(record).segmentId === explicitContinuationFirstSegmentId || asRecord(record).turnId === explicitContinuationFirstSegmentId)
+    : parentSegmentRecords.filter((record) => asRecord(record).lane === "continuation_tts");
+  const continuationSegmentIds = new Set(continuationSegmentRecords.map((record) => asRecord(record).segmentId || asRecord(record).turnId).filter(Boolean));
+  const mainSegmentRecords = parentSegmentRecords.filter((record) => {
+    const rec = asRecord(record);
+    const recordId = rec.segmentId || rec.turnId;
+    if (rec.lane === "early_tts" || rec.earlyTtsSegmentId || recordId === earlyTtsSegmentId) return false;
+    if (rec.lane === "continuation_tts" || continuationSegmentIds.has(recordId)) return false;
+    return rec.lane === "main_tts" || true;
+  });
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
     : false;
   const earlyTtsPlaybackStartedAt = firstRecordNumber(earlySegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
   const earlyTtsPlaybackEndedAt = firstRecordNumber(earlySegmentRecords, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
   const mainTtsPlaybackStartedAt = firstRecordNumber(mainSegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
-  const earlyTtsPlaybackEndToMainPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, mainTtsPlaybackStartedAt);
+  const continuationFirstSegmentPlaybackStartedAt = firstRecordNumber(continuationSegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
+  const continuationFirstSegmentPlaybackEndedAt = firstRecordNumber(continuationSegmentRecords, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
+  const earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, continuationFirstSegmentPlaybackStartedAt);
+  const continuationFirstSegmentEndToMainPlaybackStartMs = positiveDurationMs(continuationFirstSegmentPlaybackEndedAt, mainTtsPlaybackStartedAt);
+  const earlyTtsPlaybackEndToMainPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, continuationFirstSegmentPlaybackStartedAt ?? mainTtsPlaybackStartedAt);
   const rawEarlyPlaybackTruthStatus = typeof turn.earlyTtsPlaybackTruthStatus === "string" ? turn.earlyTtsPlaybackTruthStatus : "";
   const serverEarlyTtsPlaybackTruthStatus = rawEarlyPlaybackTruthStatus || null;
   const upstreamStateFromLog = earlyEvidence.upstreamStateByTurnId && earlyEvidence.upstreamStateByTurnId.get(turnId);
@@ -485,8 +510,18 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     : "none";
   const earlyTtsFinalPrefixDuplicate = earlyTtsFinalDuplicateType !== "none" &&
     hasExactRepeatedEarlyPrefix(finalTtsRequestTextRaw, earlyTtsPlaybackTextRaw);
-  const earlyTtsFinalContinuationGap = earlyTtsPlaybackEndToMainPlaybackStartMs !== null &&
-    earlyTtsPlaybackEndToMainPlaybackStartMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS;
+  const continuationRemainderGap = continuationFirstSegmentEndToMainPlaybackStartMs;
+  const earlyTtsFinalContinuationGap = continuationRemainderGap !== null
+    ? continuationRemainderGap >= EARLY_TTS_CONTINUATION_GAP_WARN_MS
+    : earlyTtsPlaybackEndToMainPlaybackStartMs !== null &&
+      earlyTtsPlaybackEndToMainPlaybackStartMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS;
+  const continuationGapDominantCause = continuationFirstSegmentPlaybackStartedAt !== null
+    ? (continuationRemainderGap !== null && continuationRemainderGap >= EARLY_TTS_CONTINUATION_GAP_WARN_MS
+      ? "main_tts_artifact_generation"
+      : earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs !== null && earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS
+        ? "continuation_tts_artifact_generation"
+        : "unknown")
+    : null;
 
   const ttsRequestToFirstArtifactMs = durationFromFields(
     turn,
@@ -594,6 +629,15 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     earlyTtsFinalDuplicateType,
     earlyTtsFinalPrefixDuplicate,
     earlyTtsPlaybackEndToMainPlaybackStartMs,
+    continuationFirstSegmentRequested: typeof turn.continuationFirstSegmentRequested === "boolean" ? turn.continuationFirstSegmentRequested : continuationSegmentRecords.length > 0,
+    continuationFirstSegmentId: explicitContinuationFirstSegmentId,
+    continuationFirstSegmentPlaybackStarted: continuationFirstSegmentPlaybackStartedAt !== null,
+    earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs,
+    continuationFirstSegmentEndToMainPlaybackStartMs,
+    continuationGapDominantCause,
+    continuationGapReductionDecision: typeof turn.continuationGapReductionDecision === "string" ? turn.continuationGapReductionDecision : null,
+    continuationGapReductionReason: typeof turn.continuationGapReductionReason === "string" ? turn.continuationGapReductionReason : null,
+    continuationMainRemainderSkippedOrNoop: typeof turn.continuationMainRemainderSkippedOrNoop === "boolean" ? turn.continuationMainRemainderSkippedOrNoop : null,
     earlyTtsFinalContinuationGap,
     finalTtsReconciliationDecision: typeof turn.finalTtsReconciliationDecision === "string" ? turn.finalTtsReconciliationDecision : null,
     finalTtsReconciliationReason: typeof turn.finalTtsReconciliationReason === "string" ? turn.finalTtsReconciliationReason : null,

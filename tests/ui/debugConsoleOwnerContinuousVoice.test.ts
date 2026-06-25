@@ -230,6 +230,37 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(timeline.segmentPlaybackTruthStatus).toBe("truthful");
   });
 
+
+  it("records continuation TTS segment playback under the parent turn with bounded identity", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    api.registerVoiceTurn("turn-continuation");
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-continuation:continuation:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-continuation_continuation_0-seg-000.wav",
+      textPreview: "我们先确认第一件事。",
+      isFinalSegment: false,
+    });
+    api.recordSegmentPlaybackStart({ turnId: "turn-continuation:continuation:0", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackEnd("natural", { turnId: "turn-continuation:continuation:0", generation: 1, segmentIndex: 0 });
+
+    expect(api.hasSegmentPlaybackForTurn("turn-continuation")).toBe(true);
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-continuation",
+      parentTurnId: "turn-continuation",
+      rawTurnId: "turn-continuation:continuation:0",
+      segmentId: "turn-continuation:continuation:0",
+      lane: "continuation_tts",
+      played: true,
+      segmentPlaybackState: "ended",
+      playbackEndReason: "streaming_segment_end_natural",
+    });
+    expect(JSON.stringify(log.segmentPlaybackRecords[0])).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
   it("emits bounded early TTS playback truth for segment start and end", () => {
     const emitted: any[] = [];
     const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1", undefined, {

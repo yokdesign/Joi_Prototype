@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
   detectFirstSpeakableChunkCandidate,
+  planContinuationFirstSegment,
   reconcileFinalTtsAfterEarlyPlaybackTruth,
 } from "../../src/voice/firstSpeakableChunk.js";
 
@@ -121,6 +122,44 @@ describe("first speakable chunk candidate detection (DEC-150)", () => {
       decision: "already_emitted",
       reason: "early_chunk_already_emitted",
       candidateText: null,
+    });
+  });
+});
+
+
+describe("first speakable chunk continuation first segment planning (DEC-150)", () => {
+  it("splits a confirmed continuation into a first playable segment and a remainder", () => {
+    expect(planContinuationFirstSegment({
+      continuationText: "我们先确认第一件事。然后再看第二件事。",
+    })).toMatchObject({
+      decision: "continuation_first_segment_requested",
+      reason: "safe_sentence_boundary",
+      firstSegmentText: "我们先确认第一件事。",
+      remainderText: "然后再看第二件事。",
+      firstSegmentTextLengthClass: "short",
+      remainderTextLengthClass: "short",
+    });
+  });
+
+  it("keeps the full continuation path when no safe split boundary exists", () => {
+    const continuationText = "我们先把这件没有明显句号的长句继续说下去";
+
+    expect(planContinuationFirstSegment({ continuationText })).toMatchObject({
+      decision: "full_continuation",
+      reason: "no_safe_sentence_boundary",
+      firstSegmentText: null,
+      remainderText: continuationText,
+      firstSegmentTextLengthClass: "none",
+      remainderTextLengthClass: "short",
+    });
+  });
+
+  it("does not split when the continuation is already a single short sentence", () => {
+    expect(planContinuationFirstSegment({ continuationText: "我们继续。" })).toMatchObject({
+      decision: "full_continuation",
+      reason: "single_safe_segment",
+      firstSegmentText: null,
+      remainderText: "我们继续。",
     });
   });
 });

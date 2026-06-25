@@ -243,6 +243,103 @@ function classifyEarlyTtsDuplicateType(finalText: string, earlyText: string): Ea
   return sentenceBoundaryCount(earlyText) >= 2 ? "multi_sentence_prefix" : "exact_prefix";
 }
 
+
+export type ContinuationGapReductionDecision =
+  | "not_applicable"
+  | "full_continuation"
+  | "continuation_first_segment_requested"
+  | "continuation_first_segment_skipped_noop";
+export type ContinuationGapReductionReason =
+  | "empty_continuation"
+  | "single_safe_segment"
+  | "safe_sentence_boundary"
+  | "no_safe_sentence_boundary"
+  | "first_segment_too_long";
+export type ContinuationTextLengthClass = "none" | "short" | "medium" | "long";
+
+export interface ContinuationFirstSegmentPlanInput {
+  readonly continuationText: string;
+  readonly maxChars?: number | null;
+}
+
+export interface ContinuationFirstSegmentPlanResult {
+  readonly decision: ContinuationGapReductionDecision;
+  readonly reason: ContinuationGapReductionReason;
+  readonly firstSegmentText: string | null;
+  readonly remainderText: string;
+  readonly firstSegmentTextLengthClass: ContinuationTextLengthClass;
+  readonly remainderTextLengthClass: ContinuationTextLengthClass;
+}
+
+const DEFAULT_CONTINUATION_FIRST_SEGMENT_MAX_CHARS = 50;
+
+function classifyContinuationTextLength(value: string | null | undefined): ContinuationTextLengthClass {
+  const length = typeof value === "string" ? value.trim().length : 0;
+  if (length <= 0) return "none";
+  if (length <= 24) return "short";
+  if (length <= 80) return "medium";
+  return "long";
+}
+
+export function planContinuationFirstSegment(input: ContinuationFirstSegmentPlanInput): ContinuationFirstSegmentPlanResult {
+  const continuationText = normalizeCandidateText(input.continuationText);
+  if (!continuationText) {
+    return {
+      decision: "continuation_first_segment_skipped_noop",
+      reason: "empty_continuation",
+      firstSegmentText: null,
+      remainderText: "",
+      firstSegmentTextLengthClass: "none",
+      remainderTextLengthClass: "none",
+    };
+  }
+
+  const firstSegment = firstCompleteCandidate(continuationText);
+  if (!firstSegment) {
+    return {
+      decision: "full_continuation",
+      reason: "no_safe_sentence_boundary",
+      firstSegmentText: null,
+      remainderText: continuationText,
+      firstSegmentTextLengthClass: "none",
+      remainderTextLengthClass: classifyContinuationTextLength(continuationText),
+    };
+  }
+
+  const remainder = cleanFinalTtsRemainder(continuationText.slice(firstSegment.length));
+  if (!remainder) {
+    return {
+      decision: "full_continuation",
+      reason: "single_safe_segment",
+      firstSegmentText: null,
+      remainderText: continuationText,
+      firstSegmentTextLengthClass: "none",
+      remainderTextLengthClass: classifyContinuationTextLength(continuationText),
+    };
+  }
+
+  const maxChars = finitePolicyNumber(input.maxChars, DEFAULT_CONTINUATION_FIRST_SEGMENT_MAX_CHARS);
+  if (firstSegment.length > maxChars) {
+    return {
+      decision: "full_continuation",
+      reason: "first_segment_too_long",
+      firstSegmentText: null,
+      remainderText: continuationText,
+      firstSegmentTextLengthClass: "none",
+      remainderTextLengthClass: classifyContinuationTextLength(continuationText),
+    };
+  }
+
+  return {
+    decision: "continuation_first_segment_requested",
+    reason: "safe_sentence_boundary",
+    firstSegmentText: firstSegment,
+    remainderText: remainder,
+    firstSegmentTextLengthClass: classifyContinuationTextLength(firstSegment),
+    remainderTextLengthClass: classifyContinuationTextLength(remainder),
+  };
+}
+
 function unchangedResult(
   input: FinalTtsReconciliationInput,
   decision: FinalTtsReconciliationDecision,

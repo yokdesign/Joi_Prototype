@@ -2640,16 +2640,23 @@
     return segmentRecordKeyFromInfo(a) === segmentRecordKeyFromInfo(b);
   }
 
-  function parentTurnIdFromEarlySegmentId(value) {
+  function parentTurnIdFromSegmentId(value, marker) {
     var raw = stringOrEmpty(value);
-    var marker = ":early:";
     var markerIndex = raw.indexOf(marker);
     return markerIndex > 0 ? raw.slice(0, markerIndex) : "";
   }
 
+  function parentTurnIdFromEarlySegmentId(value) {
+    return parentTurnIdFromSegmentId(value, ":early:");
+  }
+
+  function parentTurnIdFromContinuationSegmentId(value) {
+    return parentTurnIdFromSegmentId(value, ":continuation:");
+  }
+
   function normalizeSegmentLane(value, fallback) {
     var lane = stringOrEmpty(value);
-    if (lane === "early_tts" || lane === "main_tts" || lane === "presence_micro_response") return lane;
+    if (lane === "early_tts" || lane === "continuation_tts" || lane === "main_tts" || lane === "presence_micro_response") return lane;
     return fallback || "main_tts";
   }
 
@@ -2660,10 +2667,14 @@
     var earlySegmentFromTurn = parentTurnIdFromEarlySegmentId(rawTurnId) ? rawTurnId : "";
     var earlySegmentFromExplicitId = parentTurnIdFromEarlySegmentId(explicitSegmentId) ? explicitSegmentId : "";
     var earlyTtsSegmentId = earlySegmentFromExplicitId || earlySegmentFromTurn;
-    var inferredParentTurnId = parentTurnIdFromEarlySegmentId(earlyTtsSegmentId || rawTurnId);
+    var continuationSegmentFromTurn = parentTurnIdFromContinuationSegmentId(rawTurnId) ? rawTurnId : "";
+    var continuationSegmentFromExplicitId = parentTurnIdFromContinuationSegmentId(explicitSegmentId) ? explicitSegmentId : "";
+    var continuationTtsSegmentId = continuationSegmentFromExplicitId || continuationSegmentFromTurn;
+    var inferredParentTurnId = parentTurnIdFromEarlySegmentId(earlyTtsSegmentId || rawTurnId)
+      || parentTurnIdFromContinuationSegmentId(continuationTtsSegmentId || rawTurnId);
     var parentTurnId = stringOrEmpty(info.parentTurnId) || inferredParentTurnId || rawTurnId;
-    var lane = normalizeSegmentLane(info.lane, earlyTtsSegmentId ? "early_tts" : "main_tts");
-    var segmentId = explicitSegmentId || (lane === "early_tts" ? rawTurnId : "");
+    var lane = normalizeSegmentLane(info.lane, earlyTtsSegmentId ? "early_tts" : (continuationTtsSegmentId ? "continuation_tts" : "main_tts"));
+    var segmentId = explicitSegmentId || (lane === "early_tts" || lane === "continuation_tts" ? rawTurnId : "");
     return {
       sessionId: stringOrEmpty(info.sessionId),
       turnId: parentTurnId,
