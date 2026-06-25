@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-OPC-GEMMA31B-LOCAL-MODEL-SERVICE-HANDOFF-01` |
-| 名称 / Name | OPC Gemma-4-31B Local Model Service Handoff |
+| ID | `WP-JOI-TTS-FIRST-AUDIO-TTFA-AND-CONTINUATION-GAP-PROVIDER-SPIKE-DEC-01` |
+| 名称 / Name | TTS First Audio TTFA And Continuation Gap Provider Spike DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `6dca508cde732016168fa9358759eecb12470a6f` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-24（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Docs-only handoff for the already deployed OPC Gemma-4-31B local model service. Adds Doc 233 as an experimental local persona/model candidate service record for `llama-server` model `gemma-4-31b-jang-crack-Q8_0`, OPC localhost endpoint `127.0.0.1:8088`, Win11 / Cherry Studio endpoint `http://127.0.0.1:18088/v1`, tmux session `joi-gemma31b-llama-8088`, log path `/data/joi-voice-lab/logs/gemma31b-llama-server.log`, GPU2/GPU3 allocation, 32K context, `q8_0` KV cache, Flash Attention on, reasoning off, systemd-offline/tmux caveat, bounded health checks, and provenance/licensing caution. This WP does not connect Gemma to JOI runtime, does not replace the current real LLM provider, does not change provider route/model/interface, does not run voice E2E, does not touch ASR/TTS tunnels, does not expose the service publicly, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
+| 基线 commit / Baseline | `e01eacd77d66ffc590c2f07f45e86f75fec32d06` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-25（UTC+8） |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Docs-only DEC / spike plan after E2E session `debug-kob8pc` showed ASR abort guard clean but product-level first semantic audio latency still blocked by LLM first/final timing and CosyVoice artifact generation. Adds Doc 234 to define proposed TTFA target bands, compare CosyVoice artifact optimization, CosyVoice streaming feasibility, second low-TTFA TTS provider spike, realtime voice provider transport, and LLM opening strategy, and recommend P0 synthetic TTFA harness before provider integration. This WP does not run runtime/browser/OPC, does not call `/recognize` or `/synthesize`, does not call provider APIs, does not change provider routes/models/interfaces, does not touch `.env`/secrets or persistent tunnels, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

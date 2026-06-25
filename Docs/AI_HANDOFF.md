@@ -9,6 +9,25 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## TTS First Audio TTFA / Provider Spike DEC
+
+`WP-JOI-TTS-FIRST-AUDIO-TTFA-AND-CONTINUATION-GAP-PROVIDER-SPIKE-DEC-01` is REVIEW READY / NO_COMMIT on baseline `e01eacd77d66ffc590c2f07f45e86f75fec32d06`. It adds Doc 234 as a docs-only DEC / spike plan after the latest real E2E session `debug-kob8pc` / `/tmp/joi-owner-continuous-exports/debug-kob8pc/1782400683494/` and analyzer output `/tmp/joi-e2e-asr-abort-guard-rerun-analysis/20260625T151000Z/analysis.json`.
+
+`WP-JOI-TTS-FIRST-AUDIO-TTFA-AND-CONTINUATION-GAP-PROVIDER-SPIKE-DEC-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `e01eacd77d66ffc590c2f07f45e86f75fec32d06`。它在最新真实 E2E session `debug-kob8pc` / `/tmp/joi-owner-continuous-exports/debug-kob8pc/1782400683494/` 与 analyzer `/tmp/joi-e2e-asr-abort-guard-rerun-analysis/20260625T151000Z/analysis.json` 之后新增 Doc 234，作为 docs-only DEC / spike plan。
+
+Latest evidence: ASR abort / timeout / failed-empty is clean in the latest run, ASR final p50 is about `344ms`, LLM first token p50 is about `1.9s`, LLM final p50 is about `3.3s`, CosyVoice first artifact p50 is about `3.5s`, final artifact p95 is about `14s`, and the worst artifact turn is about `20s`. Early -> continuation and continuation -> main mechanics improved, but the user-visible blocker is now first audible semantic latency and mid-turn artifact/queue gaps.
+
+最新证据：ASR abort / timeout / failed-empty 在最新运行中为 clean，ASR final p50 约 `344ms`，LLM first token p50 约 `1.9s`，LLM final p50 约 `3.3s`，CosyVoice first artifact p50 约 `3.5s`，final artifact p95 约 `14s`，最慢 artifact turn 约 `20s`。Early -> continuation 与 continuation -> main 机械链路已改善，但用户可感知阻塞已经转移到 first audible semantic latency 与 mid-turn artifact/queue gaps。
+
+Doc 234 proposes TTFA bands: Green `<1000ms`, Yellow `1000-1800ms`, Red `>1800ms` for common turns, and hard failure for mid-turn gap `>2000ms` after early audio. It compares five paths: keep CosyVoice artifact mode and optimize orchestration, test CosyVoice local streaming feasibility, add a second low-TTFA TTS provider, evaluate realtime voice provider as transport rather than JOI governance replacement, and reduce LLM first-token/opening latency. It recommends P0 `WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01`, then CosyVoice streaming feasibility, then second-provider low-TTFA spike, then LLM opening strategy, then barge-in/cancel hardening only after first-audio latency is bounded.
+
+Doc 234 提议 TTFA 分级：Green `<1000ms`，Yellow `1000-1800ms`，常规轮次 `>1800ms` 为 Red，early audio 后 mid-turn gap `>2000ms` 为 hard failure。它比较五条路线：保留 CosyVoice artifact mode 并优化 orchestration、验证 CosyVoice local streaming feasibility、加入第二个低 TTFA TTS provider、把 realtime voice provider 作为 transport 而非 JOI governance replacement 来评估、以及降低 LLM first-token/opening latency。推荐顺序是 P0 `WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01`，随后 CosyVoice streaming feasibility，再 second-provider low-TTFA spike，再 LLM opening strategy，最后在 first-audio latency 有界后推进 barge-in/cancel hardening。
+
+This WP does not implement provider integration, does not call provider APIs, does not run runtime/browser/OPC, does not call `/recognize` or `/synthesize`, does not change ASR/TTS/LLM route/model/interface, does not wire Gemma into JOI runtime, does not edit `.env`, and does not touch persistent tunnels or Walla WEM.
+
+本 WP 不实现 provider integration，不调用 provider API，不运行 runtime/browser/OPC，不调用 `/recognize` 或 `/synthesize`，不改变 ASR/TTS/LLM route/model/interface，不把 Gemma 接入 JOI runtime，不编辑 `.env`，也不触 persistent tunnels 或 Walla WEM。
+
+
 ## Early TTS Playback Truth / 提前 TTS 播放真值
 
 `WP-JOI-EARLY-TTS-FINAL-PREFIX-RECONCILIATION-SERVER-TRUTH-FIX-02` is REVIEW READY / NO_COMMIT on baseline `c76a890`. It follows Owner E2E export `debug-q18ghl` / `/tmp/joi-owner-continuous-exports/debug-q18ghl/1782116508952`. Owner addendum clarified the product failure: early TTS plays A, then after a gap final/main TTS can replay A+B/C as if starting the turn again. The target behavior is early A -> continuation B+C, or skip final/main TTS when early already covered the full final speakable text.
