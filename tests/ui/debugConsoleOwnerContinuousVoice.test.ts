@@ -7,6 +7,7 @@ const MODULE_PATH = "public/debug-console-owner-continuous-voice.js";
 
 type LoadModuleOptions = {
   Audio?: any;
+  earlyTtsPlaybackTruthReporter?: (...args: any[]) => unknown;
 };
 
 function loadModule(search = "", windowGate?: string, options: LoadModuleOptions = {}) {
@@ -24,6 +25,7 @@ function loadModule(search = "", windowGate?: string, options: LoadModuleOptions
   };
   if (windowGate !== undefined) sandbox.window.JOI_OWNER_CONTINUOUS_EXPERIENCE_V0 = windowGate;
   if (options.Audio) sandbox.window.Audio = options.Audio;
+  if (options.earlyTtsPlaybackTruthReporter) sandbox.window.__joiEarlyTtsPlaybackTruthReporter = options.earlyTtsPlaybackTruthReporter;
   sandbox.window.window = sandbox.window;
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(MODULE_PATH, "utf8"), sandbox, { filename: MODULE_PATH });
@@ -226,6 +228,64 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     const timeline = api.getLatencyTurnTimelines()[0];
     expect(timeline.segmentPlaybackRecordCount).toBe(1);
     expect(timeline.segmentPlaybackTruthStatus).toBe("truthful");
+  });
+
+  it("emits bounded early TTS playback truth for segment start and end", () => {
+    const emitted: any[] = [];
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1", undefined, {
+      earlyTtsPlaybackTruthReporter: (info, playbackState, eventAt) => {
+        emitted.push({ info, playbackState, eventAt });
+        return { status: "sent" };
+      },
+    });
+
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-early:early:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-early_early_0-seg-000.wav",
+      textPreview: "这段不能进 truth。",
+    });
+    api.recordSegmentPlaybackStart({ turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackEnd("natural", { turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
+
+    expect(emitted).toHaveLength(2);
+    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_started", "playback_ended"]);
+    for (const entry of emitted) {
+      expect(entry.info).toEqual({
+        parentTurnId: "turn-early",
+        segmentId: "turn-early:early:0",
+        lane: "early_tts",
+      });
+      expect(typeof entry.eventAt).toBe("number");
+      expect(JSON.stringify(entry)).not.toMatch(/textPreview|audioUri|rawPrompt|provider|memory|pcm16|base64/i);
+    }
+    const events = JSON.parse(api.exportLog()).logs.map((entry: any) => entry.event);
+    expect(events).toContain("early_tts_playback_truth_upstream_sent");
+  });
+
+  it("queues early TTS playback truth when the upstream reporter is unavailable and flushes it later", () => {
+    const emitted: any[] = [];
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-queued:early:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-queued_early_0-seg-000.wav",
+      textPreview: "这段也不能进 truth。",
+    });
+    api.recordSegmentPlaybackStart({ turnId: "turn-queued:early:0", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackEnd("natural", { turnId: "turn-queued:early:0", generation: 1, segmentIndex: 0 });
+
+    expect(api.getEarlyTtsPlaybackTruthQueueState()).toMatchObject({ queued: 2 });
+    api.setEarlyTtsPlaybackTruthReporterForTests((info: any, playbackState: string, eventAt: number) => {
+      emitted.push({ info, playbackState, eventAt });
+      return { status: "sent" };
+    });
+    expect(api.flushEarlyTtsPlaybackTruthQueue()).toMatchObject({ flushed: 2, queued: 0 });
+    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_started", "playback_ended"]);
+    expect(JSON.stringify(emitted)).not.toMatch(/textPreview|audioUri|rawPrompt|provider|memory|pcm16|base64/i);
   });
 
   it("marks unplayed streaming segments as canceled without fake played=true", () => {

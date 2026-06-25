@@ -416,6 +416,7 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
       expect(analysis.warnings).toContain("early_tts_final_whole_turn_replay");
       expect(analysis.warnings).toContain("early_tts_final_continuation_gap");
       expect(analysis.warnings).toContain("early_tts_playback_truth_not_consumed_by_server");
+      expect(analysis.warnings).toContain("early_tts_playback_truth_upstream_missing");
       expect(analysis.turns[0]).toMatchObject({
         earlyTtsPlaybackTruthStatus: "playback_ended",
         serverEarlyTtsPlaybackTruthStatus: "playback_truth_missing",
@@ -424,6 +425,9 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         earlyTtsFinalDuplicateType: "whole_turn_replay",
         earlyTtsFinalContinuationGap: true,
         earlyTtsPlaybackEndToMainPlaybackStartMs: 1700,
+        earlyTtsPlaybackTruthUpstreamState: "missing",
+        earlyTtsPlaybackTruthServerReceived: false,
+        earlyTtsPlaybackTruthServerMatched: false,
       });
     }, {
       playbackRecords: [],
@@ -494,6 +498,49 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         textPreview: "我在。你慢慢说。我们继续。",
       }],
       downlinkEntries: [{ type: "tts_chunk", turnId: "turn-multi-dup:early:0" }],
+    });
+  });
+
+  it("distinguishes upstream truth sent from server key mismatch without raw text leakage", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-key-mismatch",
+        earlyTtsSegmentId: "turn-key-mismatch:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: false,
+        earlyTtsPlaybackTruthKey: "turn-key-mismatch::early-tts-truth::wrong-segment",
+        ttsRequestTextPreview: "我在，你慢慢说。我们继续。",
+        assistantTextPreview: "我在，你慢慢说。我们继续。",
+        finalTtsReconciliationDecision: "final_tts_unchanged",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_playback_truth_key_mismatch");
+      expect(analysis.warnings).not.toContain("early_tts_playback_truth_upstream_missing");
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsPlaybackTruthUpstreamState: "sent",
+        earlyTtsPlaybackTruthUpstreamEmitted: true,
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: false,
+      });
+      expect(JSON.stringify(analysis)).not.toMatch(/raw prompt|memory context|provider body|pcm16|base64/i);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-key-mismatch",
+        parentTurnId: "turn-key-mismatch",
+        segmentId: "turn-key-mismatch:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 3_100,
+        endedAt: 3_900,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-key-mismatch:early:0" }],
+      logEntries: [{ event: "early_tts_playback_truth_upstream_sent", data: { parentTurnId: "turn-key-mismatch", segmentId: "turn-key-mismatch:early:0", lane: "early_tts" } }],
     });
   });
 

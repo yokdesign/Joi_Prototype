@@ -76,7 +76,7 @@ export const earlyTtsPlaybackTruthSchema = z.object({
     lane: z.literal("early_tts"),
     playbackState: z.enum(["playback_started", "playback_ended"]),
     eventAt: z.number().int().nonnegative()
-  })
+  }).strict()
 });
 
 export function parseClientMessage(raw: string): ClientMessage {

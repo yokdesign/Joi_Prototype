@@ -290,6 +290,28 @@ function collectDownlinkTtsChunkTurnIds(entries) {
   return turnIds;
 }
 
+function collectEarlyTtsPlaybackTruthUpstreamStateByTurnId(logEntries) {
+  const byTurnId = new Map();
+  const statePriority = { failed: 1, queued: 2, sent: 3 };
+  const eventToState = {
+    early_tts_playback_truth_upstream_sent: "sent",
+    early_tts_playback_truth_upstream_queued: "queued",
+    early_tts_playback_truth_upstream_failed: "failed",
+  };
+  for (const raw of logEntries) {
+    const entry = asRecord(raw);
+    const event = typeof entry.event === "string" ? entry.event : typeof entry.type === "string" ? entry.type : "";
+    const state = eventToState[event];
+    if (!state) continue;
+    const data = asRecord(entry.data);
+    const parentTurnId = firstString(data, ["parentTurnId", "turnId"]);
+    if (!parentTurnId) continue;
+    const existing = byTurnId.get(parentTurnId);
+    if (!existing || statePriority[state] >= statePriority[existing]) byTurnId.set(parentTurnId, state);
+  }
+  return byTurnId;
+}
+
 function baseTurnIdFromEarlySegmentId(turnId) {
   if (typeof turnId !== "string") return "";
   const markerIndex = turnId.indexOf(":early:");
@@ -429,6 +451,18 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const earlyTtsPlaybackEndToMainPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, mainTtsPlaybackStartedAt);
   const rawEarlyPlaybackTruthStatus = typeof turn.earlyTtsPlaybackTruthStatus === "string" ? turn.earlyTtsPlaybackTruthStatus : "";
   const serverEarlyTtsPlaybackTruthStatus = rawEarlyPlaybackTruthStatus || null;
+  const upstreamStateFromLog = earlyEvidence.upstreamStateByTurnId && earlyEvidence.upstreamStateByTurnId.get(turnId);
+  const earlyTtsPlaybackTruthUpstreamState = upstreamStateFromLog || (earlySegmentRecords.length > 0 ? "missing" : "unknown");
+  const earlyTtsPlaybackTruthServerReceived = typeof turn.earlyTtsPlaybackTruthServerReceived === "boolean"
+    ? turn.earlyTtsPlaybackTruthServerReceived
+    : typeof turn.earlyTtsPlaybackTruthReceived === "boolean"
+      ? turn.earlyTtsPlaybackTruthReceived
+      : hasConfirmedEarlyPlayback(rawEarlyPlaybackTruthStatus);
+  const earlyTtsPlaybackTruthServerMatched = typeof turn.earlyTtsPlaybackTruthServerMatched === "boolean"
+    ? turn.earlyTtsPlaybackTruthServerMatched
+    : typeof turn.earlyTtsPlaybackTruthMatched === "boolean"
+      ? turn.earlyTtsPlaybackTruthMatched
+      : hasConfirmedEarlyPlayback(rawEarlyPlaybackTruthStatus);
   const earlyTtsServerCompleted = typeof turn.earlyTtsServerCompleted === "boolean" ? turn.earlyTtsServerCompleted : null;
   const earlyTtsChunkEmitted = typeof turn.earlyTtsChunkEmitted === "boolean" ? turn.earlyTtsChunkEmitted : null;
   const earlyTtsPlaybackTruthStatus = earlyTtsPlaybackEndedAt !== null
@@ -539,6 +573,11 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     serverEarlyTtsPlaybackTruthStatus,
     earlyTtsPlaybackTruthReceived: typeof turn.earlyTtsPlaybackTruthReceived === "boolean" ? turn.earlyTtsPlaybackTruthReceived : null,
     earlyTtsPlaybackTruthMatched: typeof turn.earlyTtsPlaybackTruthMatched === "boolean" ? turn.earlyTtsPlaybackTruthMatched : null,
+    earlyTtsPlaybackTruthUpstreamState,
+    earlyTtsPlaybackTruthUpstreamEmitted: earlyTtsPlaybackTruthUpstreamState === "sent",
+    earlyTtsPlaybackTruthServerReceived,
+    earlyTtsPlaybackTruthServerMatched,
+    earlyTtsPlaybackTruthKey: typeof turn.earlyTtsPlaybackTruthKey === "string" ? turn.earlyTtsPlaybackTruthKey : null,
     earlyTtsPlaybackTruthWaitMs: firstNumber(turn, ["earlyTtsPlaybackTruthWaitMs"]),
     earlyTtsPlaybackTruthWaitResult: typeof turn.earlyTtsPlaybackTruthWaitResult === "string" ? turn.earlyTtsPlaybackTruthWaitResult : null,
     earlyTtsPlaybackStartedAt,
@@ -712,11 +751,13 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const segmentPlaybackByTurnId = mapRecordsByTurnId(segmentPlaybackRecords);
   const downlinkTtsChunkTurnIds = collectDownlinkTtsChunkTurnIds(downlinkEntriesFrom(loaded.payloads));
   const downlinkEarlySegmentIdByBaseTurnId = mapEarlySegmentIdsByBaseTurnId(downlinkTtsChunkTurnIds);
+  const upstreamStateByTurnId = collectEarlyTtsPlaybackTruthUpstreamStateByTurnId(logEntries);
   const rawTimelines = turnTimelinesFrom(loaded.payloads);
   const normalizedTurns = rawTimelines.map((turn) => normalizeTurnTimeline(turn, playbackByTurnId, {
     segmentPlaybackByTurnId,
     downlinkTtsChunkTurnIds,
     downlinkEarlySegmentIdByBaseTurnId,
+    upstreamStateByTurnId,
   }));
   for (const turn of normalizedTurns) {
     turn.dominantBottleneck = classifyTurnBottleneck(turn);
@@ -755,6 +796,12 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     if (turn.earlyTtsFinalContinuationGap === true) {
       warnings.add("early_tts_final_continuation_gap");
     }
+    if ((turn.earlyTtsPlaybackTruthUpstreamState === "sent" || turn.earlyTtsPlaybackTruthUpstreamState === "queued") && turn.earlyTtsPlaybackTruthServerReceived === false) {
+      warnings.add("early_tts_playback_truth_not_received_by_server");
+    }
+    if (turn.earlyTtsPlaybackTruthServerReceived === true && turn.earlyTtsPlaybackTruthServerMatched === false) {
+      warnings.add("early_tts_playback_truth_key_mismatch");
+    }
     if (turn.earlyTtsFinalPrefixDuplicate === true) {
       warnings.add("early_tts_final_prefix_duplicate");
       if (turn.earlyTtsFinalDuplicateType === "multi_sentence_prefix") {
@@ -765,6 +812,9 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
       }
       if (!hasConfirmedEarlyPlayback(turn.serverEarlyTtsPlaybackTruthStatus)) {
         warnings.add("early_tts_playback_truth_not_consumed_by_server");
+      }
+      if (turn.earlyTtsPlaybackTruthUpstreamState === "missing") {
+        warnings.add("early_tts_playback_truth_upstream_missing");
       }
       if (turn.earlyTtsPlaybackTruthWaitResult === "timeout") {
         warnings.add("early_tts_truth_wait_timeout");

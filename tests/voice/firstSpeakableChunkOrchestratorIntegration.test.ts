@@ -453,6 +453,11 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
         finalTtsContinuationMode: "continuation_only",
         finalTtsContinuationTextGenerated: true,
         finalTtsSkippedBecauseEarlyCoveredFullFinal: false,
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: true,
+        finalTtsContinuationHandoffDecision: "prefix_removed_from_final_tts",
+        finalTtsContinuationHandoffReason: "early_tts_playback_truth_confirmed",
+        earlyTtsPlaybackTruthKey: expect.stringContaining("::early-tts-truth::"),
       });
     } finally {
       ws.close();
@@ -586,6 +591,42 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       finalTtsReconciliationDecision: "final_tts_unchanged",
       finalTtsContinuationMode: "full_final",
       finalTtsContinuationTextGenerated: true,
+    });
+  });
+
+  it("normalizes shorthand early playback truth segment ids before final reconciliation", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-normalized-truth-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-normalized-truth-session", "我有点乱");
+    await waitForCondition(() => tts.calls.length === 1, 600);
+    const parentTurnId = tts.calls[0].turnId.replace(/:early:0$/u, "");
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-normalized-truth-session", {
+      parentTurnId,
+      segmentId: "early:0",
+      lane: "early_tts",
+      playbackState: "playback_started",
+      eventAt: Date.now(),
+    });
+    await waitForCondition(() => sent.some((message) => message.type === "turn_finished"), 1200);
+
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+    const timing = findTurnFinished(sent)?.payload.transcript.responseTiming;
+
+    expect(finalTtsCall?.text).toBe("我们先把今天最重要的一件事说清楚。");
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_started",
+      earlyTtsPlaybackTruthServerReceived: true,
+      earlyTtsPlaybackTruthServerMatched: true,
+      finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      finalTtsContinuationMode: "continuation_only",
+      earlyTtsPlaybackTruthKey: expect.stringContaining(`${parentTurnId}:early:0`),
     });
   });
 

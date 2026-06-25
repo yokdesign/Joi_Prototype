@@ -1366,6 +1366,8 @@
   var presenceMicroResponsePlaybackRecords = [];
   var pendingPresenceMicroResponsePlaybackRecords = Object.create(null);
   var pendingSegmentPlaybackRecords = Object.create(null);
+  var earlyTtsPlaybackTruthQueue = [];
+  var EARLY_TTS_PLAYBACK_TRUTH_QUEUE_MAX = 64;
   // Light transcript ledger derived from existing debug_snapshot / turn_finished.
   var turnTranscripts = [];
   // Dev-only per-turn latency/pause evidence. Metadata and bounded text previews
@@ -2075,6 +2077,7 @@
     presenceMicroResponsePlaybackRecords.length = 0;
     pendingPresenceMicroResponsePlaybackRecords = Object.create(null);
     pendingSegmentPlaybackRecords = Object.create(null);
+    earlyTtsPlaybackTruthQueue = [];
     turnTranscripts.length = 0;
     turnDiagnosticsByTurnId = {};
     state.currentRecord = null;
@@ -2579,19 +2582,106 @@
     return previewText(stringOrEmpty(value).replace(/[\r\n\t]+/g, " ").trim(), maxChars || 160);
   }
 
-  function reportEarlyTtsPlaybackTruth(rec, playbackState, eventAt) {
-    if (!rec || rec.lane !== "early_tts") return;
-    var reporter = globalScope.__joiEarlyTtsPlaybackTruthReporter;
-    if (typeof reporter !== "function") return;
-    try {
-      reporter({
-        parentTurnId: rec.parentTurnId || rec.turnId,
-        segmentId: rec.segmentId || rec.earlyTtsSegmentId,
-        earlyTtsSegmentId: rec.earlyTtsSegmentId,
-      }, playbackState, eventAt);
-    } catch (_err) {
-      /* best-effort dev evidence uplink only */
+  function buildEarlyTtsPlaybackTruthItem(rec, playbackState, eventAt) {
+    if (!rec || rec.lane !== "early_tts") return null;
+    if (playbackState !== "playback_started" && playbackState !== "playback_ended") return null;
+    var parentTurnId = stringOrEmpty(rec.parentTurnId || rec.turnId);
+    var segmentId = stringOrEmpty(rec.segmentId || rec.earlyTtsSegmentId);
+    if (!parentTurnId || !segmentId) return null;
+    return {
+      info: {
+        parentTurnId: parentTurnId,
+        segmentId: segmentId,
+        lane: "early_tts",
+      },
+      playbackState: playbackState,
+      eventAt: nullableNumber(eventAt) !== null ? Math.floor(nullableNumber(eventAt)) : Date.now(),
+    };
+  }
+
+  function boundedEarlyTtsPlaybackTruthLogData(item, reason) {
+    return {
+      parentTurnId: item.info.parentTurnId,
+      segmentId: item.info.segmentId,
+      lane: "early_tts",
+      playbackState: item.playbackState,
+      eventAt: item.eventAt,
+      reason: reason || null,
+    };
+  }
+
+  function earlyTtsPlaybackTruthReporterResultStatus(result) {
+    if (result === true || result === "sent") return "sent";
+    if (result === false) return "queued";
+    if (result && typeof result === "object") {
+      var status = stringOrEmpty(result.status);
+      if (status === "sent" || status === "queued" || status === "failed") return status;
     }
+    return "sent";
+  }
+
+  function getEarlyTtsPlaybackTruthReporter() {
+    return globalScope && typeof globalScope.__joiEarlyTtsPlaybackTruthReporter === "function"
+      ? globalScope.__joiEarlyTtsPlaybackTruthReporter
+      : null;
+  }
+
+  function enqueueEarlyTtsPlaybackTruth(item, reason) {
+    earlyTtsPlaybackTruthQueue.push(item);
+    if (earlyTtsPlaybackTruthQueue.length > EARLY_TTS_PLAYBACK_TRUTH_QUEUE_MAX) {
+      earlyTtsPlaybackTruthQueue.shift();
+      log("early_tts_playback_truth_upstream_dropped", boundedEarlyTtsPlaybackTruthLogData(item, "queue_overflow"));
+    }
+    log("early_tts_playback_truth_upstream_queued", boundedEarlyTtsPlaybackTruthLogData(item, reason || "reporter_unavailable"));
+  }
+
+  function sendEarlyTtsPlaybackTruthItem(item) {
+    var reporter = getEarlyTtsPlaybackTruthReporter();
+    if (!reporter) return { sent: false, queuedByReporter: false, reason: "reporter_unavailable" };
+    try {
+      var status = earlyTtsPlaybackTruthReporterResultStatus(reporter(item.info, item.playbackState, item.eventAt));
+      if (status === "sent") {
+        log("early_tts_playback_truth_upstream_sent", boundedEarlyTtsPlaybackTruthLogData(item, null));
+        return { sent: true, queuedByReporter: false, reason: null };
+      }
+      if (status === "queued") {
+        log("early_tts_playback_truth_upstream_queued", boundedEarlyTtsPlaybackTruthLogData(item, "reporter_queued"));
+        return { sent: false, queuedByReporter: true, reason: "reporter_queued" };
+      }
+      log("early_tts_playback_truth_upstream_failed", boundedEarlyTtsPlaybackTruthLogData(item, "reporter_failed"));
+      return { sent: false, queuedByReporter: false, reason: "reporter_failed" };
+    } catch (_err) {
+      log("early_tts_playback_truth_upstream_failed", boundedEarlyTtsPlaybackTruthLogData(item, "reporter_exception"));
+      return { sent: false, queuedByReporter: false, reason: "reporter_exception" };
+    }
+  }
+
+  function reportEarlyTtsPlaybackTruth(rec, playbackState, eventAt) {
+    var item = buildEarlyTtsPlaybackTruthItem(rec, playbackState, eventAt);
+    if (!item) return;
+    var result = sendEarlyTtsPlaybackTruthItem(item);
+    if (!result.sent && !result.queuedByReporter) enqueueEarlyTtsPlaybackTruth(item, result.reason);
+  }
+
+  function flushEarlyTtsPlaybackTruthQueue() {
+    var remaining = [];
+    var flushed = 0;
+    for (var i = 0; i < earlyTtsPlaybackTruthQueue.length; i += 1) {
+      var item = earlyTtsPlaybackTruthQueue[i];
+      var result = sendEarlyTtsPlaybackTruthItem(item);
+      if (result.sent || result.queuedByReporter) flushed += 1;
+      else remaining.push(item);
+    }
+    earlyTtsPlaybackTruthQueue = remaining;
+    return { flushed: flushed, queued: earlyTtsPlaybackTruthQueue.length };
+  }
+
+  function getEarlyTtsPlaybackTruthQueueState() {
+    return { queued: earlyTtsPlaybackTruthQueue.length, max: EARLY_TTS_PLAYBACK_TRUTH_QUEUE_MAX };
+  }
+
+  function setEarlyTtsPlaybackTruthReporterForTests(reporter) {
+    if (globalScope) globalScope.__joiEarlyTtsPlaybackTruthReporter = typeof reporter === "function" ? reporter : undefined;
   }
 
   function liveSegmentRecords() {
@@ -4190,6 +4280,9 @@
     recordSegmentPlaybackAttempt: recordSegmentPlaybackAttempt,
     recordSegmentPlaybackStart: recordSegmentPlaybackStart,
     recordSegmentPlaybackEnd: recordSegmentPlaybackEnd,
+    flushEarlyTtsPlaybackTruthQueue: flushEarlyTtsPlaybackTruthQueue,
+    getEarlyTtsPlaybackTruthQueueState: getEarlyTtsPlaybackTruthQueueState,
+    setEarlyTtsPlaybackTruthReporterForTests: setEarlyTtsPlaybackTruthReporterForTests,
     recordSegmentPlaybackCanceled: recordSegmentPlaybackCanceled,
     recordPresenceMicroResponsePlaybackRequest: recordPresenceMicroResponsePlaybackRequest,
     recordPresenceMicroResponsePlaybackAttempt: recordPresenceMicroResponsePlaybackAttempt,

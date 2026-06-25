@@ -3136,26 +3136,42 @@
 
       const el = (id) => document.getElementById(id);
       const send = (payload) => {
-        if (ws.readyState !== WebSocket.OPEN) return;
+        if (ws.readyState !== WebSocket.OPEN) return false;
         ws.send(JSON.stringify({ sessionId, seq: seq++, timestamp: Date.now(), ...payload }));
+        return true;
       };
 
+      const earlyTtsPlaybackTruthQueue = [];
+      const sendEarlyTtsPlaybackTruthPayload = (payload) => send({ type: "early_tts_playback_truth", payload });
+      const flushEarlyTtsPlaybackTruthQueue = () => {
+        if (ws.readyState !== WebSocket.OPEN || earlyTtsPlaybackTruthQueue.length === 0) return { flushed: 0, queued: earlyTtsPlaybackTruthQueue.length };
+        let flushed = 0;
+        while (earlyTtsPlaybackTruthQueue.length > 0) {
+          const payload = earlyTtsPlaybackTruthQueue[0];
+          if (!sendEarlyTtsPlaybackTruthPayload(payload)) break;
+          earlyTtsPlaybackTruthQueue.shift();
+          flushed += 1;
+        }
+        return { flushed, queued: earlyTtsPlaybackTruthQueue.length };
+      };
       const reportEarlyTtsPlaybackTruth = (info, playbackState, eventAt) => {
         const parentTurnId = String(info && (info.parentTurnId || info.turnId) || "");
-        const segmentId = String(info && (info.segmentId || info.earlyTtsSegmentId) || "");
-        if (!parentTurnId || !segmentId || playbackState !== "playback_started" && playbackState !== "playback_ended") return;
-        send({
-          type: "early_tts_playback_truth",
-          payload: {
-            parentTurnId,
-            segmentId,
-            lane: "early_tts",
-            playbackState,
-            eventAt: Number.isFinite(eventAt) && eventAt >= 0 ? Math.floor(eventAt) : Date.now(),
-          },
-        });
+        const segmentId = String(info && info.segmentId || "");
+        if (!parentTurnId || !segmentId || playbackState !== "playback_started" && playbackState !== "playback_ended") return { status: "failed" };
+        const payload = {
+          parentTurnId,
+          segmentId,
+          lane: "early_tts",
+          playbackState,
+          eventAt: Number.isFinite(eventAt) && eventAt >= 0 ? Math.floor(eventAt) : Date.now(),
+        };
+        if (sendEarlyTtsPlaybackTruthPayload(payload)) return { status: "sent" };
+        earlyTtsPlaybackTruthQueue.push(payload);
+        if (earlyTtsPlaybackTruthQueue.length > 64) earlyTtsPlaybackTruthQueue.shift();
+        return { status: "queued" };
       };
       window.__joiEarlyTtsPlaybackTruthReporter = reportEarlyTtsPlaybackTruth;
+      window.__joiEarlyTtsPlaybackTruthFlush = flushEarlyTtsPlaybackTruthQueue;
 
       const setText = (id, value) => {
         el(id).textContent = value ?? "-";
@@ -4556,6 +4572,10 @@
         const connectionCell = el("connectionStatusCell");
         if (connectionCell) connectionCell.setAttribute("data-state", "healthy");
         send({ type: "start_session", payload: { mode: el("modeSelect").value } });
+        flushEarlyTtsPlaybackTruthQueue();
+        if (window.__joiOwnerContinuousVoice__ && typeof window.__joiOwnerContinuousVoice__.flushEarlyTtsPlaybackTruthQueue === "function") {
+          window.__joiOwnerContinuousVoice__.flushEarlyTtsPlaybackTruthQueue();
+        }
         await refreshArtifacts({ preserveSelection: false });
       });
 

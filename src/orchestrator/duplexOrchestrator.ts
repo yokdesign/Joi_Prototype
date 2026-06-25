@@ -409,6 +409,11 @@ type ServerResponseTiming = {
   earlyTtsPlaybackTruthMatched: boolean;
   earlyTtsPlaybackTruthWaitMs: number | null;
   earlyTtsPlaybackTruthWaitResult: "not_applicable" | "not_waited" | "matched" | "timeout";
+  earlyTtsPlaybackTruthServerReceived: boolean;
+  earlyTtsPlaybackTruthServerMatched: boolean;
+  earlyTtsPlaybackTruthKey: string | null;
+  finalTtsContinuationHandoffDecision: FinalTtsReconciliationDecision;
+  finalTtsContinuationHandoffReason: FinalTtsReconciliationReason;
   earlyTtsPlayedTextCharLength: number | null;
   earlyTtsPlayedTextLengthClass: SpeakableTextLengthClass;
   finalTtsPreReconciliationTextCharLength: number | null;
@@ -1037,6 +1042,7 @@ type EarlyTtsPlaybackTruthRecord = {
   readonly startedAt: number | null;
   readonly endedAt: number | null;
   readonly receivedAt: number;
+  readonly key: string;
 };
 
 const EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR = "::early-tts-truth::";
@@ -1044,6 +1050,20 @@ const EARLY_TTS_PLAYBACK_TRUTH_WAIT_TIMEOUT_MS = 2200;
 
 function earlyTtsPlaybackTruthKey(sessionId: string, parentTurnId: string, segmentId: string): string {
   return [sessionId, parentTurnId, segmentId].join(EARLY_TTS_PLAYBACK_TRUTH_KEY_SEPARATOR);
+}
+
+function normalizeEarlyTtsPlaybackTruthSegmentId(parentTurnId: string, segmentId: string): string {
+  const parent = parentTurnId.trim();
+  const raw = segmentId.trim();
+  if (!raw || !parent) return raw;
+  if (raw.includes(":early:")) return raw;
+  const shorthand = /^early:(\d+)$/u.exec(raw);
+  if (shorthand) return `${parent}:early:${shorthand[1]}`;
+  const segFile = /(?:^|[-_])seg[-_](\d{3})(?:\.|$)/u.exec(raw);
+  if (segFile) return `${parent}:early:${Number(segFile[1])}`;
+  const segOnly = /^seg[-_](\d{3})$/u.exec(raw);
+  if (segOnly) return `${parent}:early:${Number(segOnly[1])}`;
+  return raw;
 }
 
 function verifyFirstSpeakableChunkForEarlyTts(input: {
@@ -1303,6 +1323,11 @@ function createEmptyServerResponseTiming(
     earlyTtsPlaybackTruthMatched: false,
     earlyTtsPlaybackTruthWaitMs: null,
     earlyTtsPlaybackTruthWaitResult: "not_applicable",
+    earlyTtsPlaybackTruthServerReceived: false,
+    earlyTtsPlaybackTruthServerMatched: false,
+    earlyTtsPlaybackTruthKey: null,
+    finalTtsContinuationHandoffDecision: "not_applicable",
+    finalTtsContinuationHandoffReason: "no_early_tts_text",
     earlyTtsPlayedTextCharLength: null,
     earlyTtsPlayedTextLengthClass: "none",
     finalTtsPreReconciliationTextCharLength: null,
@@ -1915,7 +1940,8 @@ export class DuplexOrchestrator {
   recordEarlyTtsPlaybackTruth(sessionId: string, payload: EarlyTtsPlaybackTruthPayload): void {
     if (payload.lane !== "early_tts" || !payload.parentTurnId || !payload.segmentId) return;
     const eventAt = finiteNumber(payload.eventAt) ?? Date.now();
-    const key = earlyTtsPlaybackTruthKey(sessionId, payload.parentTurnId, payload.segmentId);
+    const segmentId = normalizeEarlyTtsPlaybackTruthSegmentId(payload.parentTurnId, payload.segmentId);
+    const key = earlyTtsPlaybackTruthKey(sessionId, payload.parentTurnId, segmentId);
     const existing = this.earlyTtsPlaybackTruthRecords.get(key);
     const status = payload.playbackState === "playback_ended" ? "playback_ended" : (existing?.status ?? "playback_started");
     this.earlyTtsPlaybackTruthRecords.set(key, {
@@ -1923,11 +1949,13 @@ export class DuplexOrchestrator {
       startedAt: existing?.startedAt ?? (payload.playbackState === "playback_started" ? eventAt : null),
       endedAt: payload.playbackState === "playback_ended" ? eventAt : (existing?.endedAt ?? null),
       receivedAt: Date.now(),
+      key,
     });
   }
 
   private readEarlyTtsPlaybackTruth(sessionId: string, parentTurnId: string, segmentId: string): EarlyTtsPlaybackTruthRecord | null {
-    return this.earlyTtsPlaybackTruthRecords.get(earlyTtsPlaybackTruthKey(sessionId, parentTurnId, segmentId)) ?? null;
+    const normalizedSegmentId = normalizeEarlyTtsPlaybackTruthSegmentId(parentTurnId, segmentId);
+    return this.earlyTtsPlaybackTruthRecords.get(earlyTtsPlaybackTruthKey(sessionId, parentTurnId, normalizedSegmentId)) ?? null;
   }
 
   private async waitForEarlyTtsPlaybackTruth(
@@ -2832,13 +2860,17 @@ export class DuplexOrchestrator {
         responseTiming.earlyTtsPlaybackTruthStatus = "playback_truth_missing";
       }
       if (earlyTtsText && responseTiming.earlyTtsSegmentId && responseTiming.earlyTtsChunkEmitted) {
+        responseTiming.earlyTtsPlaybackTruthKey = earlyTtsPlaybackTruthKey(sessionId, turnId, responseTiming.earlyTtsSegmentId);
         const truthWaitStartedAt = Date.now();
         const truth = await this.waitForEarlyTtsPlaybackTruth(sessionId, turnId, responseTiming.earlyTtsSegmentId);
         responseTiming.earlyTtsPlaybackTruthWaitMs = Math.max(0, Date.now() - truthWaitStartedAt);
         responseTiming.earlyTtsPlaybackTruthReceived = Boolean(truth);
         responseTiming.earlyTtsPlaybackTruthMatched = Boolean(truth);
+        responseTiming.earlyTtsPlaybackTruthServerReceived = Boolean(truth);
+        responseTiming.earlyTtsPlaybackTruthServerMatched = Boolean(truth);
         responseTiming.earlyTtsPlaybackTruthWaitResult = truth ? "matched" : "timeout";
         if (truth) {
+          responseTiming.earlyTtsPlaybackTruthKey = truth.key;
           responseTiming.earlyTtsPlaybackTruthStatus = truth.status;
           responseTiming.earlyTtsPlaybackStartedAt = truth.startedAt;
           responseTiming.earlyTtsPlaybackEndedAt = truth.endedAt;
@@ -2862,6 +2894,8 @@ export class DuplexOrchestrator {
       responseTiming.earlyTtsReconciliationStatus = reconciliation.decision;
       responseTiming.finalTtsReconciliationDecision = reconciliation.decision;
       responseTiming.finalTtsReconciliationReason = reconciliation.reason;
+      responseTiming.finalTtsContinuationHandoffDecision = reconciliation.decision;
+      responseTiming.finalTtsContinuationHandoffReason = reconciliation.reason;
       responseTiming.finalTtsPrefixRemovalAllowed = reconciliation.prefixRemovalAllowed;
       responseTiming.finalTtsDuplicateType = reconciliation.duplicateType;
       responseTiming.finalTtsContinuationMode = reconciliation.continuationMode;
