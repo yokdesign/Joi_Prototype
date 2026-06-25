@@ -9,6 +9,24 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## TTFA Synthetic Harness / TTFA 合成测量工具
+
+`WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01` is REVIEW READY / NO_COMMIT on baseline `bb8a746a41adb6adadebfec8874f5c674e427fdb`. It adds `scripts/debug/ttsTtfaSyntheticHarness.mjs` plus `tests/scripts/ttsTtfaSyntheticHarness.test.ts` as the P0 follow-up recommended by Doc 234.
+
+`WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `bb8a746a41adb6adadebfec8874f5c674e427fdb`。它新增 `scripts/debug/ttsTtfaSyntheticHarness.mjs` 与 `tests/scripts/ttsTtfaSyntheticHarness.test.ts`，作为 Doc 234 推荐的 P0 follow-up。
+
+The harness is deterministic and synthetic only. It models provider modes `artifact`, `chunked`, `streaming`, `realtime`, and `unknown`, with built-in scenarios for CosyVoice artifact baseline, shorter artifact chunks, artifact prefetch, streaming low TTFA, realtime transport target, slow-LLM/fast-TTS, and fast-LLM/fast-TTS. It computes the Doc 234 target bands for speech end -> first semantic audio, TTS request -> first playable, early/continuation queue gap, and mid-turn hard failure, plus bounded segment timing, underrun, prefetch, and cancel-latency metrics.
+
+该 harness 仅为 deterministic synthetic 工具。它建模 `artifact`、`chunked`、`streaming`、`realtime` 与 `unknown` provider modes，并内置 CosyVoice artifact baseline、shorter artifact chunks、artifact prefetch、streaming low TTFA、realtime transport target、slow-LLM/fast-TTS 与 fast-LLM/fast-TTS 场景。它计算 Doc 234 的 speech end -> first semantic audio、TTS request -> first playable、early/continuation queue gap、mid-turn hard failure 分级，并输出有界 segment timing、underrun、prefetch 与 cancel-latency metrics。
+
+The CLI supports `node scripts/debug/ttsTtfaSyntheticHarness.mjs --scenario all` and `--json-out /tmp/joi-*/out.json`. Output is bounded JSON only: no raw transcript, prompt, memory, provider body, audio bytes, base64, secrets, or provider request payloads. It does not call real providers, does not run runtime/browser/OPC, does not call `/recognize` or `/synthesize`, and changes no ASR/TTS/LLM route, model, or provider interface.
+
+CLI 支持 `node scripts/debug/ttsTtfaSyntheticHarness.mjs --scenario all` 与 `--json-out /tmp/joi-*/out.json`。输出仅为 bounded JSON：不含 raw transcript、prompt、memory、provider body、audio bytes、base64、secrets 或 provider request payload。本 WP 不调用真实 provider，不运行 runtime/browser/OPC，不调用 `/recognize` 或 `/synthesize`，也不改变 ASR/TTS/LLM route、model 或 provider interface。
+
+Recommended next step after landing: use the harness output to choose between `WP-JOI-TTS-COSYVOICE-STREAMING-FEASIBILITY-SPIKE-01` and `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-NETWORK-ATTRIBUTION-01`, depending on whether Owner wants to attack provider TTFA or LLM first-speakable latency first.
+
+Landing 后推荐下一步：用该 harness 输出在 `WP-JOI-TTS-COSYVOICE-STREAMING-FEASIBILITY-SPIKE-01` 与 `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-NETWORK-ATTRIBUTION-01` 之间选择，取决于 Owner 想先打 provider TTFA 还是 LLM first-speakable latency。
+
 ## TTS First Audio TTFA / Provider Spike DEC
 
 `WP-JOI-TTS-FIRST-AUDIO-TTFA-AND-CONTINUATION-GAP-PROVIDER-SPIKE-DEC-01` is REVIEW READY / NO_COMMIT on baseline `e01eacd77d66ffc590c2f07f45e86f75fec32d06`. It adds Doc 234 as a docs-only DEC / spike plan after the latest real E2E session `debug-kob8pc` / `/tmp/joi-owner-continuous-exports/debug-kob8pc/1782400683494/` and analyzer output `/tmp/joi-e2e-asr-abort-guard-rerun-analysis/20260625T151000Z/analysis.json`.

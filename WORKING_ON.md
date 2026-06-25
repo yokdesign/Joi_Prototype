@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-TTS-FIRST-AUDIO-TTFA-AND-CONTINUATION-GAP-PROVIDER-SPIKE-DEC-01` |
-| 名称 / Name | TTS First Audio TTFA And Continuation Gap Provider Spike DEC |
+| ID | `WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01` |
+| 名称 / Name | TTS TTFA Synthetic Harness |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `e01eacd77d66ffc590c2f07f45e86f75fec32d06` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-25（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Docs-only DEC / spike plan after E2E session `debug-kob8pc` showed ASR abort guard clean but product-level first semantic audio latency still blocked by LLM first/final timing and CosyVoice artifact generation. Adds Doc 234 to define proposed TTFA target bands, compare CosyVoice artifact optimization, CosyVoice streaming feasibility, second low-TTFA TTS provider spike, realtime voice provider transport, and LLM opening strategy, and recommend P0 synthetic TTFA harness before provider integration. This WP does not run runtime/browser/OPC, does not call `/recognize` or `/synthesize`, does not call provider APIs, does not change provider routes/models/interfaces, does not touch `.env`/secrets or persistent tunnels, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
+| 基线 commit / Baseline | `bb8a746a41adb6adadebfec8874f5c674e427fdb` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-26（UTC+8） |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds deterministic synthetic TTFA harness and tests for Doc 234 follow-up. The harness models artifact, chunked, streaming, realtime, prefetch/no-prefetch, slow-LLM/fast-TTS, and fast-LLM/fast-TTS timing profiles without real provider calls. It reports bounded metrics for speech-end -> first semantic audio, TTS request -> first byte/playable/artifact, continuation/main queue gaps, mid-turn hard failures, segment underruns, and cancel latency. This WP does not run runtime/browser/OPC, does not call `/recognize` or `/synthesize`, does not call provider APIs, does not change provider routes/models/interfaces, does not touch `.env`/secrets or persistent tunnels, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
