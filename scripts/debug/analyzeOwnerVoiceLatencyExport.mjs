@@ -255,6 +255,7 @@ function recordIdsForTurnIndex(record) {
     record.parentTurnId,
     record.segmentId,
     record.earlyTtsSegmentId,
+    record.rawTurnId,
   ].filter((value) => typeof value === "string" && value);
   for (const id of [...ids]) {
     const baseTurnId = baseTurnIdFromSegmentId(id);
@@ -325,6 +326,46 @@ function baseTurnIdFromEarlySegmentId(turnId) {
   if (typeof turnId !== "string") return "";
   const markerIndex = turnId.indexOf(":early:");
   return markerIndex > 0 ? turnId.slice(0, markerIndex) : "";
+}
+
+function segmentMarkerLaneFromId(value) {
+  if (typeof value !== "string") return "";
+  if (value.includes(":early:")) return "early_tts";
+  if (value.includes(":continuation:")) return "continuation_tts";
+  return "";
+}
+
+function normalizedSegmentPlaybackLane(record) {
+  const rec = asRecord(record);
+  const markerLane = segmentMarkerLaneFromId(rec.segmentId)
+    || segmentMarkerLaneFromId(rec.earlyTtsSegmentId)
+    || segmentMarkerLaneFromId(rec.rawTurnId)
+    || segmentMarkerLaneFromId(rec.turnId);
+  if (markerLane) return markerLane;
+  const lane = typeof rec.lane === "string" ? rec.lane : "";
+  if (lane === "early_tts" || lane === "continuation_tts" || lane === "main_tts" || lane === "presence_micro_response") return lane;
+  return "main_tts";
+}
+
+function segmentPlaybackRecordIds(record) {
+  const rec = asRecord(record);
+  return [rec.segmentId, rec.earlyTtsSegmentId, rec.rawTurnId, rec.turnId]
+    .filter((value) => typeof value === "string" && value);
+}
+
+function recordMatchesSegmentId(record, segmentId) {
+  if (!segmentId) return false;
+  return segmentPlaybackRecordIds(record).includes(segmentId);
+}
+
+function buildSegmentPlaybackLaneCounts(records) {
+  const counts = { early_tts: 0, continuation_tts: 0, main_tts: 0, presence_micro_response: 0, other: 0 };
+  for (const record of records) {
+    const lane = normalizedSegmentPlaybackLane(record);
+    if (Object.prototype.hasOwnProperty.call(counts, lane)) counts[lane] += 1;
+    else counts.other += 1;
+  }
+  return counts;
 }
 
 function mapEarlySegmentIdsByBaseTurnId(turnIds) {
@@ -448,20 +489,21 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const parentSegmentRecords = asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(turnId));
   const earlySegmentRecords = earlyTtsSegmentId
     ? asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(earlyTtsSegmentId))
-      .filter((record) => asRecord(record).lane === "early_tts" || asRecord(record).segmentId === earlyTtsSegmentId || asRecord(record).earlyTtsSegmentId === earlyTtsSegmentId)
+      .filter((record) => normalizedSegmentPlaybackLane(record) === "early_tts" || recordMatchesSegmentId(record, earlyTtsSegmentId))
     : [];
   const explicitContinuationFirstSegmentId = typeof turn.continuationFirstSegmentId === "string" ? turn.continuationFirstSegmentId : null;
   const continuationSegmentRecords = explicitContinuationFirstSegmentId
     ? asArray(earlyEvidence.segmentPlaybackByTurnId && earlyEvidence.segmentPlaybackByTurnId.get(explicitContinuationFirstSegmentId))
-      .filter((record) => asRecord(record).lane === "continuation_tts" || asRecord(record).segmentId === explicitContinuationFirstSegmentId || asRecord(record).turnId === explicitContinuationFirstSegmentId)
-    : parentSegmentRecords.filter((record) => asRecord(record).lane === "continuation_tts");
-  const continuationSegmentIds = new Set(continuationSegmentRecords.map((record) => asRecord(record).segmentId || asRecord(record).turnId).filter(Boolean));
+      .filter((record) => normalizedSegmentPlaybackLane(record) === "continuation_tts" || recordMatchesSegmentId(record, explicitContinuationFirstSegmentId))
+    : parentSegmentRecords.filter((record) => normalizedSegmentPlaybackLane(record) === "continuation_tts");
+  const continuationSegmentIds = new Set(continuationSegmentRecords
+    .flatMap((record) => segmentPlaybackRecordIds(record))
+    .filter((recordId) => segmentMarkerLaneFromId(recordId) === "continuation_tts" || recordId === explicitContinuationFirstSegmentId));
   const mainSegmentRecords = parentSegmentRecords.filter((record) => {
-    const rec = asRecord(record);
-    const recordId = rec.segmentId || rec.turnId;
-    if (rec.lane === "early_tts" || rec.earlyTtsSegmentId || recordId === earlyTtsSegmentId) return false;
-    if (rec.lane === "continuation_tts" || continuationSegmentIds.has(recordId)) return false;
-    return rec.lane === "main_tts" || true;
+    const lane = normalizedSegmentPlaybackLane(record);
+    if (lane === "early_tts" || (earlyTtsSegmentId && recordMatchesSegmentId(record, earlyTtsSegmentId))) return false;
+    if (lane === "continuation_tts" || segmentPlaybackRecordIds(record).some((recordId) => continuationSegmentIds.has(recordId))) return false;
+    return true;
   });
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
@@ -877,6 +919,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     turnCount: turnCountFrom(loaded.manifest, loaded.payloads, rawTimelines),
     playbackRecordCount: playbackRecords.length,
     segmentPlaybackRecordCount: segmentPlaybackRecords.length,
+    segmentPlaybackLaneCounts: buildSegmentPlaybackLaneCounts(segmentPlaybackRecords),
     playedTrueCount: playbackRecords.filter((record) => asRecord(record).played === true).length,
     turns,
     aggregate: buildAggregate(turns),

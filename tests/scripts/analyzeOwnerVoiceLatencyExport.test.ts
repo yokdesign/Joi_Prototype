@@ -571,6 +571,72 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("infers continuation playback from historical rawTurnId when lane was exported as main_tts", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-historical-continuation",
+        earlyTtsSegmentId: "turn-historical-continuation:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: true,
+        finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+        finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
+        finalTtsContinuationMode: "continuation_only",
+        continuationFirstSegmentRequested: true,
+        continuationFirstSegmentId: "turn-historical-continuation:continuation:0",
+        continuationGapReductionDecision: "continuation_first_segment_requested",
+        continuationGapReductionReason: "safe_sentence_boundary",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.segmentPlaybackLaneCounts).toMatchObject({
+        early_tts: 1,
+        continuation_tts: 1,
+        main_tts: 1,
+      });
+      expect(analysis.turns[0]).toMatchObject({
+        continuationFirstSegmentPlaybackStarted: true,
+        earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs: 520,
+        continuationFirstSegmentEndToMainPlaybackStartMs: 280,
+        earlyTtsFinalDuplicateType: "none",
+        earlyTtsFinalPrefixDuplicate: false,
+      });
+      expect(analysis.warnings).not.toContain("early_tts_final_prefix_duplicate");
+      expect(analysis.warnings).not.toContain("early_tts_final_whole_turn_replay");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-historical-continuation",
+        parentTurnId: "turn-historical-continuation",
+        segmentId: "turn-historical-continuation:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 2_000,
+        endedAt: 2_800,
+      }, {
+        turnId: "turn-historical-continuation",
+        parentTurnId: "turn-historical-continuation",
+        rawTurnId: "turn-historical-continuation:continuation:0",
+        lane: "main_tts",
+        played: true,
+        startedAt: 3_320,
+        endedAt: 4_000,
+      }, {
+        turnId: "turn-historical-continuation",
+        parentTurnId: "turn-historical-continuation",
+        rawTurnId: "turn-historical-continuation",
+        lane: "main_tts",
+        played: true,
+        startedAt: 4_280,
+        endedAt: 5_000,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-historical-continuation:early:0" }],
+    });
+  });
+
   it("does not claim server not-received when upstream truth was sent but server evidence fields are absent", async () => {
     await withExportFixture([
       timeline({

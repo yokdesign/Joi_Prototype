@@ -261,6 +261,35 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(JSON.stringify(log.segmentPlaybackRecords[0])).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 
+  it("keeps continuation identity when a stale caller passes main_tts lane", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    api.registerVoiceTurn("turn-continuation-stale-lane");
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-continuation-stale-lane:continuation:0",
+      lane: "main_tts",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-continuation-stale-lane_continuation_0-seg-000.wav",
+      textPreview: "先接这一句。",
+      isFinalSegment: false,
+    });
+    api.recordSegmentPlaybackStart({ turnId: "turn-continuation-stale-lane:continuation:0", lane: "main_tts", generation: 1, segmentIndex: 0 });
+    api.recordSegmentPlaybackEnd("natural", { turnId: "turn-continuation-stale-lane:continuation:0", lane: "main_tts", generation: 1, segmentIndex: 0 });
+
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-continuation-stale-lane",
+      parentTurnId: "turn-continuation-stale-lane",
+      rawTurnId: "turn-continuation-stale-lane:continuation:0",
+      segmentId: "turn-continuation-stale-lane:continuation:0",
+      lane: "continuation_tts",
+      played: true,
+      segmentPlaybackState: "ended",
+    });
+    expect(JSON.stringify(log.segmentPlaybackRecords[0])).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
   it("emits bounded early TTS playback truth for segment start and end", () => {
     const emitted: any[] = [];
     const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1", undefined, {

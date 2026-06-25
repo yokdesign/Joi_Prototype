@@ -2673,7 +2673,8 @@
     var inferredParentTurnId = parentTurnIdFromEarlySegmentId(earlyTtsSegmentId || rawTurnId)
       || parentTurnIdFromContinuationSegmentId(continuationTtsSegmentId || rawTurnId);
     var parentTurnId = stringOrEmpty(info.parentTurnId) || inferredParentTurnId || rawTurnId;
-    var lane = normalizeSegmentLane(info.lane, earlyTtsSegmentId ? "early_tts" : (continuationTtsSegmentId ? "continuation_tts" : "main_tts"));
+    var identityLane = earlyTtsSegmentId ? "early_tts" : (continuationTtsSegmentId ? "continuation_tts" : "");
+    var lane = identityLane || normalizeSegmentLane(info.lane, "main_tts");
     var segmentId = explicitSegmentId || (lane === "early_tts" || lane === "continuation_tts" ? rawTurnId : "");
     return {
       sessionId: stringOrEmpty(info.sessionId),
