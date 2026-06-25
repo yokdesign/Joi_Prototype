@@ -612,6 +612,16 @@ Recommended next order: first `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-OPENING-CHUN
 
 推荐下一顺序：先 `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-OPENING-CHUNK-SPIKE-01`，再 `WP-JOI-TTS-SECOND-PROVIDER-LOW-TTFA-SPIKE-IMPLEMENT-01`；在 first-audio 与 queue latency 有 Green/Yellow 路线前，full-duplex/barge-in hardening 只进入 synthetic cancel/queue harness。本 findings WP 没有改变 provider route/model/interface、runtime route、`.env`、persistent tunnel、`src/**`、`public/**` 或 `tests/**`。
 
+
+### Voice - CosyVoice3 bi-streaming runtime spike (Doc 236)
+
+- WP `WP-JOI-TTS-COSYVOICE3-BISTREAMING-RUNTIME-SPIKE-01` is **REVIEW READY / NO_COMMIT**.
+- Doc 236: `Docs/236_JOI_CosyVoice3_BiStreaming_Runtime_Spike_Findings_zh.md`.
+- Primary classification: `COSYVOICE3_UPSTREAM_STREAMING_SUPPORTED_BUT_DEPLOYMENT_ARTIFACT_ONLY`.
+- Current OPC TTS service is reachable and ready, but the discovered route is artifact `/synthesize` (`audio/wav`, fixed `Content-Length`) rather than a true streaming / bi-streaming endpoint.
+- Current HIMO `CosyVoiceTtsProvider` waits for `response.arrayBuffer()` and browser playback consumes completed artifact URIs, so config-only streaming enablement is not viable.
+- Recommended next WP: `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-01`, followed by a gated HIMO/browser streaming vertical slice only after service proof.
+
 ## Current Priority
 
 The current engineering priority is:

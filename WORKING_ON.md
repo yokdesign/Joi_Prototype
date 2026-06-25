@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-LOW-LATENCY-STREAMING-PROVIDER-AND-DUPLEX-SPIKE-BUNDLE-01` |
-| 名称 / Name | Voice Low-Latency Streaming Provider And Duplex Spike Bundle |
+| ID | `WP-JOI-TTS-COSYVOICE3-BISTREAMING-RUNTIME-SPIKE-01` |
+| 名称 / Name | CosyVoice3 bi-streaming runtime spike findings |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `23e336f84bfd1b5131635e91e7d102f85e128dd5` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `2b6c882fa0e821f8b576b88e929338e12739428e` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 235 low-latency streaming provider and duplex spike findings. Evidence includes the existing TTFA synthetic harness, latest bounded E2E analyzer metrics, one fixed short CosyVoice `/synthesize` metadata probe, two tiny real LLM timing probes, and code inspection of current CosyVoice / real LLM / OpenRouter TTS probe paths. Conclusion: current CosyVoice route is artifact-mode and provider-blocked on full `arrayBuffer()`; real LLM first delta is already Red for tiny probes; second low-TTFA TTS provider spike plus LLM opening latency spike are required before product-grade full-duplex hardening. This WP changes docs/governance only, does not modify `src/**`, `public/**`, or `tests/**`, does not run runtime/browser/OPC smoke, does not call `/recognize`, does not call any second provider API, does not change provider routes/models/interfaces, does not touch `.env`/secrets or persistent tunnels, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 236 findings. Current reachable CosyVoice3 service is classified as upstream streaming-capable but deployment artifact-only; no runtime/browser/OPC execution or provider route changes landed. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
