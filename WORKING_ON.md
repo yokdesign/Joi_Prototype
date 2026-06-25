@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-01` |
-| 名称 / Name | OPC CosyVoice3 streaming service bringup findings |
-| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI -> bounded OPC inspection |
-| 基线 commit / Baseline | `4c60dacbfbfd63868a59015dfeecee2e84d7aaf5` (= origin/main at kickoff) |
+| ID | `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01` |
+| 名称 / Name | OPC CosyVoice3 streaming service bringup implement findings |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI -> bounded OPC temporary sidecar probe |
+| 基线 commit / Baseline | `153fed119382c2d241fec46e3828a5d30343e12b` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 237 findings. OPC local CosyVoice3 code contains streaming primitives, but the current resident `joi-cosyvoice3-opc-a1` service remains artifact-only `/synthesize`; no safe temporary streaming service was started. Recommended next WP: `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01`. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 238 findings. A temporary local-only OPC sidecar on `127.0.0.1:8898` loaded the existing CosyVoice3 model, emitted HTTP chunked complete-WAV frames with first playable chunks before full response completion, and was stopped cleanly. Existing artifact service `8897` and persistent HIMO tunnels stayed untouched. Classification: `OPC_COSYVOICE3_STREAMING_TEMP_SERVICE_WORKS_BUT_CHUNK_FORMAT_NEEDS_ADAPTER`. Recommended next WP: `WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01`. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

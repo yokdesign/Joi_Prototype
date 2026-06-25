@@ -631,6 +631,18 @@ Recommended next order: first `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-OPENING-CHUN
 - OPC local CosyVoice3 code contains `stream=True` / bi-streaming primitives, but the resident service wrapper calls `inference_zero_shot(..., stream=False)` and returns full `audio/wav` with `Content-Length`.
 - No temporary streaming service was started because no existing safe local-only streaming endpoint/script was available; starting Gradio or a new wrapper would duplicate-load the model and belongs to a separate OPC implementation WP.
 - Recommended next WP: `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01` before HIMO streaming vertical slice.
+
+### Voice - OPC CosyVoice3 streaming service bringup implementation findings (Doc 238)
+
+- WP `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01` is **REVIEW READY / NO_COMMIT**.
+- Doc 238: `Docs/238_JOI_OPC_CosyVoice3_Streaming_Service_Bringup_Implement_Findings_zh.md`.
+- Primary classification: `OPC_COSYVOICE3_STREAMING_TEMP_SERVICE_WORKS_BUT_CHUNK_FORMAT_NEEDS_ADAPTER`.
+- A temporary local-only sidecar was started on OPC `127.0.0.1:8898` from `/tmp/joi-opc-cosyvoice3-streaming-implement-20260625T184821Z`, using the existing CosyVoice3 model and `stream=True`; it was stopped cleanly before final.
+- Existing OPC artifact service `joi-cosyvoice3-opc-a1` at `127.0.0.1:8897` stayed ready and its counters stayed `request_count=274`, `ok_count=274`, `fail_count=0`; no artifact `/synthesize` call was made by this WP.
+- The temp sidecar exposed `POST /stream_synthesize` with HTTP chunked binary frames. Each `JOI-CHUNK` payload carried one complete WAV byte sequence, followed by `JOI-END`.
+- Two bounded synthetic streaming probes completed. Probe 1: first playable `3338ms`, total `3645ms`, `2/2` playable WAV chunks. Probe 2: first playable `1433ms`, total `3608ms`, `3/3` playable WAV chunks.
+- HIMO persistent tunnels `18897` and `18900` were not killed/recreated/cleaned and remained listening after cleanup.
+- Recommended next WP: `WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01`, adding a default-off HIMO adapter for the temporary chunk protocol while keeping the artifact route as fallback.
 ## Current Priority
 
 The current engineering priority is:
