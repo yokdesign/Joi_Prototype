@@ -1735,6 +1735,69 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(json).not.toContain("audioBlob");
     });
 
+    it("exports ASR timeout empty-turn evidence without treating it as ordinary empty", () => {
+      const api = withLatency();
+      const L = api.latency;
+
+      api.onServerMessage({
+        type: "event",
+        timestamp: 1_000,
+        payload: {
+          event_name: "speech_started",
+          turn_id: "turn-asr-timeout",
+          timestamp_ms: 1_000,
+          payload: {},
+        },
+      });
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 11_200,
+        payload: {
+          turnId: "turn-asr-timeout",
+          startedAt: 1_000,
+          finishedAt: 11_200,
+          transcript: {
+            text_final: "",
+            text_partial: "",
+            asrTiming: {
+              speechEndedAt: 11_200,
+              asrRequestStartedAt: 9_000,
+              asrRequestEndedAt: 11_000,
+              asrRequestDurationMs: 2_000,
+              asrRequestTimingStatus: "observed",
+              asrProviderTimingStatus: "not_observed_provider_black_box",
+              asrFinalReceivedAt: null,
+              finalMergeSource: "provider_empty_fallback",
+              partialCountAtFinal: 0,
+              finalTextPreview: "",
+              asrErrorClass: "timeout",
+              asrAbortDetected: true,
+              asrTimeoutDetected: true,
+              asrEmptyAfterFailure: true,
+            },
+          },
+          assistantText: "",
+          status: "completed",
+        },
+      });
+
+      const parsed = JSON.parse(L["export"]());
+      const timeline = parsed.turnTimelines[0];
+      expect(timeline.turnId).toBe("turn-asr-timeout");
+      expect(timeline.speechWindowMs).toBe(10_200);
+      expect(timeline.partialCount).toBe(0);
+      expect(timeline.asrErrorClass).toBe("timeout");
+      expect(timeline.asrAttempted).toBe(true);
+      expect(timeline.asrRequestStarted).toBe(true);
+      expect(timeline.asrRequestCompleted).toBe(true);
+      expect(timeline.asrAbortDetected).toBe(true);
+      expect(timeline.asrTimeoutDetected).toBe(true);
+      expect(timeline.asrEmptyAfterFailure).toBe(true);
+      expect(timeline.asrFailureSuppressedAsEmpty).toBe(true);
+      expect(timeline.minContentSuppressionReason).toBe("asr_timeout_empty");
+      expect(JSON.stringify(timeline)).not.toMatch(/audio_b64|pcm16Base64|audioBase64|rawAudio|audioBlob|provider request|provider body/);
+    });
+
     it("exports post-ASR LLM/TTS/first-audio timing attribution without raw audio", () => {
       const api = withLatency();
       const L = api.latency;

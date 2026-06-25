@@ -30,14 +30,23 @@
  */
 import type { AudioFrame, CurrentTurnTranscript } from "../types.js";
 
+export type SenseVoiceAsrErrorClass = "abort" | "timeout" | "failed";
+
 export interface SenseVoiceAsrRecognizeResult {
   readonly text: string;
   readonly raw?: string;
   readonly inferMs?: number;
+  readonly errorClass?: SenseVoiceAsrErrorClass;
 }
 
 export interface SenseVoiceAsrTiming {
   readonly version: "server-asr-timing-v1";
+  readonly asrAttempted: boolean;
+  readonly asrRequestCompleted: boolean;
+  readonly asrErrorClass: SenseVoiceAsrErrorClass | null;
+  readonly asrAbortDetected: boolean;
+  readonly asrTimeoutDetected: boolean;
+  readonly asrEmptyAfterFailure: boolean;
   readonly speechEndedAt: number;
   readonly asrRequestStartedAt: number | null;
   readonly asrRequestEndedAt: number | null;
@@ -143,9 +152,23 @@ function previewText(text: string, maxChars = 120): string {
   return text.length > maxChars ? text.slice(0, maxChars) : text;
 }
 
+function classifyAsrRecognitionError(error: unknown, timedOut = false): SenseVoiceAsrErrorClass {
+  if (timedOut) return "timeout";
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (name === "AbortError" || /abort|aborted|signal/i.test(message)) return "abort";
+  return "failed";
+}
+
 function buildUnavailableAsrTiming(speechEndedAt: number): SenseVoiceAsrTiming {
   return {
     version: "server-asr-timing-v1",
+    asrAttempted: false,
+    asrRequestCompleted: false,
+    asrErrorClass: null,
+    asrAbortDetected: false,
+    asrTimeoutDetected: false,
+    asrEmptyAfterFailure: false,
     speechEndedAt,
     asrRequestStartedAt: null,
     asrRequestEndedAt: null,
@@ -170,6 +193,12 @@ function buildUnavailableAsrTiming(speechEndedAt: number): SenseVoiceAsrTiming {
 function buildPendingAsrTiming(speechEndedAt: number, asrRequestStartedAt: number): SenseVoiceAsrTiming {
   return {
     version: "server-asr-timing-v1",
+    asrAttempted: true,
+    asrRequestCompleted: false,
+    asrErrorClass: null,
+    asrAbortDetected: false,
+    asrTimeoutDetected: false,
+    asrEmptyAfterFailure: false,
     speechEndedAt,
     asrRequestStartedAt,
     asrRequestEndedAt: null,
@@ -201,8 +230,15 @@ function completeAsrTiming(params: {
 }): SenseVoiceAsrTiming {
   const { pending, result, finalText, requestEndedAt, finalMergeSource } = params;
   const inferMs = finiteNumber(result?.inferMs);
+  const errorClass = result?.errorClass ?? null;
+  const asrEmptyAfterFailure = errorClass !== null && finalText.trim().length === 0;
   return {
     ...pending,
+    asrRequestCompleted: true,
+    asrErrorClass: errorClass,
+    asrAbortDetected: errorClass === "abort" || errorClass === "timeout",
+    asrTimeoutDetected: errorClass === "timeout",
+    asrEmptyAfterFailure,
     asrRequestEndedAt: requestEndedAt,
     asrRequestDurationMs: finiteDuration(pending.asrRequestStartedAt, requestEndedAt),
     asrRequestStartToFinalMs: finiteDuration(pending.asrRequestStartedAt, requestEndedAt),
@@ -211,7 +247,7 @@ function completeAsrTiming(params: {
     asrProviderTimingStatus: inferMs !== null
       ? "observed_provider_infer_ms_only"
       : "not_observed_provider_black_box",
-    asrFinalReceivedAt: requestEndedAt,
+    asrFinalReceivedAt: errorClass === null ? requestEndedAt : null,
     transcriptFinalMergedAt: requestEndedAt,
     finalMergeSource,
     finalMergeDurationMs: params.finalMergeDurationMs ?? 0,
@@ -233,7 +269,11 @@ function defaultFetchRecognizer(
   const url = `${baseUrl.replace(/\/$/, "")}${endpointPath}`;
   return async (pcm16: Int16Array, sampleRate: number): Promise<SenseVoiceAsrRecognizeResult> => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -243,7 +283,7 @@ function defaultFetchRecognizer(
       });
       if (!res.ok) {
         console.warn(`[asr] SenseVoice recognition HTTP ${res.status} (${url})`);
-        return { text: "", raw: "" };
+        return { text: "", raw: "", errorClass: "failed" };
       }
       const parsed = (await res.json()) as { text?: string; raw?: string; infer_ms?: number };
       return { text: parsed.text ?? "", raw: parsed.raw, inferMs: parsed.infer_ms };
@@ -253,7 +293,7 @@ function defaultFetchRecognizer(
           error instanceof Error ? error.message : String(error)
         }`,
       );
-      return { text: "", raw: "" };
+      return { text: "", raw: "", errorClass: classifyAsrRecognitionError(error, timedOut) };
     } finally {
       clearTimeout(timer);
     }
@@ -266,6 +306,7 @@ interface PendingRecognition {
   done: boolean;
   /** Resolves to the final transcript once the async recognition settles. */
   readonly settled: Promise<CurrentTurnTranscript>;
+  readonly pendingTranscript: TimedCurrentTurnTranscript;
   final?: CurrentTurnTranscript;
 }
 
@@ -373,10 +414,21 @@ export class SenseVoiceAsrProvider {
     // speech_end may be abandoned when the Owner resumes speaking; retaining the
     // buffer lets the next flush recognize the full utterance instead of only the
     // resumed tail segment.
+    const pendingTranscript = this.buildTranscript({
+      sessionId,
+      turnId,
+      text: "",
+      isFinal: false,
+      timestamp,
+      start,
+      end: timestamp,
+      asrTiming: pendingTiming,
+    }) as TimedCurrentTurnTranscript;
     const record: PendingRecognition = {
       aborted: false,
       done: false,
       settled: undefined as unknown as Promise<CurrentTurnTranscript>,
+      pendingTranscript,
     };
     (record as { settled: Promise<CurrentTurnTranscript> }).settled = result
       .then((res) => {
@@ -400,11 +452,12 @@ export class SenseVoiceAsrProvider {
         }
         return finalT;
       })
-      .catch(() => {
+      .catch((error) => {
         const requestEndedAt = Date.now();
         const fallbackText = this.accumulatedText.get(key) ?? "";
         const timing = completeAsrTiming({
           pending: pendingTiming,
+          result: { text: fallbackText, errorClass: classifyAsrRecognitionError(error) },
           finalText: fallbackText,
           requestEndedAt,
           finalMergeSource: fallbackText ? "provider_accumulated_fallback" : "provider_empty_fallback",
@@ -419,16 +472,7 @@ export class SenseVoiceAsrProvider {
     this.setPending(key, record);
 
     // Best-effort, non-final transcript returned synchronously (recognition in flight).
-    return this.buildTranscript({
-      sessionId,
-      turnId,
-      text: "",
-      isFinal: false,
-      timestamp,
-      start,
-      end: timestamp,
-      asrTiming: pendingTiming,
-    });
+    return pendingTranscript;
   }
 
   /**
@@ -454,21 +498,32 @@ export class SenseVoiceAsrProvider {
     const budget = timeoutMs ?? this.timeoutMs + 1000;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<CurrentTurnTranscript>((resolve) => {
-      timer = setTimeout(
-        () =>
-          resolve(
-            this.buildTranscript({
-              sessionId,
-              turnId,
-              text: record.final?.text_final ?? this.accumulatedText.get(key) ?? "",
-              isFinal: false,
-              timestamp: Date.now(),
-              start: Math.max(0, Date.now() - 1000),
-              end: Date.now(),
-            }),
-          ),
-        budget,
-      );
+      timer = setTimeout(() => {
+        const now = Date.now();
+        const fallbackText = record.final?.text_final ?? this.accumulatedText.get(key) ?? "";
+        const pendingAsrTiming = record.pendingTranscript.asrTiming;
+        const asrTiming = pendingAsrTiming
+          ? completeAsrTiming({
+            pending: pendingAsrTiming,
+            result: { text: fallbackText, errorClass: "timeout" },
+            finalText: fallbackText,
+            requestEndedAt: now,
+            finalMergeSource: fallbackText ? "provider_accumulated_fallback" : "provider_empty_fallback",
+          })
+          : undefined;
+        resolve(
+          this.buildTranscript({
+            sessionId,
+            turnId,
+            text: fallbackText,
+            isFinal: false,
+            timestamp: now,
+            start: record.pendingTranscript.segment_start_ms,
+            end: now,
+            asrTiming,
+          }),
+        );
+      }, budget);
     });
     try {
       return await Promise.race([record.settled, timeout]);
@@ -513,7 +568,13 @@ export class SenseVoiceAsrProvider {
 
   /** Store a synchronously-resolved final in the holder (so `awaitFinal` is symmetric). */
   private recordPendingFinal(key: string, final: CurrentTurnTranscript): CurrentTurnTranscript {
-    this.setPending(key, { aborted: false, done: true, settled: Promise.resolve(final), final });
+    this.setPending(key, {
+      aborted: false,
+      done: true,
+      settled: Promise.resolve(final),
+      pendingTranscript: final as TimedCurrentTurnTranscript,
+      final,
+    });
     return final;
   }
 

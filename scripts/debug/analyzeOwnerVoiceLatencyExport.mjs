@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_OUTPUT_ROOT = "/tmp/joi-latency-export-analysis";
 const SAFE_PREVIEW_MAX = 48;
 const EARLY_TTS_CONTINUATION_GAP_WARN_MS = 1500;
+const ASR_EMPTY_SPEECH_WINDOW_WARN_MS = 1000;
 
 const EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
 const REQUIRED_EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
@@ -107,6 +108,14 @@ function firstString(record, keys) {
     if (typeof source[key] === "string" && source[key]) return source[key];
   }
   return "";
+}
+
+function firstBoolean(record, keys) {
+  const source = asRecord(record);
+  for (const key of keys) {
+    if (typeof source[key] === "boolean") return source[key];
+  }
+  return null;
 }
 
 function positiveDurationMs(start, end) {
@@ -470,6 +479,59 @@ function durationFromFields(turn, durationKeys, startKeys, endKeys) {
   return positiveDurationMs(firstNumber(turn, startKeys), firstNumber(turn, endKeys));
 }
 
+function normalizeAsrErrorClass(value) {
+  return value === "abort" || value === "timeout" || value === "failed" ? value : null;
+}
+
+function asrEmptyReasonFromErrorClass(errorClass) {
+  if (errorClass === "timeout") return "asr_timeout_empty";
+  if (errorClass === "abort") return "asr_abort_empty";
+  if (errorClass === "failed") return "asr_failed_empty";
+  return null;
+}
+
+function classifyAsrEmptyTurn({
+  minContentSuppressed,
+  minContentSuppressionReason,
+  asrErrorClass,
+  asrEmptyAfterFailure,
+  speechWindowMs,
+  asrRequestStarted,
+  asrFinalAt,
+  partialCount,
+}) {
+  if (!minContentSuppressed) return { asrEmptyTurnClass: null, emptyTurnReason: null };
+  const failureReason = asrEmptyReasonFromErrorClass(asrErrorClass);
+  if (failureReason && asrEmptyAfterFailure === true) {
+    return {
+      asrEmptyTurnClass: `asr_${asrErrorClass}_empty_turn`,
+      emptyTurnReason: failureReason,
+    };
+  }
+  if (speechWindowMs !== null && speechWindowMs >= ASR_EMPTY_SPEECH_WINDOW_WARN_MS && !asrRequestStarted && asrFinalAt === null && partialCount === 0) {
+    return {
+      asrEmptyTurnClass: "speech_window_without_asr_request",
+      emptyTurnReason: "speech_window_without_asr_request",
+    };
+  }
+  if ((minContentSuppressionReason || "empty") === "empty" && speechWindowMs === null) {
+    return { asrEmptyTurnClass: "true_empty_turn", emptyTurnReason: "empty" };
+  }
+  return {
+    asrEmptyTurnClass: "min_content_empty_turn",
+    emptyTurnReason: minContentSuppressionReason || "empty",
+  };
+}
+
+function buildAsrEmptyTurnClassCounts(turns) {
+  const counts = {};
+  for (const turn of turns) {
+    if (typeof turn.asrEmptyTurnClass !== "string" || !turn.asrEmptyTurnClass) continue;
+    counts[turn.asrEmptyTurnClass] = (counts[turn.asrEmptyTurnClass] || 0) + 1;
+  }
+  return counts;
+}
+
 function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const turn = asRecord(raw);
   const turnId = typeof turn.turnId === "string" && turn.turnId ? turn.turnId : "unknown-turn";
@@ -477,7 +539,11 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const playbackStartedAt = firstNumber(turn, ["playbackStartedAt", "ttsFirstSegmentPlaybackStartedAt"])
     ?? firstNumber(playback, ["startedAt", "playbackStartedAt"]);
   const audioArtifactReadyAt = firstNumber(turn, ["audioArtifactReadyAt", "serverAudioArtifactReadyAt", "ttsFirstSegmentArtifactReadyAt"]);
+  const speechStartedAt = firstNumber(turn, ["speechStartedAt", "speechStartAt"]);
   const speechEndedAt = firstNumber(turn, ["speechEndedAt", "speechEndAt"]);
+  const speechWindowMs = durationFromFields(turn, ["speechWindowMs"], ["speechStartedAt", "speechStartAt"], ["speechEndedAt", "speechEndAt"]);
+  const asrRequestStartedAt = firstNumber(turn, ["asrRequestStartedAt"]);
+  const asrRequestEndedAt = firstNumber(turn, ["asrRequestEndedAt"]);
   const asrFinalAt = firstNumber(turn, ["asrFinalReceivedAt", "asrFinalAt"]);
   const transcriptFinalAt = firstNumber(turn, ["transcriptFinalActionReceivedAt", "transcriptFinalAt", "transcriptFinalMergedAt"]);
   const llmRequestStartedAt = firstNumber(turn, ["llmRequestStartedAt"]);
@@ -577,6 +643,27 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     ["ttsRequestStartedAt"],
     ["audioArtifactReadyAt", "serverAudioArtifactReadyAt"],
   );
+  const partialCount = firstNumber(turn, ["partialCount", "partialCountAtFinal"]) ?? 0;
+  const minContentSuppressed = firstBoolean(turn, ["minContentSuppressed", "min_content_suppressed"]) === true;
+  const minContentSuppressionReason = firstString(turn, ["minContentSuppressionReason", "min_content_reason"]) || null;
+  const asrErrorClass = normalizeAsrErrorClass(firstString(turn, ["asrErrorClass", "asr_error_class"]));
+  const asrRequestStarted = firstBoolean(turn, ["asrRequestStarted", "asr_request_started"]) ?? (asrRequestStartedAt !== null);
+  const asrRequestCompleted = firstBoolean(turn, ["asrRequestCompleted", "asr_request_completed"]) ?? (asrRequestEndedAt !== null || firstString(turn, ["asrRequestTimingStatus"]) === "observed");
+  const asrAttempted = firstBoolean(turn, ["asrAttempted", "asr_attempted"]) ?? (asrRequestStarted || asrRequestCompleted || !!asrErrorClass);
+  const asrAbortDetected = firstBoolean(turn, ["asrAbortDetected", "asr_abort_detected"]) ?? (asrErrorClass === "abort" || asrErrorClass === "timeout");
+  const asrTimeoutDetected = firstBoolean(turn, ["asrTimeoutDetected", "asr_timeout_detected"]) ?? (asrErrorClass === "timeout");
+  const asrEmptyAfterFailure = firstBoolean(turn, ["asrEmptyAfterFailure", "asr_empty_after_failure"]) ?? Boolean(asrErrorClass && minContentSuppressed);
+  const asrFailureSuppressedAsEmpty = firstBoolean(turn, ["asrFailureSuppressedAsEmpty", "asr_failure_suppressed_as_empty"]) ?? Boolean(minContentSuppressed && asrErrorClass && asrEmptyAfterFailure);
+  const asrEmptyClassification = classifyAsrEmptyTurn({
+    minContentSuppressed,
+    minContentSuppressionReason,
+    asrErrorClass,
+    asrEmptyAfterFailure,
+    speechWindowMs,
+    asrRequestStarted,
+    asrFinalAt,
+    partialCount,
+  });
   const artifactReadyToPlaybackStartMs = durationFromFields(
     turn,
     ["artifactReadyToPlaybackStartMs", "audioArtifactReadyToPlaybackStartMs", "ttsFirstSegmentReadyToPlaybackStartMs"],
@@ -586,6 +673,21 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
 
   return {
     turnId,
+    speechStartedAt,
+    speechWindowMs,
+    partialCount,
+    minContentSuppressed,
+    minContentSuppressionReason,
+    asrEmptyTurnClass: asrEmptyClassification.asrEmptyTurnClass,
+    emptyTurnReason: asrEmptyClassification.emptyTurnReason,
+    asrAttempted,
+    asrRequestStarted,
+    asrRequestCompleted,
+    asrErrorClass,
+    asrAbortDetected,
+    asrTimeoutDetected,
+    asrEmptyAfterFailure,
+    asrFailureSuppressedAsEmpty,
     utterancePreview: boundedPreview(firstString(turn, ["finalTextPreview", "asrFinalTextPreview", "firstTranscriptPartialPreview"])),
     playbackTextPreview: boundedPreview(firstString(turn, ["ttsSpeechTextPreview", "ttsRequestTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview", "ttsInputPreview"])),
     speechEndToAsrFinalMs: durationFromFields(
@@ -855,6 +957,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const forbiddenMarkerScan = scanForbiddenMarkers(rawTimelines, turns);
   const parentheticalAsideClassCounts = countBoundedTimelineValues(rawTimelines, "parentheticalAsideClass", PARENTHETICAL_ASIDE_CLASSES);
   const speakableRenderingClassCounts = countBoundedTimelineValues(rawTimelines, "speakableRenderingClass", PARENTHETICAL_RENDERING_CLASSES);
+  const asrEmptyTurnClassCounts = buildAsrEmptyTurnClassCounts(turns);
   const warnings = new Set(loaded.warnings);
   const earlyTtsPlaybackTruthMissing = turns.some((turn) =>
     turn.earlyTtsSegmentId &&
@@ -893,6 +996,11 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     if (turn.earlyTtsPlaybackTruthServerReceived === true && turn.earlyTtsPlaybackTruthServerMatched === false) {
       warnings.add("early_tts_playback_truth_key_mismatch");
     }
+    if (turn.asrEmptyTurnClass === "asr_abort_empty_turn") warnings.add("asr_abort_empty_turn");
+    if (turn.asrEmptyTurnClass === "asr_timeout_empty_turn") warnings.add("asr_timeout_empty_turn");
+    if (turn.asrEmptyTurnClass === "asr_failed_empty_turn") warnings.add("asr_failed_empty_turn");
+    if (turn.asrEmptyTurnClass === "speech_window_without_asr_request") warnings.add("asr_speech_window_without_asr_request");
+    if (turn.asrFailureSuppressedAsEmpty === true) warnings.add("asr_failure_suppressed_as_empty");
     if (turn.earlyTtsFinalPrefixDuplicate === true) {
       warnings.add("early_tts_final_prefix_duplicate");
       if (turn.earlyTtsFinalDuplicateType === "multi_sentence_prefix") {
@@ -928,6 +1036,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     forbiddenMarkerScan,
     parentheticalAsideClassCounts,
     speakableRenderingClassCounts,
+    asrEmptyTurnClassCounts,
     noRawPayloadPrinted: true,
     analysisJsonPath: null,
   };

@@ -193,6 +193,20 @@ type MicroResponseRuntimeLiveHookInput = Parameters<typeof runMicroResponseRunti
 type MicroResponseRuntimeLiveHookSourceEvent = NonNullable<MicroResponseRuntimeLiveHookInput["source_event"]>;
 type MicroResponseRuntimeMainVoiceState = NonNullable<MicroResponseRuntimeLiveHookInput["main_voice_state"]>;
 type MicroResponseRuntimeSafetyMode = NonNullable<MicroResponseRuntimeLiveHookInput["safety_mode"]>;
+type AsrFailureMinContentReason = MinContentGateResult["reason"] | "asr_abort_empty" | "asr_timeout_empty" | "asr_failed_empty";
+type TranscriptAsrTiming = {
+  readonly asrAttempted?: boolean;
+  readonly asrRequestStartedAt?: number | null;
+  readonly asrRequestEndedAt?: number | null;
+  readonly asrRequestCompleted?: boolean;
+  readonly asrRequestTimingStatus?: string;
+  readonly asrErrorClass?: unknown;
+  readonly asrAbortDetected?: boolean;
+  readonly asrTimeoutDetected?: boolean;
+  readonly asrEmptyAfterFailure?: boolean;
+  readonly speechEndedAt?: number | null;
+  readonly partialCountAtFinal?: number | null;
+};
 
 function normalizeTranscriptForTurnFinal(transcript: CurrentTurnTranscript): CurrentTurnTranscript {
   if (transcript.text_final || !transcript.text_partial) return transcript;
@@ -217,6 +231,49 @@ function isChunkTranscriptWorthReplacingTurnTranscript(
 ): boolean {
   if (current.text_final || current.text_partial) return false;
   return Boolean(candidate.text_final || candidate.text_partial);
+}
+
+function normalizeAsrErrorClass(value: unknown): "abort" | "timeout" | "failed" | null {
+  return value === "abort" || value === "timeout" || value === "failed" ? value : null;
+}
+
+function asrTimingFromTranscript(transcript: CurrentTurnTranscript): TranscriptAsrTiming | undefined {
+  const timing = (transcript as CurrentTurnTranscript & { readonly asrTiming?: TranscriptAsrTiming }).asrTiming;
+  return timing && typeof timing === "object" ? timing : undefined;
+}
+
+function minContentReasonWithAsrFailure(
+  transcript: CurrentTurnTranscript,
+  fallbackReason: MinContentGateResult["reason"],
+): AsrFailureMinContentReason {
+  if (fallbackReason !== "empty") return fallbackReason;
+  const timing = asrTimingFromTranscript(transcript);
+  const errorClass = normalizeAsrErrorClass(timing?.asrErrorClass);
+  if (!errorClass) return fallbackReason;
+  const text = (transcript.text_final || transcript.text_partial || "").trim();
+  const emptyAfterFailure = timing?.asrEmptyAfterFailure === true || text.length === 0;
+  if (!emptyAfterFailure) return fallbackReason;
+  if (errorClass === "timeout") return "asr_timeout_empty";
+  if (errorClass === "abort") return "asr_abort_empty";
+  return "asr_failed_empty";
+}
+
+function boundedAsrFailureSuppressionPayload(transcript: CurrentTurnTranscript): Record<string, unknown> {
+  const timing = asrTimingFromTranscript(transcript);
+  if (!timing) return {};
+  const errorClass = normalizeAsrErrorClass(timing.asrErrorClass);
+  return {
+    asr_attempted: timing.asrAttempted === true,
+    asr_request_started: typeof timing.asrRequestStartedAt === "number",
+    asr_request_completed: timing.asrRequestCompleted === true || typeof timing.asrRequestEndedAt === "number",
+    asr_error_class: errorClass,
+    asr_abort_detected: timing.asrAbortDetected === true,
+    asr_timeout_detected: timing.asrTimeoutDetected === true,
+    asr_empty_after_failure: timing.asrEmptyAfterFailure === true,
+    asr_request_timing_status: typeof timing.asrRequestTimingStatus === "string" ? timing.asrRequestTimingStatus : null,
+    speech_ended_at: typeof timing.speechEndedAt === "number" ? timing.speechEndedAt : null,
+    partial_count_at_final: typeof timing.partialCountAtFinal === "number" ? timing.partialCountAtFinal : null,
+  };
 }
 
 
@@ -2284,6 +2341,8 @@ export class DuplexOrchestrator {
     if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
     const traceId = turn.traceId;
     const userText = transcript.text_final || transcript.text_partial;
+    const suppressionReason = minContentReasonWithAsrFailure(transcript, gate.reason);
+    const asrFailurePayload = boundedAsrFailureSuppressionPayload(transcript);
 
     this.sessions.updateTranscript(sessionId, turnId, transcript);
     this.sessions.updateTurnArtifacts(sessionId, turnId, { userText, transcript });
@@ -2298,9 +2357,10 @@ export class DuplexOrchestrator {
       {
         status: "completed",
         min_content_suppressed: true,
-        min_content_reason: gate.reason,
+        min_content_reason: suppressionReason,
         normalized_length: gate.normalized.length,
         core_length: gate.core.length,
+        ...asrFailurePayload,
       },
       "duplex_orchestrator",
       0.96,

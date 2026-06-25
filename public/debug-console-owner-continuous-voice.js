@@ -685,6 +685,11 @@
       var playbackStartedAt = markTime(playbackStart) || nullableNumber(diag.playbackStartedAt) || markAt(playbackStart);
       var playbackEndedAt = markTime(playbackEnd) || nullableNumber(diag.playbackEndedAt) || markAt(playbackEnd);
       var speechStartedAt = nullableNumber(diag.speechStartedAt);
+      var speechWindowMs = durationMs(speechStartedAt, nullableNumber(diag.speechEndedAt));
+      var asrRequestStarted = diag.asrRequestStarted === true || nullableNumber(diag.asrRequestStartedAt) !== null;
+      var asrRequestCompleted = diag.asrRequestCompleted === true || nullableNumber(diag.asrRequestEndedAt) !== null || diag.asrRequestTimingStatus === "observed";
+      var asrErrorClass = normalizeAsrErrorClass(diag.asrErrorClass);
+      var asrAttempted = diag.asrAttempted === true || asrRequestStarted || asrRequestCompleted || !!asrErrorClass;
       var transcriptFinalActionReceivedAt = nullableNumber(diag.transcriptFinalActionReceivedAt);
       var asrFinalAcceptedAt = nullableNumber(diag.asrFinalAcceptedAt);
       var assistantTurnDispatchQueuedAt = nullableNumber(diag.assistantTurnDispatchQueuedAt);
@@ -881,6 +886,7 @@
         captureReadyToSpeechStartMs: durationMs(ownerVoiceCaptureReadiness.captureSessionStartedAt, speechStartedAt),
         speechStartedAt: speechStartedAt,
         speechEndedAt: nullableNumber(diag.speechEndedAt),
+        speechWindowMs: speechWindowMs,
         firstAudioFrameAt: markAt(audioFirst),
         lastAudioFrameAt: markAt(audioLast),
         speechDurationMs: (audioFirst && audioLast && isFinite(audioLast.t - audioFirst.t)) ? (audioLast.t - audioFirst.t) : null,
@@ -902,6 +908,14 @@
         finalMergeDurationMs: nullableNumber(diag.finalMergeDurationMs),
         partialCountAtFinal: nullableNumber(diag.partialCountAtFinal),
         asrFinalTextPreview: diag.asrFinalTextPreview || "",
+        asrAttempted: asrAttempted,
+        asrRequestStarted: asrRequestStarted,
+        asrRequestCompleted: asrRequestCompleted,
+        asrErrorClass: asrErrorClass,
+        asrAbortDetected: diag.asrAbortDetected === true,
+        asrTimeoutDetected: diag.asrTimeoutDetected === true,
+        asrEmptyAfterFailure: diag.asrEmptyAfterFailure === true,
+        asrFailureSuppressedAsEmpty: diag.asrFailureSuppressedAsEmpty === true,
         speechEndToAsrFinalMs: speechEndToAsrFinalSource === "server_asr_timing"
           ? serverSpeechEndToAsrFinalMs
           : clientSpeechEndToAsrFinalMs,
@@ -1497,6 +1511,48 @@
     return nullableNumber(msg && msg.timestamp) || Date.now();
   }
 
+  function normalizeAsrErrorClass(value) {
+    return value === "abort" || value === "timeout" || value === "failed" ? value : null;
+  }
+
+  function asrEmptyReasonFromClass(errorClass) {
+    if (errorClass === "timeout") return "asr_timeout_empty";
+    if (errorClass === "abort") return "asr_abort_empty";
+    if (errorClass === "failed") return "asr_failed_empty";
+    return "";
+  }
+
+  function copyBooleanField(target, source, targetKey, camelKey, snakeKey) {
+    if (source && typeof source[camelKey] === "boolean") {
+      target[targetKey] = source[camelKey];
+      return;
+    }
+    if (source && typeof source[snakeKey] === "boolean") target[targetKey] = source[snakeKey];
+  }
+
+  function applyAsrFailureFieldsToDiagnostic(diag, source) {
+    if (!diag || !source || typeof source !== "object") return;
+    var errorClass = normalizeAsrErrorClass(source.asrErrorClass || source.asr_error_class);
+    if (errorClass) diag.asrErrorClass = errorClass;
+    copyBooleanField(diag, source, "asrAttempted", "asrAttempted", "asr_attempted");
+    copyBooleanField(diag, source, "asrRequestStarted", "asrRequestStarted", "asr_request_started");
+    copyBooleanField(diag, source, "asrRequestCompleted", "asrRequestCompleted", "asr_request_completed");
+    copyBooleanField(diag, source, "asrAbortDetected", "asrAbortDetected", "asr_abort_detected");
+    copyBooleanField(diag, source, "asrTimeoutDetected", "asrTimeoutDetected", "asr_timeout_detected");
+    copyBooleanField(diag, source, "asrEmptyAfterFailure", "asrEmptyAfterFailure", "asr_empty_after_failure");
+    var partialCountAtFinal = nullableNumber(source.partialCountAtFinal);
+    if (partialCountAtFinal === null) partialCountAtFinal = nullableNumber(source.partial_count_at_final);
+    if (partialCountAtFinal !== null) diag.partialCountAtFinal = partialCountAtFinal;
+  }
+
+  function minContentReasonForAsrFailure(diag, fallbackReason) {
+    var reason = stringOrEmpty(fallbackReason);
+    if (reason && reason !== "empty") return reason;
+    var asrReason = asrEmptyReasonFromClass(diag && diag.asrErrorClass);
+    if (asrReason && diag && diag.asrEmptyAfterFailure === true) return asrReason;
+    return reason;
+  }
+
   function ensureTurnDiagnostic(turnId) {
     turnId = stringOrEmpty(turnId);
     if (!turnId) return null;
@@ -1521,7 +1577,10 @@
     if (!diag) return;
     diag.minContentSuppressed = true;
     diag.minContentSuppressedAt = nullableNumber(observedAt);
-    diag.minContentSuppressionReason = stringOrEmpty(data.reason || data.min_content_reason);
+    if (data.asrTiming) applyAsrTimingToDiagnostic(diag, data.asrTiming);
+    applyAsrFailureFieldsToDiagnostic(diag, data);
+    diag.minContentSuppressionReason = minContentReasonForAsrFailure(diag, data.reason || data.min_content_reason);
+    if (diag.asrEmptyAfterFailure === true && diag.asrErrorClass) diag.asrFailureSuppressedAsEmpty = true;
     var length = nullableNumber(data.length);
     if (length === null) length = nullableNumber(data.normalized_length);
     if (length !== null) diag.minContentLength = length;
@@ -1618,9 +1677,16 @@
     var speechEndedAt = nullableNumber(asrTiming.speechEndedAt);
     if (speechEndedAt !== null) diag.speechEndedAt = speechEndedAt;
     var requestStartedAt = nullableNumber(asrTiming.asrRequestStartedAt);
-    if (requestStartedAt !== null) diag.asrRequestStartedAt = requestStartedAt;
+    if (requestStartedAt !== null) {
+      diag.asrRequestStartedAt = requestStartedAt;
+      diag.asrRequestStarted = true;
+      diag.asrAttempted = true;
+    }
     var requestEndedAt = nullableNumber(asrTiming.asrRequestEndedAt);
-    if (requestEndedAt !== null) diag.asrRequestEndedAt = requestEndedAt;
+    if (requestEndedAt !== null) {
+      diag.asrRequestEndedAt = requestEndedAt;
+      diag.asrRequestCompleted = true;
+    }
     var requestDurationMs = nullableNumber(asrTiming.asrRequestDurationMs);
     if (requestDurationMs !== null) diag.asrRequestDurationMs = requestDurationMs;
     var speechEndToRequestStartMs = nullableNumber(asrTiming.speechEndToAsrRequestStartMs);
@@ -1645,6 +1711,10 @@
     if (partialCountAtFinal !== null) diag.partialCountAtFinal = partialCountAtFinal;
     if (typeof asrTiming.asrRequestTimingStatus === "string" && asrTiming.asrRequestTimingStatus) {
       diag.asrRequestTimingStatus = asrTiming.asrRequestTimingStatus;
+      if (asrTiming.asrRequestTimingStatus === "observed") {
+        diag.asrAttempted = true;
+        diag.asrRequestCompleted = true;
+      }
     }
     if (typeof asrTiming.asrProviderTimingStatus === "string" && asrTiming.asrProviderTimingStatus) {
       diag.asrProviderTimingStatus = asrTiming.asrProviderTimingStatus;
@@ -1654,6 +1724,11 @@
     }
     if (typeof asrTiming.finalTextPreview === "string" && asrTiming.finalTextPreview) {
       diag.asrFinalTextPreview = previewText(asrTiming.finalTextPreview);
+    }
+    applyAsrFailureFieldsToDiagnostic(diag, asrTiming);
+    if (diag.asrEmptyAfterFailure === true && diag.asrErrorClass && diag.minContentSuppressed === true) {
+      diag.asrFailureSuppressedAsEmpty = true;
+      diag.minContentSuppressionReason = minContentReasonForAsrFailure(diag, diag.minContentSuppressionReason || "empty");
     }
   }
 
@@ -4039,9 +4114,17 @@
       var gate = evaluateMinContentGatePure(userFinal);
       if (!assistantText && gate.suppress) {
         recordMinContentDiagnostic(payload.turnId || payload.turn_id || msg.turnId || msg.turn_id, {
-          reason: gate.reason,
+          reason: payload.minContentSuppressionReason || payload.min_content_reason || gate.reason,
           length: gate.normalized.length,
           core_length: gate.core.length,
+          asrTiming: transcript.asrTiming,
+          asrErrorClass: payload.asrErrorClass,
+          asrAbortDetected: payload.asrAbortDetected,
+          asrTimeoutDetected: payload.asrTimeoutDetected,
+          asrEmptyAfterFailure: payload.asrEmptyAfterFailure,
+          asrAttempted: payload.asrAttempted,
+          asrRequestStarted: payload.asrRequestStarted,
+          asrRequestCompleted: payload.asrRequestCompleted,
         }, timestampFromMessage(msg));
       }
     }

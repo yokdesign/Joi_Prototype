@@ -369,6 +369,64 @@ describe("SenseVoiceAsrProvider non-blocking async recognition (DEC-118)", () =>
     expect(fin.confidence).toBe(0);
   });
 
+  it("default recognizer marks timeout aborts as bounded ASR failure evidence", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const error = new Error("This operation was aborted");
+          error.name = "AbortError";
+          reject(error);
+        });
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const provider = new SenseVoiceAsrProvider({ timeoutMs: 5 });
+    provider.pushFrame("s1", "t1", frame([1, 2], 100, 0));
+    provider.flushFinal("s1", "t1", 200);
+    const finalPromise = provider.awaitFinal("s1", "t1", 100) as Promise<Awaited<ReturnType<SenseVoiceAsrProvider["awaitFinal"]>> & {
+      asrTiming?: Record<string, unknown>;
+    }>;
+
+    await vi.advanceTimersByTimeAsync(10);
+    const fin = await finalPromise;
+
+    expect(fin.text_final).toBe("");
+    expect(fin.asrTiming).toMatchObject({
+      asrErrorClass: "timeout",
+      asrAbortDetected: true,
+      asrTimeoutDetected: true,
+      asrEmptyAfterFailure: true,
+      asrRequestTimingStatus: "observed",
+    });
+    expect(JSON.stringify(fin.asrTiming)).not.toMatch(/audio_b64|pcm16Base64|audioBase64|rawAudio|audioBlob/);
+  });
+
+  it("async recognizer rejection marks abort evidence without changing the provider interface", async () => {
+    const recognizer: SenseVoiceAsrRecognizer = async () => {
+      const error = new Error("This operation was aborted");
+      error.name = "AbortError";
+      throw error;
+    };
+    const provider = new SenseVoiceAsrProvider({ recognizer });
+    provider.pushFrame("s1", "t1", frame([1, 2], 100, 0));
+    provider.flushFinal("s1", "t1", 200);
+
+    const fin = await provider.awaitFinal("s1", "t1") as Awaited<ReturnType<SenseVoiceAsrProvider["awaitFinal"]>> & {
+      asrTiming?: Record<string, unknown>;
+    };
+
+    expect(fin.text_final).toBe("");
+    expect(fin.asrTiming).toMatchObject({
+      asrErrorClass: "abort",
+      asrAbortDetected: true,
+      asrTimeoutDetected: false,
+      asrEmptyAfterFailure: true,
+    });
+  });
+
   it("default recognizer falls back to empty text on non-OK HTTP status", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal(

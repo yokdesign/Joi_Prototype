@@ -140,6 +140,149 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("classifies ASR abort empty turns separately from true empty turns", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-asr-abort",
+        speechStartedAt: 1_000,
+        speechEndedAt: 11_240,
+        partialCount: 0,
+        asrRequestStartedAt: 11_260,
+        asrRequestEndedAt: 11_500,
+        asrRequestTimingStatus: "observed",
+        asrErrorClass: "abort",
+        asrAbortDetected: true,
+        asrTimeoutDetected: false,
+        asrEmptyAfterFailure: true,
+        asrFinalReceivedAt: null,
+        transcriptFinalActionReceivedAt: 11_700,
+        minContentSuppressed: true,
+        minContentSuppressionReason: "asr_abort_empty",
+        minContentLength: 0,
+        minContentCoreLength: 0,
+        finalTextPreview: "",
+        assistantTextPreview: "",
+        llmRequestStartedAt: null,
+        playbackStartedAt: null,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        asrEmptyTurnClass: "asr_abort_empty_turn",
+        emptyTurnReason: "asr_abort_empty",
+        asrAttempted: true,
+        asrRequestStarted: true,
+        asrRequestCompleted: true,
+        asrErrorClass: "abort",
+        asrAbortDetected: true,
+        asrTimeoutDetected: false,
+        asrEmptyAfterFailure: true,
+        asrFailureSuppressedAsEmpty: true,
+        speechWindowMs: 10_240,
+        partialCount: 0,
+      });
+      expect(analysis.asrEmptyTurnClassCounts).toMatchObject({ asr_abort_empty_turn: 1 });
+      expect(analysis.warnings).toContain("asr_abort_empty_turn");
+      expect(analysis.warnings).toContain("asr_failure_suppressed_as_empty");
+    });
+  });
+
+  it("classifies ASR timeout empty turns separately", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-asr-timeout",
+        speechStartedAt: 1_000,
+        speechEndedAt: 8_000,
+        partialCount: 0,
+        asrRequestStartedAt: 8_020,
+        asrRequestEndedAt: 10_020,
+        asrRequestTimingStatus: "observed",
+        asrErrorClass: "timeout",
+        asrAbortDetected: true,
+        asrTimeoutDetected: true,
+        asrEmptyAfterFailure: true,
+        asrFinalReceivedAt: null,
+        minContentSuppressed: true,
+        minContentSuppressionReason: "asr_timeout_empty",
+        finalTextPreview: "",
+        assistantTextPreview: "",
+        llmRequestStartedAt: null,
+        playbackStartedAt: null,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0].asrEmptyTurnClass).toBe("asr_timeout_empty_turn");
+      expect(analysis.asrEmptyTurnClassCounts).toMatchObject({ asr_timeout_empty_turn: 1 });
+      expect(analysis.warnings).toContain("asr_timeout_empty_turn");
+    });
+  });
+
+  it("warns when a speech window has no ASR request or final", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-missing-asr",
+        speechStartedAt: 1_000,
+        speechEndedAt: 11_240,
+        partialCount: 0,
+        asrRequestStartedAt: null,
+        asrRequestEndedAt: null,
+        asrFinalReceivedAt: null,
+        minContentSuppressed: true,
+        minContentSuppressionReason: "empty",
+        finalTextPreview: "",
+        assistantTextPreview: "",
+        llmRequestStartedAt: null,
+        playbackStartedAt: null,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        asrEmptyTurnClass: "speech_window_without_asr_request",
+        emptyTurnReason: "speech_window_without_asr_request",
+        asrAttempted: false,
+        asrRequestStarted: false,
+        asrRequestCompleted: false,
+        speechWindowMs: 10_240,
+        partialCount: 0,
+      });
+      expect(analysis.asrEmptyTurnClassCounts).toMatchObject({ speech_window_without_asr_request: 1 });
+      expect(analysis.warnings).toContain("asr_speech_window_without_asr_request");
+    });
+  });
+
+  it("keeps true empty turns distinct when no speech window exists", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-true-empty",
+        speechStartedAt: null,
+        speechEndedAt: null,
+        partialCount: 0,
+        asrRequestStartedAt: null,
+        asrRequestEndedAt: null,
+        asrFinalReceivedAt: null,
+        minContentSuppressed: true,
+        minContentSuppressionReason: "empty",
+        finalTextPreview: "",
+        assistantTextPreview: "",
+        llmRequestStartedAt: null,
+        playbackStartedAt: null,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        asrEmptyTurnClass: "true_empty_turn",
+        emptyTurnReason: "empty",
+        asrFailureSuppressedAsEmpty: false,
+      });
+      expect(analysis.warnings).not.toContain("asr_abort_empty_turn");
+      expect(analysis.warnings).not.toContain("asr_speech_window_without_asr_request");
+    });
+  });
+
   it("computes min, p50, p90, and max for known latency fields", async () => {
     await withExportFixture([
       timeline({ turnId: "turn-1", speechEndToAsrFinalMs: 100 }),
