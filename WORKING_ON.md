@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01` |
-| 名称 / Name | TTS TTFA Synthetic Harness |
+| ID | `WP-JOI-VOICE-LOW-LATENCY-STREAMING-PROVIDER-AND-DUPLEX-SPIKE-BUNDLE-01` |
+| 名称 / Name | Voice Low-Latency Streaming Provider And Duplex Spike Bundle |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `bb8a746a41adb6adadebfec8874f5c674e427fdb` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `23e336f84bfd1b5131635e91e7d102f85e128dd5` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds deterministic synthetic TTFA harness and tests for Doc 234 follow-up. The harness models artifact, chunked, streaming, realtime, prefetch/no-prefetch, slow-LLM/fast-TTS, and fast-LLM/fast-TTS timing profiles without real provider calls. It reports bounded metrics for speech-end -> first semantic audio, TTS request -> first byte/playable/artifact, continuation/main queue gaps, mid-turn hard failures, segment underruns, and cancel latency. This WP does not run runtime/browser/OPC, does not call `/recognize` or `/synthesize`, does not call provider APIs, does not change provider routes/models/interfaces, does not touch `.env`/secrets or persistent tunnels, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 235 low-latency streaming provider and duplex spike findings. Evidence includes the existing TTFA synthetic harness, latest bounded E2E analyzer metrics, one fixed short CosyVoice `/synthesize` metadata probe, two tiny real LLM timing probes, and code inspection of current CosyVoice / real LLM / OpenRouter TTS probe paths. Conclusion: current CosyVoice route is artifact-mode and provider-blocked on full `arrayBuffer()`; real LLM first delta is already Red for tiny probes; second low-TTFA TTS provider spike plus LLM opening latency spike are required before product-grade full-duplex hardening. This WP changes docs/governance only, does not modify `src/**`, `public/**`, or `tests/**`, does not run runtime/browser/OPC smoke, does not call `/recognize`, does not call any second provider API, does not change provider routes/models/interfaces, does not touch `.env`/secrets or persistent tunnels, and remains REVIEW READY / NO_COMMIT for Owner landing authorization. Walla WEM remains untouched. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

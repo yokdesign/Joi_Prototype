@@ -597,6 +597,21 @@ Do not wire this service to JOI runtime, replace the current real LLM provider, 
 
 不得在没有单独 WP 与 Owner 授权的情况下把该服务接入 JOI runtime、替换当前真实 LLM provider、改变 provider route/model/interface、运行 voice E2E、公开暴露或用于 roadshow。推荐下一评估 WP 为 `WP-JOI-VOICE-PERSONA-MODEL-CANDIDATE-EVAL-01`；如果需要 provider spike，应另立 `WP-JOI-LOCAL-OPENAI-COMPATIBLE-LLM-PROVIDER-SPIKE-01`。
 
+
+## Voice Low-latency Streaming Provider And Duplex Spike / 低延迟流式 Provider 与 Duplex Spike
+
+`WP-JOI-VOICE-LOW-LATENCY-STREAMING-PROVIDER-AND-DUPLEX-SPIKE-BUNDLE-01` has produced Doc 235 as a REVIEW READY / NO_COMMIT findings package. It used bounded evidence only: current TTFA synthetic harness output, latest `debug-kob8pc` analyzer metrics, one fixed short CosyVoice `/synthesize` metadata probe, two tiny real LLM timing probes, and code inspection of the current CosyVoice / real LLM / OpenRouter TTS probe paths.
+
+`WP-JOI-VOICE-LOW-LATENCY-STREAMING-PROVIDER-AND-DUPLEX-SPIKE-BUNDLE-01` 已产出 Doc 235，状态为 REVIEW READY / NO_COMMIT findings package。它只使用有界证据：当前 TTFA synthetic harness output、最新 `debug-kob8pc` analyzer metrics、一次固定短文本 CosyVoice `/synthesize` metadata probe、两次极小 real LLM timing probe，以及现有 CosyVoice / real LLM / OpenRouter TTS probe path 的代码检查。
+
+Key conclusion: current CosyVoice `/synthesize` is artifact-mode for JOI. The HTTP probe can receive first bytes before total download for a tiny request, but `CosyVoiceTtsProvider` still waits for full `arrayBuffer()` before segment/final artifact playback. Real LLM first delta is also product-blocking: two tiny real-provider probes returned first delta at about `2051ms` and `3376ms`, so TTS optimization alone cannot reach speech-end -> first semantic audio `<1000ms`.
+
+关键结论：当前 CosyVoice `/synthesize` 对 JOI 来说是 artifact-mode。HTTP 探针在极短请求上能先收到首字节，但 `CosyVoiceTtsProvider` 仍等待完整 `arrayBuffer()` 后才生成 segment/final artifact 供播放。Real LLM first delta 也阻塞产品级体验：两次极小 real-provider probe 的 first delta 约为 `2051ms` 与 `3376ms`，所以只优化 TTS 无法把 speech-end -> first semantic audio 压到 `<1000ms`。
+
+Recommended next order: first `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-OPENING-CHUNK-SPIKE-01`, then `WP-JOI-TTS-SECOND-PROVIDER-LOW-TTFA-SPIKE-IMPLEMENT-01`; keep full-duplex/barge-in hardening to synthetic cancel/queue harness until first-audio and queue latency have a Green/Yellow path. No provider route/model/interface, runtime route, `.env`, persistent tunnel, `src/**`, `public/**`, or `tests/**` change was made by this findings WP.
+
+推荐下一顺序：先 `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-OPENING-CHUNK-SPIKE-01`，再 `WP-JOI-TTS-SECOND-PROVIDER-LOW-TTFA-SPIKE-IMPLEMENT-01`；在 first-audio 与 queue latency 有 Green/Yellow 路线前，full-duplex/barge-in hardening 只进入 synthetic cancel/queue harness。本 findings WP 没有改变 provider route/model/interface、runtime route、`.env`、persistent tunnel、`src/**`、`public/**` 或 `tests/**`。
+
 ## Current Priority
 
 The current engineering priority is:

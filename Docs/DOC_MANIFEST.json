@@ -420,7 +420,8 @@
     "Docs/231_JOI_Realtime_Voice_One_Week_Demo_Gate_Plan_zh.md",
     "Docs/232_JOI_Voice_Parenthetical_Aside_To_Delivery_Intent_DEC_zh.md",
     "Docs/233_JOI_OPC_Gemma31B_Local_Model_Service_Handoff_zh.md",
-    "Docs/234_JOI_TTS_First_Audio_TTFA_And_Provider_Spike_DEC_zh.md"
+    "Docs/234_JOI_TTS_First_Audio_TTFA_And_Provider_Spike_DEC_zh.md",
+    "Docs/235_JOI_Voice_Low_Latency_Streaming_Provider_And_Duplex_Spike_Findings_zh.md"
   ],
   "historical_docs": [
     {
