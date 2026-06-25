@@ -422,7 +422,8 @@
     "Docs/233_JOI_OPC_Gemma31B_Local_Model_Service_Handoff_zh.md",
     "Docs/234_JOI_TTS_First_Audio_TTFA_And_Provider_Spike_DEC_zh.md",
     "Docs/235_JOI_Voice_Low_Latency_Streaming_Provider_And_Duplex_Spike_Findings_zh.md",
-    "Docs/236_JOI_CosyVoice3_BiStreaming_Runtime_Spike_Findings_zh.md"
+    "Docs/236_JOI_CosyVoice3_BiStreaming_Runtime_Spike_Findings_zh.md",
+    "Docs/237_JOI_OPC_CosyVoice3_Streaming_Service_Bringup_Findings_zh.md"
   ],
   "historical_docs": [
     {

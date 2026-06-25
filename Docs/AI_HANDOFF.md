@@ -622,6 +622,15 @@ Recommended next order: first `WP-JOI-VOICE-LLM-FIRST-TOKEN-LATENCY-OPENING-CHUN
 - Current HIMO `CosyVoiceTtsProvider` waits for `response.arrayBuffer()` and browser playback consumes completed artifact URIs, so config-only streaming enablement is not viable.
 - Recommended next WP: `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-01`, followed by a gated HIMO/browser streaming vertical slice only after service proof.
 
+### Voice - OPC CosyVoice3 streaming service bringup findings (Doc 237)
+
+- WP `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-01` is **REVIEW READY / NO_COMMIT**.
+- Doc 237: `Docs/237_JOI_OPC_CosyVoice3_Streaming_Service_Bringup_Findings_zh.md`.
+- Primary classification: `OPC_COSYVOICE3_STREAMING_CODE_PRESENT_BUT_SERVICE_BRINGUP_BLOCKED`.
+- Existing OPC artifact service `joi-cosyvoice3-opc-a1` at `127.0.0.1:8897` was health-checked and left untouched; HIMO persistent tunnel `127.0.0.1:18897 -> OPC 8897` remained untouched.
+- OPC local CosyVoice3 code contains `stream=True` / bi-streaming primitives, but the resident service wrapper calls `inference_zero_shot(..., stream=False)` and returns full `audio/wav` with `Content-Length`.
+- No temporary streaming service was started because no existing safe local-only streaming endpoint/script was available; starting Gradio or a new wrapper would duplicate-load the model and belongs to a separate OPC implementation WP.
+- Recommended next WP: `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01` before HIMO streaming vertical slice.
 ## Current Priority
 
 The current engineering priority is:

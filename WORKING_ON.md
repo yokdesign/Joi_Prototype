@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-TTS-COSYVOICE3-BISTREAMING-RUNTIME-SPIKE-01` |
-| 名称 / Name | CosyVoice3 bi-streaming runtime spike findings |
-| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `2b6c882fa0e821f8b576b88e929338e12739428e` (= origin/main at kickoff) |
+| ID | `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-01` |
+| 名称 / Name | OPC CosyVoice3 streaming service bringup findings |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI -> bounded OPC inspection |
+| 基线 commit / Baseline | `4c60dacbfbfd63868a59015dfeecee2e84d7aaf5` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 236 findings. Current reachable CosyVoice3 service is classified as upstream streaming-capable but deployment artifact-only; no runtime/browser/OPC execution or provider route changes landed. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 237 findings. OPC local CosyVoice3 code contains streaming primitives, but the current resident `joi-cosyvoice3-opc-a1` service remains artifact-only `/synthesize`; no safe temporary streaming service was started. Recommended next WP: `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01`. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
