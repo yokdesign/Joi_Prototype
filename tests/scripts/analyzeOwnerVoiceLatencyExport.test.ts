@@ -501,6 +501,43 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("does not claim server not-received when upstream truth was sent but server evidence fields are absent", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-server-evidence-missing",
+        earlyTtsSegmentId: "turn-server-evidence-missing:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_playback_truth_server_evidence_missing");
+      expect(analysis.warnings).not.toContain("early_tts_playback_truth_not_received_by_server");
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsPlaybackTruthUpstreamState: "sent",
+        earlyTtsPlaybackTruthUpstreamEmitted: true,
+        earlyTtsPlaybackTruthServerReceived: null,
+        earlyTtsPlaybackTruthServerMatched: null,
+      });
+      expect(JSON.stringify(analysis)).not.toMatch(/raw prompt|memory context|provider body|pcm16|base64/i);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-server-evidence-missing",
+        parentTurnId: "turn-server-evidence-missing",
+        segmentId: "turn-server-evidence-missing:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 3_100,
+        endedAt: 3_900,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-server-evidence-missing:early:0" }],
+      logEntries: [{ event: "early_tts_playback_truth_upstream_sent", data: { parentTurnId: "turn-server-evidence-missing", segmentId: "turn-server-evidence-missing:early:0", lane: "early_tts" } }],
+    });
+  });
+
   it("distinguishes upstream truth sent from server key mismatch without raw text leakage", async () => {
     await withExportFixture([
       timeline({

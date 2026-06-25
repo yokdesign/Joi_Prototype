@@ -2395,6 +2395,79 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(json).not.toContain("audioBlob");
     });
 
+    it("exports bounded early TTS truth receipt and continuation handoff evidence from server response timing", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-early-truth");
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_781_361_010_000,
+        payload: {
+          turnId: "turn-early-truth",
+          startedAt: 1_781_361_000_000,
+          finishedAt: 1_781_361_010_000,
+          transcript: {
+            text_final: "早播 truth 证据测试。",
+            text_partial: "",
+            responseTiming: {
+              version: "server-response-timing-v1",
+              earlyTtsSegmentId: "turn-early-truth:early:0",
+              earlyTtsServerCompleted: true,
+              earlyTtsChunkEmitted: true,
+              earlyTtsPlaybackTruthStatus: "playback_ended",
+              earlyTtsPlaybackStartedAt: 1_781_361_002_000,
+              earlyTtsPlaybackEndedAt: 1_781_361_003_000,
+              earlyTtsPlaybackTruthReceived: true,
+              earlyTtsPlaybackTruthMatched: true,
+              earlyTtsPlaybackTruthServerReceived: true,
+              earlyTtsPlaybackTruthServerMatched: true,
+              earlyTtsPlaybackTruthWaitMs: 27,
+              earlyTtsPlaybackTruthWaitResult: "matched",
+              earlyTtsPlaybackTruthKey: "debug-session::early-tts-truth::turn-early-truth:early:0",
+              finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+              finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
+              finalTtsContinuationHandoffDecision: "prefix_removed_from_final_tts",
+              finalTtsContinuationHandoffReason: "early_tts_playback_truth_confirmed",
+              finalTtsPrefixRemovalAllowed: true,
+              finalTtsPrefixRemovalApplied: true,
+              finalTtsPrefixRemovalReason: "early_tts_playback_truth_confirmed",
+              finalTtsDuplicateType: "exact_prefix",
+              finalTtsContinuationMode: "continuation_only",
+              finalTtsContinuationTextGenerated: true,
+              finalTtsSkippedBecauseEarlyCoveredFullFinal: false,
+              earlyTtsPlaybackEndToFinalTtsRequestStartMs: 412,
+              earlyTtsPlayedTextCharLength: 8,
+              earlyTtsPlayedTextLengthClass: "short",
+              finalTtsPreReconciliationTextCharLength: 24,
+              finalTtsPostReconciliationTextCharLength: 16,
+              finalTtsRequestTextLengthClass: "short",
+              finalTtsPrefixDuplicateRisk: false,
+            },
+          },
+          assistantText: "后续继续。",
+          status: "completed",
+        },
+      });
+
+      const timeline = JSON.parse(L["export"]()).turnTimelines[0];
+      expect(timeline).toMatchObject({
+        earlyTtsSegmentId: "turn-early-truth:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: true,
+        earlyTtsPlaybackTruthWaitResult: "matched",
+        earlyTtsPlaybackTruthWaitMs: 27,
+        finalTtsContinuationHandoffDecision: "prefix_removed_from_final_tts",
+        finalTtsContinuationMode: "continuation_only",
+        finalTtsContinuationTextGenerated: true,
+        finalTtsSkippedBecauseEarlyCoveredFullFinal: false,
+      });
+      expect(timeline.earlyTtsPlaybackTruthKey).toContain("::early-tts-truth::turn-early-truth:early:0");
+      expect(JSON.stringify(timeline)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|rawPrompt|providerRequestBody/i);
+    });
+
     it("reset clears marks and the cycle counter", () => {
       const api = withLatency();
       const L = api.latency;

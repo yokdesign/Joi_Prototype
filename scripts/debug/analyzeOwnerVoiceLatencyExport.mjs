@@ -453,16 +453,17 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const serverEarlyTtsPlaybackTruthStatus = rawEarlyPlaybackTruthStatus || null;
   const upstreamStateFromLog = earlyEvidence.upstreamStateByTurnId && earlyEvidence.upstreamStateByTurnId.get(turnId);
   const earlyTtsPlaybackTruthUpstreamState = upstreamStateFromLog || (earlySegmentRecords.length > 0 ? "missing" : "unknown");
+  const serverTruthFromStatus = rawEarlyPlaybackTruthStatus ? hasConfirmedEarlyPlayback(rawEarlyPlaybackTruthStatus) : null;
   const earlyTtsPlaybackTruthServerReceived = typeof turn.earlyTtsPlaybackTruthServerReceived === "boolean"
     ? turn.earlyTtsPlaybackTruthServerReceived
     : typeof turn.earlyTtsPlaybackTruthReceived === "boolean"
       ? turn.earlyTtsPlaybackTruthReceived
-      : hasConfirmedEarlyPlayback(rawEarlyPlaybackTruthStatus);
+      : serverTruthFromStatus;
   const earlyTtsPlaybackTruthServerMatched = typeof turn.earlyTtsPlaybackTruthServerMatched === "boolean"
     ? turn.earlyTtsPlaybackTruthServerMatched
     : typeof turn.earlyTtsPlaybackTruthMatched === "boolean"
       ? turn.earlyTtsPlaybackTruthMatched
-      : hasConfirmedEarlyPlayback(rawEarlyPlaybackTruthStatus);
+      : serverTruthFromStatus;
   const earlyTtsServerCompleted = typeof turn.earlyTtsServerCompleted === "boolean" ? turn.earlyTtsServerCompleted : null;
   const earlyTtsChunkEmitted = typeof turn.earlyTtsChunkEmitted === "boolean" ? turn.earlyTtsChunkEmitted : null;
   const earlyTtsPlaybackTruthStatus = earlyTtsPlaybackEndedAt !== null
@@ -796,8 +797,12 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     if (turn.earlyTtsFinalContinuationGap === true) {
       warnings.add("early_tts_final_continuation_gap");
     }
-    if ((turn.earlyTtsPlaybackTruthUpstreamState === "sent" || turn.earlyTtsPlaybackTruthUpstreamState === "queued") && turn.earlyTtsPlaybackTruthServerReceived === false) {
+    const earlyTtsPlaybackTruthSentUpstream = turn.earlyTtsPlaybackTruthUpstreamState === "sent" || turn.earlyTtsPlaybackTruthUpstreamState === "queued";
+    if (earlyTtsPlaybackTruthSentUpstream && turn.earlyTtsPlaybackTruthServerReceived === false) {
       warnings.add("early_tts_playback_truth_not_received_by_server");
+    }
+    if (earlyTtsPlaybackTruthSentUpstream && turn.earlyTtsPlaybackTruthServerReceived === null) {
+      warnings.add("early_tts_playback_truth_server_evidence_missing");
     }
     if (turn.earlyTtsPlaybackTruthServerReceived === true && turn.earlyTtsPlaybackTruthServerMatched === false) {
       warnings.add("early_tts_playback_truth_key_mismatch");
