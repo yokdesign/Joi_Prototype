@@ -288,9 +288,11 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     const index = Number.isFinite(segmentIndex) ? Math.max(0, Math.floor(segmentIndex)) : 0;
     const key = diagnosticsKey(sessionId, turnId);
     const liveArtifacts = this.streamingSegmentArtifacts.get(key);
-    const artifact = liveArtifacts?.find((item) => item.chunkIndex === index) ?? liveArtifacts?.[index]
-      ?? this.synthesisDiagnostics.get(key)?.segmentArtifacts.find((item) => item.chunkIndex === index)
-      ?? this.synthesisDiagnostics.get(key)?.segmentArtifacts[index];
+    const diagnosticsArtifacts = this.synthesisDiagnostics.get(key)?.segmentArtifacts;
+    const artifact = liveArtifacts?.[index]
+      ?? diagnosticsArtifacts?.[index]
+      ?? liveArtifacts?.find((item) => item.chunkIndex === index)
+      ?? diagnosticsArtifacts?.find((item) => item.chunkIndex === index);
     return artifact ? cloneSegmentArtifactDiagnostic(artifact) : undefined;
   }
 

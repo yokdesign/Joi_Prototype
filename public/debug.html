@@ -3121,6 +3121,7 @@
       const ownerVoiceTurn = { firstSent: false, lastSentT: null, generation: null, assistantText: "", lastUserFinal: "" };
       const streamingTtsState = {
         nextIndexByTurn: new Map(),
+        queuedAudioUriKeys: new Map(),
         queue: [],
         playing: false,
         current: null,
@@ -3341,6 +3342,30 @@
         if (uri.includes("..") || uri.includes("\\") || /%2f|%5c/i.test(uri)) return "";
         if (!uri.toLowerCase().endsWith(".wav")) return "";
         return uri;
+      }
+
+      function streamingSegmentAudioUriQueueKey(info) {
+        if (!info || !info.audioUri) return "";
+        const sessionScope = String(info.sessionId || sessionId || "session");
+        const turnScope = String(info.parentTurnId || info.turnId || "turn");
+        return `${sessionScope}:${turnScope}:${info.audioUri}`;
+      }
+
+      function recordStreamingDuplicateAudioUriSuppressed(voice, info, reason) {
+        if (!voice || typeof voice.recordDebugEvent !== "function") return;
+        voice.recordDebugEvent("cosyvoice3_streaming_duplicate_audio_uri_suppressed", {
+          turnId: info.turnId,
+          parentTurnId: info.parentTurnId,
+          segmentId: info.segmentId,
+          lane: info.lane,
+          generation: info.generation,
+          segmentIndex: info.segmentIndex,
+          chunkIndex: info.chunkIndex,
+          audioUri: info.audioUri,
+          providerMode: info.providerMode,
+          chunkFormatClass: info.chunkFormatClass,
+          reason: reason || "duplicate_audio_uri",
+        });
       }
 
       function boundedStreamingSegmentText(value, maxChars) {
@@ -3572,6 +3597,12 @@
           ? { ok: true, attempts: 0, explicit: true }
           : await probeStreamingSegmentAudio(candidate, info, voice);
         if (result.ok) {
+          const audioUriQueueKey = streamingSegmentAudioUriQueueKey(info);
+          if (audioUriQueueKey && streamingTtsState.queuedAudioUriKeys.has(audioUriQueueKey)) {
+            recordStreamingDuplicateAudioUriSuppressed(voice, info, "browser_queue_duplicate_audio_uri");
+            return;
+          }
+          if (audioUriQueueKey) streamingTtsState.queuedAudioUriKeys.set(audioUriQueueKey, true);
           streamingTtsState.nextIndexByTurn.set(key, candidate.segmentIndex + 1);
           if (typeof voice.recordSegmentPlaybackReady === "function") voice.recordSegmentPlaybackReady(info);
           streamingTtsState.queue.push(info);

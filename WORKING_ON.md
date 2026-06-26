@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-WAN-STREAMER-V0_1-REALTIME-AV-FOUNDATION-MODEL-RESEARCH-01` |
-| 名称 / Name | Wan-Streamer v0.1 realtime AV foundation-model research |
+| ID | `WP-JOI-COSYVOICE3-STREAMING-CALLBACK-QUEUE-DEDUP-AND-LANE-ARBITRATION-FIX-01` |
+| 名称 / Name | CosyVoice3 streaming callback queue dedup and lane arbitration fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `bb37bae1a95f3c48cbe80d5402ef9d25994e54a1` (= origin/main resolved after browser queue landing) |
+| 基线 commit / Baseline | `c900fb3585382fcfacc622399e99339d9b60606b` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 240, a docs-only research and architecture-learning memo on Wan-Streamer v0.1. It separates paper-confirmed, official-site-confirmed, Owner-demo-observed, JOI-engineering-inferred, and unverified/undisclosed claims; compares Wan's native AV foundation-model route with JOI's modular voice streaming route; and proposes a phased Wan-like hybrid roadmap. No source/public/tests/scripts/package changes, runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider/API call, model download, `.env`/secret touch, persistent tunnel lifecycle action, stage, commit, push, or Walla WEM touch. Recommended next WP remains voice-chain validation/architecture planning before any visual or native-AV implementation. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Fixes the latest CosyVoice3 streaming E2E failure where identical `audioUri` segment artifacts could be queued/exported repeatedly across callback segment indexes or lanes. The provider now resolves streaming artifacts by callback order before chunkIndex fallback; browser queueing and Owner Continuous export both suppress duplicate CosyVoice3 streaming `audioUri` records per session/parent turn; the offline analyzer reports duplicate audioUri playback and lane replay overlap. Targeted provider/UI/analyzer vitest passed (`189 passed`). No runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider API call, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, stage, commit, push, or Walla WEM touch. Recommended next WP after landing: rerun the CosyVoice3 streaming E2E smoke, then investigate remaining first-audio latency / prosody-noise issues separately. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

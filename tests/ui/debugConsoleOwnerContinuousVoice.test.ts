@@ -236,6 +236,60 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(JSON.stringify(log.segmentPlaybackRecords[0])).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob|rawAudio/i);
   });
 
+  it("suppresses duplicate CosyVoice3 streaming audioUri records across segment indexes", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    const segment = {
+      turnId: "turn-cosy-dup",
+      parentTurnId: "turn-cosy-dup",
+      segmentId: "turn-cosy-dup:cosyvoice3:chunk:0",
+      lane: "main_tts",
+      generation: 1,
+      segmentIndex: 0,
+      chunkIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-cosy-dup-seg-001.wav",
+      textPreview: "第一段。",
+      isFinalSegment: false,
+      providerMode: "cosyvoice3_http_chunked_wav",
+      chunkFormatClass: "wav_complete_per_chunk",
+      audioFormat: "audio/wav",
+      byteLength: 4096,
+    };
+    const duplicate = {
+      ...segment,
+      segmentId: "turn-cosy-dup:cosyvoice3:chunk:1",
+      segmentIndex: 1,
+      chunkIndex: 1,
+    };
+
+    api.registerVoiceTurn("turn-cosy-dup");
+    api.recordSegmentPlaybackReady(segment);
+    api.recordSegmentPlaybackAttempt(segment);
+    api.recordSegmentPlaybackStart(segment);
+    api.recordSegmentPlaybackEnd("natural", segment);
+    api.recordSegmentPlaybackReady(duplicate);
+    api.recordSegmentPlaybackAttempt(duplicate);
+    api.recordSegmentPlaybackStart(duplicate);
+    api.recordSegmentPlaybackEnd("natural", duplicate);
+
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-cosy-dup",
+      segmentIndex: 0,
+      chunkIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-cosy-dup-seg-001.wav",
+      played: true,
+    });
+    expect(log.logs.map((entry: any) => entry.event)).toContain("cosyvoice3_streaming_duplicate_audio_uri_suppressed");
+  });
+
+  it("debug.html keeps the CosyVoice3 streaming audioUri queue idempotent", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain("queuedAudioUriKeys");
+    expect(body).toContain("streamingSegmentAudioUriQueueKey");
+    expect(body).toContain("cosyvoice3_streaming_duplicate_audio_uri_suppressed");
+  });
+
   it("debug.html prefers explicit streaming chunk audioUri over legacy synthetic segment probes", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
     expect(body).toContain("streamingSegmentAudioCandidateFromMessage");

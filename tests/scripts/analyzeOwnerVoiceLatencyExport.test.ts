@@ -564,6 +564,113 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
   });
 
 
+  it("warns when CosyVoice3 streaming playback repeats the same audioUri", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-cosy-stream-dup-uri",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 3,
+        ttsFirstChunkAt: 2_650,
+        firstPlayableBeforeFullResponse: true,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        duplicatedStreamingAudioUriGroupCount: 1,
+        duplicateStreamingAudioUriPlayed: true,
+        browserStreamingChunkPlaybackCount: 2,
+      });
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_duplicate_audio_uri_played");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-cosy-stream-dup-uri",
+        parentTurnId: "turn-cosy-stream-dup-uri",
+        segmentId: "turn-cosy-stream-dup-uri:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        segmentIndex: 0,
+        chunkIndex: 1,
+        audioUri: "/audio/tts-audio/debug-x/turn-cosy-stream-dup-uri-seg-001.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        startedAt: 2_720,
+        endedAt: 3_000,
+      }, {
+        turnId: "turn-cosy-stream-dup-uri",
+        parentTurnId: "turn-cosy-stream-dup-uri",
+        segmentId: "turn-cosy-stream-dup-uri:cosyvoice3:chunk:1",
+        lane: "main_tts",
+        segmentIndex: 1,
+        chunkIndex: 1,
+        audioUri: "/audio/tts-audio/debug-x/turn-cosy-stream-dup-uri-seg-001.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        startedAt: 3_020,
+        endedAt: 3_260,
+      }],
+    });
+  });
+
+  it("warns when CosyVoice3 streaming lanes replay the same audioUri", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-cosy-stream-lane-replay",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 3,
+        ttsFirstChunkAt: 2_650,
+        firstPlayableBeforeFullResponse: true,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        duplicatedStreamingAudioUriGroupCount: 1,
+        duplicateStreamingAudioUriPlayed: true,
+        cosyVoice3StreamingLaneReplayOverlapCount: 1,
+      });
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_duplicate_audio_uri_played");
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_lane_replay_overlap");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-cosy-stream-lane-replay:early:0",
+        parentTurnId: "turn-cosy-stream-lane-replay",
+        segmentId: "turn-cosy-stream-lane-replay:early:0",
+        lane: "early_tts",
+        segmentIndex: 0,
+        chunkIndex: 1,
+        audioUri: "/audio/tts-audio/debug-x/turn-cosy-stream-lane-replay-seg-001.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        startedAt: 2_720,
+        endedAt: 3_000,
+      }, {
+        turnId: "turn-cosy-stream-lane-replay:continuation:0",
+        parentTurnId: "turn-cosy-stream-lane-replay",
+        segmentId: "turn-cosy-stream-lane-replay:continuation:0",
+        lane: "continuation_tts",
+        segmentIndex: 1,
+        chunkIndex: 1,
+        audioUri: "/audio/tts-audio/debug-x/turn-cosy-stream-lane-replay-seg-001.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        startedAt: 3_020,
+        endedAt: 3_260,
+      }],
+    });
+  });
+
   it("warns when CosyVoice3 HTTP streaming falls back to artifact or has unknown chunk format", async () => {
     await withExportFixture([
       timeline({

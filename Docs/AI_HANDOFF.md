@@ -29,6 +29,24 @@ This WP does not authorize Unity, video generation, visual performer work, Wan t
 
 
 
+## CosyVoice3 Streaming Dedup / CosyVoice3 流式重复播放修复
+
+`WP-JOI-COSYVOICE3-STREAMING-CALLBACK-QUEUE-DEDUP-AND-LANE-ARBITRATION-FIX-01` is REVIEW READY / NO_COMMIT on baseline `c900fb3585382fcfacc622399e99339d9b60606b`. It follows Owner report that the latest real E2E produced repeated replies, sometimes three plays per turn, and incomplete playback.
+
+`WP-JOI-COSYVOICE3-STREAMING-CALLBACK-QUEUE-DEDUP-AND-LANE-ARBITRATION-FIX-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `c900fb3585382fcfacc622399e99339d9b60606b`。它承接 Owner 报告：最新真实 E2E 中回复语音重复发送，部分轮次每轮重复约三遍，并出现无法完整播放。
+
+Bounded evidence from session `debug-1f1lgq` and analyzer output showed `segmentPlaybackRecords=13` but only `uniqueAudioUris=7`, with six duplicated audioUri groups across `early_tts`, `continuation_tts`, and `main_tts`. The likely root cause was that CosyVoice3 sidecar chunk indexes may be one-based while the browser callback segment order is zero-based; the provider could return the same `seg-001.wav` for more than one callback segment index, and the browser/export path had no audioUri idempotency layer.
+
+来自 session `debug-1f1lgq` 与 analyzer output 的有界证据显示：`segmentPlaybackRecords=13`，但 `uniqueAudioUris=7`，有 6 组 duplicated audioUri，横跨 `early_tts`、`continuation_tts` 与 `main_tts`。可能根因是 CosyVoice3 sidecar 的 chunk index 可为 one-based，而浏览器 callback segment order 为 zero-based；provider 可能把同一个 `seg-001.wav` 返回给多个 callback segment index，且 browser/export path 缺少 audioUri 幂等层。
+
+The fix is layered and default-preserving: `CosyVoiceTtsProvider.getStreamingSegmentArtifact()` now resolves by callback array order first and only falls back to chunkIndex lookup for diagnostics compatibility; `debug.html` suppresses duplicate streaming `audioUri` queue entries per session/parent turn; Owner Continuous export suppresses duplicate CosyVoice3 segment playback records before they enter the five-piece evidence; and the offline analyzer now reports `duplicatedStreamingAudioUriGroupCount`, `duplicateStreamingAudioUriPlayed`, and `cosyVoice3StreamingLaneReplayOverlapCount` with warnings `cosyvoice3_streaming_duplicate_audio_uri_played` and `cosyvoice3_streaming_lane_replay_overlap`.
+
+修复是分层且保持默认行为不变：`CosyVoiceTtsProvider.getStreamingSegmentArtifact()` 现在先按 callback array order 解析，仅为诊断兼容保留 chunkIndex fallback；`debug.html` 按 session/parent turn 抑制重复 streaming `audioUri` 入队；Owner Continuous export 在五件套证据写入前抑制重复 CosyVoice3 segment playback records；offline analyzer 新增 `duplicatedStreamingAudioUriGroupCount`、`duplicateStreamingAudioUriPlayed`、`cosyVoice3StreamingLaneReplayOverlapCount`，并输出 `cosyvoice3_streaming_duplicate_audio_uri_played` 与 `cosyvoice3_streaming_lane_replay_overlap` warnings。
+
+Validation so far: TDD RED was observed first, then targeted provider/UI/analyzer vitest passed (`189 passed`). No runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider API calls, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle, commit, push, or Walla WEM touch. After landing, rerun the CosyVoice3 streaming E2E smoke; remaining first-audio latency, prosody/noise, and memory/persona quality issues should remain separate WPs.
+
+当前验证：先观察到 TDD RED，随后 targeted provider/UI/analyzer vitest 通过（`189 passed`）。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未调用 provider API，未改 provider route/model/interface/default，未触 `.env`/secret、persistent tunnel lifecycle、commit、push 或 Walla WEM。Landing 后应重跑 CosyVoice3 streaming E2E smoke；剩余首音频延迟、语气/杂音、记忆/persona 质量问题应作为独立 WP 推进。
+
 ## Browser Streaming WAV Chunk Queue / 浏览器流式 WAV Chunk 队列
 
 `WP-JOI-BROWSER-STREAMING-WAV-CHUNK-QUEUE-01` is REVIEW READY / NO_COMMIT on baseline `c3372fa30483cf4e6de257449ea0c2ca29ffcc7a`. It follows the default-off CosyVoice3 HTTP chunked complete-WAV provider vertical slice and fixes the missing browser playback truth path: historical export `debug-dz2myg` had server CosyVoice3 streaming chunks but zero `segmentPlaybackRecords` because `debug.html` guessed legacy `*-seg-000.wav` paths and repeatedly HEAD-probed 404s.

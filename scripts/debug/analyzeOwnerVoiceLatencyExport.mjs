@@ -398,6 +398,40 @@ function isPlayedSegmentRecord(record) {
   return state === "playing" || state === "ended" || state === "completed";
 }
 
+function streamingSegmentAudioUri(record) {
+  const rec = asRecord(record);
+  const uri = typeof rec.audioUri === "string" ? rec.audioUri : typeof rec.url === "string" ? rec.url : "";
+  if (!uri || !uri.startsWith("/audio/tts-audio/")) return "";
+  return uri;
+}
+
+function buildStreamingAudioUriDuplicateSummary(records) {
+  const groups = new Map();
+  for (const record of records) {
+    const uri = streamingSegmentAudioUri(record);
+    if (!uri) continue;
+    if (!groups.has(uri)) groups.set(uri, []);
+    groups.get(uri).push(record);
+  }
+  let duplicatedStreamingAudioUriGroupCount = 0;
+  let duplicatedStreamingAudioUriPlayedRecordCount = 0;
+  let cosyVoice3StreamingLaneReplayOverlapCount = 0;
+  for (const group of groups.values()) {
+    if (group.length <= 1) continue;
+    duplicatedStreamingAudioUriGroupCount += 1;
+    duplicatedStreamingAudioUriPlayedRecordCount += group.filter(isPlayedSegmentRecord).length;
+    const playedLanes = new Set(group.filter(isPlayedSegmentRecord).map(normalizedSegmentPlaybackLane));
+    if (playedLanes.size > 1) cosyVoice3StreamingLaneReplayOverlapCount += 1;
+  }
+  return {
+    uniqueStreamingAudioUriCount: groups.size,
+    duplicatedStreamingAudioUriGroupCount,
+    duplicatedStreamingAudioUriPlayedRecordCount,
+    duplicateStreamingAudioUriPlayed: duplicatedStreamingAudioUriPlayedRecordCount > 1,
+    cosyVoice3StreamingLaneReplayOverlapCount,
+  };
+}
+
 function serverStreamingChunkCountFromTurn(turn) {
   const providerMode = firstString(turn, ["providerMode", "ttsProviderMode"]);
   if (providerMode !== "cosyvoice3_http_chunked_wav") return 0;
@@ -618,6 +652,7 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const serverStreamingChunkCount = serverStreamingChunkCountFromTurn(turn);
   const browserStreamingChunkRecords = allTurnSegmentRecords.filter(isCosyVoice3StreamingSegmentRecord);
   const browserStreamingChunkPlaybackCount = browserStreamingChunkRecords.filter(isPlayedSegmentRecord).length;
+  const streamingAudioUriDuplicateSummary = buildStreamingAudioUriDuplicateSummary(browserStreamingChunkRecords);
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
     : false;
@@ -842,6 +877,11 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     serverStreamingChunkCount,
     browserStreamingChunkPlaybackCount,
     browserStreamingChunkRecordCount: browserStreamingChunkRecords.length,
+    uniqueStreamingAudioUriCount: streamingAudioUriDuplicateSummary.uniqueStreamingAudioUriCount,
+    duplicatedStreamingAudioUriGroupCount: streamingAudioUriDuplicateSummary.duplicatedStreamingAudioUriGroupCount,
+    duplicatedStreamingAudioUriPlayedRecordCount: streamingAudioUriDuplicateSummary.duplicatedStreamingAudioUriPlayedRecordCount,
+    duplicateStreamingAudioUriPlayed: streamingAudioUriDuplicateSummary.duplicateStreamingAudioUriPlayed,
+    cosyVoice3StreamingLaneReplayOverlapCount: streamingAudioUriDuplicateSummary.cosyVoice3StreamingLaneReplayOverlapCount,
     segmentPlaybackRecordCount: allTurnSegmentRecords.length,
     earlyTtsFinalDuplicateType,
     earlyTtsFinalPrefixDuplicate,
@@ -1073,6 +1113,12 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
       if (turn.segmentPlaybackRecordCount === 0 || turn.browserStreamingChunkPlaybackCount === 0) {
         warnings.add("cosyvoice3_streaming_playback_truth_missing");
       }
+    }
+    if (turn.duplicatedStreamingAudioUriGroupCount > 0 && turn.duplicateStreamingAudioUriPlayed === true) {
+      warnings.add("cosyvoice3_streaming_duplicate_audio_uri_played");
+    }
+    if (turn.cosyVoice3StreamingLaneReplayOverlapCount > 0) {
+      warnings.add("cosyvoice3_streaming_lane_replay_overlap");
     }
     const earlyTtsPlaybackTruthSentUpstream = turn.earlyTtsPlaybackTruthUpstreamState === "sent" || turn.earlyTtsPlaybackTruthUpstreamState === "queued";
     if (earlyTtsPlaybackTruthSentUpstream && turn.earlyTtsPlaybackTruthServerReceived === false) {

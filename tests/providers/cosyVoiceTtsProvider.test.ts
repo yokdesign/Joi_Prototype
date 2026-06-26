@@ -35,6 +35,19 @@ function streamingWavFrameResponse(chunks: Uint8Array[]): Response {
   });
 }
 
+function streamingWavFrameResponseWithIndexes(entries: Array<{ index: number; chunk: Uint8Array }>): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      entries.forEach((entry) => controller.enqueue(joiWavChunkFrame(entry.index, entry.chunk)));
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/x-joi-wav-chunks" },
+  });
+}
+
 function pcm16Wav(samples: number[]): Uint8Array {
   const dataBytes = samples.length * 2;
   const bytes = new Uint8Array(44 + dataBytes);
@@ -532,6 +545,37 @@ describe("CosyVoiceTtsProvider", () => {
       chunkFormatClass: "wav_complete_per_chunk",
       audioFormat: "audio/wav",
     });
+    logSpy.mockRestore();
+  });
+
+  it("maps streaming segment lookups by callback order when CosyVoice3 chunk indexes are one-based", async () => {
+    const first = pcm16Wav([1, 2, 3]);
+    const second = pcm16Wav([4, 5, 6]);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponseWithIndexes([
+      { index: 1, chunk: first },
+      { index: 2, chunk: second },
+    ]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-streaming-one-based", "t1", "Joi 在这里。", () => {});
+
+    const firstArtifact = (provider as any).getStreamingSegmentArtifact("s-streaming-one-based", "t1", 0);
+    const secondArtifact = (provider as any).getStreamingSegmentArtifact("s-streaming-one-based", "t1", 1);
+    expect(firstArtifact).toMatchObject({
+      chunkIndex: 1,
+      audioUri: "/audio/tts-audio/s-streaming-one-based/t1-seg-001.wav",
+    });
+    expect(secondArtifact).toMatchObject({
+      chunkIndex: 2,
+      audioUri: "/audio/tts-audio/s-streaming-one-based/t1-seg-002.wav",
+    });
+    expect(secondArtifact.audioUri).not.toBe(firstArtifact.audioUri);
     logSpy.mockRestore();
   });
 
