@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-COSYVOICE3-STREAMING-CONTINUATION-GAP-AND-PLAYBACK-TRUTH-FIX-01` |
-| 名称 / Name | CosyVoice3 streaming continuation gap and playback truth fix |
+| ID | `WP-JOI-COSYVOICE3-STREAMING-SEGMENT-LIFECYCLE-AND-SILENCE-TRIM-GUARD-01` |
+| 名称 / Name | CosyVoice3 streaming segment lifecycle and silence trim guard |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `a3f953d56d49780a61728f672f762c602fd021a1` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `a995657fd7ef303d70e8f5c1a26ac08f92711df0` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：After post-dedup E2E session `debug-glsybk`, duplicate `audioUri` playback remained fixed (`duplicate groups=0`, `lane replay overlap=0`) but the analyzer still reported `playbackRecordCount=0 / playedTrue=0` despite `segmentPlaybackRecords=44`. This WP separates full-artifact playback truth from browser-observed streaming segment truth, preserves tri-state early-TTS server truth evidence, and adds early->next / continuation->main gap attribution (`queueWaitMs`, `upstreamWaitMs`, `gapSource`, `gapWarning`). Historical re-analysis now reports `SEGMENT_PLAYED_TRUE_COUNT=44`, `STREAMING_SEGMENT_PLAYBACK_TRUTH_STATUS=browser_segment_truth_observed`, warning `early_tts_playback_truth_server_evidence_missing`, and gap causes split between browser queue scheduling and main-remainder audio not ready. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, stage, commit, push, or Walla WEM touch. Recommended next WP after landing: rerun CosyVoice3 streaming browser E2E and, if gap persists, open `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-CONTINUATION-GAP-REDUCTION-01`. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Regularizes the unlanded post-E2E playback issue fix after Owner reported missing first audible sentence, intermittent streaming gaps, and electric/mechanical noise. Bounded five-piece analysis for session `debug-q4sexm` found all WAV artifacts present as 16-bit/24kHz with no clipping/extreme sample jumps, but many segment artifacts contained long leading low-energy spans. The WP keeps browser segment lifecycle hardening (`queuedSegmentKeys`, `playedSegmentKeys`, stable segment identity suppression, completed-segment playback truth guard) and makes PCM16 edge-silence trimming explicit default-off behind `JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0=true/1` with PCM16 mono/stereo 24kHz format guard, minimum-trim threshold, minimum remaining audio, and leading/trailing safety margins. No production default behavior change, provider route/model/interface/default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, Gemma tmux action, stage, commit, push, or Walla WEM touch. Recommended next WP after landing: rerun CosyVoice3 streaming browser E2E with the trim gate deliberately off first; only enable the trim gate in a separate explicitly authorized smoke. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

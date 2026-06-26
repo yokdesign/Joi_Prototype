@@ -84,17 +84,56 @@ function wavDataByteLength(bytes: Uint8Array): number {
   return 0;
 }
 
+function wavSamples(bytes: Uint8Array): number[] {
+  for (let offset = 12; offset + 8 <= bytes.byteLength;) {
+    const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+    const size = new DataView(bytes.buffer, bytes.byteOffset + offset + 4, 4).getUint32(0, true);
+    const start = offset + 8;
+    if (id === "data") {
+      const view = new DataView(bytes.buffer, bytes.byteOffset + start, size);
+      const samples: number[] = [];
+      for (let i = 0; i + 1 < size; i += 2) samples.push(view.getInt16(i, true));
+      return samples;
+    }
+    offset += 8 + size + (size % 2);
+  }
+  return [];
+}
+
+function countLeadingBelowThreshold(samples: number[], threshold = 180): number {
+  let count = 0;
+  for (const sample of samples) {
+    if (Math.abs(sample) > threshold) break;
+    count += 1;
+  }
+  return count;
+}
+
+function countTrailingBelowThreshold(samples: number[], threshold = 180): number {
+  let count = 0;
+  for (let i = samples.length - 1; i >= 0; i -= 1) {
+    if (Math.abs(samples[i]) > threshold) break;
+    count += 1;
+  }
+  return count;
+}
+
 describe("CosyVoiceTtsProvider", () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   let tmpRoot: string;
+  let originalPcm16EdgeSilenceTrimGate: string | undefined;
 
   beforeEach(async () => {
     fetchSpy = vi.spyOn(globalThis, "fetch");
     tmpRoot = await mkdtemp(join(tmpdir(), "joi-cosyvoice-tts-"));
+    originalPcm16EdgeSilenceTrimGate = process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0;
+    delete process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0;
   });
 
   afterEach(async () => {
     fetchSpy.mockRestore();
+    if (originalPcm16EdgeSilenceTrimGate === undefined) delete process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0;
+    else process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0 = originalPcm16EdgeSilenceTrimGate;
     await rm(tmpRoot, { recursive: true, force: true });
   });
 
@@ -487,6 +526,135 @@ describe("CosyVoiceTtsProvider", () => {
       artifactRouteUsed: true,
       cosyVoice3StreamingFallbackUsed: false,
     });
+    logSpy.mockRestore();
+  });
+
+  it("leaves CosyVoice3 streaming chunk edge silence unchanged by default", async () => {
+    const leadingSilence = Array(24_000).fill(0);
+    const speech = Array.from({ length: 2_400 }, (_value, index) => (index % 2 === 0 ? 1200 : -1200));
+    const trailingSilence = Array(14_400).fill(0);
+    const noisyChunk = pcm16Wav([...leadingSilence, ...speech, ...trailingSilence]);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponse([noisyChunk]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-streaming-trim-default", "t1", "Joi 在这里。", () => {});
+
+    const segment = await readFile(join(tmpRoot, "s-streaming-trim-default", "t1-seg-000.wav"));
+    expect(wavDataByteLength(new Uint8Array(segment))).toBe(wavDataByteLength(noisyChunk));
+    logSpy.mockRestore();
+  });
+
+  it("trims excessive leading and trailing low-energy silence from CosyVoice3 streaming chunks only when gated", async () => {
+    process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0 = "true";
+    const leadingSilence = Array(24_000).fill(0);
+    const speech = Array.from({ length: 2_400 }, (_value, index) => (index % 2 === 0 ? 1200 : -1200));
+    const trailingSilence = Array(14_400).fill(0);
+    const noisyChunk = pcm16Wav([...leadingSilence, ...speech, ...trailingSilence]);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponse([noisyChunk]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-streaming-trim", "t1", "Joi 在这里。", () => {});
+
+    const segment = await readFile(join(tmpRoot, "s-streaming-trim", "t1-seg-000.wav"));
+    const finalWav = await readFile(join(tmpRoot, "s-streaming-trim", "t1.wav"));
+    const originalDataBytes = wavDataByteLength(noisyChunk);
+    const segmentDataBytes = wavDataByteLength(new Uint8Array(segment));
+
+    expect(segmentDataBytes).toBeLessThan(originalDataBytes);
+    expect(segmentDataBytes).toBeGreaterThanOrEqual(speech.length * 2);
+    expect(segmentDataBytes).toBeLessThanOrEqual((speech.length + 6_000) * 2);
+    expect(wavDataByteLength(new Uint8Array(finalWav))).toBe(segmentDataBytes);
+    const diagnostics = provider.getLastSynthesisDiagnostics("s-streaming-trim", "t1") as any;
+    expect(diagnostics.segmentArtifacts[0].byteLength).toBe(segment.byteLength);
+    logSpy.mockRestore();
+  });
+
+  it("preserves short natural leading silence even when PCM16 edge trim is gated", async () => {
+    process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0 = "true";
+    const shortLeadingSilence = Array(4_800).fill(0);
+    const speech = Array.from({ length: 2_400 }, (_value, index) => (index % 2 === 0 ? 1200 : -1200));
+    const chunk = pcm16Wav([...shortLeadingSilence, ...speech]);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponse([chunk]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-streaming-short-leading", "t1", "Joi 在这里。", () => {});
+
+    const segment = await readFile(join(tmpRoot, "s-streaming-short-leading", "t1-seg-000.wav"));
+    expect(wavDataByteLength(new Uint8Array(segment))).toBe(wavDataByteLength(chunk));
+    logSpy.mockRestore();
+  });
+
+  it("does not aggressively remove low-energy voiced PCM16 audio", async () => {
+    process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0 = "true";
+    const lowEnergyVoice = Array.from({ length: 12_000 }, (_value, index) => (index % 2 === 0 ? 120 : -120));
+    const chunk = pcm16Wav(lowEnergyVoice);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponse([chunk]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-streaming-low-energy", "t1", "Joi 在这里。", () => {});
+
+    const segment = await readFile(join(tmpRoot, "s-streaming-low-energy", "t1-seg-000.wav"));
+    expect(wavDataByteLength(new Uint8Array(segment))).toBe(wavDataByteLength(chunk));
+    logSpy.mockRestore();
+  });
+
+  it("preserves a trailing safety margin when gated PCM16 edge trim removes long trailing silence", async () => {
+    process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0 = "true";
+    const speech = Array.from({ length: 4_800 }, (_value, index) => (index % 2 === 0 ? 1200 : -1200));
+    const trailingSilence = Array(24_000).fill(0);
+    const chunk = pcm16Wav([...speech, ...trailingSilence]);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponse([chunk]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-streaming-trailing-margin", "t1", "Joi 在这里。", () => {});
+
+    const segment = await readFile(join(tmpRoot, "s-streaming-trailing-margin", "t1-seg-000.wav"));
+    const samples = wavSamples(new Uint8Array(segment));
+    expect(wavDataByteLength(new Uint8Array(segment))).toBeLessThan(wavDataByteLength(chunk));
+    expect(countTrailingBelowThreshold(samples)).toBeGreaterThanOrEqual(2_000);
+    expect(countTrailingBelowThreshold(samples)).toBeLessThanOrEqual(3_600);
+    logSpy.mockRestore();
+  });
+
+  it("leaves non-streaming artifact fallback WAV bytes unchanged by default", async () => {
+    const leadingSilence = Array(24_000).fill(0);
+    const speech = Array.from({ length: 2_400 }, (_value, index) => (index % 2 === 0 ? 1200 : -1200));
+    const chunk = pcm16Wav([...leadingSilence, ...speech]);
+    fetchSpy.mockResolvedValue(okWavResponse(chunk));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({ audioRootDir: tmpRoot });
+
+    await provider.streamSpeak("s-artifact-default", "t1", "Joi 在这里。", () => {});
+
+    const finalWav = await readFile(join(tmpRoot, "s-artifact-default", "t1.wav"));
+    expect(wavDataByteLength(new Uint8Array(finalWav))).toBe(wavDataByteLength(chunk));
     logSpy.mockRestore();
   });
 

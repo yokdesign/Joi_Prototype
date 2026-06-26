@@ -1431,6 +1431,7 @@
   var acceptedSegmentPlaybackRecordKeys = Object.create(null);
   var acceptedSegmentPlaybackAudioUriKeys = Object.create(null);
   var suppressedSegmentPlaybackRecordKeys = Object.create(null);
+  var completedSegmentPlaybackRecordKeys = Object.create(null);
   var earlyTtsPlaybackTruthQueue = [];
   var EARLY_TTS_PLAYBACK_TRUTH_QUEUE_MAX = 64;
   // Light transcript ledger derived from existing debug_snapshot / turn_finished.
@@ -2285,6 +2286,7 @@
     acceptedSegmentPlaybackRecordKeys = Object.create(null);
     acceptedSegmentPlaybackAudioUriKeys = Object.create(null);
     suppressedSegmentPlaybackRecordKeys = Object.create(null);
+    completedSegmentPlaybackRecordKeys = Object.create(null);
     earlyTtsPlaybackTruthQueue = [];
     turnTranscripts.length = 0;
     turnDiagnosticsByTurnId = {};
@@ -2875,6 +2877,44 @@
     return Object.assign({}, rec);
   }
 
+  function markCompletedSegmentPlaybackRecord(info) {
+    completedSegmentPlaybackRecordKeys[segmentRecordKeyFromInfo(info)] = true;
+  }
+
+  function shouldSuppressSegmentPlaybackAlreadyEnded(info) {
+    return !!completedSegmentPlaybackRecordKeys[segmentRecordKeyFromInfo(info)];
+  }
+
+  function recordSegmentPlaybackDuplicateSuppressed(info, phase) {
+    var rec = segmentInfoFrom(info);
+    var diag = ensureTurnDiagnostic(rec.turnId);
+    if (diag) {
+      diag.cosyVoice3StreamingDuplicatePlaybackSuppressedCount = (nullableNumber(diag.cosyVoice3StreamingDuplicatePlaybackSuppressedCount) || 0) + 1;
+    }
+    log("streaming_segment_playback_duplicate_suppressed", {
+      turnId: rec.turnId,
+      parentTurnId: rec.parentTurnId,
+      rawTurnId: rec.rawTurnId,
+      segmentId: rec.segmentId,
+      lane: rec.lane,
+      generation: rec.generation,
+      segmentIndex: rec.segmentIndex,
+      chunkIndex: rec.chunkIndex,
+      audioUri: rec.audioUri,
+      providerMode: rec.providerMode,
+      chunkFormatClass: rec.chunkFormatClass,
+      phase: safeSegmentDiagnosticText(phase || "unknown", 40),
+      reason: "segment_already_ended",
+    });
+    rec.played = false;
+    rec.attempted = false;
+    rec.segmentPlaybackState = "suppressed";
+    rec.status = "suppressed";
+    rec.playbackEndReason = "streaming_segment_suppressed_duplicate_lifecycle";
+    rec.duplicateSuppressed = true;
+    return Object.assign({}, rec);
+  }
+
   function buildEarlyTtsPlaybackTruthItem(rec, playbackState, eventAt) {
     if (!rec || rec.lane !== "early_tts") return null;
     if (playbackState !== "playback_started" && playbackState !== "playback_ended") return null;
@@ -3019,6 +3059,7 @@
     rec.readyAt = rec.requestedAt;
     rec.playbackStartTurnId = null;
     rec.playbackEndReason = null;
+    if (shouldSuppressSegmentPlaybackAlreadyEnded(rec)) return recordSegmentPlaybackDuplicateSuppressed(rec, "ready");
     if (shouldSuppressSegmentPlaybackDuplicateAudioUri(rec)) return recordSegmentDuplicateAudioUriSuppressed(rec, "ready");
     markAcceptedSegmentPlaybackRecord(rec);
     pendingSegmentPlaybackRecords[segmentRecordKeyFromInfo(rec)] = rec;
@@ -3054,6 +3095,7 @@
   function recordSegmentPlaybackAttempt(info) {
     var base = segmentInfoFrom(info);
     if (shouldSuppressSegmentPlaybackDuplicateAudioUri(base)) return recordSegmentDuplicateAudioUriSuppressed(base, "attempt");
+    if (shouldSuppressSegmentPlaybackAlreadyEnded(base)) return recordSegmentPlaybackDuplicateSuppressed(base, "attempt");
     var key = segmentRecordKeyFromInfo(base);
     var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base) ? state.currentSegmentRecord : base);
     delete pendingSegmentPlaybackRecords[key];
@@ -3092,6 +3134,7 @@
   function recordSegmentPlaybackStart(info) {
     var base = segmentInfoFrom(info);
     if (shouldSuppressSegmentPlaybackDuplicateAudioUri(base)) return recordSegmentDuplicateAudioUriSuppressed(base, "start");
+    if (shouldSuppressSegmentPlaybackAlreadyEnded(base)) return recordSegmentPlaybackDuplicateSuppressed(base, "start");
     var key = segmentRecordKeyFromInfo(base);
     var rec = state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base)
       ? state.currentSegmentRecord
@@ -3133,6 +3176,7 @@
   function recordSegmentPlaybackEnd(reason, info) {
     var base = segmentInfoFrom(info);
     if (shouldSuppressSegmentPlaybackDuplicateAudioUri(base)) return recordSegmentDuplicateAudioUriSuppressed(base, "end");
+    if (shouldSuppressSegmentPlaybackAlreadyEnded(base)) return recordSegmentPlaybackDuplicateSuppressed(base, "end");
     var key = segmentRecordKeyFromInfo(base);
     var rec = state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base)
       ? state.currentSegmentRecord
@@ -3153,6 +3197,7 @@
       if (nullableNumber(diag.ttsFirstSegmentPlaybackEndedAt) === null) diag.ttsFirstSegmentPlaybackEndedAt = rec.endedAt;
       diag.segmentPlaybackTruthStatus = "truthful";
     }
+    markCompletedSegmentPlaybackRecord(rec);
     segmentPlaybackRecords.push(rec);
     if (segmentPlaybackRecords.length > 500) segmentPlaybackRecords.shift();
     log("streaming_segment_playback_end", {
@@ -3178,6 +3223,7 @@
     info = info || {};
     var base = segmentInfoFrom(info);
     if (shouldSuppressSegmentPlaybackDuplicateAudioUri(base)) return recordSegmentDuplicateAudioUriSuppressed(base, "cancel");
+    if (shouldSuppressSegmentPlaybackAlreadyEnded(base)) return recordSegmentPlaybackDuplicateSuppressed(base, "cancel");
     var key = segmentRecordKeyFromInfo(base);
     var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base) ? state.currentSegmentRecord : base);
     delete pendingSegmentPlaybackRecords[key];
@@ -3207,6 +3253,7 @@
       }
       diag.segmentPlaybackTruthStatus = "truthful";
     }
+    markCompletedSegmentPlaybackRecord(rec);
     segmentPlaybackRecords.push(rec);
     if (segmentPlaybackRecords.length > 500) segmentPlaybackRecords.shift();
     log("streaming_segment_playback_canceled", {

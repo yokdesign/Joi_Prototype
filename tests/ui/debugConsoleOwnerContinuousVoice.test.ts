@@ -283,11 +283,49 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(log.logs.map((entry: any) => entry.event)).toContain("cosyvoice3_streaming_duplicate_audio_uri_suppressed");
   });
 
+  it("suppresses repeated playback lifecycle events for the same streaming segment identity", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    const segment = {
+      turnId: "turn-repeat:continuation:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-repeat_continuation_0-seg-000.wav",
+      textPreview: "这段不能重播。",
+    };
+
+    api.registerVoiceTurn("turn-repeat");
+    api.recordSegmentPlaybackReady(segment);
+    api.recordSegmentPlaybackAttempt(segment);
+    api.recordSegmentPlaybackStart(segment);
+    api.recordSegmentPlaybackEnd("natural", segment);
+    api.recordSegmentPlaybackAttempt(segment);
+    api.recordSegmentPlaybackStart(segment);
+    api.recordSegmentPlaybackEnd("natural", segment);
+
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-repeat",
+      segmentId: "turn-repeat:continuation:0",
+      lane: "continuation_tts",
+      played: true,
+      segmentPlaybackState: "ended",
+    });
+    expect(log.logs.filter((entry: any) => entry.event === "streaming_segment_playback_start")).toHaveLength(1);
+    expect(log.logs.filter((entry: any) => entry.event === "streaming_segment_playback_end")).toHaveLength(1);
+    expect(log.logs.map((entry: any) => entry.event)).toContain("streaming_segment_playback_duplicate_suppressed");
+  });
+
   it("debug.html keeps the CosyVoice3 streaming audioUri queue idempotent", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
     expect(body).toContain("queuedAudioUriKeys");
+    expect(body).toContain("queuedSegmentKeys");
+    expect(body).toContain("playedSegmentKeys");
     expect(body).toContain("streamingSegmentAudioUriQueueKey");
+    expect(body).toContain("streamingSegmentIdentityQueueKey");
     expect(body).toContain("cosyvoice3_streaming_duplicate_audio_uri_suppressed");
+    expect(body).toContain("browser_queue_duplicate_segment");
+    expect(body).toContain("browser_queue_already_played_segment");
   });
 
   it("debug.html prefers explicit streaming chunk audioUri over legacy synthetic segment probes", () => {

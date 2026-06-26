@@ -8,6 +8,28 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## CosyVoice3 Streaming Segment Lifecycle / Silence Trim Guard
+
+`WP-JOI-COSYVOICE3-STREAMING-SEGMENT-LIFECYCLE-AND-SILENCE-TRIM-GUARD-01` is REVIEW READY / NO_COMMIT on baseline `a995657fd7ef303d70e8f5c1a26ac08f92711df0`. It regularizes the unlanded fix prepared after Owner reported that one or more first sentences were visible as text but not heard, streaming playback had intermittent gaps, and generated speech sometimes sounded mechanically noisy.
+
+`WP-JOI-COSYVOICE3-STREAMING-SEGMENT-LIFECYCLE-AND-SILENCE-TRIM-GUARD-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `a995657fd7ef303d70e8f5c1a26ac08f92711df0`。它整理 Owner 报告后的未落地修复：一轮或多轮首句文字可见但未听到、streaming playback 有间歇性空档、生成语音偶发机械感杂音。
+
+Bounded five-piece analysis of session `debug-q4sexm` found no missing WAVs, no clipping, no near-clipping, and no extreme adjacent sample jumps across the inspected WAV set. The actionable evidence was instead twofold: the browser/export path could allow already-ended streaming segment identities to re-enter playback lifecycle, and 20/39 segment playback artifacts had leading low-energy spans above 500ms, with the worst early-TTS artifact around 2.26s.
+
+对 session `debug-q4sexm` 的 bounded 五件套分析未发现 WAV 缺失、削波、近削波或极端相邻采样跳变。可执行证据主要有两类：browser/export path 可能允许已经 ended 的 streaming segment identity 再次进入 playback lifecycle；同时 39 个 segment playback artifacts 中有 20 个开头低能量超过 500ms，最严重 early-TTS artifact 约 2.26s。
+
+The segment lifecycle fix is default-preserving: `debug.html` now tracks queued and already-played streaming segment identities (`queuedSegmentKeys`, `playedSegmentKeys`) in addition to audioUri keys, suppresses duplicate segment queue entries, and refuses to replay a segment after it has ended. Owner Continuous playback truth now keeps a completed-segment guard so repeated attempt/start/end calls for the same segment identity are logged as bounded suppression instead of becoming duplicate playback records.
+
+Segment lifecycle 修复保持默认行为：`debug.html` 除 audioUri key 外，新增 queued 与 already-played streaming segment identity tracking（`queuedSegmentKeys`、`playedSegmentKeys`），抑制重复 segment 入队，并拒绝 ended segment 再次播放。Owner Continuous playback truth 现在有 completed-segment guard；同一 segment identity 的重复 attempt/start/end 会被记录为 bounded suppression，而不是进入重复 playback records。
+
+PCM16 edge-silence trimming is now explicit default-off behind `JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0=true/1`. When enabled, it only applies to clearly PCM16 mono/stereo 24kHz WAV, does not trim short natural boundary silence, preserves leading/trailing safety margins, and refuses to trim if remaining audio would become too short. Artifact fallback and non-streaming behavior are unchanged by default.
+
+PCM16 edge-silence trimming 现在由 `JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0=true/1` 显式 default-off gate 控制。开启时，它只作用于明确的 PCM16 mono/stereo 24kHz WAV，不裁短自然边界静音，保留前后 safety margin，并在剩余音频过短时拒绝裁剪。Artifact fallback 与 non-streaming behavior 默认不变。
+
+This WP did not run runtime/browser/OPC E2E, did not call `/recognize`, `/synthesize`, or `/stream_synthesize`, and did not change provider route, model, interface, default behavior, `.env`, secrets, persistent tunnels, Gemma tmux, or Walla WEM. After landing, rerun CosyVoice3 streaming browser E2E with trim gate off first; only enable the trim gate in a separate explicitly authorized smoke if Owner wants to evaluate first-sentence audibility and gap reduction.
+
+本 WP 未运行 runtime/browser/OPC E2E，未调用 `/recognize`、`/synthesize` 或 `/stream_synthesize`，未改变 provider route、model、interface、default behavior、`.env`、secrets、persistent tunnels、Gemma tmux 或 Walla WEM。Landing 后应先在 trim gate 关闭状态下重跑 CosyVoice3 streaming browser E2E；若 Owner 要评估首句可闻性与 gap reduction，再通过单独授权 smoke 显式开启 trim gate。
+
 
 ## Wan-Streamer v0.1 Realtime AV Research / Wan-Streamer v0.1 实时音视频研究
 

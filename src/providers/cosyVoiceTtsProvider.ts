@@ -177,6 +177,10 @@ const DEFAULTS = {
 
 const DEFAULT_AUDIO_SAMPLE_RATE = 24_000;
 const DEFAULT_AUDIO_CHANNELS = 1;
+const WAV_SILENCE_TRIM_THRESHOLD = 180;
+const WAV_SILENCE_TRIM_MIN_MS = 300;
+const WAV_SILENCE_TRIM_KEEP_MS = 120;
+const WAV_SILENCE_TRIM_MIN_REMAINING_MS = 240;
 
 interface DumpedAudioArtifact {
   readonly artifactPath: string;
@@ -410,11 +414,12 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
           failure = result;
           break;
         }
-        audioChunks.push(result.bytes);
+        const normalizedAudioBytes = trimPcm16WavSilence(result.bytes);
+        audioChunks.push(normalizedAudioBytes);
         if (this.streamingVerticalSliceEnabled) {
           const segmentWriteStartedAt = Date.now();
           try {
-            const segmentArtifact = await this.dumpSegmentAudioFile(sessionId, turnId, i, result.bytes);
+            const segmentArtifact = await this.dumpSegmentAudioFile(sessionId, turnId, i, normalizedAudioBytes);
             const segmentWriteCompletedAt = Date.now();
             segmentArtifacts.push({
               chunkIndex: i,
@@ -639,14 +644,15 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
           if (!isCompleteWav(payload)) {
             return { ok: false, reason: "streaming_chunk_format_unknown", errorClass: "invalid_audio" };
           }
+          const normalizedPayload = trimPcm16WavSilence(payload);
           const receivedAt = Date.now();
           if (firstChunkAt === null) firstChunkAt = receivedAt;
           const writeStartedAt = Date.now();
-          const segmentArtifact = await this.dumpSegmentAudioFile(sessionId, turnId, frame.index, payload);
+          const segmentArtifact = await this.dumpSegmentAudioFile(sessionId, turnId, frame.index, normalizedPayload);
           const playableAt = Date.now();
           if (firstPlayableAt === null) firstPlayableAt = playableAt;
-          audioChunks.push(payload);
-          const chunkSizeClass = classifyAudioChunkSize(payload.byteLength);
+          audioChunks.push(normalizedPayload);
+          const chunkSizeClass = classifyAudioChunkSize(normalizedPayload.byteLength);
           chunkSizeClasses.push(chunkSizeClass);
           chunkTimings.push({
             chunkIndex: frame.index + 1,
@@ -988,6 +994,101 @@ function findWhitespaceBoundary(input: string, start: number, end: number, minBo
     if (/\s/u.test(input[i])) return i;
   }
   return null;
+}
+
+function isPcm16EdgeSilenceTrimEnabled(): boolean {
+  const value = process.env.JOI_COSYVOICE_PCM16_EDGE_SILENCE_TRIM_V0;
+  return value === "true" || value === "1";
+}
+
+function trimPcm16WavSilence(bytes: Uint8Array): Uint8Array {
+  if (!isPcm16EdgeSilenceTrimEnabled()) return bytes;
+  const parsed = parseWavChunk(bytes);
+  if (!parsed) return bytes;
+  const fmt = parsePcm16WavFormat(parsed.fmt);
+  if (!fmt) return bytes;
+  const frameCount = Math.floor(parsed.data.byteLength / fmt.blockAlign);
+  if (frameCount <= 0) return bytes;
+  const firstActive = findFirstActivePcm16Frame(parsed.data, fmt);
+  if (firstActive === null) return bytes;
+  const lastActive = findLastActivePcm16Frame(parsed.data, fmt);
+  if (lastActive === null || lastActive < firstActive) return bytes;
+
+  const minTrimFrames = Math.max(1, Math.floor((fmt.sampleRate * WAV_SILENCE_TRIM_MIN_MS) / 1000));
+  const keepFrames = Math.max(1, Math.floor((fmt.sampleRate * WAV_SILENCE_TRIM_KEEP_MS) / 1000));
+  const leadingSilentFrames = firstActive;
+  const trailingSilentFrames = frameCount - lastActive - 1;
+  const startFrame = leadingSilentFrames >= minTrimFrames ? Math.max(0, firstActive - keepFrames) : 0;
+  const endFrame = trailingSilentFrames >= minTrimFrames ? Math.min(frameCount, lastActive + 1 + keepFrames) : frameCount;
+  if (startFrame === 0 && endFrame === frameCount) return bytes;
+  if (endFrame <= startFrame) return bytes;
+  const minRemainingFrames = Math.max(1, Math.floor((fmt.sampleRate * WAV_SILENCE_TRIM_MIN_REMAINING_MS) / 1000));
+  if (endFrame - startFrame < minRemainingFrames) return bytes;
+
+  const dataStart = startFrame * fmt.blockAlign;
+  const dataEnd = endFrame * fmt.blockAlign;
+  return buildPcmWavChunk(parsed.fmt, parsed.data.slice(dataStart, dataEnd));
+}
+
+interface Pcm16WavFormat {
+  readonly channels: number;
+  readonly sampleRate: number;
+  readonly blockAlign: number;
+}
+
+function parsePcm16WavFormat(fmt: Uint8Array): Pcm16WavFormat | null {
+  if (fmt.byteLength < 16) return null;
+  const view = new DataView(fmt.buffer, fmt.byteOffset, fmt.byteLength);
+  const audioFormat = view.getUint16(0, true);
+  const channels = view.getUint16(2, true);
+  const sampleRate = view.getUint32(4, true);
+  const blockAlign = view.getUint16(12, true);
+  const bitsPerSample = view.getUint16(14, true);
+  if (audioFormat !== 1 || bitsPerSample !== 16 || (channels !== 1 && channels !== 2) || blockAlign !== channels * 2 || sampleRate !== DEFAULT_AUDIO_SAMPLE_RATE) return null;
+  return { channels, sampleRate, blockAlign };
+}
+
+function pcm16FramePeak(data: Uint8Array, frameIndex: number, fmt: Pcm16WavFormat): number {
+  const offset = frameIndex * fmt.blockAlign;
+  if (offset + fmt.blockAlign > data.byteLength) return 0;
+  const view = new DataView(data.buffer, data.byteOffset + offset, fmt.blockAlign);
+  let peak = 0;
+  for (let channel = 0; channel < fmt.channels; channel += 1) {
+    peak = Math.max(peak, Math.abs(view.getInt16(channel * 2, true)));
+  }
+  return peak;
+}
+
+function findFirstActivePcm16Frame(data: Uint8Array, fmt: Pcm16WavFormat): number | null {
+  const frameCount = Math.floor(data.byteLength / fmt.blockAlign);
+  for (let frame = 0; frame < frameCount; frame += 1) {
+    if (pcm16FramePeak(data, frame, fmt) > WAV_SILENCE_TRIM_THRESHOLD) return frame;
+  }
+  return null;
+}
+
+function findLastActivePcm16Frame(data: Uint8Array, fmt: Pcm16WavFormat): number | null {
+  const frameCount = Math.floor(data.byteLength / fmt.blockAlign);
+  for (let frame = frameCount - 1; frame >= 0; frame -= 1) {
+    if (pcm16FramePeak(data, frame, fmt) > WAV_SILENCE_TRIM_THRESHOLD) return frame;
+  }
+  return null;
+}
+
+function buildPcmWavChunk(fmt: Uint8Array, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + 8 + fmt.byteLength + 8 + data.byteLength);
+  const view = new DataView(out.buffer);
+  writeAscii(out, 0, "RIFF");
+  view.setUint32(4, out.byteLength - 8, true);
+  writeAscii(out, 8, "WAVE");
+  writeAscii(out, 12, "fmt ");
+  view.setUint32(16, fmt.byteLength, true);
+  out.set(fmt, 20);
+  const dataHeader = 20 + fmt.byteLength;
+  writeAscii(out, dataHeader, "data");
+  view.setUint32(dataHeader + 4, data.byteLength, true);
+  out.set(data, dataHeader + 8);
+  return out;
 }
 
 function mergeWavChunks(chunks: Uint8Array[]): Uint8Array | null {
