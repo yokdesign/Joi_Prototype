@@ -598,6 +598,25 @@ type ServerResponseTiming = {
     | "unknown";
   ttsLatencyWarning: string | null;
   ttsFirstAudioAvailableDuringSynthesis: boolean | null;
+  providerMode: string | null;
+  ttsProviderMode: string | null;
+  cosyVoice3StreamingVerticalSliceEnabled: boolean;
+  cosyVoice3StreamingUrlConfigured: boolean;
+  ttsFirstByteAt: number | null;
+  ttsFirstChunkAt: number | null;
+  ttsFirstPlayableAt: number | null;
+  streamResponseCompletedAt: number | null;
+  ttsRequestToFirstByteMs: number | null;
+  ttsRequestToFirstPlayableMs: number | null;
+  firstPlayableBeforeFullResponse: boolean | null;
+  chunkFormatClass: string | null;
+  chunkSizeClasses: string[];
+  playbackUnderrunCount: number | null;
+  segmentQueueGapMs: number | null;
+  artifactRouteUsed: boolean | null;
+  cosyVoice3StreamingFallbackUsed: boolean;
+  cosyVoice3StreamingFallbackReason: string | null;
+  cosyVoice3StreamingErrorClass: string | null;
   dominantPostAsrLatencyBucket:
     | "llm_wait"
     | "llm_generation"
@@ -922,6 +941,34 @@ function applyTtsSynthesisDiagnostics(
   if (typeof diagnostics.ttsFirstAudioAvailableDuringSynthesis === "boolean") {
     timing.ttsFirstAudioAvailableDuringSynthesis = diagnostics.ttsFirstAudioAvailableDuringSynthesis;
   }
+  timing.providerMode = stringOrNull(diagnostics.providerMode) ?? timing.providerMode;
+  timing.ttsProviderMode = stringOrNull(diagnostics.ttsProviderMode) ?? timing.ttsProviderMode;
+  if (typeof diagnostics.cosyVoice3StreamingVerticalSliceEnabled === "boolean") {
+    timing.cosyVoice3StreamingVerticalSliceEnabled = diagnostics.cosyVoice3StreamingVerticalSliceEnabled;
+  }
+  if (typeof diagnostics.cosyVoice3StreamingUrlConfigured === "boolean") {
+    timing.cosyVoice3StreamingUrlConfigured = diagnostics.cosyVoice3StreamingUrlConfigured;
+  }
+  timing.ttsFirstByteAt = finiteNumber(diagnostics.ttsFirstByteAt) ?? timing.ttsFirstByteAt;
+  timing.ttsFirstChunkAt = finiteNumber(diagnostics.ttsFirstChunkAt) ?? timing.ttsFirstChunkAt;
+  timing.ttsFirstPlayableAt = finiteNumber(diagnostics.ttsFirstPlayableAt) ?? timing.ttsFirstPlayableAt;
+  timing.streamResponseCompletedAt = finiteNumber(diagnostics.streamResponseCompletedAt) ?? timing.streamResponseCompletedAt;
+  timing.ttsRequestToFirstByteMs = finiteNumber(diagnostics.ttsRequestToFirstByteMs) ?? timing.ttsRequestToFirstByteMs;
+  timing.ttsRequestToFirstPlayableMs = finiteNumber(diagnostics.ttsRequestToFirstPlayableMs) ?? timing.ttsRequestToFirstPlayableMs;
+  if (typeof diagnostics.firstPlayableBeforeFullResponse === "boolean") {
+    timing.firstPlayableBeforeFullResponse = diagnostics.firstPlayableBeforeFullResponse;
+  }
+  timing.chunkFormatClass = stringOrNull(diagnostics.chunkFormatClass) ?? timing.chunkFormatClass;
+  const chunkSizeClasses = stringArray(diagnostics.chunkSizeClasses);
+  if (chunkSizeClasses.length) timing.chunkSizeClasses = chunkSizeClasses.slice(0, 16);
+  timing.playbackUnderrunCount = finiteNumber(diagnostics.playbackUnderrunCount) ?? timing.playbackUnderrunCount;
+  timing.segmentQueueGapMs = finiteNumber(diagnostics.segmentQueueGapMs) ?? timing.segmentQueueGapMs;
+  if (typeof diagnostics.artifactRouteUsed === "boolean") timing.artifactRouteUsed = diagnostics.artifactRouteUsed;
+  if (typeof diagnostics.cosyVoice3StreamingFallbackUsed === "boolean") {
+    timing.cosyVoice3StreamingFallbackUsed = diagnostics.cosyVoice3StreamingFallbackUsed;
+  }
+  timing.cosyVoice3StreamingFallbackReason = stringOrNull(diagnostics.cosyVoice3StreamingFallbackReason) ?? timing.cosyVoice3StreamingFallbackReason;
+  timing.cosyVoice3StreamingErrorClass = stringOrNull(diagnostics.cosyVoice3StreamingErrorClass) ?? timing.cosyVoice3StreamingErrorClass;
 }
 
 function applyLlmProviderIdentity(
@@ -1519,6 +1566,25 @@ function createEmptyServerResponseTiming(
     dominantTtsLatencyBucket: "unknown",
     ttsLatencyWarning: null,
     ttsFirstAudioAvailableDuringSynthesis: null,
+    providerMode: null,
+    ttsProviderMode: null,
+    cosyVoice3StreamingVerticalSliceEnabled: false,
+    cosyVoice3StreamingUrlConfigured: false,
+    ttsFirstByteAt: null,
+    ttsFirstChunkAt: null,
+    ttsFirstPlayableAt: null,
+    streamResponseCompletedAt: null,
+    ttsRequestToFirstByteMs: null,
+    ttsRequestToFirstPlayableMs: null,
+    firstPlayableBeforeFullResponse: null,
+    chunkFormatClass: null,
+    chunkSizeClasses: [],
+    playbackUnderrunCount: null,
+    segmentQueueGapMs: null,
+    artifactRouteUsed: null,
+    cosyVoice3StreamingFallbackUsed: false,
+    cosyVoice3StreamingFallbackReason: null,
+    cosyVoice3StreamingErrorClass: null,
     dominantPostAsrLatencyBucket: "unknown",
     dominantPostAsrLatencyMs: null,
     postAsrLatencyWarning: null,

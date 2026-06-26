@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-OPC-COSYVOICE3-STREAMING-SERVICE-BRINGUP-IMPLEMENT-01` |
-| 名称 / Name | OPC CosyVoice3 streaming service bringup implement findings |
+| ID | `WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01` |
+| 名称 / Name | TTS CosyVoice3 streaming vertical slice |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI -> bounded OPC temporary sidecar probe |
-| 基线 commit / Baseline | `153fed119382c2d241fec46e3828a5d30343e12b` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `742a85d6330726c8892c1a9d984757a042b242eb` (= origin/main after Doc 238 landing) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 238 findings. A temporary local-only OPC sidecar on `127.0.0.1:8898` loaded the existing CosyVoice3 model, emitted HTTP chunked complete-WAV frames with first playable chunks before full response completion, and was stopped cleanly. Existing artifact service `8897` and persistent HIMO tunnels stayed untouched. Classification: `OPC_COSYVOICE3_STREAMING_TEMP_SERVICE_WORKS_BUT_CHUNK_FORMAT_NEEDS_ADAPTER`. Recommended next WP: `WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01`. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 239 and a default-off HIMO CosyVoice3 streaming adapter for the Doc 238 temporary `JOI-CHUNK ... wav` protocol. The new path is gated by `JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0` + `JOI_COSYVOICE3_STREAMING_TTS_URL`, preserves current artifact `/synthesize` as default/fallback, and records bounded first-byte / first-chunk / first-playable / chunk-format / fallback evidence. Bounded fixed-text smoke against a temporary OPC sidecar passed with first playable before full response completion and `artifactRouteUsed=false`; browser/Owner E2E is not run in this WP. No provider interface/default route/model change, no `.env`, no `/recognize`, no persistent tunnel lifecycle action, and Walla WEM untouched. Recommended next WP after landing: `WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01`. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

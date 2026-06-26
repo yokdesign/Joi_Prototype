@@ -424,6 +424,83 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
   });
 
 
+  it("normalizes CosyVoice3 HTTP streaming evidence fields and warns when playback truth is missing", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-cosy-stream",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        cosyVoice3StreamingUrlConfigured: true,
+        ttsFirstByteAt: 2_500,
+        ttsFirstChunkAt: 2_650,
+        ttsFirstPlayableAt: 2_700,
+        streamResponseCompletedAt: 3_500,
+        ttsRequestToFirstByteMs: 50,
+        ttsRequestToFirstPlayableMs: 250,
+        firstPlayableBeforeFullResponse: true,
+        chunkFormatClass: "wav_complete_per_chunk",
+        chunkSizeClasses: ["small", "small"],
+        playbackUnderrunCount: 0,
+        segmentQueueGapMs: 120,
+        artifactRouteUsed: false,
+        cosyVoice3StreamingFallbackUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        cosyVoice3StreamingUrlConfigured: true,
+        ttsFirstByteAt: 2_500,
+        ttsFirstChunkAt: 2_650,
+        ttsFirstPlayableAt: 2_700,
+        streamResponseCompletedAt: 3_500,
+        ttsRequestToFirstPlayableMs: 250,
+        firstPlayableBeforeFullResponse: true,
+        chunkFormatClass: "wav_complete_per_chunk",
+        chunkSizeClasses: ["small", "small"],
+        playbackUnderrunCount: 0,
+        segmentQueueGapMs: 120,
+        artifactRouteUsed: false,
+        cosyVoice3StreamingFallbackUsed: false,
+      });
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_playback_truth_missing");
+      expect(analysis.warnings).not.toContain("cosyvoice3_streaming_first_chunk_missing");
+      expect(analysis.warnings).not.toContain("cosyvoice3_streaming_fallback_to_artifact");
+      expect(analysis.warnings).not.toContain("cosyvoice3_streaming_chunk_format_unknown");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+    });
+  });
+
+
+  it("warns when CosyVoice3 HTTP streaming falls back to artifact or has unknown chunk format", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-cosy-fallback",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingFallbackUsed: true,
+        streamingFallbackUsed: true,
+        chunkFormatClass: "unknown",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_first_chunk_missing");
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_fallback_to_artifact");
+      expect(analysis.warnings).toContain("cosyvoice3_streaming_chunk_format_unknown");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+    });
+  });
+
+
   it("does not warn backend gate missing when server segment writer is explicitly enabled", async () => {
     await withExportFixture([
       timeline({

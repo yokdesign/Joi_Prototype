@@ -1780,6 +1780,14 @@
       "ttsRequestToFirstChunkCompleteMs",
       "ttsFirstChunkDurationMs",
       "ttsFirstChunkToCompleteMs",
+      "ttsFirstByteAt",
+      "ttsFirstChunkAt",
+      "ttsFirstPlayableAt",
+      "streamResponseCompletedAt",
+      "ttsRequestToFirstByteMs",
+      "ttsRequestToFirstPlayableMs",
+      "playbackUnderrunCount",
+      "segmentQueueGapMs",
       "ttsChunkCount",
       "ttsChunkDurationP50Ms",
       "ttsChunkDurationP95Ms",
@@ -1868,6 +1876,11 @@
       "ttsProvider",
       "ttsVoice",
       "ttsFormat",
+      "providerMode",
+      "ttsProviderMode",
+      "chunkFormatClass",
+      "cosyVoice3StreamingFallbackReason",
+      "cosyVoice3StreamingErrorClass",
       "ttsChunkingStrategy",
       "ttsTimingStatus",
       "dominantTtsLatencyBucket",
@@ -1929,7 +1942,12 @@
       "finalTtsContinuationTextGenerated",
       "finalTtsSkippedBecauseEarlyCoveredFullFinal",
       "finalTtsPrefixRemovalApplied",
-      "finalTtsPrefixDuplicateRisk"
+      "finalTtsPrefixDuplicateRisk",
+      "cosyVoice3StreamingVerticalSliceEnabled",
+      "cosyVoice3StreamingUrlConfigured",
+      "firstPlayableBeforeFullResponse",
+      "artifactRouteUsed",
+      "cosyVoice3StreamingFallbackUsed"
     ];
     for (var b = 0; b < booleanFields.length; b += 1) {
       var bkey = booleanFields[b];
@@ -1979,6 +1997,9 @@
     }
     if (Array.isArray(responseTiming.ttsSpeechNormalizationRulesApplied)) {
       diag.ttsSpeechNormalizationRulesApplied = responseTiming.ttsSpeechNormalizationRulesApplied.slice(0, 16).map(function (rule) { return stringOrEmpty(rule).slice(0, 80); }).filter(Boolean);
+    }
+    if (Array.isArray(responseTiming.chunkSizeClasses)) {
+      diag.chunkSizeClasses = responseTiming.chunkSizeClasses.slice(0, 16).map(function (item) { return stringOrEmpty(item).slice(0, 40); }).filter(Boolean);
     }
     if (typeof responseTiming.memoryWriteAttempted === "boolean") {
       diag.memoryWriteAttempted = responseTiming.memoryWriteAttempted;

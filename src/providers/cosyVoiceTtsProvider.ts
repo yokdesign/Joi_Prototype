@@ -18,6 +18,8 @@ export interface CosyVoiceTtsProviderConfig {
   audioRootDir?: string;
   chunkSize?: number;
   streamingVerticalSliceEnabled?: boolean;
+  cosyVoice3StreamingVerticalSliceEnabled?: boolean;
+  cosyVoice3StreamingUrl?: string;
   artifactLifecycleObserver?: (observation: MainVoiceAudioArtifactObservation) => void;
 }
 
@@ -29,6 +31,13 @@ export type CosyVoiceTtsLatencyBucket =
   | "artifact_write"
   | "artifact_after_completion_architecture"
   | "unknown";
+
+export type CosyVoice3StreamingProviderMode =
+  | "cosyvoice3_artifact_wav"
+  | "cosyvoice3_segment_artifact_wav"
+  | "cosyvoice3_http_chunked_wav";
+
+export type CosyVoice3StreamingChunkFormatClass = "wav_complete_per_chunk" | "unknown";
 
 export interface CosyVoiceTtsSegmentArtifactDiagnostic {
   readonly chunkIndex: number;
@@ -42,6 +51,11 @@ export interface CosyVoiceTtsSegmentArtifactDiagnostic {
   readonly audioUri: string;
   readonly byteLength: number;
   readonly audioFormat: "audio/wav";
+  readonly providerMode?: CosyVoice3StreamingProviderMode;
+  readonly chunkSizeClass?: string;
+  readonly chunkFormatClass?: CosyVoice3StreamingChunkFormatClass;
+  readonly chunkReceivedAt?: number;
+  readonly chunkPlayableAt?: number;
 }
 
 export interface CosyVoiceTtsSynthesisDiagnostics {
@@ -94,6 +108,25 @@ export interface CosyVoiceTtsSynthesisDiagnostics {
   readonly dominantTtsLatencyBucket: CosyVoiceTtsLatencyBucket;
   readonly ttsLatencyWarning: string | null;
   readonly ttsFirstAudioAvailableDuringSynthesis: boolean;
+  readonly providerMode: CosyVoice3StreamingProviderMode;
+  readonly ttsProviderMode: CosyVoice3StreamingProviderMode;
+  readonly cosyVoice3StreamingVerticalSliceEnabled: boolean;
+  readonly cosyVoice3StreamingUrlConfigured: boolean;
+  readonly ttsFirstByteAt: number | null;
+  readonly ttsFirstChunkAt: number | null;
+  readonly ttsFirstPlayableAt: number | null;
+  readonly streamResponseCompletedAt: number | null;
+  readonly ttsRequestToFirstByteMs: number | null;
+  readonly ttsRequestToFirstPlayableMs: number | null;
+  readonly firstPlayableBeforeFullResponse: boolean | null;
+  readonly chunkFormatClass: CosyVoice3StreamingChunkFormatClass | null;
+  readonly chunkSizeClasses: string[];
+  readonly playbackUnderrunCount: number | null;
+  readonly segmentQueueGapMs: number | null;
+  readonly artifactRouteUsed: boolean;
+  readonly cosyVoice3StreamingFallbackUsed: boolean;
+  readonly cosyVoice3StreamingFallbackReason: string | null;
+  readonly cosyVoice3StreamingErrorClass: string | null;
   readonly streamingVoiceEnabled: boolean;
   readonly llmStreamingEnabled: false;
   readonly ttsSegmentCount: number;
@@ -171,6 +204,32 @@ type SynthesisFailure = {
 
 type SynthesisResult = SynthesisSuccess | SynthesisFailure;
 
+type CosyVoice3StreamingSuccess = {
+  readonly ok: true;
+  readonly audioChunks: Uint8Array[];
+  readonly chunkTimings: ChunkSynthesisTiming[];
+  readonly segmentArtifacts: CosyVoiceTtsSegmentArtifactDiagnostic[];
+  readonly firstByteAt: number | null;
+  readonly firstChunkAt: number | null;
+  readonly firstPlayableAt: number | null;
+  readonly responseCompletedAt: number;
+  readonly chunkFormatClass: CosyVoice3StreamingChunkFormatClass;
+  readonly chunkSizeClasses: string[];
+};
+
+type CosyVoice3StreamingFailure = {
+  readonly ok: false;
+  readonly reason: string;
+  readonly errorClass: string;
+};
+
+type CosyVoice3StreamingResult = CosyVoice3StreamingSuccess | CosyVoice3StreamingFailure;
+
+type JoiChunkFrameReadResult =
+  | { readonly ok: true; readonly kind: "chunk"; readonly index: number; readonly payload: Uint8Array<ArrayBufferLike>; readonly remaining: Uint8Array<ArrayBufferLike> }
+  | { readonly ok: true; readonly kind: "end"; readonly remaining: Uint8Array<ArrayBufferLike> }
+  | { readonly ok: false; readonly reason: string };
+
 interface ParsedWavChunk {
   readonly fmt: Uint8Array;
   readonly data: Uint8Array;
@@ -197,6 +256,8 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
   private readonly audioRootDir: string;
   private readonly chunkSize: number;
   private readonly streamingVerticalSliceEnabled: boolean;
+  private readonly cosyVoice3StreamingVerticalSliceEnabled: boolean;
+  private readonly cosyVoice3StreamingUrl: string | null;
   private readonly artifactLifecycleObserver?: (observation: MainVoiceAudioArtifactObservation) => void;
 
   constructor(config: CosyVoiceTtsProviderConfig = {}) {
@@ -208,6 +269,8 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     this.audioRootDir = config.audioRootDir ?? join(process.cwd(), "artifacts", "tts-audio");
     this.chunkSize = config.chunkSize ?? DEFAULTS.chunkSize;
     this.streamingVerticalSliceEnabled = config.streamingVerticalSliceEnabled === true;
+    this.cosyVoice3StreamingVerticalSliceEnabled = config.cosyVoice3StreamingVerticalSliceEnabled === true;
+    this.cosyVoice3StreamingUrl = config.cosyVoice3StreamingUrl ? config.cosyVoice3StreamingUrl.trim() : null;
     this.artifactLifecycleObserver = config.artifactLifecycleObserver;
   }
 
@@ -259,8 +322,52 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
       const chunkTimings: ChunkSynthesisTiming[] = [];
       const segmentArtifacts: CosyVoiceTtsSegmentArtifactDiagnostic[] = [];
       let failure: SynthesisFailure | null = null;
+      let providerMode: CosyVoice3StreamingProviderMode = this.streamingVerticalSliceEnabled
+        ? "cosyvoice3_segment_artifact_wav"
+        : "cosyvoice3_artifact_wav";
+      let artifactRouteUsed = true;
+      let cosyVoice3StreamingFallbackUsed = false;
+      let cosyVoice3StreamingFallbackReason: string | null = null;
+      let cosyVoice3StreamingErrorClass: string | null = null;
+      let ttsFirstByteAt: number | null = null;
+      let ttsFirstChunkAt: number | null = null;
+      let ttsFirstPlayableAt: number | null = null;
+      let streamResponseCompletedAt: number | null = null;
+      let chunkFormatClass: CosyVoice3StreamingChunkFormatClass | null = null;
+      let chunkSizeClasses: string[] = [];
 
-      for (let i = 0; i < synthesisTexts.length; i += 1) {
+      if (this.cosyVoice3StreamingVerticalSliceEnabled) {
+        const streamingResult = await this.tryCosyVoice3StreamingSynthesize(inputText, controller, sessionId, turnId);
+        if (controller.signal.aborted) return;
+        if (streamingResult.ok) {
+          providerMode = "cosyvoice3_http_chunked_wav";
+          artifactRouteUsed = false;
+          ttsFirstByteAt = streamingResult.firstByteAt;
+          ttsFirstChunkAt = streamingResult.firstChunkAt;
+          ttsFirstPlayableAt = streamingResult.firstPlayableAt;
+          streamResponseCompletedAt = streamingResult.responseCompletedAt;
+          chunkFormatClass = streamingResult.chunkFormatClass;
+          chunkSizeClasses = streamingResult.chunkSizeClasses.slice();
+          audioChunks.push(...streamingResult.audioChunks);
+          chunkTimings.push(...streamingResult.chunkTimings);
+          segmentArtifacts.push(...streamingResult.segmentArtifacts);
+          const callbackChunks = splitTextForCallbackChunks(displayText, streamingResult.audioChunks.length);
+          for (let i = 0; i < callbackChunks.length; i += 1) {
+            onChunk(callbackChunks[i] ?? "", i === callbackChunks.length - 1, streamingResult.segmentArtifacts[i]?.artifactReadyAt ?? Date.now());
+          }
+        } else {
+          cosyVoice3StreamingFallbackUsed = true;
+          cosyVoice3StreamingFallbackReason = streamingResult.reason;
+          cosyVoice3StreamingErrorClass = streamingResult.errorClass;
+          console.warn(
+            `[CosyVoiceTTS] CosyVoice3 streaming unavailable; falling back to artifact route ` +
+            `session=${sessionId} turn=${turnId} reason=${sanitizeLogReason(streamingResult.reason)}`
+          );
+        }
+      }
+
+      if (audioChunks.length === 0) {
+        for (let i = 0; i < synthesisTexts.length; i += 1) {
         if (controller.signal.aborted) return;
         const chunkStartedAt = Date.now();
         const result = await this.trySynthesize(
@@ -302,6 +409,11 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
               audioUri: segmentArtifact.artifactUrl,
               byteLength: segmentArtifact.byteLength,
               audioFormat: segmentArtifact.audioFormat,
+              providerMode: "cosyvoice3_segment_artifact_wav",
+              chunkSizeClass: classifyAudioChunkSize(segmentArtifact.byteLength),
+              chunkFormatClass: "wav_complete_per_chunk",
+              chunkReceivedAt: chunkCompletedAt,
+              chunkPlayableAt: segmentWriteCompletedAt,
             });
             onChunk(synthesisTexts[i], i === synthesisTexts.length - 1, segmentWriteCompletedAt);
           } catch (err) {
@@ -309,6 +421,8 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
             console.warn(`[CosyVoiceTTS] streaming segment artifact unavailable: ${msg}`);
           }
         }
+      }
+
       }
 
       const synthesisCompletedAtMs = Date.now();
@@ -394,7 +508,22 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
         mergeCompletedAtMs,
         artifactWriteStartedAtMs,
         artifactWriteCompletedAtMs,
-        streamingVoiceEnabled: this.streamingVerticalSliceEnabled,
+        providerMode,
+        cosyVoice3StreamingVerticalSliceEnabled: this.cosyVoice3StreamingVerticalSliceEnabled,
+        cosyVoice3StreamingUrlConfigured: Boolean(this.cosyVoice3StreamingUrl),
+        ttsFirstByteAt,
+        ttsFirstChunkAt,
+        ttsFirstPlayableAt,
+        streamResponseCompletedAt,
+        chunkFormatClass,
+        chunkSizeClasses,
+        playbackUnderrunCount: 0,
+        segmentQueueGapMs: null,
+        artifactRouteUsed,
+        cosyVoice3StreamingFallbackUsed,
+        cosyVoice3StreamingFallbackReason,
+        cosyVoice3StreamingErrorClass,
+        streamingVoiceEnabled: this.streamingVerticalSliceEnabled || providerMode === "cosyvoice3_http_chunked_wav",
         segmentArtifacts,
       });
       this.rememberSynthesisDiagnostics(sessionId, turnId, diagnostics);
@@ -413,7 +542,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
       console.log(
         `[CosyVoiceTTS] completed: ${wavBytes.byteLength} audio bytes session=${sessionId} turn=${turnId} chunks=${synthesisTexts.length}`
       );
-      if (!this.streamingVerticalSliceEnabled || segmentArtifacts.length === 0) {
+      if (segmentArtifacts.length === 0) {
         await this.emitTextChunks(textChunks, onChunk, controller);
       }
     } finally {
@@ -427,6 +556,138 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     if (controller) {
       controller.abort();
       this.active.delete(key);
+    }
+  }
+
+  private async tryCosyVoice3StreamingSynthesize(
+    inputText: string,
+    controller: AbortController,
+    sessionId: string,
+    turnId: string,
+  ): Promise<CosyVoice3StreamingResult> {
+    if (!this.cosyVoice3StreamingUrl) {
+      return { ok: false, reason: "streaming_url_missing", errorClass: "configuration" };
+    }
+
+    const requestController = new AbortController();
+    const abortRequest = () => requestController.abort();
+    controller.signal.addEventListener("abort", abortRequest, { once: true });
+    const timeout = setTimeout(() => requestController.abort(), this.timeoutMs);
+
+    try {
+      const response = await fetch(this.cosyVoice3StreamingUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: inputText,
+          request_id: safeRequestId(sessionId, turnId),
+          speed: this.speed,
+        }),
+        signal: requestController.signal,
+      });
+
+      if (!response.ok) {
+        return { ok: false, reason: `http_${response.status}`, errorClass: "http" };
+      }
+      if (!response.body) {
+        return { ok: false, reason: "streaming_response_body_missing", errorClass: "protocol" };
+      }
+
+      const reader = response.body.getReader();
+      let buffer: Uint8Array<ArrayBufferLike> = new Uint8Array();
+      const audioChunks: Uint8Array[] = [];
+      const chunkTimings: ChunkSynthesisTiming[] = [];
+      const segmentArtifacts: CosyVoiceTtsSegmentArtifactDiagnostic[] = [];
+      const chunkSizeClasses: string[] = [];
+      let firstByteAt: number | null = null;
+      let firstChunkAt: number | null = null;
+      let firstPlayableAt: number | null = null;
+
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        if (firstByteAt === null) firstByteAt = Date.now();
+        buffer = concatBytes(buffer, value);
+        for (;;) {
+          const frame = takeNextJoiWavFrame(buffer);
+          if (frame === null) break;
+          if (!frame.ok) return { ok: false, reason: frame.reason, errorClass: "protocol" };
+          buffer = frame.remaining;
+          if (frame.kind === "end") continue;
+          const payload = copyBytes(frame.payload);
+          if (!isCompleteWav(payload)) {
+            return { ok: false, reason: "streaming_chunk_format_unknown", errorClass: "invalid_audio" };
+          }
+          const receivedAt = Date.now();
+          if (firstChunkAt === null) firstChunkAt = receivedAt;
+          const writeStartedAt = Date.now();
+          const segmentArtifact = await this.dumpSegmentAudioFile(sessionId, turnId, frame.index, payload);
+          const playableAt = Date.now();
+          if (firstPlayableAt === null) firstPlayableAt = playableAt;
+          audioChunks.push(payload);
+          const chunkSizeClass = classifyAudioChunkSize(payload.byteLength);
+          chunkSizeClasses.push(chunkSizeClass);
+          chunkTimings.push({
+            chunkIndex: frame.index + 1,
+            charLength: audioChunks.length === 1 ? inputText.length : 0,
+            startedAt: firstByteAt ?? receivedAt,
+            completedAt: receivedAt,
+            durationMs: Math.max(0, receivedAt - (firstByteAt ?? receivedAt)),
+          });
+          segmentArtifacts.push({
+            chunkIndex: frame.index,
+            textCharLength: audioChunks.length === 1 ? inputText.length : 0,
+            textPreview: audioChunks.length === 1 ? boundedPreview(inputText) : "",
+            synthesisStartedAt: firstByteAt ?? receivedAt,
+            synthesisCompletedAt: receivedAt,
+            artifactWriteStartedAt: writeStartedAt,
+            artifactReadyAt: playableAt,
+            artifactWriteDurationMs: Math.max(0, playableAt - writeStartedAt),
+            audioUri: segmentArtifact.artifactUrl,
+            byteLength: segmentArtifact.byteLength,
+            audioFormat: segmentArtifact.audioFormat,
+            providerMode: "cosyvoice3_http_chunked_wav",
+            chunkSizeClass,
+            chunkFormatClass: "wav_complete_per_chunk",
+            chunkReceivedAt: receivedAt,
+            chunkPlayableAt: playableAt,
+          });
+        }
+      }
+
+      if (buffer.byteLength > 0) {
+        return { ok: false, reason: "streaming_frame_incomplete", errorClass: "protocol" };
+      }
+      if (audioChunks.length === 0) {
+        return { ok: false, reason: "streaming_no_audio_chunks", errorClass: "protocol" };
+      }
+
+      const responseCompletedAt = Math.max(Date.now(), (firstPlayableAt ?? Date.now()) + 1);
+      return {
+        ok: true,
+        audioChunks,
+        chunkTimings,
+        segmentArtifacts,
+        firstByteAt,
+        firstChunkAt,
+        firstPlayableAt,
+        responseCompletedAt,
+        chunkFormatClass: "wav_complete_per_chunk",
+        chunkSizeClasses,
+      };
+    } catch (err: unknown) {
+      if (controller.signal.aborted) {
+        return { ok: false, reason: "caller_aborted", errorClass: "cancelled" };
+      }
+      if (requestController.signal.aborted) {
+        return { ok: false, reason: `timeout_${this.timeoutMs}ms`, errorClass: "timeout" };
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      return { ok: false, reason: msg, errorClass: "provider_unreachable" };
+    } finally {
+      clearTimeout(timeout);
+      controller.signal.removeEventListener("abort", abortRequest);
     }
   }
 
@@ -641,6 +902,19 @@ function chunkText(input: string, size: number): string[] {
   return out.length ? out : [""];
 }
 
+function splitTextForCallbackChunks(input: string, count: number): string[] {
+  const safeCount = Math.max(1, Math.floor(count));
+  if (safeCount <= 1) return [input];
+  const chunks: string[] = [];
+  let start = 0;
+  for (let i = 0; i < safeCount; i += 1) {
+    const end = i === safeCount - 1 ? input.length : Math.round((input.length * (i + 1)) / safeCount);
+    chunks.push(input.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
 function splitTextForSynthesis(input: string, maxChars: number): string[] {
   const limit = Math.max(1, Math.floor(maxChars));
   if (input.length <= limit) return [input];
@@ -709,6 +983,10 @@ function mergeWavChunks(chunks: Uint8Array[]): Uint8Array | null {
   return out;
 }
 
+function isCompleteWav(bytes: Uint8Array): boolean {
+  return parseWavChunk(bytes) !== null;
+}
+
 function parseWavChunk(bytes: Uint8Array): ParsedWavChunk | null {
   if (bytes.byteLength < 44) return null;
   if (readAscii(bytes, 0, 4) !== "RIFF" || readAscii(bytes, 8, 4) !== "WAVE") return null;
@@ -744,6 +1022,65 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
     if (a[i] !== b[i]) return false;
   }
   return true;
+}
+
+function concatBytes(a: Uint8Array<ArrayBufferLike>, b: Uint8Array<ArrayBufferLike>): Uint8Array {
+  if (a.byteLength === 0) return b;
+  if (b.byteLength === 0) return a;
+  const out = new Uint8Array(a.byteLength + b.byteLength);
+  out.set(a, 0);
+  out.set(b, a.byteLength);
+  return out;
+}
+
+function takeNextJoiWavFrame(buffer: Uint8Array<ArrayBufferLike>): JoiChunkFrameReadResult | null {
+  const newline = indexOfByte(buffer, 10);
+  if (newline < 0) return null;
+  const header = new TextDecoder().decode(buffer.slice(0, newline)).trim();
+  if (/^JOI-END\s+\d+$/u.test(header)) {
+    return { ok: true, kind: "end", remaining: buffer.slice(newline + 1) };
+  }
+  if (/^JOI-ERROR\s+/u.test(header)) {
+    return { ok: false, reason: "streaming_sidecar_error" };
+  }
+  const match = /^JOI-CHUNK\s+(\d+)\s+(\d+)\s+wav$/u.exec(header);
+  if (!match) return { ok: false, reason: "streaming_chunk_header_invalid" };
+  const index = Number(match[1]);
+  const byteLength = Number(match[2]);
+  if (!Number.isInteger(index) || index < 0 || !Number.isInteger(byteLength) || byteLength < 0) {
+    return { ok: false, reason: "streaming_chunk_header_invalid" };
+  }
+  const payloadStart = newline + 1;
+  const payloadEnd = payloadStart + byteLength;
+  if (buffer.byteLength < payloadEnd) return null;
+  return {
+    ok: true,
+    kind: "chunk",
+    index,
+    payload: buffer.slice(payloadStart, payloadEnd),
+    remaining: buffer.slice(payloadEnd),
+  };
+}
+
+function copyBytes(bytes: Uint8Array<ArrayBufferLike>): Uint8Array {
+  const out = new Uint8Array(bytes.byteLength);
+  out.set(bytes);
+  return out;
+}
+
+function indexOfByte(buffer: Uint8Array<ArrayBufferLike>, value: number): number {
+  for (let i = 0; i < buffer.byteLength; i += 1) {
+    if (buffer[i] === value) return i;
+  }
+  return -1;
+}
+
+function classifyAudioChunkSize(byteLength: number): string {
+  if (byteLength <= 0) return "empty";
+  if (byteLength < 16_384) return "tiny";
+  if (byteLength < 128_000) return "small";
+  if (byteLength < 512_000) return "medium";
+  return "large";
 }
 
 function diagnosticsKey(sessionId: string, turnId: string): string {
@@ -833,6 +1170,7 @@ function cloneSynthesisDiagnostics(input: CosyVoiceTtsSynthesisDiagnostics): Cos
     ttsChunkDurationsMs: input.ttsChunkDurationsMs.slice(),
     ttsSpeechNormalizationRulesApplied: input.ttsSpeechNormalizationRulesApplied.slice(),
     segmentArtifacts: input.segmentArtifacts.map((item) => ({ ...item })),
+    chunkSizeClasses: input.chunkSizeClasses.slice(),
   };
 }
 
@@ -890,6 +1228,21 @@ function buildSynthesisDiagnostics(input: {
   readonly mergeCompletedAtMs: number;
   readonly artifactWriteStartedAtMs: number;
   readonly artifactWriteCompletedAtMs: number;
+  readonly providerMode: CosyVoice3StreamingProviderMode;
+  readonly cosyVoice3StreamingVerticalSliceEnabled: boolean;
+  readonly cosyVoice3StreamingUrlConfigured: boolean;
+  readonly ttsFirstByteAt: number | null;
+  readonly ttsFirstChunkAt: number | null;
+  readonly ttsFirstPlayableAt: number | null;
+  readonly streamResponseCompletedAt: number | null;
+  readonly chunkFormatClass: CosyVoice3StreamingChunkFormatClass | null;
+  readonly chunkSizeClasses: readonly string[];
+  readonly playbackUnderrunCount: number | null;
+  readonly segmentQueueGapMs: number | null;
+  readonly artifactRouteUsed: boolean;
+  readonly cosyVoice3StreamingFallbackUsed: boolean;
+  readonly cosyVoice3StreamingFallbackReason: string | null;
+  readonly cosyVoice3StreamingErrorClass: string | null;
   readonly streamingVoiceEnabled: boolean;
   readonly segmentArtifacts: readonly CosyVoiceTtsSegmentArtifactDiagnostic[];
 }): CosyVoiceTtsSynthesisDiagnostics {
@@ -920,6 +1273,13 @@ function buildSynthesisDiagnostics(input: {
     artifactWriteDurationMs,
     firstChunkCompleteToArtifactReadyMs,
   });
+  const ttsChunkCount = input.chunkTimings.length || input.synthesisTexts.length;
+  const ttsRequestToFirstByteMs = input.ttsFirstByteAt !== null ? Math.max(0, input.ttsFirstByteAt - input.ttsRequestStartedAt) : null;
+  const ttsRequestToFirstPlayableMs = input.ttsFirstPlayableAt !== null ? Math.max(0, input.ttsFirstPlayableAt - input.ttsRequestStartedAt) : null;
+  const firstPlayableBeforeFullResponse = input.ttsFirstPlayableAt !== null && input.streamResponseCompletedAt !== null
+    ? input.ttsFirstPlayableAt < input.streamResponseCompletedAt
+    : null;
+  const legacySegmentFallback = input.streamingVoiceEnabled && input.segmentArtifacts.length === 0;
   return {
     ttsProvider: input.providerVersion,
     ttsVoice: "default",
@@ -939,8 +1299,10 @@ function buildSynthesisDiagnostics(input: {
     ttsMarkdownLikeInputDetected: input.speechNormalization.markdownLikeInputDetected,
     ttsChunkingStartedAt: input.ttsChunkingStartedAt,
     ttsChunkingCompletedAt: input.ttsChunkingCompletedAt,
-    ttsChunkCount: input.synthesisTexts.length,
-    ttsChunkCharLengths: input.synthesisTexts.map((chunk) => chunk.length),
+    ttsChunkCount,
+    ttsChunkCharLengths: input.chunkTimings.length
+      ? input.chunkTimings.map((chunk) => chunk.charLength)
+      : input.synthesisTexts.map((chunk) => chunk.length),
     ttsChunkingStrategy: input.synthesisTexts.length > 1 ? "punctuation_aware" : "single_call",
     ttsFirstChunkTextPreview: boundedPreview(input.synthesisTexts[0] ?? ""),
     ttsLongestChunkCharLength: input.synthesisTexts.reduce((max, chunk) => Math.max(max, chunk.length), 0),
@@ -970,6 +1332,25 @@ function buildSynthesisDiagnostics(input: {
     dominantTtsLatencyBucket: bucket,
     ttsLatencyWarning: bucket === "artifact_after_completion_architecture" ? "first_chunk_ready_before_final_artifact" : "artifact_after_completion_path",
     ttsFirstAudioAvailableDuringSynthesis: input.streamingVoiceEnabled && input.segmentArtifacts.length > 0,
+    providerMode: input.providerMode,
+    ttsProviderMode: input.providerMode,
+    cosyVoice3StreamingVerticalSliceEnabled: input.cosyVoice3StreamingVerticalSliceEnabled,
+    cosyVoice3StreamingUrlConfigured: input.cosyVoice3StreamingUrlConfigured,
+    ttsFirstByteAt: input.ttsFirstByteAt,
+    ttsFirstChunkAt: input.ttsFirstChunkAt,
+    ttsFirstPlayableAt: input.ttsFirstPlayableAt,
+    streamResponseCompletedAt: input.streamResponseCompletedAt,
+    ttsRequestToFirstByteMs,
+    ttsRequestToFirstPlayableMs,
+    firstPlayableBeforeFullResponse,
+    chunkFormatClass: input.chunkFormatClass,
+    chunkSizeClasses: input.chunkSizeClasses.slice(0, 16),
+    playbackUnderrunCount: input.playbackUnderrunCount,
+    segmentQueueGapMs: input.segmentQueueGapMs,
+    artifactRouteUsed: input.artifactRouteUsed,
+    cosyVoice3StreamingFallbackUsed: input.cosyVoice3StreamingFallbackUsed,
+    cosyVoice3StreamingFallbackReason: input.cosyVoice3StreamingFallbackReason,
+    cosyVoice3StreamingErrorClass: input.cosyVoice3StreamingErrorClass,
     streamingVoiceEnabled: input.streamingVoiceEnabled,
     llmStreamingEnabled: false,
     ttsSegmentCount: input.segmentArtifacts.length,
@@ -980,8 +1361,10 @@ function buildSynthesisDiagnostics(input: {
     finalMergedArtifactStatus: "ready",
     segmentArtifactCount: input.segmentArtifacts.length,
     segmentArtifacts: input.segmentArtifacts.map((item) => ({ ...item })),
-    streamingFallbackUsed: input.streamingVoiceEnabled && input.segmentArtifacts.length === 0,
-    streamingFallbackReason: input.streamingVoiceEnabled && input.segmentArtifacts.length === 0 ? "no_segment_artifact_written" : null,
+    streamingFallbackUsed: input.cosyVoice3StreamingFallbackUsed || legacySegmentFallback,
+    streamingFallbackReason: input.cosyVoice3StreamingFallbackUsed
+      ? input.cosyVoice3StreamingFallbackReason
+      : (legacySegmentFallback ? "no_segment_artifact_written" : null),
   };
 }
 

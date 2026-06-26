@@ -412,7 +412,9 @@ function hasBackendStreamingGateEnabled(rawTimelines) {
     const turn = asRecord(raw);
     return turn.ttsStreamingVerticalSliceServerEnabled === true ||
       turn.segmentArtifactWriterExpected === true ||
-      turn.segmentArtifactCount > 0;
+      turn.segmentArtifactCount > 0 ||
+      turn.providerMode === "cosyvoice3_http_chunked_wav" ||
+      turn.ttsProviderMode === "cosyvoice3_http_chunked_wav";
   });
 }
 
@@ -770,6 +772,27 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     finalTtsRequestTextPreview,
     finalMainTtsRequestTextCharLength: finalTtsRequestTextRaw.length || null,
     finalMainTtsRequestTextLengthClass: textLengthClass(finalTtsRequestTextRaw),
+    providerMode: firstString(turn, ["providerMode", "ttsProviderMode"]) || null,
+    ttsProviderMode: firstString(turn, ["ttsProviderMode", "providerMode"]) || null,
+    cosyVoice3StreamingVerticalSliceEnabled: firstBoolean(turn, ["cosyVoice3StreamingVerticalSliceEnabled"]) === true,
+    cosyVoice3StreamingUrlConfigured: firstBoolean(turn, ["cosyVoice3StreamingUrlConfigured"]) === true,
+    ttsFirstByteAt: firstNumber(turn, ["ttsFirstByteAt"]),
+    ttsFirstChunkAt: firstNumber(turn, ["ttsFirstChunkAt"]),
+    ttsFirstPlayableAt: firstNumber(turn, ["ttsFirstPlayableAt"]),
+    streamResponseCompletedAt: firstNumber(turn, ["streamResponseCompletedAt"]),
+    ttsRequestToFirstByteMs: durationFromFields(turn, ["ttsRequestToFirstByteMs"], ["ttsRequestStartedAt"], ["ttsFirstByteAt"]),
+    ttsRequestToFirstPlayableMs: durationFromFields(turn, ["ttsRequestToFirstPlayableMs"], ["ttsRequestStartedAt"], ["ttsFirstPlayableAt"]),
+    firstPlayableBeforeFullResponse: firstBoolean(turn, ["firstPlayableBeforeFullResponse"]),
+    chunkFormatClass: firstString(turn, ["chunkFormatClass"]) || null,
+    chunkSizeClasses: asArray(turn.chunkSizeClasses).filter((value) => typeof value === "string").slice(0, 16),
+    playbackUnderrunCount: firstNumber(turn, ["playbackUnderrunCount"]),
+    segmentQueueGapMs: firstNumber(turn, ["segmentQueueGapMs"]),
+    artifactRouteUsed: firstBoolean(turn, ["artifactRouteUsed"]),
+    cosyVoice3StreamingFallbackUsed: firstBoolean(turn, ["cosyVoice3StreamingFallbackUsed"]) === true,
+    cosyVoice3StreamingFallbackReason: firstString(turn, ["cosyVoice3StreamingFallbackReason"]) || null,
+    cosyVoice3StreamingErrorClass: firstString(turn, ["cosyVoice3StreamingErrorClass"]) || null,
+    streamingFallbackUsed: firstBoolean(turn, ["streamingFallbackUsed"]) === true,
+    segmentPlaybackRecordCount: parentSegmentRecords.length + earlySegmentRecords.length + continuationSegmentRecords.length,
     earlyTtsFinalDuplicateType,
     earlyTtsFinalPrefixDuplicate,
     earlyTtsPlaybackEndToMainPlaybackStartMs,
@@ -985,6 +1008,18 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     }
     if (turn.earlyTtsFinalContinuationGap === true) {
       warnings.add("early_tts_final_continuation_gap");
+    }
+    if (turn.ttsProviderMode === "cosyvoice3_http_chunked_wav" || turn.providerMode === "cosyvoice3_http_chunked_wav") {
+      if (turn.ttsFirstChunkAt === null) warnings.add("cosyvoice3_streaming_first_chunk_missing");
+      if (turn.cosyVoice3StreamingFallbackUsed === true || turn.streamingFallbackUsed === true) {
+        warnings.add("cosyvoice3_streaming_fallback_to_artifact");
+      }
+      if (turn.chunkFormatClass !== "wav_complete_per_chunk") {
+        warnings.add("cosyvoice3_streaming_chunk_format_unknown");
+      }
+      if (turn.segmentPlaybackRecordCount === 0) {
+        warnings.add("cosyvoice3_streaming_playback_truth_missing");
+      }
     }
     const earlyTtsPlaybackTruthSentUpstream = turn.earlyTtsPlaybackTruthUpstreamState === "sent" || turn.earlyTtsPlaybackTruthUpstreamState === "queued";
     if (earlyTtsPlaybackTruthSentUpstream && turn.earlyTtsPlaybackTruthServerReceived === false) {

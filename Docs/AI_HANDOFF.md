@@ -9,6 +9,25 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+
+## CosyVoice3 Streaming Vertical Slice / CosyVoice3 流式垂直切片
+
+`WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01` is REVIEW READY / NO_COMMIT on baseline `742a85d6330726c8892c1a9d984757a042b242eb`. Phase 0 first landed Doc 238 at commit `742a85d6330726c8892c1a9d984757a042b242eb`, then this WP implemented a default-off HIMO consumer for the Doc 238 OPC temporary streaming sidecar protocol.
+
+`WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `742a85d6330726c8892c1a9d984757a042b242eb`。Phase 0 已先以 commit `742a85d6330726c8892c1a9d984757a042b242eb` 落地 Doc 238；随后本 WP 实现了一个 default-off HIMO adapter，用来消费 Doc 238 OPC 临时 streaming sidecar 的 complete-WAV chunk 协议。
+
+The new path is gated by `JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0=true/1` and `JOI_COSYVOICE3_STREAMING_TTS_URL`. It consumes `JOI-CHUNK <index> <byteLength> wav` frames plus `JOI-END`, writes per-chunk segment WAV artifacts, writes a final merged compatibility WAV after stream completion, and exports bounded timing/evidence fields such as provider mode, first byte, first chunk, first playable, chunk format class, chunk size classes, fallback status, and artifact-route use.
+
+新路径由 `JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0=true/1` 与 `JOI_COSYVOICE3_STREAMING_TTS_URL` 控制。它消费 `JOI-CHUNK <index> <byteLength> wav` frame 与 `JOI-END`，按 chunk 写 segment WAV artifact，在流结束后写 final merged compatibility WAV，并导出 bounded timing/evidence 字段，例如 provider mode、first byte、first chunk、first playable、chunk format class、chunk size classes、fallback status 与 artifact-route use。
+
+Bounded fixed-text smoke passed against a temporary local-only OPC sidecar and temporary HIMO forward. Final passing probes used `cosyvoice3_http_chunked_wav`, produced one- and two-segment results, recorded first playable before full response completion, and did not use the artifact route. Browser/Owner E2E was not run. The current artifact `/synthesize` route remains the default and fallback, provider interfaces and providerFactory defaults are unchanged, and no ASR/LLM provider route/model, `.env`, secrets, persistent tunnels, `/recognize`, or Walla WEM were touched.
+
+固定公开短句的 bounded smoke 已通过：使用一个 temporary local-only OPC sidecar 与 temporary HIMO forward。最终通过的 probes 使用 `cosyvoice3_http_chunked_wav`，产出一段与两段 segment 结果，记录 first playable before full response completion，且未使用 artifact route。Browser/Owner E2E 未运行。当前 artifact `/synthesize` 路径仍是默认与 fallback；provider interface 与 providerFactory default 未变；未触 ASR/LLM provider route/model、`.env`、secrets、persistent tunnels、`/recognize` 或 Walla WEM。
+
+Recommended next step after landing: `WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01`, using the default-off streaming gate to prove browser playback truth and Owner UX. If the browser path proves earlier first audio but continuation gaps remain, follow with `WP-JOI-TTS-COSYVOICE3-STREAMING-PLAYBACK-GAP-REDUCTION-01`.
+
+Landing 后推荐下一步：`WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01`，用 default-off streaming gate 验证 browser playback truth 与 Owner UX。如果浏览器路径证明首音频更早但 continuation gap 仍长，则进入 `WP-JOI-TTS-COSYVOICE3-STREAMING-PLAYBACK-GAP-REDUCTION-01`。
+
 ## TTFA Synthetic Harness / TTFA 合成测量工具
 
 `WP-JOI-TTS-TTFA-SYNTHETIC-HARNESS-01` is REVIEW READY / NO_COMMIT on baseline `bb8a746a41adb6adadebfec8874f5c674e427fdb`. It adds `scripts/debug/ttsTtfaSyntheticHarness.mjs` plus `tests/scripts/ttsTtfaSyntheticHarness.test.ts` as the P0 follow-up recommended by Doc 234.

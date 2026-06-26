@@ -36,6 +36,8 @@
  *   COSYVOICE_TTS_TIMEOUT_MS  (default: 30000)
  *   COSYVOICE_TTS_AUDIO_ROOT  (default: artifacts/tts-audio)
  *   JOI_TTS_STREAMING_VERTICAL_SLICE_V0 (default: false; debug-only segment artifact prototype)
+ *   JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0 (default: false; experimental HTTP chunked WAV vertical slice)
+ *   JOI_COSYVOICE3_STREAMING_TTS_URL (default: unset; e.g. http://127.0.0.1:18898/stream_synthesize)
  */
 
 import type { ProviderSet, StreamingASRProvider, StreamingTTSProvider } from "./interfaces.js";
@@ -127,6 +129,8 @@ export function resolveTtsProvider(): StreamingTTSProvider {
       timeoutMs: process.env.COSYVOICE_TTS_TIMEOUT_MS ? Number(process.env.COSYVOICE_TTS_TIMEOUT_MS) : undefined,
       audioRootDir: process.env.COSYVOICE_TTS_AUDIO_ROOT,
       streamingVerticalSliceEnabled: process.env.JOI_TTS_STREAMING_VERTICAL_SLICE_V0 === "true" || process.env.JOI_TTS_STREAMING_VERTICAL_SLICE_V0 === "1",
+      cosyVoice3StreamingVerticalSliceEnabled: process.env.JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0 === "true" || process.env.JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0 === "1",
+      cosyVoice3StreamingUrl: process.env.JOI_COSYVOICE3_STREAMING_TTS_URL,
     });
   }
 

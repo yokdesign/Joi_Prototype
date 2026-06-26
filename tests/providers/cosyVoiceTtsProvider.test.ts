@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,27 @@ function okWavResponse(bytes: Uint8Array = WAV_BYTES): Response {
   return new Response(bytes, {
     status: 200,
     headers: { "content-type": "audio/wav" },
+  });
+}
+
+function joiWavChunkFrame(index: number, bytes: Uint8Array): Uint8Array {
+  const header = new TextEncoder().encode(`JOI-CHUNK ${index} ${bytes.byteLength} wav\n`);
+  const out = new Uint8Array(header.byteLength + bytes.byteLength);
+  out.set(header, 0);
+  out.set(bytes, header.byteLength);
+  return out;
+}
+
+function streamingWavFrameResponse(chunks: Uint8Array[]): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      chunks.forEach((chunk, index) => controller.enqueue(joiWavChunkFrame(index, chunk)));
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/x-joi-wav-chunks" },
   });
 }
 
@@ -430,4 +451,114 @@ describe("CosyVoiceTtsProvider", () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("chunk=1/1"));
     warnSpy.mockRestore();
   });
+
+  it("keeps the CosyVoice3 HTTP streaming adapter default-off even when a streaming URL is configured", async () => {
+    fetchSpy.mockResolvedValue(okWavResponse());
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-default-off", "t1", "Joi 在这里。", () => {});
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][0]).toBe("http://127.0.0.1:18897/synthesize");
+    const diagnostics = provider.getLastSynthesisDiagnostics("s-default-off", "t1") as any;
+    expect(diagnostics).toMatchObject({
+      providerMode: "cosyvoice3_artifact_wav",
+      ttsProviderMode: "cosyvoice3_artifact_wav",
+      cosyVoice3StreamingVerticalSliceEnabled: false,
+      cosyVoice3StreamingUrlConfigured: true,
+      artifactRouteUsed: true,
+      cosyVoice3StreamingFallbackUsed: false,
+    });
+    logSpy.mockRestore();
+  });
+
+  it("consumes complete WAV-per-chunk frames from the explicit CosyVoice3 streaming URL", async () => {
+    const first = pcm16Wav([1, 2, 3]);
+    const second = pcm16Wav([4, 5, 6]);
+    fetchSpy.mockResolvedValue(streamingWavFrameResponse([first, second]));
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+    const chunks: Array<{ text: string; isFinal: boolean }> = [];
+
+    await provider.streamSpeak("s-streaming", "t1", "Joi 在这里。", (text, isFinal) => {
+      chunks.push({ text, isFinal });
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][0]).toBe("http://127.0.0.1:18898/stream_synthesize");
+    expect(chunks.map((chunk) => chunk.text).join("")).toBe("Joi 在这里。");
+    expect(chunks[chunks.length - 1]).toMatchObject({ isFinal: true });
+    const written = await readdir(join(tmpRoot, "s-streaming"));
+    expect(written.sort()).toEqual(["t1-seg-000.wav", "t1-seg-001.wav", "t1.wav"]);
+    const finalWav = await readFile(join(tmpRoot, "s-streaming", "t1.wav"));
+    expect(wavDataByteLength(new Uint8Array(finalWav))).toBe(12);
+    const diagnostics = provider.getLastSynthesisDiagnostics("s-streaming", "t1") as any;
+    expect(diagnostics).toMatchObject({
+      providerMode: "cosyvoice3_http_chunked_wav",
+      ttsProviderMode: "cosyvoice3_http_chunked_wav",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrlConfigured: true,
+      artifactRouteUsed: false,
+      cosyVoice3StreamingFallbackUsed: false,
+      chunkFormatClass: "wav_complete_per_chunk",
+      ttsChunkCount: 2,
+      segmentArtifactCount: 2,
+      ttsFirstAudioAvailableDuringSynthesis: true,
+      firstPlayableBeforeFullResponse: true,
+      playbackUnderrunCount: 0,
+    });
+    expect(diagnostics.ttsFirstByteAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsFirstChunkAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsFirstPlayableAt).toEqual(expect.any(Number));
+    expect(diagnostics.streamResponseCompletedAt).toEqual(expect.any(Number));
+    expect(diagnostics.ttsRequestToFirstByteMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.ttsRequestToFirstPlayableMs).toBeGreaterThanOrEqual(0);
+    expect(diagnostics.chunkSizeClasses).toEqual(["tiny", "tiny"]);
+    expect(JSON.stringify(diagnostics)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|api[_-]?key|provider request|provider body|raw prompt/i);
+    logSpy.mockRestore();
+  });
+
+  it("falls back to the artifact route when the streaming adapter receives an unknown chunk format", async () => {
+    fetchSpy
+      .mockResolvedValueOnce(streamingWavFrameResponse([new Uint8Array([1, 2, 3, 4])]))
+      .mockResolvedValueOnce(okWavResponse());
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+
+    await provider.streamSpeak("s-fallback", "t1", "Joi 在这里。", () => {});
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy.mock.calls[0][0]).toBe("http://127.0.0.1:18898/stream_synthesize");
+    expect(fetchSpy.mock.calls[1][0]).toBe("http://127.0.0.1:18897/synthesize");
+    const diagnostics = provider.getLastSynthesisDiagnostics("s-fallback", "t1") as any;
+    expect(diagnostics).toMatchObject({
+      providerMode: "cosyvoice3_artifact_wav",
+      artifactRouteUsed: true,
+      cosyVoice3StreamingFallbackUsed: true,
+      cosyVoice3StreamingFallbackReason: "streaming_chunk_format_unknown",
+      cosyVoice3StreamingErrorClass: "invalid_audio",
+      streamingFallbackUsed: true,
+      streamingFallbackReason: "streaming_chunk_format_unknown",
+    });
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("CosyVoice3 streaming unavailable"));
+    warnSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+
 });
