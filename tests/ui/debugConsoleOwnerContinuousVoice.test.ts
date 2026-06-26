@@ -193,6 +193,64 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(JSON.stringify(log)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|audioData|audioBuffer/i);
   });
 
+  it("records CosyVoice3 streaming chunk identity in segment playback records without raw audio", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    const segment = {
+      turnId: "turn-cosy",
+      parentTurnId: "turn-cosy",
+      segmentId: "turn-cosy:cosyvoice3:chunk:0",
+      lane: "main_tts",
+      generation: 1,
+      segmentIndex: 0,
+      chunkIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-cosy-seg-000.wav",
+      textPreview: "第一段。",
+      isFinalSegment: false,
+      providerMode: "cosyvoice3_http_chunked_wav",
+      chunkFormatClass: "wav_complete_per_chunk",
+      audioFormat: "audio/wav",
+      byteLength: 4096,
+    };
+
+    api.registerVoiceTurn("turn-cosy");
+    api.recordSegmentPlaybackReady(segment);
+    api.recordSegmentPlaybackAttempt(segment);
+    api.recordSegmentPlaybackStart(segment);
+    api.recordSegmentPlaybackEnd("natural", segment);
+
+    const log = JSON.parse(api.exportLog());
+    expect(log.segmentPlaybackRecords).toHaveLength(1);
+    expect(log.segmentPlaybackRecords[0]).toMatchObject({
+      turnId: "turn-cosy",
+      parentTurnId: "turn-cosy",
+      segmentId: "turn-cosy:cosyvoice3:chunk:0",
+      lane: "main_tts",
+      segmentIndex: 0,
+      chunkIndex: 0,
+      providerMode: "cosyvoice3_http_chunked_wav",
+      chunkFormatClass: "wav_complete_per_chunk",
+      audioFormat: "audio/wav",
+      played: true,
+      playbackEndReason: "streaming_segment_end_natural",
+    });
+    expect(JSON.stringify(log.segmentPlaybackRecords[0])).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob|rawAudio/i);
+  });
+
+  it("debug.html prefers explicit streaming chunk audioUri over legacy synthetic segment probes", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain("streamingSegmentAudioCandidateFromMessage");
+    expect(body).toContain("payload.streamingSegment");
+    expect(body).toContain("candidate.explicit === true");
+    expect(body).toContain("audioUri: candidate.url");
+  });
+
+  it("debug.html keeps legacy HEAD probes only for synthesized segment candidates", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain("candidate.explicit !== true");
+    expect(body).toContain("streaming_segment_audio_probe_retry");
+    expect(body).toContain("streaming_segment_audio_missing");
+  });
+
   it("records early TTS segment playback under the parent turn with bounded identity", () => {
     const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
     api.registerVoiceTurn("turn-early");

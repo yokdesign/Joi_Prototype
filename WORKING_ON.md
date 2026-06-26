@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01` |
-| 名称 / Name | TTS CosyVoice3 streaming vertical slice |
-| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI -> bounded OPC temporary sidecar probe |
-| 基线 commit / Baseline | `742a85d6330726c8892c1a9d984757a042b242eb` (= origin/main after Doc 238 landing) |
+| ID | `WP-JOI-BROWSER-STREAMING-WAV-CHUNK-QUEUE-01` |
+| 名称 / Name | Browser streaming WAV chunk queue |
+| 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
+| 基线 commit / Baseline | `c3372fa30483cf4e6de257449ea0c2ca29ffcc7a` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 239 and a default-off HIMO CosyVoice3 streaming adapter for the Doc 238 temporary `JOI-CHUNK ... wav` protocol. The new path is gated by `JOI_COSYVOICE3_STREAMING_VERTICAL_SLICE_V0` + `JOI_COSYVOICE3_STREAMING_TTS_URL`, preserves current artifact `/synthesize` as default/fallback, and records bounded first-byte / first-chunk / first-playable / chunk-format / fallback evidence. Bounded fixed-text smoke against a temporary OPC sidecar passed with first playable before full response completion and `artifactRouteUsed=false`; browser/Owner E2E is not run in this WP. No provider interface/default route/model change, no `.env`, no `/recognize`, no persistent tunnel lifecycle action, and Walla WEM untouched. Recommended next WP after landing: `WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01`. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Fixes the browser playback-truth gap after the default-off CosyVoice3 HTTP chunked-WAV provider path. Provider exposes bounded chunk artifact diagnostics, orchestrator attaches safe `streamingSegment` metadata to `tts_chunk`, `debug.html` now consumes explicit server-provided WAV chunk URLs before falling back to legacy synthetic probes, Owner Continuous exports preserve bounded chunk identity, and the offline analyzer separates server chunk evidence from browser playback truth. No runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, commit, push, or Walla WEM touch. Recommended next WP after landing: `WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01`. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

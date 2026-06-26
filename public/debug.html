@@ -3334,6 +3334,55 @@
         return { format: "wav", url, segmentIndex: index };
       }
 
+      function safeStreamingSegmentAudioUri(value) {
+        const uri = String(value || "").trim();
+        if (!uri || uri.length > 240) return "";
+        if (!uri.startsWith("/audio/tts-audio/")) return "";
+        if (uri.includes("..") || uri.includes("\\") || /%2f|%5c/i.test(uri)) return "";
+        if (!uri.toLowerCase().endsWith(".wav")) return "";
+        return uri;
+      }
+
+      function boundedStreamingSegmentText(value, maxChars) {
+        const text = String(value || "").replace(/[\r\n\t]+/g, " ").trim();
+        if (!text) return "";
+        const limit = maxChars || 120;
+        return text.length > limit ? text.slice(0, limit) : text;
+      }
+
+      function normalizeStreamingSegmentNumber(value, fallback) {
+        const number = Number(value);
+        if (!Number.isFinite(number)) return fallback;
+        return Math.max(0, Math.floor(number));
+      }
+
+      function streamingSegmentAudioCandidateFromMessage(msg, fallbackSegmentIndex) {
+        const payload = msg && msg.payload ? msg.payload : {};
+        const segment = payload.streamingSegment && typeof payload.streamingSegment === "object" ? payload.streamingSegment : null;
+        if (!segment) return null;
+        const audioUri = safeStreamingSegmentAudioUri(segment.audioUri || payload.audioUri);
+        if (!audioUri) return null;
+        const segmentIndex = normalizeStreamingSegmentNumber(segment.segmentIndex, fallbackSegmentIndex);
+        const chunkIndex = normalizeStreamingSegmentNumber(segment.chunkIndex, segmentIndex);
+        return {
+          format: "wav",
+          url: audioUri,
+          segmentIndex,
+          chunkIndex,
+          explicit: true,
+          providerMode: boundedStreamingSegmentText(segment.providerMode, 80),
+          chunkFormatClass: boundedStreamingSegmentText(segment.chunkFormatClass, 80),
+          audioFormat: boundedStreamingSegmentText(segment.audioFormat, 80),
+          byteLength: Number.isFinite(Number(segment.byteLength)) ? Math.max(0, Math.floor(Number(segment.byteLength))) : null,
+          chunkSizeClass: boundedStreamingSegmentText(segment.chunkSizeClass, 40),
+          chunkReceivedAt: Number.isFinite(Number(segment.chunkReceivedAt)) ? Number(segment.chunkReceivedAt) : null,
+          chunkPlayableAt: Number.isFinite(Number(segment.chunkPlayableAt)) ? Number(segment.chunkPlayableAt) : null,
+          parentTurnId: boundedStreamingSegmentText(segment.parentTurnId, 160),
+          segmentId: boundedStreamingSegmentText(segment.segmentId, 180),
+          lane: boundedStreamingSegmentText(segment.lane, 40),
+        };
+      }
+
       function cancelStreamingSegmentQueue(reason) {
         const voice = window.__joiOwnerContinuousVoice__;
         const cancelReason = reason || "canceled";
@@ -3491,28 +3540,52 @@
         }
         const key = `${msg.sessionId || sessionId}:${turnId}`;
         const segmentIndex = streamingTtsState.nextIndexByTurn.get(key) || 0;
-        const candidate = streamingSegmentAudioCandidate(msg.sessionId || sessionId, turnId, segmentIndex);
+        const explicitCandidate = streamingSegmentAudioCandidateFromMessage(msg, segmentIndex);
+        const candidate = explicitCandidate || streamingSegmentAudioCandidate(msg.sessionId || sessionId, turnId, segmentIndex);
+        const parentTurnIdFromId = String(turnId).includes(":early:")
+          ? String(turnId).slice(0, String(turnId).indexOf(":early:"))
+          : (String(turnId).includes(":continuation:") ? String(turnId).slice(0, String(turnId).indexOf(":continuation:")) : "");
+        const laneFromId = String(turnId).includes(":early:") ? "early_tts" : (String(turnId).includes(":continuation:") ? "continuation_tts" : "main_tts");
         const info = {
           turnId,
-          parentTurnId: String(turnId).includes(":early:") ? String(turnId).slice(0, String(turnId).indexOf(":early:")) : "",
-          segmentId: String(turnId).includes(":early:") ? String(turnId) : "",
-          earlyTtsSegmentId: String(turnId).includes(":early:") ? String(turnId) : "",
-          lane: String(turnId).includes(":early:") ? "early_tts" : "main_tts",
+          parentTurnId: candidate.parentTurnId || parentTurnIdFromId,
+          segmentId: candidate.segmentId || (laneFromId !== "main_tts" ? String(turnId) : ""),
+          earlyTtsSegmentId: laneFromId === "early_tts" ? String(turnId) : "",
+          lane: candidate.lane || laneFromId,
           sessionId: msg.sessionId || sessionId,
           generation: typeof ownerVoiceTurn.generation === "number" ? ownerVoiceTurn.generation : null,
-          segmentIndex,
+          segmentIndex: candidate.segmentIndex,
+          chunkIndex: candidate.chunkIndex,
           audioUri: candidate.url,
           textPreview: typeof msg.payload.text === "string" ? msg.payload.text.slice(0, 120) : "",
           isFinalSegment: msg.payload.isFinal === true,
           playbackId,
+          providerMode: candidate.providerMode,
+          chunkFormatClass: candidate.chunkFormatClass,
+          audioFormat: candidate.audioFormat,
+          byteLength: candidate.byteLength,
+          chunkSizeClass: candidate.chunkSizeClass,
+          chunkReceivedAt: candidate.chunkReceivedAt,
+          chunkPlayableAt: candidate.chunkPlayableAt,
         };
-        const result = await probeStreamingSegmentAudio(candidate, info, voice);
+        const result = candidate.explicit === true
+          ? { ok: true, attempts: 0, explicit: true }
+          : await probeStreamingSegmentAudio(candidate, info, voice);
         if (result.ok) {
-          streamingTtsState.nextIndexByTurn.set(key, segmentIndex + 1);
+          streamingTtsState.nextIndexByTurn.set(key, candidate.segmentIndex + 1);
           if (typeof voice.recordSegmentPlaybackReady === "function") voice.recordSegmentPlaybackReady(info);
           streamingTtsState.queue.push(info);
           playNextStreamingSegment();
           return;
+        }
+        if (candidate.explicit !== true && typeof voice.recordDebugEvent === "function") {
+          voice.recordDebugEvent("streaming_segment_audio_probe_exhausted", {
+            turnId,
+            generation: info.generation,
+            segmentIndex: info.segmentIndex,
+            attempts: result.attempts,
+            audioUri: candidate.url,
+          });
         }
         if (typeof voice.recordDebugEvent === "function") {
           voice.recordDebugEvent("streaming_segment_audio_missing", {

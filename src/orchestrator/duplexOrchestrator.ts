@@ -687,6 +687,106 @@ type TtsDiagnosticsReadableProvider = StreamingTTSProvider & {
   getLastSynthesisDiagnostics?: (sessionId: string, turnId: string) => unknown;
 };
 
+type TtsStreamingSegmentDiagnosticProvider = StreamingTTSProvider & {
+  getStreamingSegmentArtifact?: (sessionId: string, turnId: string, segmentIndex: number) => unknown;
+};
+
+type StreamingSegmentPayload = {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly parentTurnId: string;
+  readonly segmentId: string;
+  readonly lane: "early_tts" | "continuation_tts" | "main_tts";
+  readonly segmentIndex: number;
+  readonly chunkIndex: number;
+  readonly audioUri: string;
+  readonly providerMode?: string;
+  readonly chunkFormatClass?: string;
+  readonly audioFormat?: string;
+  readonly byteLength?: number;
+  readonly chunkSizeClass?: string;
+  readonly chunkReceivedAt?: number;
+  readonly chunkPlayableAt?: number;
+};
+
+function boundedSegmentString(value: unknown, maxChars = 120): string | null {
+  if (typeof value !== "string") return null;
+  const compact = value.replace(/[\r\n\t]+/g, " ").trim();
+  if (!compact) return null;
+  return compact.length > maxChars ? compact.slice(0, maxChars) : compact;
+}
+
+function safeStreamingSegmentAudioUri(value: unknown): string | null {
+  const uri = boundedSegmentString(value, 240);
+  if (!uri) return null;
+  if (!uri.startsWith("/audio/tts-audio/")) return null;
+  if (uri.includes("..") || uri.includes("\\") || /%2f|%5c/i.test(uri)) return null;
+  if (!uri.toLowerCase().endsWith(".wav")) return null;
+  return uri;
+}
+
+function readTtsStreamingSegmentArtifact(
+  provider: StreamingTTSProvider,
+  sessionId: string,
+  turnId: string,
+  segmentIndex: number,
+): Record<string, unknown> | null {
+  const maybeReadable = provider as TtsStreamingSegmentDiagnosticProvider;
+  if (typeof maybeReadable.getStreamingSegmentArtifact !== "function") return null;
+  const artifact = maybeReadable.getStreamingSegmentArtifact(sessionId, turnId, segmentIndex);
+  return artifact && typeof artifact === "object" && !Array.isArray(artifact) ? artifact as Record<string, unknown> : null;
+}
+
+function streamingSegmentLane(kind: "early" | "continuation" | "final"): "early_tts" | "continuation_tts" | "main_tts" {
+  if (kind === "early") return "early_tts";
+  if (kind === "continuation") return "continuation_tts";
+  return "main_tts";
+}
+
+function streamingSegmentId(turnId: string, kind: "early" | "continuation" | "final", chunkIndex: number): string {
+  if (kind === "early" || kind === "continuation") return turnId;
+  return `${turnId}:cosyvoice3:chunk:${chunkIndex}`;
+}
+
+function buildStreamingSegmentPayload(
+  sessionId: string,
+  parentTurnId: string,
+  ttsTurnId: string,
+  kind: "early" | "continuation" | "final",
+  segmentIndex: number,
+  artifact: Record<string, unknown> | null,
+): StreamingSegmentPayload | null {
+  if (!artifact) return null;
+  const audioUri = safeStreamingSegmentAudioUri(artifact.audioUri);
+  if (!audioUri) return null;
+  const artifactChunkIndex = finiteNumber(artifact.chunkIndex);
+  const chunkIndex = artifactChunkIndex === null ? segmentIndex : Math.max(0, Math.floor(artifactChunkIndex));
+  const providerMode = boundedSegmentString(artifact.providerMode, 80);
+  const chunkFormatClass = boundedSegmentString(artifact.chunkFormatClass, 80);
+  const audioFormat = boundedSegmentString(artifact.audioFormat, 80);
+  const chunkSizeClass = boundedSegmentString(artifact.chunkSizeClass, 40);
+  const byteLength = finiteNumber(artifact.byteLength);
+  const chunkReceivedAt = finiteNumber(artifact.chunkReceivedAt);
+  const chunkPlayableAt = finiteNumber(artifact.chunkPlayableAt ?? artifact.artifactReadyAt);
+  return {
+    sessionId,
+    turnId: ttsTurnId,
+    parentTurnId,
+    segmentId: streamingSegmentId(ttsTurnId, kind, chunkIndex),
+    lane: streamingSegmentLane(kind),
+    segmentIndex,
+    chunkIndex,
+    audioUri,
+    ...(providerMode ? { providerMode } : {}),
+    ...(chunkFormatClass ? { chunkFormatClass } : {}),
+    ...(audioFormat ? { audioFormat } : {}),
+    ...(byteLength !== null ? { byteLength } : {}),
+    ...(chunkSizeClass ? { chunkSizeClass } : {}),
+    ...(chunkReceivedAt !== null ? { chunkReceivedAt } : {}),
+    ...(chunkPlayableAt !== null ? { chunkPlayableAt } : {}),
+  };
+}
+
 function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -2799,6 +2899,15 @@ export class DuplexOrchestrator {
           if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
           const chunkTimestamp = finiteNumber(timestamp) ?? Date.now();
           ttsChunkCount += 1;
+          const segmentIndex = ttsChunkCount - 1;
+          const streamingSegment = buildStreamingSegmentPayload(
+            sessionId,
+            turnId,
+            ttsTurnId,
+            kind,
+            segmentIndex,
+            readTtsStreamingSegmentArtifact(this.ttsProviderForDiagnostics, sessionId, ttsTurnId, segmentIndex),
+          );
           if (kind === "early") {
             if (responseTiming.earlyTtsFirstChunkStartedAt === null) {
               responseTiming.earlyTtsFirstChunkStartedAt = chunkTimestamp;
@@ -2842,7 +2951,8 @@ export class DuplexOrchestrator {
               turnId: ttsTurnId,
               text: ttsChunk,
               isFinal,
-              playbackState: this.sessions.snapshot(sessionId).speechPlaybackState
+              playbackState: this.sessions.snapshot(sessionId).speechPlaybackState,
+              ...(streamingSegment ? { streamingSegment } : {})
             }
           });
           this.syncAvatar(sessionId);

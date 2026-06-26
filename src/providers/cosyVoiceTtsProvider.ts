@@ -247,6 +247,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
 
   private readonly active = new Map<string, AbortController>();
   private readonly synthesisDiagnostics = new Map<string, CosyVoiceTtsSynthesisDiagnostics>();
+  private readonly streamingSegmentArtifacts = new Map<string, CosyVoiceTtsSegmentArtifactDiagnostic[]>();
   private readonly completedArtifactKeys = new Set<string>();
   private readonly baseUrl: string;
   private readonly endpointPath: string;
@@ -277,6 +278,20 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
   getLastSynthesisDiagnostics(sessionId: string, turnId: string): CosyVoiceTtsSynthesisDiagnostics | undefined {
     const diagnostics = this.synthesisDiagnostics.get(diagnosticsKey(sessionId, turnId));
     return diagnostics ? cloneSynthesisDiagnostics(diagnostics) : undefined;
+  }
+
+  getStreamingSegmentArtifact(
+    sessionId: string,
+    turnId: string,
+    segmentIndex: number,
+  ): CosyVoiceTtsSegmentArtifactDiagnostic | undefined {
+    const index = Number.isFinite(segmentIndex) ? Math.max(0, Math.floor(segmentIndex)) : 0;
+    const key = diagnosticsKey(sessionId, turnId);
+    const liveArtifacts = this.streamingSegmentArtifacts.get(key);
+    const artifact = liveArtifacts?.find((item) => item.chunkIndex === index) ?? liveArtifacts?.[index]
+      ?? this.synthesisDiagnostics.get(key)?.segmentArtifacts.find((item) => item.chunkIndex === index)
+      ?? this.synthesisDiagnostics.get(key)?.segmentArtifacts[index];
+    return artifact ? cloneSegmentArtifactDiagnostic(artifact) : undefined;
   }
 
   async streamSpeak(
@@ -314,6 +329,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     const synthesisTexts = splitTextForSynthesis(inputText, this.maxCharsPerCall);
     const ttsChunkingCompletedAt = Date.now();
     const controller = new AbortController();
+    this.streamingSegmentArtifacts.delete(key);
     this.active.set(key, controller);
 
     try {
@@ -351,6 +367,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
           audioChunks.push(...streamingResult.audioChunks);
           chunkTimings.push(...streamingResult.chunkTimings);
           segmentArtifacts.push(...streamingResult.segmentArtifacts);
+          this.rememberStreamingSegmentArtifacts(sessionId, turnId, segmentArtifacts);
           const callbackChunks = splitTextForCallbackChunks(displayText, streamingResult.audioChunks.length);
           for (let i = 0; i < callbackChunks.length; i += 1) {
             onChunk(callbackChunks[i] ?? "", i === callbackChunks.length - 1, streamingResult.segmentArtifacts[i]?.artifactReadyAt ?? Date.now());
@@ -415,6 +432,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
               chunkReceivedAt: chunkCompletedAt,
               chunkPlayableAt: segmentWriteCompletedAt,
             });
+            this.rememberStreamingSegmentArtifacts(sessionId, turnId, segmentArtifacts);
             onChunk(synthesisTexts[i], i === synthesisTexts.length - 1, segmentWriteCompletedAt);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -831,10 +849,29 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
 
   private rememberSynthesisDiagnostics(sessionId: string, turnId: string, diagnostics: CosyVoiceTtsSynthesisDiagnostics): void {
     this.synthesisDiagnostics.set(diagnosticsKey(sessionId, turnId), diagnostics);
+    this.rememberStreamingSegmentArtifacts(sessionId, turnId, diagnostics.segmentArtifacts);
     while (this.synthesisDiagnostics.size > 128) {
       const first = this.synthesisDiagnostics.keys().next().value;
       if (!first) break;
       this.synthesisDiagnostics.delete(first);
+    }
+  }
+
+  private rememberStreamingSegmentArtifacts(
+    sessionId: string,
+    turnId: string,
+    artifacts: readonly CosyVoiceTtsSegmentArtifactDiagnostic[],
+  ): void {
+    const key = diagnosticsKey(sessionId, turnId);
+    if (!artifacts.length) {
+      this.streamingSegmentArtifacts.delete(key);
+      return;
+    }
+    this.streamingSegmentArtifacts.set(key, artifacts.map(cloneSegmentArtifactDiagnostic));
+    while (this.streamingSegmentArtifacts.size > 128) {
+      const first = this.streamingSegmentArtifacts.keys().next().value;
+      if (!first) break;
+      this.streamingSegmentArtifacts.delete(first);
     }
   }
 
@@ -1163,13 +1200,17 @@ function normalizeTtsSpeechText(text: string): TtsSpeechNormalizationResult {
   };
 }
 
+function cloneSegmentArtifactDiagnostic(input: CosyVoiceTtsSegmentArtifactDiagnostic): CosyVoiceTtsSegmentArtifactDiagnostic {
+  return { ...input };
+}
+
 function cloneSynthesisDiagnostics(input: CosyVoiceTtsSynthesisDiagnostics): CosyVoiceTtsSynthesisDiagnostics {
   return {
     ...input,
     ttsChunkCharLengths: input.ttsChunkCharLengths.slice(),
     ttsChunkDurationsMs: input.ttsChunkDurationsMs.slice(),
     ttsSpeechNormalizationRulesApplied: input.ttsSpeechNormalizationRulesApplied.slice(),
-    segmentArtifacts: input.segmentArtifacts.map((item) => ({ ...item })),
+    segmentArtifacts: input.segmentArtifacts.map(cloneSegmentArtifactDiagnostic),
     chunkSizeClasses: input.chunkSizeClasses.slice(),
   };
 }

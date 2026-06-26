@@ -525,6 +525,13 @@ describe("CosyVoiceTtsProvider", () => {
     expect(diagnostics.ttsRequestToFirstPlayableMs).toBeGreaterThanOrEqual(0);
     expect(diagnostics.chunkSizeClasses).toEqual(["tiny", "tiny"]);
     expect(JSON.stringify(diagnostics)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|api[_-]?key|provider request|provider body|raw prompt/i);
+    expect((provider as any).getStreamingSegmentArtifact("s-streaming", "t1", 0)).toMatchObject({
+      chunkIndex: 0,
+      audioUri: "/audio/tts-audio/s-streaming/t1-seg-000.wav",
+      providerMode: "cosyvoice3_http_chunked_wav",
+      chunkFormatClass: "wav_complete_per_chunk",
+      audioFormat: "audio/wav",
+    });
     logSpy.mockRestore();
   });
 

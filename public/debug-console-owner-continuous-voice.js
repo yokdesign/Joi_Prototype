@@ -2785,6 +2785,14 @@
       audioUri: stringOrEmpty(info.audioUri),
       textPreview: previewText(info.textPreview || info.text || ""),
       isFinalSegment: info.isFinalSegment === true,
+      chunkIndex: normalizeSegmentIndex(info.chunkIndex),
+      providerMode: safeSegmentDiagnosticText(info.providerMode, 80),
+      chunkFormatClass: safeSegmentDiagnosticText(info.chunkFormatClass, 80),
+      audioFormat: safeSegmentDiagnosticText(info.audioFormat, 80),
+      byteLength: nullableNumber(info.byteLength),
+      chunkSizeClass: safeSegmentDiagnosticText(info.chunkSizeClass, 40),
+      chunkReceivedAt: nullableNumber(info.chunkReceivedAt),
+      chunkPlayableAt: nullableNumber(info.chunkPlayableAt),
     };
   }
 
@@ -2956,6 +2964,10 @@
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
+      chunkIndex: rec.chunkIndex,
+      providerMode: rec.providerMode,
+      chunkFormatClass: rec.chunkFormatClass,
+      audioFormat: rec.audioFormat,
       textPreviewLength: rec.textPreview.length,
       isFinalSegment: rec.isFinalSegment,
     });
@@ -2990,6 +3002,10 @@
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
+      chunkIndex: rec.chunkIndex,
+      providerMode: rec.providerMode,
+      chunkFormatClass: rec.chunkFormatClass,
+      audioFormat: rec.audioFormat,
     });
     return Object.assign({}, rec);
   }
@@ -3024,6 +3040,10 @@
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
       audioUri: rec.audioUri,
+      chunkIndex: rec.chunkIndex,
+      providerMode: rec.providerMode,
+      chunkFormatClass: rec.chunkFormatClass,
+      audioFormat: rec.audioFormat,
     });
     reportEarlyTtsPlaybackTruth(rec, "playback_started", rec.startedAt);
     return Object.assign({}, rec);
@@ -3060,6 +3080,10 @@
       lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
+      chunkIndex: rec.chunkIndex,
+      providerMode: rec.providerMode,
+      chunkFormatClass: rec.chunkFormatClass,
+      audioFormat: rec.audioFormat,
       reason: rec.playbackEndReason,
       played: rec.played,
     });
@@ -3108,6 +3132,10 @@
       lane: rec.lane,
       generation: rec.generation,
       segmentIndex: rec.segmentIndex,
+      chunkIndex: rec.chunkIndex,
+      providerMode: rec.providerMode,
+      chunkFormatClass: rec.chunkFormatClass,
+      audioFormat: rec.audioFormat,
       reason: rec.playbackEndReason,
       played: rec.played,
       rejectName: rec.segmentPlaybackRejectName || "",

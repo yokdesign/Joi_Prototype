@@ -10,6 +10,25 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+## Browser Streaming WAV Chunk Queue / 浏览器流式 WAV Chunk 队列
+
+`WP-JOI-BROWSER-STREAMING-WAV-CHUNK-QUEUE-01` is REVIEW READY / NO_COMMIT on baseline `c3372fa30483cf4e6de257449ea0c2ca29ffcc7a`. It follows the default-off CosyVoice3 HTTP chunked complete-WAV provider vertical slice and fixes the missing browser playback truth path: historical export `debug-dz2myg` had server CosyVoice3 streaming chunks but zero `segmentPlaybackRecords` because `debug.html` guessed legacy `*-seg-000.wav` paths and repeatedly HEAD-probed 404s.
+
+`WP-JOI-BROWSER-STREAMING-WAV-CHUNK-QUEUE-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `c3372fa30483cf4e6de257449ea0c2ca29ffcc7a`。它承接 default-off CosyVoice3 HTTP chunked complete-WAV provider vertical slice，修复 browser playback truth 缺口：历史 export `debug-dz2myg` 中服务端已有 CosyVoice3 streaming chunks，但 `segmentPlaybackRecords=0`，因为 `debug.html` 仍在猜旧的 `*-seg-000.wav` 路径并反复 HEAD 404。
+
+The provider now exposes bounded `getStreamingSegmentArtifact(sessionId, turnId, chunkIndex)` diagnostics without changing `StreamingTTSProvider`. The orchestrator duck-types that optional method and attaches safe `payload.streamingSegment` metadata to `tts_chunk`: session/turn/parent ids, lane, segment/chunk index, explicit `audioUri`, provider mode, chunk format class, audio format, byte length, and chunk timing. No raw prompt, raw memory, provider body, audio bytes, PCM/base64/blob, or secrets are attached.
+
+Provider 现在通过 bounded `getStreamingSegmentArtifact(sessionId, turnId, chunkIndex)` 暴露 chunk artifact 诊断，但不改变 `StreamingTTSProvider`。Orchestrator 以 duck typing 读取该可选方法，并在 `tts_chunk.payload.streamingSegment` 附带安全 metadata：session/turn/parent ids、lane、segment/chunk index、显式 `audioUri`、provider mode、chunk format class、audio format、byte length 与 chunk timing。不会附带 raw prompt、raw memory、provider body、audio bytes、PCM/base64/blob 或 secrets。
+
+`debug.html` now prefers explicit server-provided streaming chunk URLs and only falls back to synthetic legacy HEAD probes when no explicit URL exists. Owner Continuous segment playback records preserve bounded chunk identity (`chunkIndex`, `providerMode`, `chunkFormatClass`, `audioFormat`, `byteLength`) and the offline analyzer now distinguishes `serverStreamingChunkCount` from `browserStreamingChunkPlaybackCount`, warning `cosyvoice3_streaming_server_chunks_without_browser_playback` only when server chunks exist but browser playback records are absent.
+
+`debug.html` 现在优先使用服务端显式下发的 streaming chunk URL；只有没有显式 URL 时，才回退到旧的 synthetic HEAD probe。Owner Continuous segment playback records 保留 bounded chunk identity（`chunkIndex`、`providerMode`、`chunkFormatClass`、`audioFormat`、`byteLength`），offline analyzer 现在区分 `serverStreamingChunkCount` 与 `browserStreamingChunkPlaybackCount`，仅在服务端 chunk 存在但浏览器播放记录缺失时标记 `cosyvoice3_streaming_server_chunks_without_browser_playback`。
+
+Validation so far: provider vitest `14 passed`, Owner Continuous UI vitest `136 passed`, latency analyzer vitest `34 passed`, `git diff --check`, and `npm run build`. No runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider API calls, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle, commit, push, or Walla WEM touch.
+
+当前验证：provider vitest `14 passed`，Owner Continuous UI vitest `136 passed`，latency analyzer vitest `34 passed`，`git diff --check` 与 `npm run build` 已通过。未运行 runtime/browser/OPC，未调用 `/recognize` 或 `/synthesize`，未调用 provider API，未改 provider route/model/interface/default，未触 `.env`/secret、persistent tunnel lifecycle、commit、push 或 Walla WEM。
+
+
 ## CosyVoice3 Streaming Vertical Slice / CosyVoice3 流式垂直切片
 
 `WP-JOI-TTS-COSYVOICE3-STREAMING-VERTICAL-SLICE-01` is REVIEW READY / NO_COMMIT on baseline `742a85d6330726c8892c1a9d984757a042b242eb`. Phase 0 first landed Doc 238 at commit `742a85d6330726c8892c1a9d984757a042b242eb`, then this WP implemented a default-off HIMO consumer for the Doc 238 OPC temporary streaming sidecar protocol.

@@ -367,6 +367,43 @@ function recordMatchesSegmentId(record, segmentId) {
   return segmentPlaybackRecordIds(record).includes(segmentId);
 }
 
+function segmentPlaybackRecordKey(record) {
+  const rec = asRecord(record);
+  return [rec.turnId, rec.parentTurnId, rec.segmentId, rec.rawTurnId, rec.chunkIndex, rec.segmentIndex].join("::");
+}
+
+function uniqueSegmentPlaybackRecords(records) {
+  const seen = new Set();
+  const out = [];
+  for (const record of records) {
+    const key = segmentPlaybackRecordKey(record);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(record);
+  }
+  return out;
+}
+
+function isCosyVoice3StreamingSegmentRecord(record) {
+  const rec = asRecord(record);
+  return rec.providerMode === "cosyvoice3_http_chunked_wav"
+    || rec.chunkFormatClass === "wav_complete_per_chunk"
+    || toFiniteNumber(rec.chunkIndex) !== null;
+}
+
+function isPlayedSegmentRecord(record) {
+  const rec = asRecord(record);
+  if (rec.played === true) return true;
+  const state = typeof rec.segmentPlaybackState === "string" ? rec.segmentPlaybackState : typeof rec.status === "string" ? rec.status : "";
+  return state === "playing" || state === "ended" || state === "completed";
+}
+
+function serverStreamingChunkCountFromTurn(turn) {
+  const providerMode = firstString(turn, ["providerMode", "ttsProviderMode"]);
+  if (providerMode !== "cosyvoice3_http_chunked_wav") return 0;
+  return firstNumber(turn, ["ttsChunkCount", "ttsSegmentCount", "segmentArtifactCount"]) ?? 0;
+}
+
 function buildSegmentPlaybackLaneCounts(records) {
   const counts = { early_tts: 0, continuation_tts: 0, main_tts: 0, presence_micro_response: 0, other: 0 };
   for (const record of records) {
@@ -573,6 +610,14 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     if (lane === "continuation_tts" || segmentPlaybackRecordIds(record).some((recordId) => continuationSegmentIds.has(recordId))) return false;
     return true;
   });
+  const allTurnSegmentRecords = uniqueSegmentPlaybackRecords([
+    ...parentSegmentRecords,
+    ...earlySegmentRecords,
+    ...continuationSegmentRecords,
+  ]);
+  const serverStreamingChunkCount = serverStreamingChunkCountFromTurn(turn);
+  const browserStreamingChunkRecords = allTurnSegmentRecords.filter(isCosyVoice3StreamingSegmentRecord);
+  const browserStreamingChunkPlaybackCount = browserStreamingChunkRecords.filter(isPlayedSegmentRecord).length;
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
     : false;
@@ -782,7 +827,9 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     streamResponseCompletedAt: firstNumber(turn, ["streamResponseCompletedAt"]),
     ttsRequestToFirstByteMs: durationFromFields(turn, ["ttsRequestToFirstByteMs"], ["ttsRequestStartedAt"], ["ttsFirstByteAt"]),
     ttsRequestToFirstPlayableMs: durationFromFields(turn, ["ttsRequestToFirstPlayableMs"], ["ttsRequestStartedAt"], ["ttsFirstPlayableAt"]),
-    firstPlayableBeforeFullResponse: firstBoolean(turn, ["firstPlayableBeforeFullResponse"]),
+    firstPlayableBeforeFullResponse: serverStreamingChunkCount > 0
+      ? browserStreamingChunkPlaybackCount > 0 && firstBoolean(turn, ["firstPlayableBeforeFullResponse"]) === true
+      : firstBoolean(turn, ["firstPlayableBeforeFullResponse"]),
     chunkFormatClass: firstString(turn, ["chunkFormatClass"]) || null,
     chunkSizeClasses: asArray(turn.chunkSizeClasses).filter((value) => typeof value === "string").slice(0, 16),
     playbackUnderrunCount: firstNumber(turn, ["playbackUnderrunCount"]),
@@ -792,7 +839,10 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     cosyVoice3StreamingFallbackReason: firstString(turn, ["cosyVoice3StreamingFallbackReason"]) || null,
     cosyVoice3StreamingErrorClass: firstString(turn, ["cosyVoice3StreamingErrorClass"]) || null,
     streamingFallbackUsed: firstBoolean(turn, ["streamingFallbackUsed"]) === true,
-    segmentPlaybackRecordCount: parentSegmentRecords.length + earlySegmentRecords.length + continuationSegmentRecords.length,
+    serverStreamingChunkCount,
+    browserStreamingChunkPlaybackCount,
+    browserStreamingChunkRecordCount: browserStreamingChunkRecords.length,
+    segmentPlaybackRecordCount: allTurnSegmentRecords.length,
     earlyTtsFinalDuplicateType,
     earlyTtsFinalPrefixDuplicate,
     earlyTtsPlaybackEndToMainPlaybackStartMs,
@@ -1017,7 +1067,10 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
       if (turn.chunkFormatClass !== "wav_complete_per_chunk") {
         warnings.add("cosyvoice3_streaming_chunk_format_unknown");
       }
-      if (turn.segmentPlaybackRecordCount === 0) {
+      if (turn.serverStreamingChunkCount > 0 && turn.browserStreamingChunkPlaybackCount === 0) {
+        warnings.add("cosyvoice3_streaming_server_chunks_without_browser_playback");
+      }
+      if (turn.segmentPlaybackRecordCount === 0 || turn.browserStreamingChunkPlaybackCount === 0) {
         warnings.add("cosyvoice3_streaming_playback_truth_missing");
       }
     }
