@@ -9,6 +9,25 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## Wan-Streamer v0.1 Realtime AV Research / Wan-Streamer v0.1 实时音视频研究
+
+`WP-JOI-WAN-STREAMER-V0_1-REALTIME-AV-FOUNDATION-MODEL-RESEARCH-01` is REVIEW READY / NO_COMMIT on resolved baseline `bb37bae1a95f3c48cbe80d5402ef9d25994e54a1`. It adds Doc 240: `Docs/240_JOI_Wan_Streamer_v0_1_Real_Time_AV_Research_And_Learning_zh.md`.
+
+`WP-JOI-WAN-STREAMER-V0_1-REALTIME-AV-FOUNDATION-MODEL-RESEARCH-01` 当前处于 REVIEW READY / NO_COMMIT，resolved baseline 为 `bb37bae1a95f3c48cbe80d5402ef9d25994e54a1`。本 WP 新增 Doc 240：`Docs/240_JOI_Wan_Streamer_v0_1_Real_Time_AV_Research_And_Learning_zh.md`。
+
+The research conclusion is that Wan-Streamer v0.1 matters because it treats realtime interaction as a native interleaved audio-video-text causal stream, not as ASR -> LLM -> TTS -> avatar post-processing. The paper/site report a 160ms streaming unit, 25 FPS, about 200ms model-side latency, about 550ms total latency with a 350ms bidirectional network budget, and a 192p v0.1 demo boundary; these are author-reported and not independently reproduced by JOI.
+
+研究结论是：Wan-Streamer v0.1 的价值在于它把实时交互当作原生 interleaved audio-video-text causal stream，而不是 ASR -> LLM -> TTS -> avatar 的后处理拼接。论文/官网报告了 160ms streaming unit、25 FPS、约 200ms model-side latency、含 350ms 双向网络预算的约 550ms total latency，以及 192p v0.1 demo 边界；这些是 author-reported，JOI 没有独立复现。
+
+JOI should learn the architecture patterns: Unified Interaction Clock, streamability contract, Thinker-Performer separation, active listening as output, shared delivery/presentation state, full-duplex scenarios, pipeline overlap, long-horizon stability tests, and strict latency-boundary measurement. JOI should not replace governance, memory grounding, Speakable Contract, playback truth, provider abstraction, or evidence auditability with a black-box native AV model.
+
+JOI 应重点学习架构模式：Unified Interaction Clock、streamability contract、Thinker-Performer 分离、把 active listening 当作输出、共享 delivery/presentation state、full-duplex 场景、pipeline overlap、long-horizon stability tests，以及严格的 latency-boundary measurement。JOI 不应把 governance、memory grounding、Speakable Contract、playback truth、provider abstraction 或 evidence auditability 直接替换成黑箱 native AV model。
+
+This WP does not authorize Unity, video generation, visual performer work, Wan training, model download, API/provider calls, runtime/browser/OPC smoke, `/recognize`, `/synthesize`, provider route/model/interface changes, `.env` edits, persistent tunnel lifecycle action, roadshow signal, stage, commit, or push. The allowed follow-up is Owner review and a separate landing authorization if Doc 240 is accepted.
+
+本 WP 不授权 Unity、video generation、visual performer、Wan training、model download、API/provider calls、runtime/browser/OPC smoke、`/recognize`、`/synthesize`、provider route/model/interface 变更、`.env` edits、persistent tunnel lifecycle action、roadshow signal、stage、commit 或 push。允许的后续动作是 Owner review；若接受 Doc 240，需要单独 landing authorization。
+
+
 
 ## Browser Streaming WAV Chunk Queue / 浏览器流式 WAV Chunk 队列
 

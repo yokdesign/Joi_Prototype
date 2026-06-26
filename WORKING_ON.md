@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-BROWSER-STREAMING-WAV-CHUNK-QUEUE-01` |
-| 名称 / Name | Browser streaming WAV chunk queue |
+| ID | `WP-JOI-WAN-STREAMER-V0_1-REALTIME-AV-FOUNDATION-MODEL-RESEARCH-01` |
+| 名称 / Name | Wan-Streamer v0.1 realtime AV foundation-model research |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c3372fa30483cf4e6de257449ea0c2ca29ffcc7a` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `bb37bae1a95f3c48cbe80d5402ef9d25994e54a1` (= origin/main resolved after browser queue landing) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Fixes the browser playback-truth gap after the default-off CosyVoice3 HTTP chunked-WAV provider path. Provider exposes bounded chunk artifact diagnostics, orchestrator attaches safe `streamingSegment` metadata to `tts_chunk`, `debug.html` now consumes explicit server-provided WAV chunk URLs before falling back to legacy synthetic probes, Owner Continuous exports preserve bounded chunk identity, and the offline analyzer separates server chunk evidence from browser playback truth. No runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, commit, push, or Walla WEM touch. Recommended next WP after landing: `WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01`. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Adds Doc 240, a docs-only research and architecture-learning memo on Wan-Streamer v0.1. It separates paper-confirmed, official-site-confirmed, Owner-demo-observed, JOI-engineering-inferred, and unverified/undisclosed claims; compares Wan's native AV foundation-model route with JOI's modular voice streaming route; and proposes a phased Wan-like hybrid roadmap. No source/public/tests/scripts/package changes, runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider/API call, model download, `.env`/secret touch, persistent tunnel lifecycle action, stage, commit, push, or Walla WEM touch. Recommended next WP remains voice-chain validation/architecture planning before any visual or native-AV implementation. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
