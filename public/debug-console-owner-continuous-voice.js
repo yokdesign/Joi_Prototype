@@ -838,10 +838,10 @@
         earlyTtsPlaybackTruthStatus: diag.earlyTtsPlaybackTruthStatus || null,
         earlyTtsPlaybackStartedAt: nullableNumber(diag.earlyTtsPlaybackStartedAt),
         earlyTtsPlaybackEndedAt: nullableNumber(diag.earlyTtsPlaybackEndedAt),
-        earlyTtsPlaybackTruthReceived: diag.earlyTtsPlaybackTruthReceived === true,
-        earlyTtsPlaybackTruthMatched: diag.earlyTtsPlaybackTruthMatched === true,
-        earlyTtsPlaybackTruthServerReceived: diag.earlyTtsPlaybackTruthServerReceived === true,
-        earlyTtsPlaybackTruthServerMatched: diag.earlyTtsPlaybackTruthServerMatched === true,
+        earlyTtsPlaybackTruthReceived: nullableBoolean(diag.earlyTtsPlaybackTruthReceived),
+        earlyTtsPlaybackTruthMatched: nullableBoolean(diag.earlyTtsPlaybackTruthMatched),
+        earlyTtsPlaybackTruthServerReceived: nullableBoolean(diag.earlyTtsPlaybackTruthServerReceived),
+        earlyTtsPlaybackTruthServerMatched: nullableBoolean(diag.earlyTtsPlaybackTruthServerMatched),
         earlyTtsPlaybackTruthWaitMs: nullableNumber(diag.earlyTtsPlaybackTruthWaitMs),
         earlyTtsPlaybackTruthWaitResult: diag.earlyTtsPlaybackTruthWaitResult || null,
         earlyTtsPlaybackTruthKey: diag.earlyTtsPlaybackTruthKey || null,
@@ -1472,6 +1472,10 @@
 
   function nullableNumber(value) {
     return (typeof value === "number" && isFinite(value)) ? value : null;
+  }
+
+  function nullableBoolean(value) {
+    return typeof value === "boolean" ? value : null;
   }
 
   function durationMs(start, end) {

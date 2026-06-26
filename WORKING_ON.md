@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-COSYVOICE3-STREAMING-CALLBACK-QUEUE-DEDUP-AND-LANE-ARBITRATION-FIX-01` |
-| 名称 / Name | CosyVoice3 streaming callback queue dedup and lane arbitration fix |
+| ID | `WP-JOI-COSYVOICE3-STREAMING-CONTINUATION-GAP-AND-PLAYBACK-TRUTH-FIX-01` |
+| 名称 / Name | CosyVoice3 streaming continuation gap and playback truth fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c900fb3585382fcfacc622399e99339d9b60606b` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `a3f953d56d49780a61728f672f762c602fd021a1` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-26（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Fixes the latest CosyVoice3 streaming E2E failure where identical `audioUri` segment artifacts could be queued/exported repeatedly across callback segment indexes or lanes. The provider now resolves streaming artifacts by callback order before chunkIndex fallback; browser queueing and Owner Continuous export both suppress duplicate CosyVoice3 streaming `audioUri` records per session/parent turn; the offline analyzer reports duplicate audioUri playback and lane replay overlap. Targeted provider/UI/analyzer vitest passed (`189 passed`). No runtime/browser/OPC execution, `/recognize`, `/synthesize`, provider API call, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, stage, commit, push, or Walla WEM touch. Recommended next WP after landing: rerun the CosyVoice3 streaming E2E smoke, then investigate remaining first-audio latency / prosody-noise issues separately. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：After post-dedup E2E session `debug-glsybk`, duplicate `audioUri` playback remained fixed (`duplicate groups=0`, `lane replay overlap=0`) but the analyzer still reported `playbackRecordCount=0 / playedTrue=0` despite `segmentPlaybackRecords=44`. This WP separates full-artifact playback truth from browser-observed streaming segment truth, preserves tri-state early-TTS server truth evidence, and adds early->next / continuation->main gap attribution (`queueWaitMs`, `upstreamWaitMs`, `gapSource`, `gapWarning`). Historical re-analysis now reports `SEGMENT_PLAYED_TRUE_COUNT=44`, `STREAMING_SEGMENT_PLAYBACK_TRUTH_STATUS=browser_segment_truth_observed`, warning `early_tts_playback_truth_server_evidence_missing`, and gap causes split between browser queue scheduling and main-remainder audio not ready. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, stage, commit, push, or Walla WEM touch. Recommended next WP after landing: rerun CosyVoice3 streaming browser E2E and, if gap persists, open `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-CONTINUATION-GAP-REDUCTION-01`. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

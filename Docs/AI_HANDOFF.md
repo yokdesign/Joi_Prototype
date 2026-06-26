@@ -29,6 +29,24 @@ This WP does not authorize Unity, video generation, visual performer work, Wan t
 
 
 
+## CosyVoice3 Streaming Playback Truth / Continuation Gap
+
+`WP-JOI-COSYVOICE3-STREAMING-CONTINUATION-GAP-AND-PLAYBACK-TRUTH-FIX-01` is REVIEW READY / NO_COMMIT on baseline `a3f953d56d49780a61728f672f762c602fd021a1`. It follows post-dedup E2E session `debug-glsybk` / `/tmp/joi-owner-continuous-exports/debug-glsybk/1782453226586`, where duplicate `audioUri` replay was no longer present (`duplicate groups=0`, `lane replay overlap=0`, `artifact fallback=0`) but Owner still heard intermittent streaming gaps.
+
+`WP-JOI-COSYVOICE3-STREAMING-CONTINUATION-GAP-AND-PLAYBACK-TRUTH-FIX-01` 当前处于 REVIEW READY / NO_COMMIT，baseline 为 `a3f953d56d49780a61728f672f762c602fd021a1`。它承接 post-dedup E2E session `debug-glsybk` / `/tmp/joi-owner-continuous-exports/debug-glsybk/1782453226586`：重复 `audioUri` replay 已不再出现（`duplicate groups=0`、`lane replay overlap=0`、`artifact fallback=0`），但 Owner 仍听到流式衔接空档。
+
+Root cause: the analyzer and handoff summary were over-weighting full-artifact `playbackRecords[]` (`playbackRecordCount=0`, `playedTrue=0`) even though browser streaming `segmentPlaybackRecords[]` carried 44 played segment records. The fix separates full artifact playback truth from browser-observed streaming segment playback truth, adds top-level `segmentPlayedTrueCount`, `streamingSegmentPlayedTrueCount`, and `streamingSegmentPlaybackTruthStatus`, and keeps future Owner Continuous exports from coercing absent early-TTS server truth booleans into false.
+
+根因：analyzer 与 handoff 摘要过度依赖 full-artifact `playbackRecords[]`（`playbackRecordCount=0`、`playedTrue=0`），但浏览器 streaming `segmentPlaybackRecords[]` 已有 44 条 played segment records。修复后 full artifact playback truth 与 browser-observed streaming segment playback truth 分离，新增顶层 `segmentPlayedTrueCount`、`streamingSegmentPlayedTrueCount`、`streamingSegmentPlaybackTruthStatus`，并避免未来 Owner Continuous export 把缺省 early-TTS server truth boolean 强行压成 false。
+
+Historical re-analysis now reports `SEGMENT_PLAYED_TRUE_COUNT=44`, `STREAMING_SEGMENT_PLAYED_TRUE_COUNT=44`, and `STREAMING_SEGMENT_PLAYBACK_TRUTH_STATUS=browser_segment_truth_observed`. It still correctly warns `early_tts_playback_truth_server_evidence_missing` for an ambiguous legacy turn and `early_tts_final_continuation_gap` for audible gaps. New per-turn gap fields include `earlyToNextAudioReadyGapMs`, `earlyToNextPlaybackStartGapMs`, `queueWaitMs`, `upstreamWaitMs`, `gapSource`, and `gapWarning`; the historical export splits between `BROWSER_QUEUE_SCHEDULING_GAP` and `UPSTREAM_MAIN_REMAINDER_AUDIO_NOT_READY`.
+
+历史五件套复跑现在报告 `SEGMENT_PLAYED_TRUE_COUNT=44`、`STREAMING_SEGMENT_PLAYED_TRUE_COUNT=44`、`STREAMING_SEGMENT_PLAYBACK_TRUTH_STATUS=browser_segment_truth_observed`。同时仍正确保留 `early_tts_playback_truth_server_evidence_missing`（一轮 legacy ambiguity）与 `early_tts_final_continuation_gap`（可听见衔接空档）。新增 per-turn gap 字段包括 `earlyToNextAudioReadyGapMs`、`earlyToNextPlaybackStartGapMs`、`queueWaitMs`、`upstreamWaitMs`、`gapSource`、`gapWarning`；历史 export 中 gap 主要分为 `BROWSER_QUEUE_SCHEDULING_GAP` 与 `UPSTREAM_MAIN_REMAINDER_AUDIO_NOT_READY`。
+
+This WP did not run runtime/browser/OPC E2E, did not call `/recognize`, `/synthesize`, or `/stream_synthesize`, and did not change provider route, model, interface, default behavior, `.env`, secrets, persistent tunnels, Gemma tmux, or Walla WEM. After landing, rerun the CosyVoice3 streaming browser E2E; if gaps persist with clean playback truth, continue with `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-CONTINUATION-GAP-REDUCTION-01`.
+
+本 WP 未运行 runtime/browser/OPC E2E，未调用 `/recognize`、`/synthesize` 或 `/stream_synthesize`，未改变 provider route、model、interface、default behavior、`.env`、secrets、persistent tunnels、Gemma tmux 或 Walla WEM。Landing 后应重跑 CosyVoice3 streaming browser E2E；若 playback truth 已清楚但 gap 仍存在，继续 `WP-JOI-TTS-FIRST-SEGMENT-STREAMING-CONTINUATION-GAP-REDUCTION-01`。
+
 ## CosyVoice3 Streaming Dedup / CosyVoice3 流式重复播放修复
 
 `WP-JOI-COSYVOICE3-STREAMING-CALLBACK-QUEUE-DEDUP-AND-LANE-ARBITRATION-FIX-01` is REVIEW READY / NO_COMMIT on baseline `c900fb3585382fcfacc622399e99339d9b60606b`. It follows Owner report that the latest real E2E produced repeated replies, sometimes three plays per turn, and incomplete playback.

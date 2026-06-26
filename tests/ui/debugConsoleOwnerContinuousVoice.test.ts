@@ -2703,6 +2703,46 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(JSON.stringify(timeline)).not.toMatch(/pcm16Base64|audioBase64|rawAudio|audioBlob|rawPrompt|providerRequestBody/i);
     });
 
+    it("exports absent early TTS server truth booleans as null instead of false", () => {
+      const api = withLatency();
+      const L = api.latency;
+      api.registerVoiceTurn("turn-early-truth-absent");
+      api.onServerMessage({
+        type: "turn_finished",
+        timestamp: 1_781_361_010_000,
+        payload: {
+          turnId: "turn-early-truth-absent",
+          startedAt: 1_781_361_000_000,
+          finishedAt: 1_781_361_010_000,
+          transcript: {
+            text_final: "早播 truth 缺省字段测试。",
+            text_partial: "",
+            responseTiming: {
+              version: "server-response-timing-v1",
+              earlyTtsSegmentId: "turn-early-truth-absent:early:0",
+              earlyTtsServerCompleted: true,
+              earlyTtsChunkEmitted: true,
+              earlyTtsPlaybackTruthStatus: "playback_ended",
+            },
+          },
+          assistantText: "后续继续。",
+          status: "completed",
+        },
+      });
+
+      const timeline = JSON.parse(L["export"]()).turnTimelines[0];
+      expect(timeline).toMatchObject({
+        earlyTtsSegmentId: "turn-early-truth-absent:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackTruthReceived: null,
+        earlyTtsPlaybackTruthMatched: null,
+        earlyTtsPlaybackTruthServerReceived: null,
+        earlyTtsPlaybackTruthServerMatched: null,
+      });
+    });
+
     it("reset clears marks and the cycle counter", () => {
       const api = withLatency();
       const L = api.latency;

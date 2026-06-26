@@ -398,6 +398,54 @@ function isPlayedSegmentRecord(record) {
   return state === "playing" || state === "ended" || state === "completed";
 }
 
+function countPlayedSegmentRecords(records) {
+  return asArray(records).filter(isPlayedSegmentRecord).length;
+}
+
+function classifySegmentPlaybackTruth(records) {
+  const items = asArray(records);
+  if (!items.length) return "not_observed";
+  return countPlayedSegmentRecords(items) > 0 ? "browser_segment_truth_observed" : "browser_segment_records_without_played_truth";
+}
+
+function classifyFullArtifactPlaybackTruth(record) {
+  const rec = asRecord(record);
+  if (!Object.keys(rec).length) return "not_observed";
+  if (rec.played === true) return "played_true";
+  if (rec.played === false) return "recorded_not_played";
+  return "recorded_unknown";
+}
+
+function nonNegativeDeltaMs(start, end) {
+  const a = toFiniteNumber(start);
+  const b = toFiniteNumber(end);
+  if (a === null || b === null) return null;
+  return Math.max(0, b - a);
+}
+
+function classifyEarlyTtsPlaybackTruthServerEvidence({ upstreamState, serverReceived, waitResult, browserPlaybackObserved }) {
+  const upstreamObserved = upstreamState === "sent" || upstreamState === "queued";
+  if (serverReceived === true) return "received";
+  if (!upstreamObserved && !browserPlaybackObserved && waitResult !== "timeout") return "not_applicable";
+  if (upstreamObserved && browserPlaybackObserved && waitResult !== "timeout") return "missing_or_ambiguous";
+  if (serverReceived === false && waitResult === "timeout") return "not_received_timeout";
+  if (serverReceived === false) return "not_received";
+  return "not_observed";
+}
+
+function classifyContinuationGap({ earlyToNextPlaybackStartGapMs, upstreamWaitMs, queueWaitMs, continuationRemainderGapMs, continuationGapDominantCause }) {
+  if (earlyToNextPlaybackStartGapMs !== null && earlyToNextPlaybackStartGapMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS) {
+    if (upstreamWaitMs !== null && upstreamWaitMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS) return "UPSTREAM_CONTINUATION_AUDIO_NOT_READY";
+    if (queueWaitMs !== null && queueWaitMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS) return "BROWSER_QUEUE_SCHEDULING_GAP";
+    return "ORCHESTRATOR_LANE_SEQUENCING_GAP";
+  }
+  if (continuationRemainderGapMs !== null && continuationRemainderGapMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS) {
+    if (continuationGapDominantCause === "main_tts_artifact_generation") return "UPSTREAM_MAIN_REMAINDER_AUDIO_NOT_READY";
+    return "ORCHESTRATOR_LANE_SEQUENCING_GAP";
+  }
+  return "none";
+}
+
 function streamingSegmentAudioUri(record) {
   const rec = asRecord(record);
   const uri = typeof rec.audioUri === "string" ? rec.audioUri : typeof rec.url === "string" ? rec.url : "";
@@ -651,7 +699,12 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   ]);
   const serverStreamingChunkCount = serverStreamingChunkCountFromTurn(turn);
   const browserStreamingChunkRecords = allTurnSegmentRecords.filter(isCosyVoice3StreamingSegmentRecord);
-  const browserStreamingChunkPlaybackCount = browserStreamingChunkRecords.filter(isPlayedSegmentRecord).length;
+  const browserStreamingChunkPlaybackCount = countPlayedSegmentRecords(browserStreamingChunkRecords);
+  const browserSegmentPlayedTrueCount = countPlayedSegmentRecords(allTurnSegmentRecords);
+  const browserSegmentPlaybackTruthStatus = classifySegmentPlaybackTruth(allTurnSegmentRecords);
+  const streamingSegmentPlaybackTruthStatus = classifySegmentPlaybackTruth(browserStreamingChunkRecords);
+  const streamingSegmentPlayedTrueCount = countPlayedSegmentRecords(browserStreamingChunkRecords);
+  const fullArtifactPlaybackTruthStatus = classifyFullArtifactPlaybackTruth(playback);
   const streamingAudioUriDuplicateSummary = buildStreamingAudioUriDuplicateSummary(browserStreamingChunkRecords);
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
@@ -661,9 +714,21 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const mainTtsPlaybackStartedAt = firstRecordNumber(mainSegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
   const continuationFirstSegmentPlaybackStartedAt = firstRecordNumber(continuationSegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
   const continuationFirstSegmentPlaybackEndedAt = firstRecordNumber(continuationSegmentRecords, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
+  const nextSegmentRecords = continuationSegmentRecords.length ? continuationSegmentRecords : mainSegmentRecords;
+  const nextAudioReadyAt = firstRecordNumber(nextSegmentRecords, ["readyAt", "requestedAt", "segmentPlaybackRequestedAt", "ttsFirstSegmentArtifactReadyAt"]);
+  const nextPlaybackStartedAt = continuationFirstSegmentPlaybackStartedAt ?? mainTtsPlaybackStartedAt;
   const earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, continuationFirstSegmentPlaybackStartedAt);
   const continuationFirstSegmentEndToMainPlaybackStartMs = positiveDurationMs(continuationFirstSegmentPlaybackEndedAt, mainTtsPlaybackStartedAt);
   const earlyTtsPlaybackEndToMainPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, continuationFirstSegmentPlaybackStartedAt ?? mainTtsPlaybackStartedAt);
+  const earlyToNextAudioReadyGapMs = nonNegativeDeltaMs(earlyTtsPlaybackEndedAt, nextAudioReadyAt);
+  const earlyToNextPlaybackStartGapMs = nonNegativeDeltaMs(earlyTtsPlaybackEndedAt, nextPlaybackStartedAt);
+  const upstreamWaitMs = earlyTtsPlaybackEndedAt !== null && nextAudioReadyAt !== null
+    ? Math.max(0, nextAudioReadyAt - earlyTtsPlaybackEndedAt)
+    : null;
+  const queueWaitStartAt = earlyTtsPlaybackEndedAt !== null && nextAudioReadyAt !== null
+    ? Math.max(earlyTtsPlaybackEndedAt, nextAudioReadyAt)
+    : nextAudioReadyAt;
+  const queueWaitMs = earlyTtsPlaybackEndedAt !== null ? positiveDurationMs(queueWaitStartAt, nextPlaybackStartedAt) : null;
   const rawEarlyPlaybackTruthStatus = typeof turn.earlyTtsPlaybackTruthStatus === "string" ? turn.earlyTtsPlaybackTruthStatus : "";
   const serverEarlyTtsPlaybackTruthStatus = rawEarlyPlaybackTruthStatus || null;
   const upstreamStateFromLog = earlyEvidence.upstreamStateByTurnId && earlyEvidence.upstreamStateByTurnId.get(turnId);
@@ -679,6 +744,7 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     : typeof turn.earlyTtsPlaybackTruthMatched === "boolean"
       ? turn.earlyTtsPlaybackTruthMatched
       : serverTruthFromStatus;
+  const earlyTtsPlaybackTruthWaitResult = typeof turn.earlyTtsPlaybackTruthWaitResult === "string" ? turn.earlyTtsPlaybackTruthWaitResult : null;
   const earlyTtsServerCompleted = typeof turn.earlyTtsServerCompleted === "boolean" ? turn.earlyTtsServerCompleted : null;
   const earlyTtsChunkEmitted = typeof turn.earlyTtsChunkEmitted === "boolean" ? turn.earlyTtsChunkEmitted : null;
   const earlyTtsPlaybackTruthStatus = earlyTtsPlaybackEndedAt !== null
@@ -688,6 +754,13 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
       : rawEarlyPlaybackTruthStatus || (earlyTtsSegmentId && (earlyTtsServerCompleted === true || earlyTtsChunkEmitted === true || earlyTtsDownlinkDelivered)
         ? "playback_truth_missing"
         : null);
+  const earlyTtsBrowserPlaybackObserved = hasConfirmedEarlyPlayback(earlyTtsPlaybackTruthStatus);
+  const earlyTtsPlaybackTruthServerEvidenceStatus = classifyEarlyTtsPlaybackTruthServerEvidence({
+    upstreamState: earlyTtsPlaybackTruthUpstreamState,
+    serverReceived: earlyTtsPlaybackTruthServerReceived,
+    waitResult: earlyTtsPlaybackTruthWaitResult,
+    browserPlaybackObserved: earlyTtsBrowserPlaybackObserved,
+  });
   const earlyTtsPlaybackTextRaw = firstRecordString(earlySegmentRecords, ["textPreview", "ttsTextPreview", "text"]);
   const mainTtsPlaybackTextRaw = firstRecordString(mainSegmentRecords, ["textPreview", "ttsTextPreview", "text"]);
   const finalTtsRequestTextRaw = firstString(turn, ["ttsRequestTextPreview", "ttsSpeechTextPreview", "actualPlaybackTextPreview", "verifiedSpeakableTextPreview", "ttsInputPreview"]) || mainTtsPlaybackTextRaw;
@@ -712,6 +785,18 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
         ? "continuation_tts_artifact_generation"
         : "unknown")
     : null;
+  const gapSource = classifyContinuationGap({
+    earlyToNextPlaybackStartGapMs,
+    upstreamWaitMs,
+    queueWaitMs,
+    continuationRemainderGapMs: continuationRemainderGap,
+    continuationGapDominantCause,
+  });
+  const gapWarning = earlyToNextPlaybackStartGapMs !== null && earlyToNextPlaybackStartGapMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS
+    ? "early_to_next_playback_start_gap"
+    : continuationRemainderGap !== null && continuationRemainderGap >= EARLY_TTS_CONTINUATION_GAP_WARN_MS
+      ? "continuation_to_main_playback_start_gap"
+      : null;
 
   const ttsRequestToFirstArtifactMs = durationFromFields(
     turn,
@@ -839,9 +924,10 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     earlyTtsPlaybackTruthUpstreamEmitted: earlyTtsPlaybackTruthUpstreamState === "sent",
     earlyTtsPlaybackTruthServerReceived,
     earlyTtsPlaybackTruthServerMatched,
+    earlyTtsPlaybackTruthServerEvidenceStatus,
     earlyTtsPlaybackTruthKey: typeof turn.earlyTtsPlaybackTruthKey === "string" ? turn.earlyTtsPlaybackTruthKey : null,
     earlyTtsPlaybackTruthWaitMs: firstNumber(turn, ["earlyTtsPlaybackTruthWaitMs"]),
-    earlyTtsPlaybackTruthWaitResult: typeof turn.earlyTtsPlaybackTruthWaitResult === "string" ? turn.earlyTtsPlaybackTruthWaitResult : null,
+    earlyTtsPlaybackTruthWaitResult,
     earlyTtsPlaybackStartedAt,
     earlyTtsPlaybackEndedAt,
     earlyTtsPlaybackTextPreview,
@@ -874,9 +960,14 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     cosyVoice3StreamingFallbackReason: firstString(turn, ["cosyVoice3StreamingFallbackReason"]) || null,
     cosyVoice3StreamingErrorClass: firstString(turn, ["cosyVoice3StreamingErrorClass"]) || null,
     streamingFallbackUsed: firstBoolean(turn, ["streamingFallbackUsed"]) === true,
+    fullArtifactPlaybackTruthStatus,
+    browserSegmentPlaybackTruthStatus,
+    browserSegmentPlayedTrueCount,
     serverStreamingChunkCount,
     browserStreamingChunkPlaybackCount,
     browserStreamingChunkRecordCount: browserStreamingChunkRecords.length,
+    streamingSegmentPlayedTrueCount,
+    streamingSegmentPlaybackTruthStatus,
     uniqueStreamingAudioUriCount: streamingAudioUriDuplicateSummary.uniqueStreamingAudioUriCount,
     duplicatedStreamingAudioUriGroupCount: streamingAudioUriDuplicateSummary.duplicatedStreamingAudioUriGroupCount,
     duplicatedStreamingAudioUriPlayedRecordCount: streamingAudioUriDuplicateSummary.duplicatedStreamingAudioUriPlayedRecordCount,
@@ -891,6 +982,12 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     continuationFirstSegmentPlaybackStarted: continuationFirstSegmentPlaybackStartedAt !== null,
     earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs,
     continuationFirstSegmentEndToMainPlaybackStartMs,
+    earlyToNextAudioReadyGapMs,
+    earlyToNextPlaybackStartGapMs,
+    queueWaitMs,
+    upstreamWaitMs,
+    gapSource,
+    gapWarning,
     continuationGapDominantCause,
     continuationGapReductionDecision: typeof turn.continuationGapReductionDecision === "string" ? turn.continuationGapReductionDecision : null,
     continuationGapReductionReason: typeof turn.continuationGapReductionReason === "string" ? turn.continuationGapReductionReason : null,
@@ -1112,6 +1209,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
       }
       if (turn.segmentPlaybackRecordCount === 0 || turn.browserStreamingChunkPlaybackCount === 0) {
         warnings.add("cosyvoice3_streaming_playback_truth_missing");
+        warnings.add("streaming_segment_playback_truth_missing");
       }
     }
     if (turn.duplicatedStreamingAudioUriGroupCount > 0 && turn.duplicateStreamingAudioUriPlayed === true) {
@@ -1120,11 +1218,10 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     if (turn.cosyVoice3StreamingLaneReplayOverlapCount > 0) {
       warnings.add("cosyvoice3_streaming_lane_replay_overlap");
     }
-    const earlyTtsPlaybackTruthSentUpstream = turn.earlyTtsPlaybackTruthUpstreamState === "sent" || turn.earlyTtsPlaybackTruthUpstreamState === "queued";
-    if (earlyTtsPlaybackTruthSentUpstream && turn.earlyTtsPlaybackTruthServerReceived === false) {
+    if (turn.earlyTtsPlaybackTruthServerEvidenceStatus === "not_received_timeout") {
       warnings.add("early_tts_playback_truth_not_received_by_server");
     }
-    if (earlyTtsPlaybackTruthSentUpstream && turn.earlyTtsPlaybackTruthServerReceived === null) {
+    if (turn.earlyTtsPlaybackTruthServerEvidenceStatus === "missing_or_ambiguous") {
       warnings.add("early_tts_playback_truth_server_evidence_missing");
     }
     if (turn.earlyTtsPlaybackTruthServerReceived === true && turn.earlyTtsPlaybackTruthServerMatched === false) {
@@ -1155,13 +1252,18 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     }
   }
 
+  const streamingSegmentRecords = segmentPlaybackRecords.filter(isCosyVoice3StreamingSegmentRecord);
   const analysis = {
     inputExportPath: loaded.exportDir,
     sessionId: typeof asRecord(loaded.manifest).sessionId === "string" ? loaded.manifest.sessionId : null,
     turnCount: turnCountFrom(loaded.manifest, loaded.payloads, rawTimelines),
     playbackRecordCount: playbackRecords.length,
     segmentPlaybackRecordCount: segmentPlaybackRecords.length,
+    segmentPlayedTrueCount: countPlayedSegmentRecords(segmentPlaybackRecords),
     segmentPlaybackLaneCounts: buildSegmentPlaybackLaneCounts(segmentPlaybackRecords),
+    streamingSegmentPlaybackRecordCount: streamingSegmentRecords.length,
+    streamingSegmentPlayedTrueCount: countPlayedSegmentRecords(streamingSegmentRecords),
+    streamingSegmentPlaybackTruthStatus: classifySegmentPlaybackTruth(streamingSegmentRecords),
     playedTrueCount: playbackRecords.filter((record) => asRecord(record).played === true).length,
     turns,
     aggregate: buildAggregate(turns),
@@ -1202,6 +1304,9 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
     `TURN_COUNT=${analysis.turnCount}`,
     `PLAYBACK_RECORD_COUNT=${analysis.playbackRecordCount}`,
     `SEGMENT_PLAYBACK_RECORD_COUNT=${analysis.segmentPlaybackRecordCount || 0}`,
+    `SEGMENT_PLAYED_TRUE_COUNT=${analysis.segmentPlayedTrueCount || 0}`,
+    `STREAMING_SEGMENT_PLAYED_TRUE_COUNT=${analysis.streamingSegmentPlayedTrueCount || 0}`,
+    `STREAMING_SEGMENT_PLAYBACK_TRUTH_STATUS=${analysis.streamingSegmentPlaybackTruthStatus || "unknown"}`,
     `PLAYED_TRUE_COUNT=${analysis.playedTrueCount}`,
     `DOMINANT_BOTTLENECK=${analysis.bottleneckClassification}`,
     `FORBIDDEN_MARKERS=${formatForbiddenCounts(analysis.forbiddenMarkerScan)}`,

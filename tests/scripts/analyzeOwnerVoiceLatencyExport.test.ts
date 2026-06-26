@@ -531,6 +531,67 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("reports browser streaming segment playback truth separately from full artifact playback truth", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-cosy-stream-browser-truth",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 2,
+        ttsFirstChunkAt: 2_650,
+        ttsFirstPlayableAt: 2_700,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis).toMatchObject({
+        playbackRecordCount: 0,
+        playedTrueCount: 0,
+        segmentPlaybackRecordCount: 2,
+        segmentPlayedTrueCount: 2,
+        streamingSegmentPlaybackRecordCount: 2,
+        streamingSegmentPlayedTrueCount: 2,
+        streamingSegmentPlaybackTruthStatus: "browser_segment_truth_observed",
+      });
+      expect(analysis.turns[0]).toMatchObject({
+        fullArtifactPlaybackTruthStatus: "not_observed",
+        browserSegmentPlaybackTruthStatus: "browser_segment_truth_observed",
+        browserSegmentPlayedTrueCount: 2,
+        streamingSegmentPlaybackTruthStatus: "browser_segment_truth_observed",
+      });
+      expect(analysis.warnings).not.toContain("streaming_segment_playback_truth_missing");
+      expect(analysis.warnings).not.toContain("cosyvoice3_streaming_playback_truth_missing");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-cosy-stream-browser-truth",
+        parentTurnId: "turn-cosy-stream-browser-truth",
+        segmentId: "turn-cosy-stream-browser-truth:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        chunkIndex: 0,
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        startedAt: 2_720,
+        endedAt: 3_000,
+      }, {
+        turnId: "turn-cosy-stream-browser-truth",
+        parentTurnId: "turn-cosy-stream-browser-truth",
+        segmentId: "turn-cosy-stream-browser-truth:cosyvoice3:chunk:1",
+        lane: "main_tts",
+        chunkIndex: 1,
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        startedAt: 3_020,
+        endedAt: 3_260,
+      }],
+    });
+  });
+
   it("warns when server CosyVoice3 streaming chunks exist but browser playback chunks are missing", async () => {
     await withExportFixture([
       timeline({
@@ -915,6 +976,57 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
   });
 
 
+  it("classifies early to next playback delay when next streaming audio was already ready", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-browser-queue-gap",
+        earlyTtsSegmentId: "turn-browser-queue-gap:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackTruthServerReceived: true,
+        earlyTtsPlaybackTruthServerMatched: true,
+        finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+        continuationFirstSegmentRequested: true,
+        continuationFirstSegmentId: "turn-browser-queue-gap:continuation:0",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        earlyToNextAudioReadyGapMs: 0,
+        earlyToNextPlaybackStartGapMs: 2_000,
+        queueWaitMs: 2_000,
+        upstreamWaitMs: 0,
+        gapSource: "BROWSER_QUEUE_SCHEDULING_GAP",
+        gapWarning: "early_to_next_playback_start_gap",
+      });
+      expect(analysis.warnings).toContain("early_tts_final_continuation_gap");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-browser-queue-gap",
+        parentTurnId: "turn-browser-queue-gap",
+        segmentId: "turn-browser-queue-gap:early:0",
+        lane: "early_tts",
+        played: true,
+        readyAt: 1_800,
+        startedAt: 2_000,
+        endedAt: 3_000,
+      }, {
+        turnId: "turn-browser-queue-gap:continuation:0",
+        parentTurnId: "turn-browser-queue-gap",
+        segmentId: "turn-browser-queue-gap:continuation:0",
+        lane: "continuation_tts",
+        played: true,
+        readyAt: 2_700,
+        startedAt: 5_000,
+        endedAt: 5_700,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-browser-queue-gap:early:0" }],
+    });
+  });
+
   it("reports continuation first segment timing and attributes remaining gap without duplicate warnings", async () => {
     await withExportFixture([
       timeline({
@@ -1047,6 +1159,45 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         endedAt: 5_000,
       }],
       downlinkEntries: [{ type: "tts_chunk", turnId: "turn-historical-continuation:early:0" }],
+    });
+  });
+
+  it("treats legacy false server truth without wait result as missing server evidence", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-legacy-false-server-truth",
+        earlyTtsSegmentId: "turn-legacy-false-server-truth:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+        earlyTtsPlaybackTruthServerReceived: false,
+        earlyTtsPlaybackTruthServerMatched: false,
+        finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_playback_truth_server_evidence_missing");
+      expect(analysis.warnings).not.toContain("early_tts_playback_truth_not_received_by_server");
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsPlaybackTruthStatus: "playback_ended",
+        earlyTtsPlaybackTruthUpstreamState: "sent",
+        earlyTtsPlaybackTruthServerReceived: false,
+        earlyTtsPlaybackTruthServerEvidenceStatus: "missing_or_ambiguous",
+      });
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-legacy-false-server-truth",
+        parentTurnId: "turn-legacy-false-server-truth",
+        segmentId: "turn-legacy-false-server-truth:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 3_100,
+        endedAt: 3_900,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-legacy-false-server-truth:early:0" }],
+      logEntries: [{ event: "early_tts_playback_truth_upstream_sent", data: { parentTurnId: "turn-legacy-false-server-truth", segmentId: "turn-legacy-false-server-truth:early:0", lane: "early_tts" } }],
     });
   });
 
