@@ -202,6 +202,24 @@ describe("first speakable chunk final TTS reconciliation (DEC-150)", () => {
     });
   });
 
+  it("treats early playback ready as committed truth for final TTS continuation", () => {
+    expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
+      finalText: "我在，你慢慢说。我们继续。",
+      earlyText: "我在，你慢慢说。",
+      earlyTtsServerCompleted: true,
+      earlyTtsChunkEmitted: true,
+      earlyTtsPlaybackTruthStatus: "playback_ready",
+      earlyTtsError: false,
+    })).toMatchObject({
+      text: "我们继续。",
+      decision: "prefix_removed_from_final_tts",
+      reason: "early_tts_playback_truth_confirmed",
+      prefixRemovalAllowed: true,
+      duplicateType: "exact_prefix",
+      continuationMode: "continuation_only",
+    });
+  });
+
   it("continues after a multi-sentence early-played prefix", () => {
     expect(reconcileFinalTtsAfterEarlyPlaybackTruth({
       finalText: "我在。你慢慢说。我们继续看这件事。",

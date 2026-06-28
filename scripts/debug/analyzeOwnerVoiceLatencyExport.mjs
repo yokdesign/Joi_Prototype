@@ -7,6 +7,16 @@ const DEFAULT_OUTPUT_ROOT = "/tmp/joi-latency-export-analysis";
 const SAFE_PREVIEW_MAX = 48;
 const EARLY_TTS_CONTINUATION_GAP_WARN_MS = 1500;
 const ASR_EMPTY_SPEECH_WINDOW_WARN_MS = 1000;
+const SEGMENT_SEAM_GAP_WARN_MS = 150;
+const SEGMENT_SEAM_GAP_SEVERE_MS = 300;
+const SEGMENT_READY_TO_START_WARN_MS = 400;
+const SEGMENT_LEADING_LOW_ENERGY_WARN_MS = 500;
+const SEGMENT_LEADING_LOW_ENERGY_SEVERE_MS = 1500;
+const SEGMENT_TRAILING_LOW_ENERGY_WARN_MS = 500;
+const LONG_FORM_MAIN_TTS_SEGMENT_COUNT_WARN = 12;
+const LLM_FIRST_TOKEN_OR_OPENING_CHUNK_WARN_MS = 1500;
+const TTS_FIRST_ARTIFACT_LATENCY_WARN_MS = 2000;
+const FULL_TURN_TTS_ARTIFACT_DURATION_WARN_MS = 15000;
 
 const EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
 const REQUIRED_EXPORT_KINDS = Object.freeze(["transcript", "log", "latency", "downlink"]);
@@ -27,6 +37,9 @@ const AGGREGATE_FIELDS = Object.freeze([
   "ttsRequestToFirstArtifactMs",
   "artifactReadyToPlaybackStartMs",
   "speechEndToFirstMainPlaybackMs",
+  "segmentSeamGapMs",
+  "browserStartLagMs",
+  "asrFinalToFirstPlaybackStartMs",
 ]);
 
 const SAFE_TEXT_FIELDS = new Set([
@@ -305,8 +318,11 @@ function collectEarlyTtsPlaybackTruthUpstreamStateByTurnId(logEntries) {
   const statePriority = { failed: 1, queued: 2, sent: 3 };
   const eventToState = {
     early_tts_playback_truth_upstream_sent: "sent",
+    early_tts_playback_truth_upstream_retry_sent: "sent",
     early_tts_playback_truth_upstream_queued: "queued",
+    early_tts_playback_truth_upstream_retry_queued: "queued",
     early_tts_playback_truth_upstream_failed: "failed",
+    early_tts_playback_truth_upstream_retry_failed: "failed",
   };
   for (const raw of logEntries) {
     const entry = asRecord(raw);
@@ -433,6 +449,17 @@ function classifyEarlyTtsPlaybackTruthServerEvidence({ upstreamState, serverRece
   return "not_observed";
 }
 
+function classifyEarlyTtsPlaybackTruthMissingReason({ upstreamState, serverReceived, serverMatched, waitResult, browserPlaybackObserved, serverEvidenceStatus }) {
+  if (!browserPlaybackObserved) return "not_emitted";
+  if (serverReceived === true && serverMatched === false) return "key_mismatch";
+  if (serverReceived === true) return "none";
+  if (upstreamState === "sent" && serverReceived === false && waitResult === "timeout") return "transport_missing";
+  if (upstreamState === "missing") return "not_emitted";
+  if (serverEvidenceStatus === "missing_or_ambiguous") return "snapshot_stale";
+  if (waitResult === "timeout") return "consumed_too_late";
+  return "unknown";
+}
+
 function classifyContinuationGap({ earlyToNextPlaybackStartGapMs, upstreamWaitMs, queueWaitMs, continuationRemainderGapMs, continuationGapDominantCause }) {
   if (earlyToNextPlaybackStartGapMs !== null && earlyToNextPlaybackStartGapMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS) {
     if (upstreamWaitMs !== null && upstreamWaitMs >= EARLY_TTS_CONTINUATION_GAP_WARN_MS) return "UPSTREAM_CONTINUATION_AUDIO_NOT_READY";
@@ -553,8 +580,166 @@ function firstRecordString(records, keys) {
   return "";
 }
 
+function sortSegmentPlaybackRecords(records) {
+  return [...records].sort((a, b) => {
+    const ai = firstNumber(a, ["segmentIndex", "chunkIndex"]) ?? 0;
+    const bi = firstNumber(b, ["segmentIndex", "chunkIndex"]) ?? 0;
+    const as = firstNumber(a, ["startedAt", "segmentPlaybackPlayResolvedAt"]) ?? Number.MAX_SAFE_INTEGER;
+    const bs = firstNumber(b, ["startedAt", "segmentPlaybackPlayResolvedAt"]) ?? Number.MAX_SAFE_INTEGER;
+    return as - bs || ai - bi;
+  });
+}
+
+function medianNumber(values) {
+  const filtered = values.filter((value) => Number.isFinite(value) && value >= 0).sort((a, b) => a - b);
+  if (!filtered.length) return null;
+  return percentileNearestRank(filtered, 0.5);
+}
+
+function warningCountMap(values) {
+  const counts = {};
+  for (const value of values) {
+    if (!value) continue;
+    counts[value] = (counts[value] || 0) + 1;
+  }
+  return counts;
+}
+
+function segmentLowEnergyWarnings(record) {
+  const leading = firstNumber(record, ["leadingLowEnergyMs", "wavLeadingLowEnergyMs", "leadingLowEnergyDurationMs"]);
+  const trailing = firstNumber(record, ["trailingLowEnergyMs", "wavTrailingLowEnergyMs", "trailingLowEnergyDurationMs"]);
+  const warnings = [];
+  if (leading !== null && leading > SEGMENT_LEADING_LOW_ENERGY_WARN_MS) warnings.push("WAV_LEADING_LOW_ENERGY");
+  if (leading !== null && leading > SEGMENT_LEADING_LOW_ENERGY_SEVERE_MS) warnings.push("WAV_LEADING_LOW_ENERGY_SEVERE");
+  if (trailing !== null && trailing > SEGMENT_TRAILING_LOW_ENERGY_WARN_MS) warnings.push("WAV_TRAILING_LOW_ENERGY");
+  return warnings;
+}
+
+function classifySegmentGap({ seamGapMs, upstreamWaitMs, browserStartLagMs }) {
+  if (seamGapMs === null || seamGapMs <= SEGMENT_SEAM_GAP_WARN_MS) return "NO_GAP_OR_WITHIN_THRESHOLD";
+  if (upstreamWaitMs !== null && upstreamWaitMs > SEGMENT_SEAM_GAP_WARN_MS) return "UPSTREAM_CONTINUATION_AUDIO_NOT_READY";
+  if (browserStartLagMs !== null && browserStartLagMs > SEGMENT_READY_TO_START_WARN_MS) return "BROWSER_AUDIO_ELEMENT_SEAM_LIMITATION";
+  return "BROWSER_QUEUE_SCHEDULING_GAP";
+}
+
+function buildSegmentTimingSummary(records) {
+  const ordered = sortSegmentPlaybackRecords(records);
+  const seamGaps = [];
+  const browserStartLags = [];
+  const segmentStats = [];
+  const gapSources = [];
+  const warnings = [];
+  const lowEnergyWarnings = [];
+  for (let index = 0; index < ordered.length; index += 1) {
+    const record = ordered[index];
+    const next = ordered[index + 1];
+    const readyAt = firstNumber(record, ["readyAt", "segmentPlaybackRequestedAt", "requestedAt", "ttsFirstSegmentArtifactReadyAt"]);
+    const queuedAt = firstNumber(record, ["queuedAt", "readyAt", "segmentPlaybackRequestedAt", "requestedAt"]);
+    const preloadStartAt = firstNumber(record, ["preloadStartAt", "audioPreloadStartAt"]);
+    const loadedMetadataAt = firstNumber(record, ["loadedMetadataAt", "audioLoadedMetadataAt"]);
+    const canPlayAt = firstNumber(record, ["canPlayAt", "canplayAt", "audioCanPlayAt"]);
+    const canPlayThroughAt = firstNumber(record, ["canPlayThroughAt", "canplaythroughAt", "audioCanPlayThroughAt"]);
+    const startRequestedAt = firstNumber(record, ["playbackStartRequestedAt", "segmentPlaybackStartRequestedAt", "segmentPlaybackAttemptedAt", "attemptedAt"]);
+    const startedAt = firstNumber(record, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
+    const endedAt = firstNumber(record, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
+    const browserStartLagMs = positiveDurationMs(startRequestedAt, startedAt) ?? positiveDurationMs(readyAt, startedAt);
+    if (browserStartLagMs !== null) browserStartLags.push(browserStartLagMs);
+    const lowWarnings = segmentLowEnergyWarnings(record);
+    lowEnergyWarnings.push(...lowWarnings);
+    let seamGapMs = null;
+    let nextReadyGapMs = null;
+    let upstreamWaitMs = null;
+    let queueWaitMs = null;
+    let gapSource = "NO_GAP_OR_WITHIN_THRESHOLD";
+    if (next) {
+      const nextReadyAt = firstNumber(next, ["readyAt", "segmentPlaybackRequestedAt", "requestedAt", "ttsFirstSegmentArtifactReadyAt"]);
+      const nextStartRequestedAt = firstNumber(next, ["playbackStartRequestedAt", "segmentPlaybackStartRequestedAt", "segmentPlaybackAttemptedAt", "attemptedAt"]);
+      const nextStartedAt = firstNumber(next, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
+      seamGapMs = nonNegativeDeltaMs(endedAt, nextStartedAt);
+      nextReadyGapMs = nonNegativeDeltaMs(endedAt, nextReadyAt);
+      upstreamWaitMs = endedAt !== null && nextReadyAt !== null ? Math.max(0, nextReadyAt - endedAt) : null;
+      const queueWaitStartAt = endedAt !== null && nextReadyAt !== null ? Math.max(endedAt, nextReadyAt) : nextReadyAt;
+      queueWaitMs = positiveDurationMs(queueWaitStartAt, nextStartedAt);
+      const nextBrowserStartLagMs = positiveDurationMs(nextStartRequestedAt, nextStartedAt) ?? positiveDurationMs(nextReadyAt, nextStartedAt);
+      gapSource = classifySegmentGap({ seamGapMs, upstreamWaitMs, browserStartLagMs: nextBrowserStartLagMs });
+      if (seamGapMs !== null) seamGaps.push(seamGapMs);
+      if (gapSource !== "NO_GAP_OR_WITHIN_THRESHOLD") gapSources.push(gapSource);
+      if (seamGapMs !== null && seamGapMs > SEGMENT_SEAM_GAP_WARN_MS) warnings.push("segment_seam_gap_warn");
+      if (seamGapMs !== null && seamGapMs > SEGMENT_SEAM_GAP_SEVERE_MS) warnings.push("segment_seam_gap_severe");
+    }
+    segmentStats.push({
+      turnId: firstString(record, ["turnId"]),
+      lane: normalizedSegmentPlaybackLane(record),
+      segmentIndex: firstNumber(record, ["segmentIndex"]),
+      chunkIndex: firstNumber(record, ["chunkIndex"]),
+      segmentId: firstString(record, ["segmentId"]),
+      audioUri: streamingSegmentAudioUri(record),
+      textPreview: boundedPreview(firstString(record, ["textPreview", "ttsTextPreview", "text"])),
+      readyAt,
+      queuedAt,
+      preloadStartAt,
+      loadedMetadataAt,
+      canPlayAt,
+      canPlayThroughAt,
+      playbackStartRequestedAt: startRequestedAt,
+      playbackStartedAt: startedAt,
+      playbackEndedAt: endedAt,
+      durationMs: firstNumber(record, ["durationMs"]) ?? positiveDurationMs(startedAt, endedAt),
+      browserStartLagMs,
+      segmentSeamGapMs: seamGapMs,
+      segmentToNextReadyGapMs: nextReadyGapMs,
+      queueWaitMs,
+      upstreamWaitMs,
+      gapSource,
+      leadingLowEnergyMs: firstNumber(record, ["leadingLowEnergyMs", "wavLeadingLowEnergyMs", "leadingLowEnergyDurationMs"]),
+      trailingLowEnergyMs: firstNumber(record, ["trailingLowEnergyMs", "wavTrailingLowEnergyMs", "trailingLowEnergyDurationMs"]),
+      rmsSampleRatio: firstNumber(record, ["rmsSampleRatio", "rmsRatio"]),
+      peakSampleRatio: firstNumber(record, ["peakSampleRatio", "peakRatio"]),
+      zeroishSampleRatio: firstNumber(record, ["zeroishSampleRatio", "zeroLikeSampleRatio"]),
+      wavSampleRate: firstNumber(record, ["wavSampleRate", "sampleRate"]),
+      wavBitsPerSample: firstNumber(record, ["wavBitsPerSample", "bitsPerSample"]),
+      wavChannels: firstNumber(record, ["wavChannels", "channels"]),
+      lowEnergyWarnings: lowWarnings,
+    });
+  }
+  return {
+    ordered,
+    segmentStats,
+    segmentSeamGapMs: medianNumber(seamGaps),
+    segmentSeamGapP95Ms: percentileNearestRank(seamGaps, 0.95),
+    segmentSeamGapMaxMs: seamGaps.length ? Math.max(...seamGaps) : null,
+    segmentSeamGapOver150Count: seamGaps.filter((value) => value > SEGMENT_SEAM_GAP_WARN_MS).length,
+    segmentSeamGapOver300Count: seamGaps.filter((value) => value > SEGMENT_SEAM_GAP_SEVERE_MS).length,
+    browserStartLagMs: medianNumber(browserStartLags),
+    browserStartLagP95Ms: percentileNearestRank(browserStartLags, 0.95),
+    browserStartLagMaxMs: browserStartLags.length ? Math.max(...browserStartLags) : null,
+    segmentGapSourceCounts: warningCountMap(gapSources),
+    segmentLowEnergyWarningCounts: warningCountMap(lowEnergyWarnings),
+    segmentGapWarnings: [...new Set([...warnings, ...gapSources, ...lowEnergyWarnings])],
+  };
+}
+
+function collectOwnerProsodyArtifactNotesByTurnId(logEntries) {
+  const byTurnId = new Map();
+  for (const raw of logEntries) {
+    const entry = asRecord(raw);
+    const event = firstString(entry, ["event", "type"]);
+    if (event !== "owner_audible_note" && event !== "owner_ux_note" && event !== "owner_voice_note") continue;
+    const data = asRecord(entry.data);
+    const turnId = firstString(data, ["turnId", "parentTurnId"]);
+    const noteClass = firstString(data, ["noteClass", "classification", "class"]);
+    const notePreview = firstString(data, ["notePreview", "note", "summary"]);
+    const haystack = `${noteClass} ${notePreview}`.toLowerCase();
+    if (!turnId) continue;
+    if (haystack.includes("laugh") || haystack.includes("boundary") || haystack.includes("artifact") || haystack.includes("笑")) {
+      byTurnId.set(turnId, true);
+    }
+  }
+  return byTurnId;
+}
+
 function hasConfirmedEarlyPlayback(status) {
-  return status === "playback_started" || status === "playback_ended";
+  return status === "playback_ready" || status === "playback_started" || status === "playback_ended";
 }
 
 function isFinalPrefixReconciled(turn) {
@@ -668,6 +853,7 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const asrFinalAt = firstNumber(turn, ["asrFinalReceivedAt", "asrFinalAt"]);
   const transcriptFinalAt = firstNumber(turn, ["transcriptFinalActionReceivedAt", "transcriptFinalAt", "transcriptFinalMergedAt"]);
   const llmRequestStartedAt = firstNumber(turn, ["llmRequestStartedAt"]);
+  const llmFirstTokenAt = firstNumber(turn, ["llmFirstTokenAt"]);
   const llmFinalAt = firstNumber(turn, ["llmRequestEndedAt", "llmCompletedAt"]);
   const ttsRequestStartedAt = firstNumber(turn, ["ttsRequestStartedAt"]);
   const explicitEarlyTtsSegmentId = typeof turn.earlyTtsSegmentId === "string" ? turn.earlyTtsSegmentId : null;
@@ -699,6 +885,8 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   ]);
   const serverStreamingChunkCount = serverStreamingChunkCountFromTurn(turn);
   const browserStreamingChunkRecords = allTurnSegmentRecords.filter(isCosyVoice3StreamingSegmentRecord);
+  const mainStreamingChunkRecords = mainSegmentRecords.filter(isCosyVoice3StreamingSegmentRecord);
+  const mainStreamingTimingSummary = buildSegmentTimingSummary(mainStreamingChunkRecords);
   const browserStreamingChunkPlaybackCount = countPlayedSegmentRecords(browserStreamingChunkRecords);
   const browserSegmentPlayedTrueCount = countPlayedSegmentRecords(allTurnSegmentRecords);
   const browserSegmentPlaybackTruthStatus = classifySegmentPlaybackTruth(allTurnSegmentRecords);
@@ -709,6 +897,8 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const earlyTtsDownlinkDelivered = earlyTtsSegmentId
     ? Boolean(earlyEvidence.downlinkTtsChunkTurnIds && earlyEvidence.downlinkTtsChunkTurnIds.has(earlyTtsSegmentId))
     : false;
+  const earlyTtsPlaybackReadyAt = firstNumber(turn, ["earlyTtsPlaybackReadyAt"])
+    ?? firstRecordNumber(earlySegmentRecords, ["readyAt", "requestedAt", "segmentPlaybackRequestedAt", "ttsFirstSegmentArtifactReadyAt"]);
   const earlyTtsPlaybackStartedAt = firstRecordNumber(earlySegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
   const earlyTtsPlaybackEndedAt = firstRecordNumber(earlySegmentRecords, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
   const mainTtsPlaybackStartedAt = firstRecordNumber(mainSegmentRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
@@ -760,6 +950,14 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     serverReceived: earlyTtsPlaybackTruthServerReceived,
     waitResult: earlyTtsPlaybackTruthWaitResult,
     browserPlaybackObserved: earlyTtsBrowserPlaybackObserved,
+  });
+  const earlyTtsPlaybackTruthMissingReason = classifyEarlyTtsPlaybackTruthMissingReason({
+    upstreamState: earlyTtsPlaybackTruthUpstreamState,
+    serverReceived: earlyTtsPlaybackTruthServerReceived,
+    serverMatched: earlyTtsPlaybackTruthServerMatched,
+    waitResult: earlyTtsPlaybackTruthWaitResult,
+    browserPlaybackObserved: earlyTtsBrowserPlaybackObserved,
+    serverEvidenceStatus: earlyTtsPlaybackTruthServerEvidenceStatus,
   });
   const earlyTtsPlaybackTextRaw = firstRecordString(earlySegmentRecords, ["textPreview", "ttsTextPreview", "text"]);
   const mainTtsPlaybackTextRaw = firstRecordString(mainSegmentRecords, ["textPreview", "ttsTextPreview", "text"]);
@@ -837,6 +1035,28 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     ["audioArtifactReadyAt", "serverAudioArtifactReadyAt", "ttsFirstSegmentArtifactReadyAt"],
     ["playbackStartedAt", "ttsFirstSegmentPlaybackStartedAt"],
   ) ?? positiveDurationMs(audioArtifactReadyAt, playbackStartedAt);
+  const firstTtsArtifactReadyAt = firstNumber(turn, ["ttsFirstChunkCompletedAt", "ttsFirstSegmentArtifactReadyAt", "ttsFirstPlayableAt", "audioArtifactReadyAt", "serverAudioArtifactReadyAt"]);
+  const firstStreamingPlaybackStartedAt = firstRecordNumber(browserStreamingChunkRecords, ["startedAt", "segmentPlaybackPlayResolvedAt", "ttsFirstSegmentPlaybackStartedAt"]);
+  const firstPlaybackStartedAt = firstStreamingPlaybackStartedAt ?? playbackStartedAt;
+  const asrFinalToLlmFirstTokenMs = positiveDurationMs(asrFinalAt, llmFirstTokenAt);
+  const llmFirstTokenToFirstTtsArtifactReadyMs = positiveDurationMs(llmFirstTokenAt, firstTtsArtifactReadyAt);
+  const firstTtsArtifactReadyToPlaybackStartMs = positiveDurationMs(firstTtsArtifactReadyAt, firstPlaybackStartedAt);
+  const asrFinalToFirstPlaybackStartMs = positiveDurationMs(asrFinalAt, firstPlaybackStartedAt);
+  const fullTurnTtsArtifactDurationMs = ttsRequestToFinalArtifactMs ?? positiveDurationMs(ttsRequestStartedAt, audioArtifactReadyAt);
+  const longFormMainTtsSegmentCount = mainStreamingChunkRecords.length;
+  const longFormTurnDetected = longFormMainTtsSegmentCount >= LONG_FORM_MAIN_TTS_SEGMENT_COUNT_WARN;
+  const longFormTtsSegmentationSeamRisk = longFormTurnDetected && fullTurnTtsArtifactDurationMs !== null && fullTurnTtsArtifactDurationMs > FULL_TURN_TTS_ARTIFACT_DURATION_WARN_MS;
+  const openingChunkLatencyWarning = asrFinalToLlmFirstTokenMs !== null && asrFinalToLlmFirstTokenMs > LLM_FIRST_TOKEN_OR_OPENING_CHUNK_WARN_MS
+    ? "LLM_FIRST_TOKEN_OR_OPENING_CHUNK_LATENCY"
+    : ttsRequestToFirstArtifactMs !== null && ttsRequestToFirstArtifactMs > TTS_FIRST_ARTIFACT_LATENCY_WARN_MS
+      ? "TTS_FIRST_ARTIFACT_LATENCY"
+      : firstTtsArtifactReadyToPlaybackStartMs !== null && firstTtsArtifactReadyToPlaybackStartMs > SEGMENT_READY_TO_START_WARN_MS
+        ? "BROWSER_QUEUE_SCHEDULING_GAP"
+        : null;
+  const ownerProsodyArtifactSuspected = earlyEvidence.ownerProsodyArtifactNotesByTurnId && earlyEvidence.ownerProsodyArtifactNotesByTurnId.get(turnId) === true;
+  const segmentGapWarnings = [...mainStreamingTimingSummary.segmentGapWarnings];
+  if (longFormMainTtsSegmentCount >= LONG_FORM_MAIN_TTS_SEGMENT_COUNT_WARN) segmentGapWarnings.push("long_form_main_tts_segment_count_high");
+  if (ownerProsodyArtifactSuspected) segmentGapWarnings.push("COSYVOICE3_PROSODY_OR_BOUNDARY_ARTIFACT_SUSPECTED_BY_OWNER_NOTE");
 
   return {
     turnId,
@@ -881,6 +1101,11 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
       ["llmRequestStartedAt"],
       ["llmFirstTokenAt"],
     ),
+    asrFinalToLlmFirstTokenMs,
+    llmFirstTokenToFirstTtsArtifactReadyMs,
+    firstTtsArtifactReadyToPlaybackStartMs,
+    asrFinalToFirstPlaybackStartMs,
+    fullTurnTtsArtifactDurationMs,
     llmRequestToFinalMs: durationFromFields(
       turn,
       ["llmRequestToFinalMs", "llmRequestDurationMs", "llmDurationMs"],
@@ -925,9 +1150,11 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     earlyTtsPlaybackTruthServerReceived,
     earlyTtsPlaybackTruthServerMatched,
     earlyTtsPlaybackTruthServerEvidenceStatus,
+    earlyTtsPlaybackTruthMissingReason,
     earlyTtsPlaybackTruthKey: typeof turn.earlyTtsPlaybackTruthKey === "string" ? turn.earlyTtsPlaybackTruthKey : null,
     earlyTtsPlaybackTruthWaitMs: firstNumber(turn, ["earlyTtsPlaybackTruthWaitMs"]),
     earlyTtsPlaybackTruthWaitResult,
+    earlyTtsPlaybackReadyAt,
     earlyTtsPlaybackStartedAt,
     earlyTtsPlaybackEndedAt,
     earlyTtsPlaybackTextPreview,
@@ -974,6 +1201,23 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     duplicateStreamingAudioUriPlayed: streamingAudioUriDuplicateSummary.duplicateStreamingAudioUriPlayed,
     cosyVoice3StreamingLaneReplayOverlapCount: streamingAudioUriDuplicateSummary.cosyVoice3StreamingLaneReplayOverlapCount,
     segmentPlaybackRecordCount: allTurnSegmentRecords.length,
+    longFormTurnDetected,
+    longFormMainTtsSegmentCount,
+    longFormTtsSegmentationSeamRisk,
+    openingChunkLatencyWarning,
+    streamingSegmentStats: mainStreamingTimingSummary.segmentStats,
+    segmentSeamGapMs: mainStreamingTimingSummary.segmentSeamGapMs,
+    segmentSeamGapP95Ms: mainStreamingTimingSummary.segmentSeamGapP95Ms,
+    segmentSeamGapMaxMs: mainStreamingTimingSummary.segmentSeamGapMaxMs,
+    segmentSeamGapOver150Count: mainStreamingTimingSummary.segmentSeamGapOver150Count,
+    segmentSeamGapOver300Count: mainStreamingTimingSummary.segmentSeamGapOver300Count,
+    browserStartLagMs: mainStreamingTimingSummary.browserStartLagMs,
+    browserStartLagP95Ms: mainStreamingTimingSummary.browserStartLagP95Ms,
+    browserStartLagMaxMs: mainStreamingTimingSummary.browserStartLagMaxMs,
+    segmentGapSourceCounts: mainStreamingTimingSummary.segmentGapSourceCounts,
+    segmentLowEnergyWarningCounts: mainStreamingTimingSummary.segmentLowEnergyWarningCounts,
+    segmentGapWarnings: [...new Set(segmentGapWarnings)],
+    cosyVoice3ProsodyOrBoundaryArtifactSuspectedByOwnerNote: ownerProsodyArtifactSuspected === true,
     earlyTtsFinalDuplicateType,
     earlyTtsFinalPrefixDuplicate,
     earlyTtsPlaybackEndToMainPlaybackStartMs,
@@ -1151,12 +1395,14 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const downlinkTtsChunkTurnIds = collectDownlinkTtsChunkTurnIds(downlinkEntriesFrom(loaded.payloads));
   const downlinkEarlySegmentIdByBaseTurnId = mapEarlySegmentIdsByBaseTurnId(downlinkTtsChunkTurnIds);
   const upstreamStateByTurnId = collectEarlyTtsPlaybackTruthUpstreamStateByTurnId(logEntries);
+  const ownerProsodyArtifactNotesByTurnId = collectOwnerProsodyArtifactNotesByTurnId(logEntries);
   const rawTimelines = turnTimelinesFrom(loaded.payloads);
   const normalizedTurns = rawTimelines.map((turn) => normalizeTurnTimeline(turn, playbackByTurnId, {
     segmentPlaybackByTurnId,
     downlinkTtsChunkTurnIds,
     downlinkEarlySegmentIdByBaseTurnId,
     upstreamStateByTurnId,
+    ownerProsodyArtifactNotesByTurnId,
   }));
   for (const turn of normalizedTurns) {
     turn.dominantBottleneck = classifyTurnBottleneck(turn);
@@ -1221,6 +1467,9 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     if (turn.earlyTtsPlaybackTruthServerEvidenceStatus === "not_received_timeout") {
       warnings.add("early_tts_playback_truth_not_received_by_server");
     }
+    if (turn.earlyTtsPlaybackTruthMissingReason === "transport_missing") {
+      warnings.add("early_tts_playback_truth_transport_missing");
+    }
     if (turn.earlyTtsPlaybackTruthServerEvidenceStatus === "missing_or_ambiguous") {
       warnings.add("early_tts_playback_truth_server_evidence_missing");
     }
@@ -1232,6 +1481,11 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     if (turn.asrEmptyTurnClass === "asr_failed_empty_turn") warnings.add("asr_failed_empty_turn");
     if (turn.asrEmptyTurnClass === "speech_window_without_asr_request") warnings.add("asr_speech_window_without_asr_request");
     if (turn.asrFailureSuppressedAsEmpty === true) warnings.add("asr_failure_suppressed_as_empty");
+    if (turn.longFormTtsSegmentationSeamRisk === true) warnings.add("long_form_tts_segmentation_seam_risk");
+    if (turn.openingChunkLatencyWarning) warnings.add(turn.openingChunkLatencyWarning);
+    for (const warning of asArray(turn.segmentGapWarnings)) {
+      if (warning === "segment_seam_gap_warn" || warning === "segment_seam_gap_severe" || /^[A-Z0-9_]+$/u.test(warning)) warnings.add(warning);
+    }
     if (turn.earlyTtsFinalPrefixDuplicate === true) {
       warnings.add("early_tts_final_prefix_duplicate");
       if (turn.earlyTtsFinalDuplicateType === "multi_sentence_prefix") {
@@ -1313,7 +1567,7 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
     `PARENTHETICAL_ASIDES=${formatClassCounts(analysis.parentheticalAsideClassCounts)}`,
     `PARENTHETICAL_RENDERING=${formatClassCounts(analysis.speakableRenderingClassCounts)}`,
     `ANALYSIS_JSON=${analysis.analysisJsonPath || "not_written"}`,
-    "PER_TURN=turnId|speechEndToFirstMainPlaybackMs|speechEndToAsrFinalMs|llmRequestToFirstTokenMs|ttsRequestToFirstArtifactMs|artifactReadyToPlaybackStartMs|dominantBottleneck",
+    "PER_TURN=turnId|speechEndToFirstMainPlaybackMs|speechEndToAsrFinalMs|llmRequestToFirstTokenMs|ttsRequestToFirstArtifactMs|artifactReadyToPlaybackStartMs|segmentSeamGapMs|browserStartLagMs|longFormMainTtsSegmentCount|dominantBottleneck",
   ];
   for (const turn of analysis.turns) {
     lines.push([
@@ -1323,6 +1577,9 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
       formatMaybeNumber(turn.llmRequestToFirstTokenMs),
       formatMaybeNumber(turn.ttsRequestToFirstArtifactMs),
       formatMaybeNumber(turn.artifactReadyToPlaybackStartMs),
+      formatMaybeNumber(turn.segmentSeamGapMs),
+      formatMaybeNumber(turn.browserStartLagMs),
+      formatMaybeNumber(turn.longFormMainTtsSegmentCount),
       turn.dominantBottleneck,
     ].join("|"));
   }
@@ -1333,7 +1590,7 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
 function usage() {
   return [
     "Usage:",
-    "  node scripts/debug/analyzeOwnerVoiceLatencyExport.mjs <export_bundle_dir> [--no-write] [--output-root /tmp/joi-*] [--timestamp 20260621T101010Z]",
+    "  node scripts/debug/analyzeOwnerVoiceLatencyExport.mjs <export_bundle_dir> [--no-write] [--output-root /tmp/joi-*|--out /tmp/joi-*] [--timestamp 20260621T101010Z]",
     "",
     "Reads Owner Continuous five-piece JSON exports only. Does not read audio blobs or print raw payloads.",
   ].join("\n");
@@ -1346,7 +1603,7 @@ function parseCliArgs(argv) {
     const arg = argv[index];
     if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--no-write") options.writeJson = false;
-    else if (arg === "--output-root") options.outputRoot = argv[++index];
+    else if (arg === "--output-root" || arg === "--out") options.outputRoot = argv[++index];
     else if (arg === "--timestamp") options.timestamp = argv[++index];
     else if (arg.startsWith("--")) throw new Error(`unknown option: ${arg}`);
     else positionals.push(arg);

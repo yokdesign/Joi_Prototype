@@ -457,6 +457,7 @@ type ServerResponseTiming = {
   earlyTtsServerCompleted: boolean;
   earlyTtsChunkEmitted: boolean;
   earlyTtsPlaybackTruthStatus: EarlyTtsPlaybackTruthStatus;
+  earlyTtsPlaybackReadyAt: number | null;
   earlyTtsPlaybackStartedAt: number | null;
   earlyTtsPlaybackEndedAt: number | null;
   earlyTtsReconciliationStatus: EarlyTtsReconciliationStatus;
@@ -1252,12 +1253,13 @@ type EarlyTtsPlaybackTruthPayload = {
   readonly parentTurnId: string;
   readonly segmentId: string;
   readonly lane: "early_tts";
-  readonly playbackState: "playback_started" | "playback_ended";
+  readonly playbackState: "playback_ready" | "playback_started" | "playback_ended";
   readonly eventAt: number;
 };
 
 type EarlyTtsPlaybackTruthRecord = {
-  readonly status: "playback_started" | "playback_ended";
+  readonly status: "playback_ready" | "playback_started" | "playback_ended";
+  readonly readyAt: number | null;
   readonly startedAt: number | null;
   readonly endedAt: number | null;
   readonly receivedAt: number;
@@ -1532,6 +1534,7 @@ function createEmptyServerResponseTiming(
     earlyTtsServerCompleted: false,
     earlyTtsChunkEmitted: false,
     earlyTtsPlaybackTruthStatus: "not_applicable",
+    earlyTtsPlaybackReadyAt: null,
     earlyTtsPlaybackStartedAt: null,
     earlyTtsPlaybackEndedAt: null,
     earlyTtsReconciliationStatus: "not_applicable",
@@ -2195,9 +2198,14 @@ export class DuplexOrchestrator {
     const segmentId = normalizeEarlyTtsPlaybackTruthSegmentId(payload.parentTurnId, payload.segmentId);
     const key = earlyTtsPlaybackTruthKey(sessionId, payload.parentTurnId, segmentId);
     const existing = this.earlyTtsPlaybackTruthRecords.get(key);
-    const status = payload.playbackState === "playback_ended" ? "playback_ended" : (existing?.status ?? "playback_started");
+    const status = payload.playbackState === "playback_ended" || existing?.status === "playback_ended"
+      ? "playback_ended"
+      : payload.playbackState === "playback_started" || existing?.status === "playback_started"
+        ? "playback_started"
+        : "playback_ready";
     this.earlyTtsPlaybackTruthRecords.set(key, {
       status,
+      readyAt: existing?.readyAt ?? (payload.playbackState === "playback_ready" ? eventAt : null),
       startedAt: existing?.startedAt ?? (payload.playbackState === "playback_started" ? eventAt : null),
       endedAt: payload.playbackState === "playback_ended" ? eventAt : (existing?.endedAt ?? null),
       receivedAt: Date.now(),
@@ -3152,6 +3160,7 @@ export class DuplexOrchestrator {
         if (truth) {
           responseTiming.earlyTtsPlaybackTruthKey = truth.key;
           responseTiming.earlyTtsPlaybackTruthStatus = truth.status;
+          responseTiming.earlyTtsPlaybackReadyAt = truth.readyAt;
           responseTiming.earlyTtsPlaybackStartedAt = truth.startedAt;
           responseTiming.earlyTtsPlaybackEndedAt = truth.endedAt;
           responseTiming.earlyTtsPlayedTextCharLength = earlyTtsText.length;

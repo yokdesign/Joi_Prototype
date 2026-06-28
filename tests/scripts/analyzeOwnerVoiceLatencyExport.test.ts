@@ -531,6 +531,140 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("attributes long-form CosyVoice3 TTFA and segment seam gaps without claiming fake playback wins", async () => {
+    const segmentRecords = Array.from({ length: 13 }, (_, index) => {
+      const startedAt = index === 0 ? 5_000 : 5_000 + index * 650;
+      const endedAt = startedAt + 420;
+      return {
+        turnId: "turn-long-form",
+        parentTurnId: "turn-long-form",
+        segmentId: `turn-long-form:cosyvoice3:chunk:${index}`,
+        lane: "main_tts",
+        segmentIndex: index,
+        chunkIndex: index,
+        audioUri: `/audio/tts-audio/debug-x/turn-long-form-seg-${String(index).padStart(3, "0")}.wav`,
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        audioFormat: "wav:pcm16:24000:mono",
+        textPreview: index === 0 ? "好啊。 有个人每天都会路过一家旧书店。" : `故事继续第${index}段。`,
+        played: true,
+        readyAt: index === 0 ? 4_700 : startedAt - 90,
+        preloadStartAt: index === 0 ? 4_710 : startedAt - 320,
+        loadedMetadataAt: index === 0 ? 4_760 : startedAt - 250,
+        canPlayAt: index === 0 ? 4_820 : startedAt - 210,
+        playbackStartRequestedAt: startedAt - 32,
+        startedAt,
+        endedAt,
+        durationMs: 420,
+      };
+    });
+
+    await withExportFixture([
+      timeline({
+        turnId: "turn-long-form",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 13,
+        speechEndedAt: 1_000,
+        asrFinalReceivedAt: 1_320,
+        transcriptFinalActionReceivedAt: 1_360,
+        llmRequestStartedAt: 1_420,
+        llmFirstTokenAt: 3_220,
+        ttsRequestStartedAt: 3_500,
+        ttsFirstChunkCompletedAt: 4_700,
+        audioArtifactReadyAt: 28_500,
+        playbackStartedAt: 5_000,
+        ttsRequestToArtifactReadyMs: 25_000,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+        cosyVoice3StreamingFallbackUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn).toMatchObject({
+        longFormTurnDetected: true,
+        longFormMainTtsSegmentCount: 13,
+        asrFinalToLlmFirstTokenMs: 1_900,
+        llmFirstTokenToFirstTtsArtifactReadyMs: 1_480,
+        firstTtsArtifactReadyToPlaybackStartMs: 300,
+        asrFinalToFirstPlaybackStartMs: 3_680,
+        fullTurnTtsArtifactDurationMs: 25_000,
+        longFormTtsSegmentationSeamRisk: true,
+        openingChunkLatencyWarning: "LLM_FIRST_TOKEN_OR_OPENING_CHUNK_LATENCY",
+      });
+      expect(turn.segmentSeamGapOver150Count).toBe(12);
+      expect(turn.segmentSeamGapOver300Count).toBe(0);
+      expect(turn.segmentGapSourceCounts).toMatchObject({ BROWSER_QUEUE_SCHEDULING_GAP: 12 });
+      expect(turn.segmentGapWarnings).toContain("long_form_main_tts_segment_count_high");
+      expect(analysis.warnings).toContain("long_form_tts_segmentation_seam_risk");
+      expect(analysis.warnings).toContain("LLM_FIRST_TOKEN_OR_OPENING_CHUNK_LATENCY");
+      expect(analysis.aggregate.segmentSeamGapMs.p50).toBe(230);
+      expect(analysis.aggregate.browserStartLagMs.p50).toBe(32);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: segmentRecords,
+    });
+  });
+
+  it("flags bounded low-energy and Owner-reported prosody boundary artifacts without inventing waveform proof", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-owner-laugh-note",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 2,
+        ttsRequestStartedAt: 2_000,
+        ttsFirstChunkCompletedAt: 2_600,
+        playbackStartedAt: 2_750,
+        chunkFormatClass: "wav_complete_per_chunk",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn.segmentLowEnergyWarningCounts).toMatchObject({
+        WAV_LEADING_LOW_ENERGY: 1,
+        WAV_TRAILING_LOW_ENERGY: 1,
+      });
+      expect(turn.segmentGapWarnings).toContain("COSYVOICE3_PROSODY_OR_BOUNDARY_ARTIFACT_SUSPECTED_BY_OWNER_NOTE");
+      expect(analysis.warnings).toContain("WAV_LEADING_LOW_ENERGY");
+      expect(analysis.warnings).toContain("COSYVOICE3_PROSODY_OR_BOUNDARY_ARTIFACT_SUSPECTED_BY_OWNER_NOTE");
+      expect(JSON.stringify(analysis)).not.toMatch(/providerRequestBody|rawPrompt|rawMemory|audioBase64|pcm16Base64/i);
+    }, {
+      playbackRecords: [],
+      logEntries: [{ event: "owner_audible_note", data: { turnId: "turn-owner-laugh-note", noteClass: "unexpected_laugh_or_boundary_artifact" } }],
+      segmentPlaybackRecords: [{
+        turnId: "turn-owner-laugh-note",
+        parentTurnId: "turn-owner-laugh-note",
+        segmentId: "turn-owner-laugh-note:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        segmentIndex: 0,
+        chunkIndex: 0,
+        audioUri: "/audio/tts-audio/debug-x/turn-owner-laugh-note-seg-000.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        audioFormat: "wav:pcm16:24000:mono",
+        wavSampleRate: 24_000,
+        wavBitsPerSample: 16,
+        wavChannels: 1,
+        leadingLowEnergyMs: 740,
+        trailingLowEnergyMs: 540,
+        peakSampleRatio: 0.42,
+        rmsSampleRatio: 0.08,
+        zeroishSampleRatio: 0.21,
+        played: true,
+        readyAt: 2_600,
+        playbackStartRequestedAt: 2_720,
+        startedAt: 2_750,
+        endedAt: 3_150,
+      }],
+    });
+  });
+
   it("reports browser streaming segment playback truth separately from full artifact playback truth", async () => {
     await withExportFixture([
       timeline({
@@ -1235,6 +1369,56 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
       }],
       downlinkEntries: [{ type: "tts_chunk", turnId: "turn-server-evidence-missing:early:0" }],
       logEntries: [{ event: "early_tts_playback_truth_upstream_sent", data: { parentTurnId: "turn-server-evidence-missing", segmentId: "turn-server-evidence-missing:early:0", lane: "early_tts" } }],
+    });
+  });
+
+  it("classifies sent-but-not-received early playback truth as transport missing", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-transport-missing",
+        earlyTtsSegmentId: "turn-transport-missing:early:0",
+        earlyTtsServerCompleted: true,
+        earlyTtsChunkEmitted: true,
+        earlyTtsPlaybackTruthStatus: "playback_truth_missing",
+        earlyTtsPlaybackTruthServerReceived: false,
+        earlyTtsPlaybackTruthServerMatched: false,
+        earlyTtsPlaybackTruthWaitResult: "timeout",
+        ttsRequestTextPreview: "我在，慢慢说。我们继续。",
+        assistantTextPreview: "我在，慢慢说。我们继续。",
+        finalTtsReconciliationDecision: "final_tts_unchanged",
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.warnings).toContain("early_tts_playback_truth_transport_missing");
+      expect(analysis.warnings).toContain("early_tts_playback_truth_not_received_by_server");
+      expect(analysis.warnings).not.toContain("early_tts_playback_truth_upstream_missing");
+      expect(analysis.turns[0]).toMatchObject({
+        earlyTtsPlaybackTruthUpstreamState: "sent",
+        earlyTtsPlaybackTruthUpstreamEmitted: true,
+        earlyTtsPlaybackTruthServerReceived: false,
+        earlyTtsPlaybackTruthServerMatched: false,
+        earlyTtsPlaybackTruthWaitResult: "timeout",
+        earlyTtsPlaybackTruthServerEvidenceStatus: "not_received_timeout",
+        earlyTtsPlaybackTruthMissingReason: "transport_missing",
+      });
+      expect(JSON.stringify(analysis)).not.toMatch(/raw prompt|memory context|provider body|pcm16|base64/i);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-transport-missing",
+        parentTurnId: "turn-transport-missing",
+        segmentId: "turn-transport-missing:early:0",
+        lane: "early_tts",
+        played: true,
+        startedAt: 3_100,
+        endedAt: 3_900,
+      }],
+      downlinkEntries: [{ type: "tts_chunk", turnId: "turn-transport-missing:early:0" }],
+      logEntries: [
+        { event: "early_tts_playback_truth_upstream_sent", data: { parentTurnId: "turn-transport-missing", segmentId: "turn-transport-missing:early:0", lane: "early_tts" } },
+        { event: "early_tts_playback_truth_upstream_retry_sent", data: { parentTurnId: "turn-transport-missing", segmentId: "turn-transport-missing:early:0", lane: "early_tts", retryAttempt: 1 } },
+      ],
     });
   });
 

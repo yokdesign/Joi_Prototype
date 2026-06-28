@@ -3124,6 +3124,7 @@
         queuedAudioUriKeys: new Map(),
         queuedSegmentKeys: new Map(),
         playedSegmentKeys: new Map(),
+        preparedAudioBySegmentKey: new Map(),
         queue: [],
         playing: false,
         current: null,
@@ -3160,7 +3161,7 @@
       const reportEarlyTtsPlaybackTruth = (info, playbackState, eventAt) => {
         const parentTurnId = String(info && (info.parentTurnId || info.turnId) || "");
         const segmentId = String(info && info.segmentId || "");
-        if (!parentTurnId || !segmentId || playbackState !== "playback_started" && playbackState !== "playback_ended") return { status: "failed" };
+        if (!parentTurnId || !segmentId || playbackState !== "playback_ready" && playbackState !== "playback_started" && playbackState !== "playback_ended") return { status: "failed" };
         const payload = {
           parentTurnId,
           segmentId,
@@ -3421,6 +3422,53 @@
         };
       }
 
+      function recordStreamingSegmentMediaEvent(info, eventName, eventAt) {
+        if (!info || !eventName) return;
+        const at = Number.isFinite(Number(eventAt)) ? Number(eventAt) : Date.now();
+        if (eventName === "preload_start") info.preloadStartAt = at;
+        else if (eventName === "loadedmetadata") info.loadedMetadataAt = at;
+        else if (eventName === "canplay") info.canPlayAt = at;
+        else if (eventName === "canplaythrough") info.canPlayThroughAt = at;
+        else if (eventName === "playback_start_requested") info.playbackStartRequestedAt = at;
+        const voice = window.__joiOwnerContinuousVoice__;
+        if (voice && typeof voice.recordDebugEvent === "function") {
+          voice.recordDebugEvent("streaming_segment_media_" + eventName, {
+            turnId: info.turnId,
+            parentTurnId: info.parentTurnId,
+            segmentId: info.segmentId,
+            lane: info.lane,
+            generation: info.generation,
+            segmentIndex: info.segmentIndex,
+            chunkIndex: info.chunkIndex,
+            audioUri: info.audioUri,
+            eventAt: at,
+          });
+        }
+      }
+
+      function preloadStreamingSegmentAudio(info) {
+        if (!info || !info.audioUri) return null;
+        const segmentQueueKey = streamingSegmentIdentityQueueKey(info);
+        if (!segmentQueueKey) return null;
+        const existing = streamingTtsState.preparedAudioBySegmentKey.get(segmentQueueKey);
+        if (existing) return existing;
+        if (typeof window.Audio !== "function") return null;
+        const prepared = new Audio();
+        prepared.preload = "auto";
+        recordStreamingSegmentMediaEvent(info, "preload_start", Date.now());
+        prepared.addEventListener("loadedmetadata", () => recordStreamingSegmentMediaEvent(info, "loadedmetadata", Date.now()), { once: true });
+        prepared.addEventListener("canplay", () => recordStreamingSegmentMediaEvent(info, "canplay", Date.now()), { once: true });
+        prepared.addEventListener("canplaythrough", () => recordStreamingSegmentMediaEvent(info, "canplaythrough", Date.now()), { once: true });
+        prepared.src = info.audioUri;
+        streamingTtsState.preparedAudioBySegmentKey.set(segmentQueueKey, prepared);
+        return prepared;
+      }
+
+      function preloadNextStreamingSegment() {
+        if (!streamingTtsState.queue.length) return;
+        preloadStreamingSegmentAudio(streamingTtsState.queue[0]);
+      }
+
       function cancelStreamingSegmentQueue(reason) {
         const voice = window.__joiOwnerContinuousVoice__;
         const cancelReason = reason || "canceled";
@@ -3436,6 +3484,7 @@
         }
         streamingTtsState.current = null;
         streamingTtsState.playing = false;
+        streamingTtsState.preparedAudioBySegmentKey.clear();
       }
 
       function playNextStreamingSegment() {
@@ -3445,6 +3494,9 @@
         if (!audio || !streamingTtsState.queue.length) return;
         const voice = window.__joiOwnerContinuousVoice__;
         const segment = streamingTtsState.queue.shift();
+        const segmentQueueKeyForPrepared = streamingSegmentIdentityQueueKey(segment);
+        if (segmentQueueKeyForPrepared) streamingTtsState.preparedAudioBySegmentKey.delete(segmentQueueKeyForPrepared);
+        preloadNextStreamingSegment();
         streamingTtsState.playing = true;
         streamingTtsState.current = segment;
         audio.src = segment.audioUri;
@@ -3467,7 +3519,7 @@
           clearSegmentDataset();
           streamingTtsState.current = null;
           streamingTtsState.playing = false;
-          setTimeout(playNextStreamingSegment, 0);
+          playNextStreamingSegment();
         };
         audio.addEventListener("ended", onSegmentEnded, { once: true });
         const ownerAutoplayAvailable = !voice || (typeof voice.isEnabled === "function" && voice.isEnabled(window)
@@ -3483,6 +3535,7 @@
           setMainVoiceWaveformState("blocked", { format: "wav", turnId: segment.turnId, audioUri: segment.audioUri, reason: "autoplay_not_armed" });
           return;
         }
+        recordStreamingSegmentMediaEvent(segment, "playback_start_requested", Date.now());
         if (voice && typeof voice.recordSegmentPlaybackAttempt === "function") voice.recordSegmentPlaybackAttempt(segment);
         try {
           const maybePromise = audio.play();
@@ -3629,8 +3682,11 @@
           if (segmentQueueKey) streamingTtsState.queuedSegmentKeys.set(segmentQueueKey, true);
           if (audioUriQueueKey) streamingTtsState.queuedAudioUriKeys.set(audioUriQueueKey, true);
           streamingTtsState.nextIndexByTurn.set(key, candidate.segmentIndex + 1);
+          info.queuedAt = Date.now();
+          preloadStreamingSegmentAudio(info);
           if (typeof voice.recordSegmentPlaybackReady === "function") voice.recordSegmentPlaybackReady(info);
           streamingTtsState.queue.push(info);
+          preloadNextStreamingSegment();
           playNextStreamingSegment();
           return;
         }

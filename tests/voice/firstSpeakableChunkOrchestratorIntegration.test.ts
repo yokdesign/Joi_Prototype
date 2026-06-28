@@ -361,6 +361,54 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
   });
 
 
+  it("uses early playback ready truth to prevent replay while browser playback is still queued", async () => {
+    const llm = new SafeTwoStageLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("first-speakable-ready-truth-session", "dev");
+    orchestrator.injectTextTurn("first-speakable-ready-truth-session", "我有点乱");
+    await waitForCondition(() => tts.calls.some((call) => call.turnId.includes(":early:")));
+
+    const earlyCall = tts.calls.find((call) => call.turnId.includes(":early:"));
+    expect(earlyCall).toBeTruthy();
+    orchestrator.recordEarlyTtsPlaybackTruth("first-speakable-ready-truth-session", {
+      parentTurnId: earlyCall?.turnId.split(":early:")[0] ?? "",
+      segmentId: earlyCall?.turnId ?? "",
+      lane: "early_tts",
+      playbackState: "playback_ready",
+      eventAt: Date.now(),
+    });
+
+    await sleep(400);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+    const finalTtsCall = tts.calls.find((call) => !call.turnId.includes(":early:"));
+
+    expect(tts.calls).toHaveLength(2);
+    expect(finalTtsCall).toMatchObject({
+      text: "我们先把今天最重要的一件事说清楚。",
+      startedBeforeFinalPayload: false,
+    });
+    expect(finished?.payload.assistantText).toBe("我在，你慢慢说。我们先把今天最重要的一件事说清楚。");
+    expect(timing).toMatchObject({
+      earlyTtsPlaybackTruthStatus: "playback_ready",
+      earlyTtsPlaybackStartedAt: null,
+      earlyTtsReconciliationStatus: "prefix_removed_from_final_tts",
+      finalTtsReconciliationDecision: "prefix_removed_from_final_tts",
+      finalTtsReconciliationReason: "early_tts_playback_truth_confirmed",
+      finalTtsPrefixRemovalAllowed: true,
+      earlyTtsPlaybackTruthServerReceived: true,
+      earlyTtsPlaybackTruthServerMatched: true,
+    });
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
   it("plays a continuation first segment before the remaining main continuation after confirmed early truth", async () => {
     const llm = new LongContinuationLlm();
     const tts = new RecordingTts(() => llm.finalPayloadCompleted);

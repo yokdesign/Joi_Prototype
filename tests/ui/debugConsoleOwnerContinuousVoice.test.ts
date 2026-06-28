@@ -8,6 +8,8 @@ const MODULE_PATH = "public/debug-console-owner-continuous-voice.js";
 type LoadModuleOptions = {
   Audio?: any;
   earlyTtsPlaybackTruthReporter?: (...args: any[]) => unknown;
+  setTimeout?: (...args: any[]) => unknown;
+  clearTimeout?: (...args: any[]) => unknown;
 };
 
 function loadModule(search = "", windowGate?: string, options: LoadModuleOptions = {}) {
@@ -26,6 +28,8 @@ function loadModule(search = "", windowGate?: string, options: LoadModuleOptions
   if (windowGate !== undefined) sandbox.window.JOI_OWNER_CONTINUOUS_EXPERIENCE_V0 = windowGate;
   if (options.Audio) sandbox.window.Audio = options.Audio;
   if (options.earlyTtsPlaybackTruthReporter) sandbox.window.__joiEarlyTtsPlaybackTruthReporter = options.earlyTtsPlaybackTruthReporter;
+  if (options.setTimeout) sandbox.window.setTimeout = options.setTimeout;
+  if (options.clearTimeout) sandbox.window.clearTimeout = options.clearTimeout;
   sandbox.window.window = sandbox.window;
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(MODULE_PATH, "utf8"), sandbox, { filename: MODULE_PATH });
@@ -336,6 +340,60 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(body).toContain("audioUri: candidate.url");
   });
 
+  it("records streaming segment preload and playback startup timestamps for seam attribution", () => {
+    let now = 10_000;
+    const originalNow = Date.now;
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      now += 37;
+      return now;
+    });
+    try {
+      const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+      const segment = {
+        turnId: "turn-preload",
+        parentTurnId: "turn-preload",
+        segmentId: "turn-preload:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        generation: 1,
+        segmentIndex: 0,
+        chunkIndex: 0,
+        audioUri: "/audio/tts-audio/debug-x/turn-preload-seg-000.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+      };
+
+      api.recordSegmentPlaybackReady({ ...segment, preloadStartAt: 10_010, loadedMetadataAt: 10_020, canPlayAt: 10_030, canPlayThroughAt: 10_040 });
+      api.recordSegmentPlaybackAttempt({ ...segment, playbackStartRequestedAt: 10_050 });
+      api.recordSegmentPlaybackStart(segment);
+      api.recordSegmentPlaybackEnd("natural", segment);
+
+      const rec = JSON.parse(api.exportLog()).segmentPlaybackRecords[0];
+      expect(rec).toMatchObject({
+        queuedAt: expect.any(Number),
+        preloadStartAt: 10_010,
+        loadedMetadataAt: 10_020,
+        canPlayAt: 10_030,
+        canPlayThroughAt: 10_040,
+        playbackStartRequestedAt: 10_050,
+        browserStartLagMs: expect.any(Number),
+      });
+      expect(rec.browserStartLagMs).toBeGreaterThanOrEqual(0);
+      expect(JSON.stringify(rec)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+    } finally {
+      Date.now = originalNow;
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("debug.html preloads the next streaming segment and starts it directly after ended", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+    expect(body).toContain("preparedAudioBySegmentKey");
+    expect(body).toContain("preloadStreamingSegmentAudio");
+    expect(body).toContain("playbackStartRequestedAt");
+    expect(body).toContain("recordStreamingSegmentMediaEvent");
+    expect(body).toContain("playNextStreamingSegment()");
+  });
+
   it("debug.html keeps legacy HEAD probes only for synthesized segment candidates", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
     expect(body).toContain("candidate.explicit !== true");
@@ -440,6 +498,38 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(JSON.stringify(log.segmentPlaybackRecords[0])).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 
+  it("emits bounded early TTS playback ready truth as soon as a segment is accepted", () => {
+    const emitted: any[] = [];
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1", undefined, {
+      earlyTtsPlaybackTruthReporter: (info, playbackState, eventAt) => {
+        emitted.push({ info, playbackState, eventAt });
+        return { status: "sent" };
+      },
+    });
+
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-ready:early:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-ready_early_0-seg-000.wav",
+      textPreview: "这段不能进 truth。",
+    });
+
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      info: {
+        parentTurnId: "turn-ready",
+        segmentId: "turn-ready:early:0",
+        lane: "early_tts",
+      },
+      playbackState: "playback_ready",
+    });
+    expect(typeof emitted[0].eventAt).toBe("number");
+    const events = JSON.parse(api.exportLog()).logs.map((entry: any) => entry.event);
+    expect(events).toContain("early_tts_playback_truth_upstream_sent");
+    expect(JSON.stringify(emitted[0])).not.toMatch(/这段不能|textPreview|audioUri|rawPrompt|provider|memory|pcm16|base64/i);
+  });
+
   it("emits bounded early TTS playback truth for segment start and end", () => {
     const emitted: any[] = [];
     const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1", undefined, {
@@ -459,8 +549,8 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     api.recordSegmentPlaybackStart({ turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
     api.recordSegmentPlaybackEnd("natural", { turnId: "turn-early:early:0", generation: 1, segmentIndex: 0 });
 
-    expect(emitted).toHaveLength(2);
-    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_started", "playback_ended"]);
+    expect(emitted).toHaveLength(3);
+    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_ready", "playback_started", "playback_ended"]);
     for (const entry of emitted) {
       expect(entry.info).toEqual({
         parentTurnId: "turn-early",
@@ -472,6 +562,57 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     }
     const events = JSON.parse(api.exportLog()).logs.map((entry: any) => entry.event);
     expect(events).toContain("early_tts_playback_truth_upstream_sent");
+  });
+
+  it("keeps a bounded retry window after early TTS playback truth is sent", () => {
+    const emitted: any[] = [];
+    const timers: Array<{ callback: () => void; delay: number }> = [];
+    const setTimeoutMock = vi.fn((callback: () => void, delay: number) => {
+      timers.push({ callback, delay });
+      return timers.length;
+    });
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1", undefined, {
+      setTimeout: setTimeoutMock,
+      earlyTtsPlaybackTruthReporter: (info, playbackState, eventAt) => {
+        emitted.push({ info, playbackState, eventAt });
+        return { status: "sent" };
+      },
+    });
+
+    api.recordSegmentPlaybackReady({
+      turnId: "turn-retry:early:0",
+      generation: 1,
+      segmentIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-retry_early_0-seg-000.wav",
+      textPreview: "这段不该出现在 truth 重发里。",
+    });
+    api.recordSegmentPlaybackStart({ turnId: "turn-retry:early:0", generation: 1, segmentIndex: 0 });
+
+    expect(emitted).toHaveLength(2);
+    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_ready", "playback_started"]);
+    expect(setTimeoutMock).toHaveBeenCalled();
+    expect(timers.length).toBeGreaterThanOrEqual(2);
+    timers.slice(0, 2).forEach((timer) => timer.callback());
+
+    expect(emitted.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(emitted.map((entry) => entry.playbackState))).toEqual(new Set(["playback_ready", "playback_started"]));
+    for (const entry of emitted) {
+      expect(entry.info).toEqual({
+        parentTurnId: "turn-retry",
+        segmentId: "turn-retry:early:0",
+        lane: "early_tts",
+      });
+    }
+    const log = JSON.parse(api.exportLog());
+    const truthLogs = log.logs.filter((entry: any) => String(entry.event).startsWith("early_tts_playback_truth_"));
+    const events = truthLogs.map((entry: any) => entry.event);
+    expect(events).toContain("early_tts_playback_truth_upstream_sent");
+    expect(events).toContain("early_tts_playback_truth_upstream_retry_sent");
+    expect(api.getEarlyTtsPlaybackTruthQueueState()).toMatchObject({
+      queued: 0,
+      retryMaxAttempts: expect.any(Number),
+    });
+    expect(JSON.stringify(truthLogs)).not.toMatch(/这段不该|textPreview|audioUri|rawPrompt|provider|memory|pcm16|base64/i);
   });
 
   it("queues early TTS playback truth when the upstream reporter is unavailable and flushes it later", () => {
@@ -488,13 +629,13 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     api.recordSegmentPlaybackStart({ turnId: "turn-queued:early:0", generation: 1, segmentIndex: 0 });
     api.recordSegmentPlaybackEnd("natural", { turnId: "turn-queued:early:0", generation: 1, segmentIndex: 0 });
 
-    expect(api.getEarlyTtsPlaybackTruthQueueState()).toMatchObject({ queued: 2 });
+    expect(api.getEarlyTtsPlaybackTruthQueueState()).toMatchObject({ queued: 3 });
     api.setEarlyTtsPlaybackTruthReporterForTests((info: any, playbackState: string, eventAt: number) => {
       emitted.push({ info, playbackState, eventAt });
       return { status: "sent" };
     });
-    expect(api.flushEarlyTtsPlaybackTruthQueue()).toMatchObject({ flushed: 2, queued: 0 });
-    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_started", "playback_ended"]);
+    expect(api.flushEarlyTtsPlaybackTruthQueue()).toMatchObject({ flushed: 3, queued: 0 });
+    expect(emitted.map((entry) => entry.playbackState)).toEqual(["playback_ready", "playback_started", "playback_ended"]);
     expect(JSON.stringify(emitted)).not.toMatch(/textPreview|audioUri|rawPrompt|provider|memory|pcm16|base64/i);
   });
 

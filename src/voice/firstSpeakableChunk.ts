@@ -6,6 +6,7 @@ export const FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE = "JOI_FIRST_SPEAKABLE_CHU
 export type EarlyTtsPlaybackTruthStatus =
   | "not_applicable"
   | "playback_truth_missing"
+  | "playback_ready"
   | "playback_started"
   | "playback_ended";
 
@@ -230,7 +231,7 @@ function isSafeFinalPrefixBoundary(finalText: string, earlyText: string): boolea
 }
 
 function hasEarlyPlaybackTruth(status: EarlyTtsPlaybackTruthStatus): boolean {
-  return status === "playback_started" || status === "playback_ended";
+  return status === "playback_ready" || status === "playback_started" || status === "playback_ended";
 }
 
 function sentenceBoundaryCount(value: string): number {
