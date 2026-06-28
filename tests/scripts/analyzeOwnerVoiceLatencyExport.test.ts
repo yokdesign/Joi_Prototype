@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -125,6 +125,33 @@ function timeline(overrides: TimelineOverrides = {}): TimelineOverrides {
     playbackStartedAt: 6_500,
     ...overrides,
   };
+}
+
+function pcm16Wav(samples: number[], sampleRate = 24_000): Buffer {
+  const dataSize = samples.length * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write("RIFF", 0, "ascii");
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write("WAVE", 8, "ascii");
+  buffer.write("fmt ", 12, "ascii");
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36, "ascii");
+  buffer.writeUInt32LE(dataSize, 40);
+  samples.forEach((sample, index) => {
+    buffer.writeInt16LE(Math.max(-32768, Math.min(32767, Math.trunc(sample))), 44 + index * 2);
+  });
+  return buffer;
+}
+
+async function writeFixtureWav(path: string, samples: number[]): Promise<void> {
+  await mkdir(path.split("/").slice(0, -1).join("/"), { recursive: true });
+  await writeFile(path, pcm16Wav(samples));
 }
 
 describe("analyzeOwnerVoiceLatencyExport", () => {
@@ -609,6 +636,161 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("separates first playable streaming segment attribution from full artifact readiness", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-first-playable-attribution",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 5,
+        speechEndedAt: 1_000,
+        asrFinalReceivedAt: 1_300,
+        transcriptFinalActionReceivedAt: 1_360,
+        llmRequestStartedAt: 1_420,
+        llmFirstTokenAt: 2_100,
+        ttsRequestStartedAt: 3_000,
+        ttsFirstChunkCompletedAt: 4_200,
+        audioArtifactReadyAt: 18_000,
+        playbackStartedAt: 4_650,
+        ttsRequestToArtifactReadyMs: 15_000,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+        cosyVoice3StreamingFallbackUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn).toMatchObject({
+        firstStreamingSegmentReadyToQueuedMs: 40,
+        firstQueuedToStartRequestedMs: 210,
+        firstStartRequestedToActualStartMs: 200,
+        firstActualPlaybackStartToPlaybackReadySentMs: 15,
+        firstPlaybackReadySentToConsumedMs: 25,
+        firstStreamingSegmentReadyToActualPlaybackStartMs: 450,
+        asrFinalToFirstStreamingSegmentReadyMs: 2_900,
+        asrFinalToFirstActualPlaybackStartMs: 3_350,
+        firstPlayableBlocker: "BROWSER_QUEUE_START_LAG",
+        firstPlayableWarning: "BROWSER_QUEUE_START_LAG",
+      });
+      expect(turn.firstTtsArtifactReadyToPlaybackStartMs).toBe(450);
+      expect(turn.artifactReadyToPlaybackStartMs).toBeNull();
+      expect(turn.fullTurnTtsArtifactDurationMs).toBe(15_000);
+      expect(analysis.aggregate.firstStreamingSegmentReadyToActualPlaybackStartMs.p50).toBe(450);
+      expect(analysis.warnings).toContain("BROWSER_QUEUE_START_LAG");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-first-playable-attribution",
+        parentTurnId: "turn-first-playable-attribution",
+        segmentId: "turn-first-playable-attribution:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        segmentIndex: 0,
+        chunkIndex: 0,
+        audioUri: "/audio/tts-audio/debug-x/turn-first-playable-attribution-seg-000.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        audioFormat: "wav:pcm16:24000:mono",
+        played: true,
+        readyAt: 4_200,
+        queuedAt: 4_240,
+        playbackStartRequestedAt: 4_450,
+        startedAt: 4_650,
+        playbackReadySentAt: 4_665,
+        playbackReadyConsumedAt: 4_690,
+        endedAt: 5_050,
+      }],
+    });
+  });
+
+  it("flags when server streaming chunks are buffered until final artifact before browser playback", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-streaming-buffered-until-final",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 6,
+        speechEndedAt: 1_000,
+        asrFinalReceivedAt: 1_320,
+        transcriptFinalActionReceivedAt: 1_420,
+        llmRequestStartedAt: 1_520,
+        llmFirstTokenAt: 2_300,
+        ttsRequestStartedAt: 3_000,
+        ttsFirstChunkCompletedAt: 4_200,
+        audioArtifactReadyAt: 18_000,
+        playbackStartedAt: 18_050,
+        ttsRequestToArtifactReadyMs: 15_000,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+        cosyVoice3StreamingFallbackUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn).toMatchObject({
+        serverFirstStreamingChunkToBrowserFirstSegmentReadyMs: 13_740,
+        finalArtifactReadyToBrowserFirstSegmentReadyMs: null,
+        firstStreamingSegmentReadyToActualPlaybackStartMs: 110,
+        firstPlayableBlocker: "STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT",
+        firstPlayableWarning: "STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT",
+      });
+      expect(analysis.aggregate.serverFirstStreamingChunkToBrowserFirstSegmentReadyMs.p50).toBe(13_740);
+      expect(analysis.warnings).toContain("STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-streaming-buffered-until-final",
+        parentTurnId: "turn-streaming-buffered-until-final",
+        segmentId: "turn-streaming-buffered-until-final:cosyvoice3:chunk:1",
+        lane: "main_tts",
+        segmentIndex: 0,
+        chunkIndex: 1,
+        audioUri: "/audio/tts-audio/debug-x/turn-streaming-buffered-until-final-seg-001.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        audioFormat: "wav:pcm16:24000:mono",
+        played: true,
+        readyAt: 17_940,
+        queuedAt: 17_940,
+        playbackStartRequestedAt: 17_940,
+        startedAt: 18_050,
+        endedAt: 18_700,
+      }],
+    });
+  });
+
+  it("marks first playable as not queued when a ready streaming segment never reaches browser queue", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-first-segment-not-queued",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsFirstChunkCompletedAt: 4_200,
+        audioArtifactReadyAt: 9_200,
+        playbackStartedAt: null,
+        artifactRouteUsed: false,
+        cosyVoice3StreamingFallbackUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn).toMatchObject({
+        firstStreamingSegmentReadyToQueuedMs: null,
+        firstStreamingSegmentReadyToActualPlaybackStartMs: null,
+        firstPlayableBlocker: "FIRST_SEGMENT_NOT_QUEUED",
+        firstPlayableWarning: "FIRST_SEGMENT_NOT_QUEUED",
+      });
+      expect(analysis.warnings).toContain("FIRST_SEGMENT_NOT_QUEUED");
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [],
+    });
+  });
   it("flags bounded low-energy and Owner-reported prosody boundary artifacts without inventing waveform proof", async () => {
     await withExportFixture([
       timeline({
@@ -661,6 +843,88 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         playbackStartRequestedAt: 2_720,
         startedAt: 2_750,
         endedAt: 3_150,
+      }],
+    });
+  });
+
+  it("classifies bounded WAV boundary click suspects without claiming clipping", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-boundary-click",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 2,
+        ttsRequestStartedAt: 2_000,
+        ttsFirstChunkCompletedAt: 2_600,
+        playbackStartedAt: 2_750,
+        chunkFormatClass: "wav_complete_per_chunk",
+      }),
+    ], async (dir) => {
+      await writeFixtureWav(join(dir, "audio/tts-audio/debug-x/turn-boundary-click-seg-000.wav"), [
+        0, 28_000, 2_000, 2_000, 2_000, 10_000,
+      ]);
+      await writeFixtureWav(join(dir, "audio/tts-audio/debug-x/turn-boundary-click-seg-001.wav"), [
+        -10_000, -10_000, -10_000, -10_000, -10_000, -10_000,
+      ]);
+
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn.audioBoundaryClickSuspectCount).toBe(2);
+      expect(turn.audioBoundaryClickClassCounts).toMatchObject({
+        COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT: 1,
+        BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT: 1,
+      });
+      expect(turn.audioBoundaryClickLocationCounts).toMatchObject({
+        segment_start: 1,
+        playback_transition: 1,
+      });
+      expect(turn.audioBoundaryEvidenceStatusCounts).toMatchObject({ ok: 2 });
+      expect(turn.audioBoundaryClickSuspectSegments).toEqual([
+        "turn-boundary-click:cosyvoice3:chunk:0",
+        "turn-boundary-click:cosyvoice3:chunk:0->turn-boundary-click:cosyvoice3:chunk:1",
+      ]);
+      expect(turn.streamingSegmentStats[0]).toMatchObject({
+        audioBoundaryClickArtifactClass: "COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT",
+        audioBoundaryClickLocation: "segment_start",
+      });
+      expect(analysis.warnings).toContain("AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED");
+      expect(analysis.warnings).toContain("COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT");
+      expect(analysis.warnings).toContain("BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT");
+      expect(JSON.stringify(analysis)).not.toMatch(/audioBase64|pcm16Base64|wav blob|providerRequestBody|rawPrompt/i);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-boundary-click",
+        parentTurnId: "turn-boundary-click",
+        segmentId: "turn-boundary-click:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        segmentIndex: 0,
+        chunkIndex: 0,
+        audioUri: "/audio/tts-audio/debug-x/turn-boundary-click-seg-000.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        readyAt: 2_600,
+        playbackStartRequestedAt: 2_720,
+        startedAt: 2_750,
+        endedAt: 3_150,
+      }, {
+        turnId: "turn-boundary-click",
+        parentTurnId: "turn-boundary-click",
+        segmentId: "turn-boundary-click:cosyvoice3:chunk:1",
+        lane: "main_tts",
+        segmentIndex: 1,
+        chunkIndex: 1,
+        audioUri: "/audio/tts-audio/debug-x/turn-boundary-click-seg-001.wav",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        readyAt: 3_100,
+        playbackStartRequestedAt: 3_150,
+        startedAt: 3_170,
+        endedAt: 3_570,
       }],
     });
   });
