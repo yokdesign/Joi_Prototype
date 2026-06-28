@@ -8,6 +8,16 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Realtime Voice UX Architecture DEC
+
+`WP-JOI-VOICE-REALTIME-UX-ARCHITECTURE-DEC-01` is REVIEW READY / NO_COMMIT on baseline `2ba3c91da1f1171d4cfdc0aebe8c196095b26ad7`. It adds Doc 241: `Docs/241_JOI_Realtime_Voice_UX_Architecture_DEC_zh.md`, with DEC id `DEC-152_VOICE_REALTIME_UX_ARCHITECTURE`.
+
+Decision summary: do not immediately replace the current CosyVoice3 streaming / HTMLAudio segment queue architecture. The current evidence shows duplicate audioUri groups, lane replay overlap, prefix duplicate, early->main replay, and segment replay after ended are now clean. The remaining product blockers are first playable relay (`STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT`), click/pop audio-boundary evidence, long-form stutter, and narrative/story handoff quality.
+
+Recommended route: first implement `WP-JOI-COSYVOICE3-STREAMING-SERVER-TO-BROWSER-FIRST-SEGMENT-RELAY-FIX-01`; separately run `WP-JOI-COSYVOICE3-BOUNDARY-CLICK-ARTIFACT-TRIAGE-01`; then rerun real E2E and conditionally enter `WP-JOI-BROWSER-WEBAUDIO-STREAMING-SEAM-SCHEDULER-01` or PCM boundary smoothing only if evidence warrants it. Story/long-form UX should go to `WP-JOI-VOICE-LONG-FORM-NARRATIVE-HANDOFF-DEC-01`, not another TTS queue bugfix.
+
+This WP is docs-only / DEC-only. It does not change `src/`, `public/`, `tests/`, provider route/model/interface/defaults, runtime behavior, `.env`, tunnels, Gemma tmux, or Walla WEM; it does not run runtime/browser/OPC E2E or call `/recognize`, `/synthesize`, or `/stream_synthesize`.
+
 ## TTS First Audio Actual Streaming First Playable
 
 `WP-JOI-TTS-FIRST-AUDIO-ACTUAL-STREAMING-FIRST-PLAYABLE-FIX-01` is REVIEW READY / NO_COMMIT on baseline `d36a1468dd433005f381a637a8c49cb508281806`. It follows the post-seam E2E where Owner reported long-form first audio still felt too slow even though duplicate/replay and segment seams were mostly improved.
