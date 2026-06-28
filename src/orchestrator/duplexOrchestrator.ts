@@ -2906,41 +2906,51 @@ export class DuplexOrchestrator {
         await this.responsePipeline.streamSpeak(sessionId, ttsTurnId, text, (ttsChunk, isFinal, timestamp) => {
           if (!this.sessions.isActiveTurn(sessionId, turnId)) return;
           const chunkTimestamp = finiteNumber(timestamp) ?? Date.now();
-          ttsChunkCount += 1;
-          const segmentIndex = ttsChunkCount - 1;
-          const streamingSegment = buildStreamingSegmentPayload(
+          const segmentIndex = ttsChunkCount;
+          const segmentArtifact = readTtsStreamingSegmentArtifact(this.ttsProviderForDiagnostics, sessionId, ttsTurnId, segmentIndex);
+          const previousSegmentArtifact = segmentIndex > 0
+            ? readTtsStreamingSegmentArtifact(this.ttsProviderForDiagnostics, sessionId, ttsTurnId, segmentIndex - 1)
+            : null;
+          const isStreamingTerminalMarker = isFinal === true
+            && ttsChunk.length === 0
+            && segmentArtifact === null
+            && previousSegmentArtifact !== null;
+          const streamingSegment = isStreamingTerminalMarker ? null : buildStreamingSegmentPayload(
             sessionId,
             turnId,
             ttsTurnId,
             kind,
             segmentIndex,
-            readTtsStreamingSegmentArtifact(this.ttsProviderForDiagnostics, sessionId, ttsTurnId, segmentIndex),
+            segmentArtifact,
           );
-          if (kind === "early") {
-            if (responseTiming.earlyTtsFirstChunkStartedAt === null) {
-              responseTiming.earlyTtsFirstChunkStartedAt = chunkTimestamp;
-              responseTiming.earlyTtsFirstChunkCompletedAt = chunkTimestamp;
+          if (!isStreamingTerminalMarker) {
+            ttsChunkCount += 1;
+            if (kind === "early") {
+              if (responseTiming.earlyTtsFirstChunkStartedAt === null) {
+                responseTiming.earlyTtsFirstChunkStartedAt = chunkTimestamp;
+                responseTiming.earlyTtsFirstChunkCompletedAt = chunkTimestamp;
+              }
+            } else if (kind === "continuation") {
+              if (responseTiming.continuationFirstSegmentFirstChunkStartedAt === null) {
+                responseTiming.continuationFirstSegmentFirstChunkStartedAt = chunkTimestamp;
+                responseTiming.continuationSegmentArtifactReadyMs = finiteDurationMs(
+                  responseTiming.continuationFirstSegmentRequestStartedAt,
+                  chunkTimestamp,
+                );
+              }
+            } else if (responseTiming.ttsFirstChunkStartedAt === null) {
+              responseTiming.ttsFirstChunkStartedAt = chunkTimestamp;
+              responseTiming.ttsFirstChunkCompletedAt = chunkTimestamp;
             }
-          } else if (kind === "continuation") {
-            if (responseTiming.continuationFirstSegmentFirstChunkStartedAt === null) {
-              responseTiming.continuationFirstSegmentFirstChunkStartedAt = chunkTimestamp;
-              responseTiming.continuationSegmentArtifactReadyMs = finiteDurationMs(
-                responseTiming.continuationFirstSegmentRequestStartedAt,
-                chunkTimestamp,
-              );
+            if (previousTtsChunkAt !== null) {
+              const interChunk = finiteDurationMs(previousTtsChunkAt, chunkTimestamp);
+              if (interChunk !== null) ttsInterChunkDurationsMs.push(interChunk);
             }
-          } else if (responseTiming.ttsFirstChunkStartedAt === null) {
-            responseTiming.ttsFirstChunkStartedAt = chunkTimestamp;
-            responseTiming.ttsFirstChunkCompletedAt = chunkTimestamp;
+            previousTtsChunkAt = chunkTimestamp;
+            this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
+            this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
+            this.metrics.emit(sessionId, turnId);
           }
-          if (previousTtsChunkAt !== null) {
-            const interChunk = finiteDurationMs(previousTtsChunkAt, chunkTimestamp);
-            if (interChunk !== null) ttsInterChunkDurationsMs.push(interChunk);
-          }
-          previousTtsChunkAt = chunkTimestamp;
-          this.syncClock.markAnchor(sessionId, turnId, "tts_first_chunk");
-          this.metrics.markTtsFirstChunk(sessionId, turnId, timestamp);
-          this.metrics.emit(sessionId, turnId);
           this.sessions.updateSpeechPlaybackState(sessionId, {
             turn_id: ttsTurnId,
             state: isFinal ? "ended" : "playing",

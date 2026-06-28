@@ -35,6 +35,45 @@ function streamingWavFrameResponse(chunks: Uint8Array[]): Response {
   });
 }
 
+function deferred<T = void>(): { promise: Promise<T>; resolve: (value: T | PromiseLike<T>) => void } {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((innerResolve) => { resolve = innerResolve; });
+  return { promise, resolve };
+}
+
+function delayedStreamingWavFrameResponse(chunks: Uint8Array[]): { response: Response; releaseRemaining: () => void } {
+  const release = deferred<void>();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      if (chunks[0]) controller.enqueue(joiWavChunkFrame(0, chunks[0]));
+      await release.promise;
+      for (let index = 1; index < chunks.length; index += 1) {
+        controller.enqueue(joiWavChunkFrame(index, chunks[index]));
+      }
+      controller.close();
+    },
+    cancel() {
+      release.resolve();
+    },
+  });
+  return {
+    response: new Response(body, {
+      status: 200,
+      headers: { "content-type": "application/x-joi-wav-chunks" },
+    }),
+    releaseRemaining: () => release.resolve(),
+  };
+}
+
+async function waitForPredicate(predicate: () => boolean, timeoutMs = 150): Promise<boolean> {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (predicate()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  return predicate();
+}
+
 function streamingWavFrameResponseWithIndexes(entries: Array<{ index: number; chunk: Uint8Array }>): Response {
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -713,6 +752,37 @@ describe("CosyVoiceTtsProvider", () => {
       chunkFormatClass: "wav_complete_per_chunk",
       audioFormat: "audio/wav",
     });
+    logSpy.mockRestore();
+  });
+
+  it("emits the first CosyVoice3 streaming callback as soon as the first segment is playable", async () => {
+    const first = pcm16Wav([1, 2, 3]);
+    const second = pcm16Wav([4, 5, 6]);
+    const delayed = delayedStreamingWavFrameResponse([first, second]);
+    fetchSpy.mockResolvedValue(delayed.response);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const provider = new CosyVoiceTtsProvider({
+      audioRootDir: tmpRoot,
+      baseUrl: "http://127.0.0.1:18897",
+      cosyVoice3StreamingVerticalSliceEnabled: true,
+      cosyVoice3StreamingUrl: "http://127.0.0.1:18898/stream_synthesize",
+    });
+    const chunks: Array<{ text: string; isFinal: boolean; at: number }> = [];
+
+    const speakPromise = provider.streamSpeak("s-streaming-relay", "t1", "Joi 在这里。", (text, isFinal, at) => {
+      chunks.push({ text, isFinal, at });
+    });
+    const observedBeforeStreamCompletion = await waitForPredicate(() => chunks.length > 0);
+    const writtenBeforeCompletion = await readdir(join(tmpRoot, "s-streaming-relay"));
+    delayed.releaseRemaining();
+    await speakPromise;
+
+    expect(observedBeforeStreamCompletion).toBe(true);
+    expect(chunks[0]).toMatchObject({ isFinal: false });
+    expect(writtenBeforeCompletion).toContain("t1-seg-000.wav");
+    expect(writtenBeforeCompletion).not.toContain("t1-seg-001.wav");
+    expect(chunks.map((chunk) => chunk.text).join("")).toBe("Joi 在这里。");
+    expect(chunks[chunks.length - 1]).toMatchObject({ isFinal: true });
     logSpy.mockRestore();
   });
 

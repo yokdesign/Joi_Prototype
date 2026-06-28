@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-VOICE-REALTIME-UX-ARCHITECTURE-DEC-01` |
-| 名称 / Name | Realtime Voice UX Architecture DEC |
+| ID | `WP-JOI-COSYVOICE3-STREAMING-SERVER-TO-BROWSER-FIRST-SEGMENT-RELAY-FIX-01` |
+| 名称 / Name | CosyVoice3 Streaming Server-to-Browser First Segment Relay Fix |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `2ba3c91da1f1171d4cfdc0aebe8c196095b26ad7` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `1db7d8bc462fa9fb4974348cb0a0f1d7ed1dcfc2` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-28（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Docs-only / DEC-only. Adds Doc 241 / `DEC-152_VOICE_REALTIME_UX_ARCHITECTURE` to decide the next realtime voice UX architecture route after the CosyVoice3 streaming E2E/analyzer wave. Decision: do not immediately replace the current architecture; first fix server -> browser first segment relay for `STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT`, separately triage click/pop audio boundary evidence, then use real E2E to decide whether WebAudio scheduler or PCM/sample stream work is needed. Long-form story UX is separated into a future narrative handoff/persona policy DEC. No code files, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default changes, `.env`/secret touch, persistent tunnel lifecycle action, Gemma tmux action, stage/commit/push, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Code + tests only. Fixes the provider-side relay blocker behind `STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT`: CosyVoice3 streaming segment artifacts are now remembered and relayed through `onChunk` immediately after each playable segment file is dumped, instead of waiting for the full HTTP streaming response/final merged artifact. The orchestrator treats the empty final provider callback as a terminal marker so it does not create a duplicate playable segment. TDD RED was observed on the buffered first callback; targeted provider/orchestrator/UI/analyzer tests passed. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, production default change, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

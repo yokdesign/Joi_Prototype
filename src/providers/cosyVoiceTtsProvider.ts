@@ -227,6 +227,11 @@ type CosyVoice3StreamingFailure = {
   readonly errorClass: string;
 };
 
+type CosyVoice3StreamingSegmentCallback = (segment: {
+  readonly segmentIndex: number;
+  readonly artifactReadyAt: number;
+}) => void;
+
 type CosyVoice3StreamingResult = CosyVoice3StreamingSuccess | CosyVoice3StreamingFailure;
 
 type JoiChunkFrameReadResult =
@@ -359,7 +364,19 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
       let chunkSizeClasses: string[] = [];
 
       if (this.cosyVoice3StreamingVerticalSliceEnabled) {
-        const streamingResult = await this.tryCosyVoice3StreamingSynthesize(inputText, controller, sessionId, turnId);
+        let streamingCallbackEmitted = false;
+        const streamingResult = await this.tryCosyVoice3StreamingSynthesize(
+          inputText,
+          controller,
+          sessionId,
+          turnId,
+          (segment) => {
+            if (controller.signal.aborted) return;
+            const callbackText = streamingCallbackEmitted ? "" : displayText;
+            streamingCallbackEmitted = true;
+            onChunk(callbackText, false, segment.artifactReadyAt);
+          },
+        );
         if (controller.signal.aborted) return;
         if (streamingResult.ok) {
           providerMode = "cosyvoice3_http_chunked_wav";
@@ -374,9 +391,13 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
           chunkTimings.push(...streamingResult.chunkTimings);
           segmentArtifacts.push(...streamingResult.segmentArtifacts);
           this.rememberStreamingSegmentArtifacts(sessionId, turnId, segmentArtifacts);
-          const callbackChunks = splitTextForCallbackChunks(displayText, streamingResult.audioChunks.length);
-          for (let i = 0; i < callbackChunks.length; i += 1) {
-            onChunk(callbackChunks[i] ?? "", i === callbackChunks.length - 1, streamingResult.segmentArtifacts[i]?.artifactReadyAt ?? Date.now());
+          if (streamingCallbackEmitted) {
+            onChunk("", true, streamingResult.responseCompletedAt);
+          } else {
+            const callbackChunks = splitTextForCallbackChunks(displayText, streamingResult.audioChunks.length);
+            for (let i = 0; i < callbackChunks.length; i += 1) {
+              onChunk(callbackChunks[i] ?? "", i === callbackChunks.length - 1, streamingResult.segmentArtifacts[i]?.artifactReadyAt ?? Date.now());
+            }
           }
         } else {
           cosyVoice3StreamingFallbackUsed = true;
@@ -589,6 +610,7 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
     controller: AbortController,
     sessionId: string,
     turnId: string,
+    onSegmentPlayable?: CosyVoice3StreamingSegmentCallback,
   ): Promise<CosyVoice3StreamingResult> {
     if (!this.cosyVoice3StreamingUrl) {
       return { ok: false, reason: "streaming_url_missing", errorClass: "configuration" };
@@ -678,6 +700,11 @@ export class CosyVoiceTtsProvider implements StreamingTTSProvider {
             chunkFormatClass: "wav_complete_per_chunk",
             chunkReceivedAt: receivedAt,
             chunkPlayableAt: playableAt,
+          });
+          this.rememberStreamingSegmentArtifacts(sessionId, turnId, segmentArtifacts);
+          onSegmentPlayable?.({
+            segmentIndex: segmentArtifacts.length - 1,
+            artifactReadyAt: playableAt,
           });
         }
       }
