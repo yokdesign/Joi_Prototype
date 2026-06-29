@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-CONVERSATIONAL-HANDOFF-DEC-01` |
-| 名称 / Name | Long-Form Narrative Conversational Handoff DEC |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-FIXTURES-01` |
+| 名称 / Name | Long-Form Narrative Handoff Fixtures |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `2e59e6ea3b0040ed745bc2e7e8b2ee835d22ccaa` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `e07815ca0c371b1114cb04be0cf6762073f9e2df` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only / DEC-only. Adds Doc 242 and `DEC-153_LONG_FORM_NARRATIVE_CONVERSATIONAL_HANDOFF` to define JOI's long-form narrative conversational handoff policy after Owner reported that story output feels like `像看书` / one-way reading. Decision: long-form output must end with relational re-entry, not task completion. Defines Story / Explanation / Comfort patterns, Speakable Output constraints, before/after examples, acceptance metrics, and a fixture/test follow-up. No code, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：tests/fixtures/docs-sync only. Converts DEC-153 / Doc 242 long-form narrative conversational handoff policy into offline fixtures and contract tests covering story, explanation, comfort, playful, and narrative-ending modes. Adds bounded evidence metrics for relational re-entry, task-completion endings, article-like structure, generic assistant closure, monologue length, speakable sentence length, and Owner UX reading-risk vs conversational signal. TDD RED was observed first, then the focused fixture suite passed. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, production default change, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

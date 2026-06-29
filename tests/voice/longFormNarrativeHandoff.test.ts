@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  evaluateLongFormNarrativeHandoff,
+  longFormNarrativeHandoffFixtures,
+  storyHandoffGoodFixture,
+} from "../fixtures/longFormNarrativeHandoffFixtures.js";
+
+describe("long-form narrative conversational handoff fixtures (DEC-153)", () => {
+  it("accepts a story ending that returns the narrative to the user", () => {
+    expect(evaluateLongFormNarrativeHandoff(storyHandoffGoodFixture)).toMatchObject({
+      storyConversationalHandoffPresent: true,
+      longFormRelationalReentryPresent: true,
+      endingReturnsToUser: true,
+      genericAssistantEndingDetected: false,
+      articleLikeStructureDetected: false,
+      ownerUxFeelsLikeReadingRisk: false,
+      ownerUxFeelsConversationalSignal: true,
+    });
+  });
+
+  it("rejects story endings that complete the task without returning to the user", () => {
+    const result = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.storyBadTaskEnding);
+
+    expect(result).toMatchObject({
+      storyConversationalHandoffPresent: false,
+      longFormRelationalReentryPresent: false,
+      endingReturnsToUser: false,
+      ownerUxFeelsLikeReadingRisk: true,
+    });
+    expect(result.detectedBadPatterns).toContain("task_completion_ending_1");
+  });
+
+  it("accepts technical explanations that check pacing without sounding like a teacher", () => {
+    const result = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.explanationGood);
+
+    expect(result).toMatchObject({
+      longFormRelationalReentryPresent: true,
+      endingReturnsToUser: true,
+      articleLikeStructureDetected: false,
+      genericAssistantEndingDetected: false,
+      ownerUxFeelsConversationalSignal: true,
+    });
+    expect(result.speakableSentenceLengthP95).toBeLessThanOrEqual(80);
+  });
+
+  it("flags article-like explanation structure and generic assistant endings", () => {
+    const result = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.explanationBadArticle);
+
+    expect(result).toMatchObject({
+      articleLikeStructureDetected: true,
+      genericAssistantEndingDetected: true,
+      endingReturnsToUser: false,
+      ownerUxFeelsLikeReadingRisk: true,
+      ownerUxFeelsConversationalSignal: false,
+    });
+    expect(result.detectedBadPatterns).toEqual(expect.arrayContaining([
+      "article_like_structure_1",
+      "generic_assistant_ending_1",
+      "task_completion_ending_3",
+    ]));
+  });
+
+  it("accepts comfort handoff only when it stays low-pressure", () => {
+    const result = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.comfortGood);
+
+    expect(result).toMatchObject({
+      longFormRelationalReentryPresent: true,
+      endingReturnsToUser: true,
+      lowPressureContinuationInvitationPresent: true,
+      genericAssistantEndingDetected: false,
+      ownerUxFeelsLikeReadingRisk: false,
+      ownerUxFeelsConversationalSignal: true,
+    });
+  });
+
+  it("accepts playful long-form endings that keep the relationship open", () => {
+    const result = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.playfulGood);
+
+    expect(result).toMatchObject({
+      storyConversationalHandoffPresent: true,
+      longFormRelationalReentryPresent: true,
+      endingReturnsToUser: true,
+      ownerUxFeelsConversationalSignal: true,
+    });
+  });
+
+  it("distinguishes relational narrative endings from generic assistant closure", () => {
+    expect(evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.narrativeEndingGood)).toMatchObject({
+      storyConversationalHandoffPresent: true,
+      longFormRelationalReentryPresent: true,
+      endingReturnsToUser: true,
+      ownerUxFeelsLikeReadingRisk: false,
+    });
+
+    expect(evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.narrativeEndingBadGeneric)).toMatchObject({
+      storyConversationalHandoffPresent: false,
+      genericAssistantEndingDetected: true,
+      endingReturnsToUser: false,
+      ownerUxFeelsLikeReadingRisk: true,
+    });
+  });
+
+  it("keeps bounded monologue and speakable sentence metrics for later evidence", () => {
+    const story = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.storyGood);
+    const article = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.explanationBadArticle);
+
+    expect(story.maxContinuousMonologueSentenceCount).toBeLessThanOrEqual(4);
+    expect(story.speakableSentenceLengthP95).toBeLessThanOrEqual(90);
+    expect(article.maxContinuousMonologueSentenceCount).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify(story)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+  });
+});
