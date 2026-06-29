@@ -1108,6 +1108,21 @@
         dominantPostAsrLatencyMs: dominantPostAsrLatencyMs,
         postAsrLatencyWarning: postAsrLatencyWarnings.length ? postAsrLatencyWarnings.join(";") : null,
         postAsrTimingCompleteness: postAsrTimingCompleteness,
+        longFormNarrativeHandoffEvalEnabled: diag.longFormNarrativeHandoffEvalEnabled === true,
+        longFormNarrativeHandoffPolicyStatus: diag.longFormNarrativeHandoffPolicyStatus || null,
+        longFormNarrativeHandoffMode: diag.longFormNarrativeHandoffMode || null,
+        longFormNarrativeHandoffPolicyVersion: diag.longFormNarrativeHandoffPolicyVersion || null,
+        storyConversationalHandoffPresent: typeof diag.storyConversationalHandoffPresent === "boolean" ? diag.storyConversationalHandoffPresent : null,
+        longFormRelationalReentryPresent: typeof diag.longFormRelationalReentryPresent === "boolean" ? diag.longFormRelationalReentryPresent : null,
+        endingReturnsToUser: typeof diag.endingReturnsToUser === "boolean" ? diag.endingReturnsToUser : null,
+        genericAssistantEndingDetected: typeof diag.genericAssistantEndingDetected === "boolean" ? diag.genericAssistantEndingDetected : null,
+        articleLikeStructureDetected: typeof diag.articleLikeStructureDetected === "boolean" ? diag.articleLikeStructureDetected : null,
+        taskCompletionEndingDetected: typeof diag.taskCompletionEndingDetected === "boolean" ? diag.taskCompletionEndingDetected : null,
+        ownerUxFeelsLikeReadingRisk: typeof diag.ownerUxFeelsLikeReadingRisk === "boolean" ? diag.ownerUxFeelsLikeReadingRisk : null,
+        ownerUxFeelsConversationalSignal: typeof diag.ownerUxFeelsConversationalSignal === "boolean" ? diag.ownerUxFeelsConversationalSignal : null,
+        maxContinuousMonologueSentenceCount: nullableNumber(diag.maxContinuousMonologueSentenceCount),
+        speakableSentenceLengthP95: nullableNumber(diag.speakableSentenceLengthP95),
+        longFormNarrativeHandoffWarnings: Array.isArray(diag.longFormNarrativeHandoffWarnings) ? diag.longFormNarrativeHandoffWarnings.slice(0, 16) : [],
         evidenceStatus: hasServerResponseTiming ? "server_response_timing_with_client_playback" : "client_observed_export_only",
       });
     }
@@ -1855,7 +1870,9 @@
       "presenceMicroResponsePlaybackAttemptedAt",
       "presenceMicroResponsePlaybackStartedAt",
       "presenceMicroResponsePlaybackEndedAt",
-      "presenceMicroResponseCanceledAt"
+      "presenceMicroResponseCanceledAt",
+      "maxContinuousMonologueSentenceCount",
+      "speakableSentenceLengthP95"
     ];
     for (var i = 0; i < directNumberFields.length; i += 1) {
       var key = directNumberFields[i];
@@ -1935,7 +1952,10 @@
       "finalTtsContinuationMode",
       "finalTtsPrefixRemovalReason",
       "earlyTtsPlayedTextLengthClass",
-      "finalTtsRequestTextLengthClass"
+      "finalTtsRequestTextLengthClass",
+      "longFormNarrativeHandoffPolicyStatus",
+      "longFormNarrativeHandoffMode",
+      "longFormNarrativeHandoffPolicyVersion"
     ];
     for (var j = 0; j < stringFields.length; j += 1) {
       var skey = stringFields[j];
@@ -1958,11 +1978,25 @@
       "cosyVoice3StreamingUrlConfigured",
       "firstPlayableBeforeFullResponse",
       "artifactRouteUsed",
-      "cosyVoice3StreamingFallbackUsed"
+      "cosyVoice3StreamingFallbackUsed",
+      "longFormNarrativeHandoffEvalEnabled",
+      "storyConversationalHandoffPresent",
+      "longFormRelationalReentryPresent",
+      "endingReturnsToUser",
+      "genericAssistantEndingDetected",
+      "articleLikeStructureDetected",
+      "taskCompletionEndingDetected",
+      "ownerUxFeelsLikeReadingRisk",
+      "ownerUxFeelsConversationalSignal"
     ];
     for (var b = 0; b < booleanFields.length; b += 1) {
       var bkey = booleanFields[b];
       if (typeof responseTiming[bkey] === "boolean") diag[bkey] = responseTiming[bkey];
+    }
+    if (Array.isArray(responseTiming.longFormNarrativeHandoffWarnings)) {
+      diag.longFormNarrativeHandoffWarnings = responseTiming.longFormNarrativeHandoffWarnings
+        .slice(0, 16)
+        .filter(function(warning) { return typeof warning === "string" && warning; });
     }
     if (typeof responseTiming.assistantTextPreview === "string" && responseTiming.assistantTextPreview) {
       diag.assistantTextPreview = previewText(responseTiming.assistantTextPreview);

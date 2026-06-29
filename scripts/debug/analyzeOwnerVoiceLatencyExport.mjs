@@ -1433,6 +1433,9 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
   const nextPlaybackStartedAt = continuationFirstSegmentPlaybackStartedAt ?? mainTtsPlaybackStartedAt;
   const earlyTtsPlaybackEndToContinuationFirstSegmentPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, continuationFirstSegmentPlaybackStartedAt);
   const continuationFirstSegmentEndToMainPlaybackStartMs = positiveDurationMs(continuationFirstSegmentPlaybackEndedAt, mainTtsPlaybackStartedAt);
+  const longFormNarrativeHandoffWarnings = asArray(turn.longFormNarrativeHandoffWarnings)
+    .filter((value) => typeof value === "string" && value)
+    .slice(0, 16);
   const earlyTtsPlaybackEndToMainPlaybackStartMs = positiveDurationMs(earlyTtsPlaybackEndedAt, continuationFirstSegmentPlaybackStartedAt ?? mainTtsPlaybackStartedAt);
   const earlyToNextAudioReadyGapMs = nonNegativeDeltaMs(earlyTtsPlaybackEndedAt, nextAudioReadyAt);
   const earlyToNextPlaybackStartGapMs = nonNegativeDeltaMs(earlyTtsPlaybackEndedAt, nextPlaybackStartedAt);
@@ -1747,6 +1750,21 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     cosyVoice3StreamingLaneReplayOverlapCount: streamingAudioUriDuplicateSummary.cosyVoice3StreamingLaneReplayOverlapCount,
     segmentPlaybackRecordCount: allTurnSegmentRecords.length,
     longFormTurnDetected,
+    longFormNarrativeHandoffEvalEnabled: firstBoolean(turn, ["longFormNarrativeHandoffEvalEnabled"]) === true,
+    longFormNarrativeHandoffPolicyStatus: firstString(turn, ["longFormNarrativeHandoffPolicyStatus"]) || null,
+    longFormNarrativeHandoffMode: firstString(turn, ["longFormNarrativeHandoffMode"]) || null,
+    longFormNarrativeHandoffPolicyVersion: firstString(turn, ["longFormNarrativeHandoffPolicyVersion"]) || null,
+    storyConversationalHandoffPresent: firstBoolean(turn, ["storyConversationalHandoffPresent"]),
+    longFormRelationalReentryPresent: firstBoolean(turn, ["longFormRelationalReentryPresent"]),
+    endingReturnsToUser: firstBoolean(turn, ["endingReturnsToUser"]),
+    genericAssistantEndingDetected: firstBoolean(turn, ["genericAssistantEndingDetected"]),
+    articleLikeStructureDetected: firstBoolean(turn, ["articleLikeStructureDetected"]),
+    taskCompletionEndingDetected: firstBoolean(turn, ["taskCompletionEndingDetected"]),
+    ownerUxFeelsLikeReadingRisk: firstBoolean(turn, ["ownerUxFeelsLikeReadingRisk"]),
+    ownerUxFeelsConversationalSignal: firstBoolean(turn, ["ownerUxFeelsConversationalSignal"]),
+    maxContinuousMonologueSentenceCount: firstNumber(turn, ["maxContinuousMonologueSentenceCount"]),
+    speakableSentenceLengthP95: firstNumber(turn, ["speakableSentenceLengthP95"]),
+    longFormNarrativeHandoffWarnings,
     longFormMainTtsSegmentCount,
     longFormTtsSegmentationSeamRisk,
     openingChunkLatencyWarning,
@@ -1980,7 +1998,13 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const parentheticalAsideClassCounts = countBoundedTimelineValues(rawTimelines, "parentheticalAsideClass", PARENTHETICAL_ASIDE_CLASSES);
   const speakableRenderingClassCounts = countBoundedTimelineValues(rawTimelines, "speakableRenderingClass", PARENTHETICAL_RENDERING_CLASSES);
   const asrEmptyTurnClassCounts = buildAsrEmptyTurnClassCounts(turns);
+  const longFormNarrativeHandoffWarnings = turns.flatMap((turn) => asArray(turn.longFormNarrativeHandoffWarnings)
+    .filter((value) => typeof value === "string" && value));
   const warnings = new Set(loaded.warnings);
+  for (const warning of longFormNarrativeHandoffWarnings) warnings.add(warning);
+  if (turns.some((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning") || longFormNarrativeHandoffWarnings.length > 0) {
+    warnings.add("long_form_narrative_handoff_warning");
+  }
   const earlyTtsPlaybackTruthMissing = turns.some((turn) =>
     turn.earlyTtsSegmentId &&
     (turn.earlyTtsServerCompleted === true || turn.earlyTtsChunkEmitted === true || turn.earlyTtsDownlinkDelivered === true) &&
@@ -2102,6 +2126,8 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     parentheticalAsideClassCounts,
     speakableRenderingClassCounts,
     asrEmptyTurnClassCounts,
+    longFormNarrativeHandoffWarningCounts: warningCountMap(longFormNarrativeHandoffWarnings),
+    longFormNarrativeHandoffWarningTurnCount: turns.filter((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning").length,
     noRawPayloadPrinted: true,
     analysisJsonPath: null,
   };

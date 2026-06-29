@@ -131,6 +131,16 @@ import {
   type FirstSpeakableChunkDecision,
 } from "../voice/firstSpeakableChunk.js";
 import {
+  LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+  detectLongFormNarrativeHandoffMode,
+  evaluateLongFormNarrativeHandoffRuntimeGate,
+  isLongFormNarrativeHandoffRuntimeEvalEnabled,
+  type LongFormNarrativeHandoffRuntimeResult,
+  type LongFormNarrativeHandoffRuntimeStatus,
+  type LongFormNarrativeHandoffWarning,
+  type LongFormNarrativeMode,
+} from "../voice/longFormNarrativeHandoff.js";
+import {
   PRESENCE_MICRO_RESPONSE_CADENCE_CONTEXT_POLICY_VERSION,
   applyPresenceContextRejectedStrategyGate,
   detectPresenceContextRejectedStrategyClass,
@@ -437,6 +447,21 @@ type ServerResponseTiming = {
   pauseRhythmClass: SpeakableOutputContractMetadata["pauseRhythmClass"];
   presentationIntentClass: SpeakableOutputContractMetadata["presentationIntentClass"];
   speakableRenderingClass: SpeakableOutputContractMetadata["speakableRenderingClass"];
+  longFormNarrativeHandoffEvalEnabled: boolean;
+  longFormNarrativeHandoffPolicyStatus: LongFormNarrativeHandoffRuntimeStatus;
+  longFormNarrativeHandoffMode: LongFormNarrativeMode | null;
+  longFormNarrativeHandoffPolicyVersion: typeof LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION;
+  storyConversationalHandoffPresent: boolean | null;
+  longFormRelationalReentryPresent: boolean | null;
+  endingReturnsToUser: boolean | null;
+  genericAssistantEndingDetected: boolean | null;
+  articleLikeStructureDetected: boolean | null;
+  taskCompletionEndingDetected: boolean | null;
+  ownerUxFeelsLikeReadingRisk: boolean | null;
+  ownerUxFeelsConversationalSignal: boolean | null;
+  maxContinuousMonologueSentenceCount: number | null;
+  speakableSentenceLengthP95: number | null;
+  longFormNarrativeHandoffWarnings: LongFormNarrativeHandoffWarning[];
   firstSpeakableChunkDecision: FirstSpeakableChunkTimingDecision;
   firstSpeakableChunkReason: string;
   firstSpeakableChunkPolicyVersion: typeof FIRST_SPEAKABLE_CHUNK_POLICY_VERSION;
@@ -1401,6 +1426,27 @@ function applySpeakableOutputContractMetadata(
   timing.presentationIntentClass = metadata.presentationIntentClass;
   timing.speakableRenderingClass = metadata.speakableRenderingClass;
 }
+function applyLongFormNarrativeHandoffRuntimeMetadata(
+  timing: ServerResponseTiming,
+  result: LongFormNarrativeHandoffRuntimeResult,
+): void {
+  const evaluation = result.evaluation;
+  timing.longFormNarrativeHandoffEvalEnabled = result.enabled;
+  timing.longFormNarrativeHandoffPolicyStatus = result.status;
+  timing.longFormNarrativeHandoffMode = result.enabled ? result.mode : null;
+  timing.longFormNarrativeHandoffPolicyVersion = result.policyVersion;
+  timing.storyConversationalHandoffPresent = evaluation?.storyConversationalHandoffPresent ?? null;
+  timing.longFormRelationalReentryPresent = evaluation?.longFormRelationalReentryPresent ?? null;
+  timing.endingReturnsToUser = evaluation?.endingReturnsToUser ?? null;
+  timing.genericAssistantEndingDetected = evaluation?.genericAssistantEndingDetected ?? null;
+  timing.articleLikeStructureDetected = evaluation?.articleLikeStructureDetected ?? null;
+  timing.taskCompletionEndingDetected = evaluation?.taskCompletionEndingDetected ?? null;
+  timing.ownerUxFeelsLikeReadingRisk = evaluation?.ownerUxFeelsLikeReadingRisk ?? null;
+  timing.ownerUxFeelsConversationalSignal = evaluation?.ownerUxFeelsConversationalSignal ?? null;
+  timing.maxContinuousMonologueSentenceCount = evaluation?.maxContinuousMonologueSentenceCount ?? null;
+  timing.speakableSentenceLengthP95 = evaluation?.speakableSentenceLengthP95 ?? null;
+  timing.longFormNarrativeHandoffWarnings = [...result.warnings];
+}
 
 type PresenceMicroResponseTimingContext = {
   readonly presenceMicroResponseDecision?: string | null;
@@ -1514,6 +1560,21 @@ function createEmptyServerResponseTiming(
     pauseRhythmClass: "none",
     presentationIntentClass: "none",
     speakableRenderingClass: "none",
+    longFormNarrativeHandoffEvalEnabled: false,
+    longFormNarrativeHandoffPolicyStatus: "disabled",
+    longFormNarrativeHandoffMode: null,
+    longFormNarrativeHandoffPolicyVersion: LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+    storyConversationalHandoffPresent: null,
+    longFormRelationalReentryPresent: null,
+    endingReturnsToUser: null,
+    genericAssistantEndingDetected: null,
+    articleLikeStructureDetected: null,
+    taskCompletionEndingDetected: null,
+    ownerUxFeelsLikeReadingRisk: null,
+    ownerUxFeelsConversationalSignal: null,
+    maxContinuousMonologueSentenceCount: null,
+    speakableSentenceLengthP95: null,
+    longFormNarrativeHandoffWarnings: [],
     firstSpeakableChunkDecision: "disabled",
     firstSpeakableChunkReason: "early_tts_disabled",
     firstSpeakableChunkPolicyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
@@ -3147,6 +3208,16 @@ export class DuplexOrchestrator {
           presenceTiming.presenceMicroResponseTruthStatus === "played_truthful",
         nowMs: Date.now(),
       });
+      const longFormNarrativeHandoffMode = detectLongFormNarrativeHandoffMode({
+        userText: transcript.text_final || transcript.text_partial,
+        assistantText: speakableOutputContractResult.speakableText,
+      });
+      const longFormNarrativeHandoffRuntimeResult = evaluateLongFormNarrativeHandoffRuntimeGate({
+        enabled: isLongFormNarrativeHandoffRuntimeEvalEnabled(),
+        mode: longFormNarrativeHandoffMode,
+        text: speakableOutputContractResult.speakableText,
+      });
+      applyLongFormNarrativeHandoffRuntimeMetadata(responseTiming, longFormNarrativeHandoffRuntimeResult);
       let ttsRequestText = speakableOutputContractResult.speakableText;
       const earlyTtsResult = earlyTtsPromise ? await earlyTtsPromise : null;
       if (earlyTtsError) {

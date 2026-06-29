@@ -167,6 +167,57 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("surfaces long-form narrative handoff warnings from latency timelines", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-long-story",
+        longFormNarrativeHandoffEvalEnabled: true,
+        longFormNarrativeHandoffPolicyStatus: "warning",
+        longFormNarrativeHandoffMode: "story",
+        longFormNarrativeHandoffPolicyVersion: "dec-153-v0",
+        taskCompletionEndingDetected: true,
+        longFormRelationalReentryPresent: false,
+        ownerUxFeelsLikeReadingRisk: true,
+        maxContinuousMonologueSentenceCount: 6,
+        speakableSentenceLengthP95: 42,
+        longFormNarrativeHandoffWarnings: [
+          "STORY_CONVERSATIONAL_HANDOFF_MISSING",
+          "LONG_FORM_RELATIONAL_REENTRY_MISSING",
+          "TASK_COMPLETION_ENDING_DETECTED",
+        ],
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+
+      expect(analysis.turns[0]).toMatchObject({
+        turnId: "turn-long-story",
+        longFormNarrativeHandoffEvalEnabled: true,
+        longFormNarrativeHandoffPolicyStatus: "warning",
+        longFormNarrativeHandoffMode: "story",
+        taskCompletionEndingDetected: true,
+        longFormRelationalReentryPresent: false,
+        ownerUxFeelsLikeReadingRisk: true,
+        maxContinuousMonologueSentenceCount: 6,
+        speakableSentenceLengthP95: 42,
+      });
+      expect(analysis.turns[0].longFormNarrativeHandoffWarnings).toEqual([
+        "STORY_CONVERSATIONAL_HANDOFF_MISSING",
+        "LONG_FORM_RELATIONAL_REENTRY_MISSING",
+        "TASK_COMPLETION_ENDING_DETECTED",
+      ]);
+      expect(analysis.longFormNarrativeHandoffWarningCounts).toMatchObject({
+        STORY_CONVERSATIONAL_HANDOFF_MISSING: 1,
+        LONG_FORM_RELATIONAL_REENTRY_MISSING: 1,
+        TASK_COMPLETION_ENDING_DETECTED: 1,
+      });
+      expect(analysis.warnings).toEqual(expect.arrayContaining([
+        "long_form_narrative_handoff_warning",
+        "TASK_COMPLETION_ENDING_DETECTED",
+      ]));
+      expect(JSON.stringify(analysis)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+    });
+  });
+
   it("classifies ASR abort empty turns separately from true empty turns", async () => {
     await withExportFixture([
       timeline({

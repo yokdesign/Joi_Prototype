@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
   evaluateLongFormNarrativeHandoffPolicy,
+  evaluateLongFormNarrativeHandoffRuntimeGate,
 } from "../../src/voice/longFormNarrativeHandoff.js";
 import {
   evaluateLongFormNarrativeHandoff,
@@ -130,4 +131,45 @@ describe("long-form narrative conversational handoff fixtures (DEC-153)", () => 
     expect(article.maxContinuousMonologueSentenceCount).toBeGreaterThanOrEqual(3);
     expect(JSON.stringify(story)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
   });
+
+  it("keeps runtime evaluation default-off and emits bounded warnings only when gated on", () => {
+    const disabled = evaluateLongFormNarrativeHandoffRuntimeGate({
+      enabled: false,
+      mode: "story",
+      text: longFormNarrativeHandoffFixtures.storyBadTaskEnding.candidateText,
+    });
+
+    expect(disabled).toMatchObject({
+      enabled: false,
+      policyVersion: LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+      status: "disabled",
+      warnings: [],
+      evaluation: null,
+    });
+
+    const enabled = evaluateLongFormNarrativeHandoffRuntimeGate({
+      enabled: true,
+      mode: "story",
+      text: longFormNarrativeHandoffFixtures.storyBadTaskEnding.candidateText,
+    });
+
+    expect(enabled).toMatchObject({
+      enabled: true,
+      policyVersion: LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+      status: "warning",
+      evaluation: {
+        taskCompletionEndingDetected: true,
+        longFormRelationalReentryPresent: false,
+        ownerUxFeelsLikeReadingRisk: true,
+      },
+    });
+    expect(enabled.warnings).toEqual(expect.arrayContaining([
+      "STORY_CONVERSATIONAL_HANDOFF_MISSING",
+      "LONG_FORM_RELATIONAL_REENTRY_MISSING",
+      "TASK_COMPLETION_ENDING_DETECTED",
+      "OWNER_UX_FEELS_LIKE_READING_RISK",
+    ]));
+    expect(JSON.stringify(enabled)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+  });
+
 });

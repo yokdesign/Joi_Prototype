@@ -14,8 +14,9 @@ import type { CurrentTurnTranscript, ResponsePayload, ServerMessage } from "../.
 import { EventBus } from "../../src/utils/events.js";
 import { startWebSocketServer, type RunningServer } from "../../src/websocket/server.js";
 import { FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE } from "../../src/voice/firstSpeakableChunk.js";
+import { LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE } from "../../src/voice/longFormNarrativeHandoff.js";
 
-const ENV_KEYS = [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE, "FALLBACK_DELAY_MS", "MOCK_LLM_DELAY_MS"] as const;
+const ENV_KEYS = [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE, "FALLBACK_DELAY_MS", "MOCK_LLM_DELAY_MS"] as const;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -153,6 +154,20 @@ class UnsafeThenSafeLlm implements StreamingLLMProvider {
   abort(): void { /* no-op */ }
 }
 
+
+class LongFormStoryWithoutHandoffLlm implements StreamingLLMProvider {
+  public finalPayloadCompleted = false;
+  public readonly finalText = "好，我给你讲一个小故事。小船沿着夜色慢慢往前走。它看见岸边有一盏灯。故事结束。";
+
+  async *streamReply(input: LLMReplyInput): AsyncGenerator<LLMReplyChunk> {
+    await sleep(5);
+    this.finalPayloadCompleted = true;
+    yield replyChunk(input, this.finalText);
+  }
+
+  abort(): void { /* no-op */ }
+}
+
 class NaturalOpeningLlm implements StreamingLLMProvider {
   public finalPayloadCompleted = false;
 
@@ -255,6 +270,74 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
   afterEach(() => {
     restoreEnv(previousEnv);
     previousEnv = {};
+  });
+
+
+  it("keeps long-form narrative handoff runtime evidence disabled by default without changing spoken text", async () => {
+    setEnv({ [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE]: "false" });
+    const llm = new LongFormStoryWithoutHandoffLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("long-form-runtime-eval-default-off-session", "dev");
+    orchestrator.injectTextTurn("long-form-runtime-eval-default-off-session", "给我讲个故事");
+    await waitForCondition(() => sent.some((message) => message.type === "turn_finished"), 1200);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(tts.calls.at(-1)?.text).toBe(llm.finalText);
+    expect(finished?.payload.assistantText).toBe(llm.finalText);
+    expect(timing).toMatchObject({
+      longFormNarrativeHandoffEvalEnabled: false,
+      longFormNarrativeHandoffPolicyStatus: "disabled",
+      longFormNarrativeHandoffWarnings: [],
+    });
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
+  it("records long-form narrative handoff warning evidence when gated on without changing spoken text", async () => {
+    setEnv({
+      [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE]: "false",
+      [LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE]: "true",
+    });
+    const llm = new LongFormStoryWithoutHandoffLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("long-form-runtime-eval-enabled-session", "dev");
+    orchestrator.injectTextTurn("long-form-runtime-eval-enabled-session", "给我讲个故事");
+    await waitForCondition(() => sent.some((message) => message.type === "turn_finished"), 1200);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(tts.calls.at(-1)?.text).toBe(llm.finalText);
+    expect(finished?.payload.assistantText).toBe(llm.finalText);
+    expect(timing).toMatchObject({
+      longFormNarrativeHandoffEvalEnabled: true,
+      longFormNarrativeHandoffPolicyStatus: "warning",
+      longFormNarrativeHandoffMode: "story",
+      longFormNarrativeHandoffPolicyVersion: "dec-153-v0",
+      taskCompletionEndingDetected: true,
+      longFormRelationalReentryPresent: false,
+      ownerUxFeelsLikeReadingRisk: true,
+    });
+    expect(timing?.longFormNarrativeHandoffWarnings).toEqual(expect.arrayContaining([
+      "STORY_CONVERSATIONAL_HANDOFF_MISSING",
+      "LONG_FORM_RELATIONAL_REENTRY_MISSING",
+      "TASK_COMPLETION_ENDING_DETECTED",
+      "OWNER_UX_FEELS_LIKE_READING_RISK",
+    ]));
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 
   it("preserves final opening when early TTS produced server chunks but no browser playback truth exists", async () => {

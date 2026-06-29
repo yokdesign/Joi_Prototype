@@ -2482,6 +2482,25 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               memoryPromptTruncated: false,
               memoryPromptMaxChars: 1200,
               postAsrTimingCompleteness: "complete",
+              longFormNarrativeHandoffEvalEnabled: true,
+              longFormNarrativeHandoffPolicyStatus: "warning",
+              longFormNarrativeHandoffMode: "story",
+              longFormNarrativeHandoffPolicyVersion: "dec-153-v0",
+              storyConversationalHandoffPresent: false,
+              longFormRelationalReentryPresent: false,
+              endingReturnsToUser: false,
+              genericAssistantEndingDetected: false,
+              articleLikeStructureDetected: false,
+              taskCompletionEndingDetected: true,
+              ownerUxFeelsLikeReadingRisk: true,
+              ownerUxFeelsConversationalSignal: false,
+              maxContinuousMonologueSentenceCount: 6,
+              speakableSentenceLengthP95: 42,
+              longFormNarrativeHandoffWarnings: [
+                "STORY_CONVERSATIONAL_HANDOFF_MISSING",
+                "LONG_FORM_RELATIONAL_REENTRY_MISSING",
+                "TASK_COMPLETION_ENDING_DETECTED",
+              ],
             },
           },
           assistantText: "好的，我会拆开看。",
@@ -2561,6 +2580,19 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.dominantPostAsrLatencyBucket).toBe("tts_synthesis");
       expect(timeline.dominantPostAsrLatencyMs).toBe(3980);
       expect(timeline.postAsrTimingCompleteness).toBe("complete");
+      expect(timeline.longFormNarrativeHandoffEvalEnabled).toBe(true);
+      expect(timeline.longFormNarrativeHandoffPolicyStatus).toBe("warning");
+      expect(timeline.longFormNarrativeHandoffMode).toBe("story");
+      expect(timeline.longFormNarrativeHandoffPolicyVersion).toBe("dec-153-v0");
+      expect(timeline.taskCompletionEndingDetected).toBe(true);
+      expect(timeline.ownerUxFeelsLikeReadingRisk).toBe(true);
+      expect(timeline.maxContinuousMonologueSentenceCount).toBe(6);
+      expect(timeline.speakableSentenceLengthP95).toBe(42);
+      expect(timeline.longFormNarrativeHandoffWarnings).toEqual([
+        "STORY_CONVERSATIONAL_HANDOFF_MISSING",
+        "LONG_FORM_RELATIONAL_REENTRY_MISSING",
+        "TASK_COMPLETION_ENDING_DETECTED",
+      ]);
       expect(timeline.llmProvider).toBe("real-openai-v1");
       expect(timeline.llmModel).toBe("gpt-4o-mini");
       expect(timeline.llmRoute).toBe("primary_dialogue");

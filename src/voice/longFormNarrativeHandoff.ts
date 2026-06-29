@@ -1,6 +1,16 @@
 export const LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION = "dec-153-v0" as const;
+export const LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_V0" as const;
 
 export type LongFormNarrativeMode = "story" | "explanation" | "comfort" | "playful" | "narrative_ending";
+export type LongFormNarrativeHandoffWarning =
+  | "STORY_CONVERSATIONAL_HANDOFF_MISSING"
+  | "LONG_FORM_RELATIONAL_REENTRY_MISSING"
+  | "ENDING_DOES_NOT_RETURN_TO_USER"
+  | "GENERIC_ASSISTANT_ENDING_DETECTED"
+  | "ARTICLE_LIKE_STRUCTURE_DETECTED"
+  | "TASK_COMPLETION_ENDING_DETECTED"
+  | "OWNER_UX_FEELS_LIKE_READING_RISK";
+export type LongFormNarrativeHandoffRuntimeStatus = "disabled" | "ok" | "warning";
 
 export interface LongFormNarrativeHandoffInput {
   readonly mode: LongFormNarrativeMode;
@@ -14,6 +24,7 @@ export interface LongFormNarrativeHandoffEvaluation {
   readonly endingReturnsToUser: boolean;
   readonly genericAssistantEndingDetected: boolean;
   readonly articleLikeStructureDetected: boolean;
+  readonly taskCompletionEndingDetected: boolean;
   readonly ownerUxFeelsLikeReadingRisk: boolean;
   readonly ownerUxFeelsConversationalSignal: boolean;
   readonly softOpeningPresent: boolean;
@@ -23,6 +34,20 @@ export interface LongFormNarrativeHandoffEvaluation {
   readonly speakableSentenceLengthP95: number;
   readonly detectedBadPatterns: string[];
   readonly detectedGoodPatterns: string[];
+}
+
+export interface LongFormNarrativeHandoffRuntimeResult {
+  readonly enabled: boolean;
+  readonly policyVersion: typeof LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION;
+  readonly status: LongFormNarrativeHandoffRuntimeStatus;
+  readonly mode: LongFormNarrativeMode | null;
+  readonly warnings: LongFormNarrativeHandoffWarning[];
+  readonly evaluation: LongFormNarrativeHandoffEvaluation | null;
+}
+
+export interface LongFormNarrativeHandoffModeInput {
+  readonly userText?: string | null;
+  readonly assistantText?: string | null;
 }
 
 const genericAssistantEndingPatterns = [
@@ -157,6 +182,7 @@ export function evaluateLongFormNarrativeHandoffPolicy(input: LongFormNarrativeH
     endingReturnsToUser,
     genericAssistantEndingDetected,
     articleLikeStructureDetected,
+    taskCompletionEndingDetected,
     ownerUxFeelsLikeReadingRisk,
     ownerUxFeelsConversationalSignal,
     softOpeningPresent,
@@ -175,5 +201,72 @@ export function evaluateLongFormNarrativeHandoffPolicy(input: LongFormNarrativeH
       ...(longFormRelationalReentryPresent ? ["relational_reentry"] : []),
       ...(lowPressureContinuationInvitationPresent ? ["low_pressure_invitation"] : []),
     ],
+  };
+}
+
+
+export function isLongFormNarrativeHandoffRuntimeEvalEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env[LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE] === "true";
+}
+
+export function detectLongFormNarrativeHandoffMode(input: LongFormNarrativeHandoffModeInput): LongFormNarrativeMode | null {
+  const userText = (input.userText ?? "").trim();
+  const assistantText = (input.assistantText ?? "").trim();
+  const combined = `${userText}
+${assistantText}`;
+  if (!combined.trim()) return null;
+  if (/故事|寓言|童话|讲一段|讲个|睡前/u.test(combined)) return "story";
+  if (/解释|为什么|原理|怎么理解|说明一下/u.test(combined)) return "explanation";
+  if (/安慰|难过|压力|累|害怕|陪陪/u.test(combined)) return "comfort";
+  if (/开玩笑|逗我|调皮|有趣/u.test(combined)) return "playful";
+  if (/讲完了|故事结束|这一段先/u.test(assistantText)) return "narrative_ending";
+  const sentenceCount = splitSentences(assistantText).length;
+  return sentenceCount >= 6 || Array.from(assistantText).length >= 240 ? "narrative_ending" : null;
+}
+
+function warningsForEvaluation(
+  mode: LongFormNarrativeMode,
+  evaluation: LongFormNarrativeHandoffEvaluation,
+): LongFormNarrativeHandoffWarning[] {
+  const warnings: LongFormNarrativeHandoffWarning[] = [];
+  if (requiresStoryHandoff(mode) && !evaluation.storyConversationalHandoffPresent) {
+    warnings.push("STORY_CONVERSATIONAL_HANDOFF_MISSING");
+  }
+  if (!evaluation.longFormRelationalReentryPresent) warnings.push("LONG_FORM_RELATIONAL_REENTRY_MISSING");
+  if (!evaluation.endingReturnsToUser) warnings.push("ENDING_DOES_NOT_RETURN_TO_USER");
+  if (evaluation.genericAssistantEndingDetected) warnings.push("GENERIC_ASSISTANT_ENDING_DETECTED");
+  if (evaluation.articleLikeStructureDetected) warnings.push("ARTICLE_LIKE_STRUCTURE_DETECTED");
+  if (evaluation.taskCompletionEndingDetected) warnings.push("TASK_COMPLETION_ENDING_DETECTED");
+  if (evaluation.ownerUxFeelsLikeReadingRisk) warnings.push("OWNER_UX_FEELS_LIKE_READING_RISK");
+  return [...new Set(warnings)];
+}
+
+export function evaluateLongFormNarrativeHandoffRuntimeGate(input: {
+  readonly enabled: boolean;
+  readonly mode: LongFormNarrativeMode | null;
+  readonly text: string;
+}): LongFormNarrativeHandoffRuntimeResult {
+  if (!input.enabled || !input.mode || !input.text.trim()) {
+    return {
+      enabled: false,
+      policyVersion: LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+      status: "disabled",
+      mode: input.mode,
+      warnings: [],
+      evaluation: null,
+    };
+  }
+
+  const evaluation = evaluateLongFormNarrativeHandoffPolicy({ mode: input.mode, text: input.text });
+  const warnings = warningsForEvaluation(input.mode, evaluation);
+  return {
+    enabled: true,
+    policyVersion: LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+    status: warnings.length ? "warning" : "ok",
+    mode: input.mode,
+    warnings,
+    evaluation,
   };
 }

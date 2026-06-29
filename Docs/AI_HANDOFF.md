@@ -9,6 +9,14 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## Long-Form Narrative Handoff Runtime Eval Gate
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RUNTIME-EVAL-GATE-01` is REVIEW READY / NO_COMMIT on baseline `1b8562b9aefc4986f036427871235ec9a5155bb4`. It wires the landed DEC-153 helper into runtime-adjacent evidence only, behind default-off `JOI_LONG_FORM_NARRATIVE_HANDOFF_V0`.
+
+When enabled, the orchestrator evaluates post-contract assistant text with `evaluateLongFormNarrativeHandoffPolicy()` and records bounded `responseTiming` fields for mode, policy status, warning classes, relational re-entry, task-completion endings, article-like structure, reading-risk signal, and monologue/sentence metrics. Owner Continuous export and the offline latency analyzer surface the same bounded fields. The gate does not rewrite LLM text, does not change assistant text, does not change TTS request text, and does not change heard output or provider routes/models/interfaces/defaults.
+
+Recommended next after landing is a separate Owner E2E or response-shaping WP only if the warning evidence proves useful. This WP does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, touches no `.env` or secrets, touches no persistent tunnels/Gemma tmux, and leaves Walla WEM unread and untouched.
+
 ## Long-Form Narrative Handoff Runtime Integration Plan
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RUNTIME-INTEGRATION-PLAN-01` is REVIEW READY / NO_COMMIT on baseline `647e7c5bd38a98b989346a93cd1f96f17304d654`. It adds Doc 243: `Docs/243_JOI_Long_Form_Narrative_Handoff_Runtime_Integration_Plan_zh.md`.
