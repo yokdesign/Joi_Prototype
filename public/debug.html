@@ -3129,6 +3129,12 @@
         playing: false,
         current: null,
         finalDeferredAttempts: new Map(),
+        webAudioContext: null,
+        webAudioCursorTime: 0,
+        webAudioPreviousEndTime: null,
+        webAudioLastTurnScope: "",
+        webAudioCurrentSource: null,
+        webAudioStartTimers: new Set(),
       };
       let ownerVoicePlaybackWired = false;
       const artifactState = {
@@ -3324,6 +3330,73 @@
         return window.JOI_TTS_STREAMING_VERTICAL_SLICE_V0 === "true";
       }
 
+      function isWebAudioStreamingSeamSchedulerEnabled() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const v = params.get("webAudioStreamingSeamSchedulerV0") || params.get("webaudiostreamingseamschedulerv0");
+          if (v === "1" || v === "true") return true;
+        } catch (_err) { /* defensive */ }
+        return window.JOI_WEB_AUDIO_STREAMING_SEAM_SCHEDULER_V0 === "true";
+      }
+
+      const WEB_AUDIO_STREAMING_SEAM_SCHEDULER_LEAD_MS = 32;
+      const WEB_AUDIO_STREAMING_SEAM_SCHEDULER_RAMP_MS = 8;
+
+      function getStreamingSegmentAudioContext() {
+        if (!isWebAudioStreamingSeamSchedulerEnabled()) return null;
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (typeof AudioContextCtor !== "function") return null;
+        if (!streamingTtsState.webAudioContext) {
+          streamingTtsState.webAudioContext = new AudioContextCtor();
+        }
+        return streamingTtsState.webAudioContext;
+      }
+
+      function resetStreamingWebAudioScheduler(reason) {
+        streamingTtsState.webAudioCursorTime = 0;
+        streamingTtsState.webAudioPreviousEndTime = null;
+        streamingTtsState.webAudioLastTurnScope = "";
+        if (streamingTtsState.webAudioCurrentSource) {
+          try { streamingTtsState.webAudioCurrentSource.stop(); } catch (_err) { /* defensive */ }
+        }
+        streamingTtsState.webAudioCurrentSource = null;
+        if (streamingTtsState.webAudioStartTimers && typeof streamingTtsState.webAudioStartTimers.forEach === "function") {
+          streamingTtsState.webAudioStartTimers.forEach((timer) => clearTimeout(timer));
+          streamingTtsState.webAudioStartTimers.clear();
+        }
+        if (reason && window.__joiOwnerContinuousVoice__ && typeof window.__joiOwnerContinuousVoice__.recordDebugEvent === "function") {
+          window.__joiOwnerContinuousVoice__.recordDebugEvent("webaudio_streaming_seam_scheduler_reset", { reason: String(reason).slice(0, 80) });
+        }
+      }
+
+      function streamingSegmentTurnScope(info) {
+        return String(info && (info.parentTurnId || info.turnId) || "");
+      }
+
+      function boundedWebAudioError(err) {
+        return String((err && (err.name || err.message)) || err || "unknown").replace(/[\r\n\t]+/g, " ").slice(0, 160);
+      }
+
+      function webAudioSchedulerFallbackSegment(segment, reason, err) {
+        return Object.assign({}, segment, {
+          browserPlaybackEngine: "html_audio",
+          webAudioSchedulerEnabled: true,
+          fallbackToHtmlAudioReason: String(reason || "web_audio_unavailable").slice(0, 80),
+          webAudioDecodeError: err ? boundedWebAudioError(err) : "",
+        });
+      }
+
+      function webAudioRampSeconds(audioBuffer) {
+        const duration = Number(audioBuffer && audioBuffer.duration);
+        if (!Number.isFinite(duration) || duration <= 0) return 0;
+        return Math.min(WEB_AUDIO_STREAMING_SEAM_SCHEDULER_RAMP_MS / 1000, Math.max(0, duration / 4));
+      }
+
+      function streamingAutoplayAvailable(voice) {
+        return !voice || (typeof voice.isEnabled === "function" && voice.isEnabled(window)
+          && (typeof voice.isPlaybackArmed !== "function" || voice.isPlaybackArmed()));
+      }
+
       const STREAMING_SEGMENT_PROBE_MAX_ATTEMPTS = 20;
       const STREAMING_SEGMENT_PROBE_DELAY_MS = 300;
       const STREAMING_FINAL_ARTIFACT_DEFER_DELAY_MS = 150;
@@ -3485,69 +3558,75 @@
         streamingTtsState.current = null;
         streamingTtsState.playing = false;
         streamingTtsState.preparedAudioBySegmentKey.clear();
+        resetStreamingWebAudioScheduler(cancelReason);
       }
 
-      function playNextStreamingSegment() {
-        if (!isTtsStreamingVerticalSliceEnabled()) return;
-        if (streamingTtsState.playing) return;
-        const audio = document.getElementById("turnAudio");
-        if (!audio || !streamingTtsState.queue.length) return;
+      function finishStreamingSegmentPlayback(segment, playbackEndInfo) {
         const voice = window.__joiOwnerContinuousVoice__;
-        const segment = streamingTtsState.queue.shift();
-        const segmentQueueKeyForPrepared = streamingSegmentIdentityQueueKey(segment);
-        if (segmentQueueKeyForPrepared) streamingTtsState.preparedAudioBySegmentKey.delete(segmentQueueKeyForPrepared);
-        preloadNextStreamingSegment();
+        const segmentQueueKey = streamingSegmentIdentityQueueKey(segment);
+        if (segmentQueueKey) streamingTtsState.playedSegmentKeys.set(segmentQueueKey, true);
+        if (voice && typeof voice.recordSegmentPlaybackEnd === "function") {
+          voice.recordSegmentPlaybackEnd("natural", playbackEndInfo || segment);
+        }
+        streamingTtsState.current = null;
+        streamingTtsState.playing = false;
+        playNextStreamingSegment();
+      }
+
+      function playStreamingSegmentWithHtmlAudio(segment) {
+        const audio = document.getElementById("turnAudio");
+        if (!audio) {
+          streamingTtsState.current = null;
+          streamingTtsState.playing = false;
+          return;
+        }
+        const voice = window.__joiOwnerContinuousVoice__;
+        const htmlSegment = Object.assign({
+          browserPlaybackEngine: "html_audio",
+          webAudioSchedulerEnabled: false,
+        }, segment);
         streamingTtsState.playing = true;
-        streamingTtsState.current = segment;
-        audio.src = segment.audioUri;
+        streamingTtsState.current = htmlSegment;
+        audio.src = htmlSegment.audioUri;
         audio.dataset.audioFormat = "wav";
-        audio.dataset.turnId = segment.turnId;
+        audio.dataset.turnId = htmlSegment.turnId;
         audio.dataset.streamingSegmentActive = "1";
-        audio.dataset.streamingSegmentIndex = String(segment.segmentIndex);
+        audio.dataset.streamingSegmentIndex = String(htmlSegment.segmentIndex);
         audio.style.display = "none";
-        setMainVoiceWaveformState("arming", { format: "wav", turnId: segment.turnId, audioUri: segment.audioUri });
+        setMainVoiceWaveformState("arming", { format: "wav", turnId: htmlSegment.turnId, audioUri: htmlSegment.audioUri });
         const clearSegmentDataset = () => {
           delete audio.dataset.streamingSegmentActive;
           delete audio.dataset.streamingSegmentIndex;
         };
         const onSegmentEnded = () => {
-          const segmentQueueKey = streamingSegmentIdentityQueueKey(segment);
-          if (segmentQueueKey) streamingTtsState.playedSegmentKeys.set(segmentQueueKey, true);
-          if (voice && typeof voice.recordSegmentPlaybackEnd === "function") {
-            voice.recordSegmentPlaybackEnd("natural", segment);
-          }
           clearSegmentDataset();
-          streamingTtsState.current = null;
-          streamingTtsState.playing = false;
-          playNextStreamingSegment();
+          finishStreamingSegmentPlayback(htmlSegment);
         };
         audio.addEventListener("ended", onSegmentEnded, { once: true });
-        const ownerAutoplayAvailable = !voice || (typeof voice.isEnabled === "function" && voice.isEnabled(window)
-          && (typeof voice.isPlaybackArmed !== "function" || voice.isPlaybackArmed()));
-        if (!ownerAutoplayAvailable) {
+        if (!streamingAutoplayAvailable(voice)) {
           audio.removeEventListener("ended", onSegmentEnded);
           if (voice && typeof voice.recordSegmentPlaybackCanceled === "function") {
-            voice.recordSegmentPlaybackCanceled(Object.assign({}, segment, { reason: "autoplay_not_armed" }));
+            voice.recordSegmentPlaybackCanceled(Object.assign({}, htmlSegment, { reason: "autoplay_not_armed" }));
           }
           clearSegmentDataset();
           streamingTtsState.current = null;
           streamingTtsState.playing = false;
-          setMainVoiceWaveformState("blocked", { format: "wav", turnId: segment.turnId, audioUri: segment.audioUri, reason: "autoplay_not_armed" });
+          setMainVoiceWaveformState("blocked", { format: "wav", turnId: htmlSegment.turnId, audioUri: htmlSegment.audioUri, reason: "autoplay_not_armed" });
           return;
         }
-        recordStreamingSegmentMediaEvent(segment, "playback_start_requested", Date.now());
-        if (voice && typeof voice.recordSegmentPlaybackAttempt === "function") voice.recordSegmentPlaybackAttempt(segment);
+        recordStreamingSegmentMediaEvent(htmlSegment, "playback_start_requested", Date.now());
+        if (voice && typeof voice.recordSegmentPlaybackAttempt === "function") voice.recordSegmentPlaybackAttempt(htmlSegment);
         try {
           const maybePromise = audio.play();
           Promise.resolve(maybePromise).then(() => {
             if (voice && typeof voice.recordSegmentPlaybackStart === "function") {
-              voice.recordSegmentPlaybackStart(segment);
+              voice.recordSegmentPlaybackStart(htmlSegment);
             }
-            setMainVoiceWaveformState("speaking", { format: "wav", turnId: segment.turnId, audioUri: segment.audioUri });
+            setMainVoiceWaveformState("speaking", { format: "wav", turnId: htmlSegment.turnId, audioUri: htmlSegment.audioUri });
           }).catch((err) => {
             audio.removeEventListener("ended", onSegmentEnded);
             if (voice && typeof voice.recordSegmentPlaybackCanceled === "function") {
-              voice.recordSegmentPlaybackCanceled(Object.assign({}, segment, {
+              voice.recordSegmentPlaybackCanceled(Object.assign({}, htmlSegment, {
                 reason: "autoplay_rejected",
                 rejectionName: String((err && err.name) || "Error"),
                 rejectionMessage: String((err && err.message) || err),
@@ -3556,12 +3635,12 @@
             clearSegmentDataset();
             streamingTtsState.current = null;
             streamingTtsState.playing = false;
-            setMainVoiceWaveformState("blocked", { format: "wav", turnId: segment.turnId, audioUri: segment.audioUri, reason: "autoplay_rejected" });
+            setMainVoiceWaveformState("blocked", { format: "wav", turnId: htmlSegment.turnId, audioUri: htmlSegment.audioUri, reason: "autoplay_rejected" });
           });
         } catch (err) {
           audio.removeEventListener("ended", onSegmentEnded);
           if (voice && typeof voice.recordSegmentPlaybackCanceled === "function") {
-            voice.recordSegmentPlaybackCanceled(Object.assign({}, segment, {
+            voice.recordSegmentPlaybackCanceled(Object.assign({}, htmlSegment, {
               reason: "autoplay_rejected",
               rejectionName: String((err && err.name) || "Error"),
               rejectionMessage: String((err && err.message) || err),
@@ -3571,6 +3650,136 @@
           streamingTtsState.current = null;
           streamingTtsState.playing = false;
         }
+      }
+
+      function decodeAudioDataCompat(audioContext, arrayBuffer) {
+        return new Promise((resolve, reject) => {
+          try {
+            const maybePromise = audioContext.decodeAudioData(arrayBuffer, resolve, reject);
+            if (maybePromise && typeof maybePromise.then === "function") maybePromise.then(resolve, reject);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      async function scheduleStreamingSegmentWithWebAudio(segment) {
+        const voice = window.__joiOwnerContinuousVoice__;
+        if (!streamingAutoplayAvailable(voice)) {
+          if (voice && typeof voice.recordSegmentPlaybackCanceled === "function") {
+            voice.recordSegmentPlaybackCanceled(Object.assign({}, segment, {
+              browserPlaybackEngine: "web_audio",
+              webAudioSchedulerEnabled: true,
+              reason: "autoplay_not_armed",
+            }));
+          }
+          streamingTtsState.current = null;
+          streamingTtsState.playing = false;
+          setMainVoiceWaveformState("blocked", { format: "wav", turnId: segment.turnId, audioUri: segment.audioUri, reason: "autoplay_not_armed" });
+          return;
+        }
+        const audioContext = getStreamingSegmentAudioContext();
+        if (!audioContext || typeof audioContext.decodeAudioData !== "function" || typeof audioContext.createBufferSource !== "function") {
+          playStreamingSegmentWithHtmlAudio(webAudioSchedulerFallbackSegment(segment, "web_audio_context_unavailable"));
+          return;
+        }
+        try {
+          if (audioContext.state === "suspended" && typeof audioContext.resume === "function") await audioContext.resume();
+          const turnScope = streamingSegmentTurnScope(segment);
+          if (streamingTtsState.webAudioLastTurnScope && streamingTtsState.webAudioLastTurnScope !== turnScope) {
+            resetStreamingWebAudioScheduler("new_turn_scope");
+          }
+          streamingTtsState.webAudioLastTurnScope = turnScope;
+          const decodeStartAt = Date.now();
+          const response = await fetch(segment.audioUri, { cache: "force-cache" });
+          if (!response || !response.ok) throw new Error(`web_audio_fetch_${response && response.status ? response.status : "failed"}`);
+          const audioBuffer = await decodeAudioDataCompat(audioContext, await response.arrayBuffer());
+          const decodeEndAt = Date.now();
+          const now = Number(audioContext.currentTime) || 0;
+          const leadSec = WEB_AUDIO_STREAMING_SEAM_SCHEDULER_LEAD_MS / 1000;
+          const previousEndTime = Number.isFinite(streamingTtsState.webAudioCursorTime) && streamingTtsState.webAudioCursorTime > 0
+            ? streamingTtsState.webAudioCursorTime
+            : null;
+          const startTime = Math.max(now + leadSec, previousEndTime || 0);
+          const duration = Math.max(0, Number(audioBuffer.duration) || 0);
+          const endTime = startTime + duration;
+          const transitionGapMs = previousEndTime === null ? null : Math.max(0, Math.round((startTime - previousEndTime) * 1000));
+          const transitionOverlapMs = previousEndTime === null ? 0 : Math.max(0, Math.round((previousEndTime - startTime) * 1000));
+          const scheduleLeadMs = Math.max(0, Math.round((startTime - (Number(audioContext.currentTime) || now)) * 1000));
+          const scheduledStartAt = Date.now() + scheduleLeadMs;
+          const rampSec = webAudioRampSeconds(audioBuffer);
+          const rampMs = Math.round(rampSec * 1000);
+          const playbackInfo = Object.assign({}, segment, {
+            browserPlaybackEngine: "web_audio",
+            webAudioSchedulerEnabled: true,
+            webAudioDecodeStartAt: decodeStartAt,
+            webAudioDecodeEndAt: decodeEndAt,
+            webAudioDecodeMs: Math.max(0, decodeEndAt - decodeStartAt),
+            webAudioScheduledStartAt: scheduledStartAt,
+            webAudioScheduleLeadMs: scheduleLeadMs,
+            webAudioBoundaryRampMs: rampMs,
+            webAudioTransitionGapMs: transitionGapMs,
+            webAudioTransitionOverlapMs: transitionOverlapMs,
+          });
+          const source = audioContext.createBufferSource();
+          const gain = audioContext.createGain();
+          source.buffer = audioBuffer;
+          if (rampSec > 0 && gain && gain.gain) {
+            gain.gain.setValueAtTime(0, startTime);
+            gain.gain.linearRampToValueAtTime(1, startTime + rampSec);
+            if (duration > rampSec * 2) {
+              gain.gain.setValueAtTime(1, Math.max(startTime + rampSec, endTime - rampSec));
+              gain.gain.linearRampToValueAtTime(0, endTime);
+            }
+          }
+          source.connect(gain);
+          gain.connect(audioContext.destination);
+          streamingTtsState.webAudioCursorTime = endTime;
+          streamingTtsState.webAudioPreviousEndTime = endTime;
+          streamingTtsState.webAudioCurrentSource = source;
+          streamingTtsState.current = playbackInfo;
+          recordStreamingSegmentMediaEvent(playbackInfo, "playback_start_requested", Date.now());
+          if (voice && typeof voice.recordSegmentPlaybackAttempt === "function") voice.recordSegmentPlaybackAttempt(playbackInfo);
+          setMainVoiceWaveformState("arming", { format: "wav", turnId: playbackInfo.turnId, audioUri: playbackInfo.audioUri });
+          let startRecorded = false;
+          const recordStart = () => {
+            if (startRecorded) return;
+            startRecorded = true;
+            const startedInfo = Object.assign({}, playbackInfo, { webAudioActualStartAt: Date.now() });
+            if (voice && typeof voice.recordSegmentPlaybackStart === "function") voice.recordSegmentPlaybackStart(startedInfo);
+            setMainVoiceWaveformState("speaking", { format: "wav", turnId: playbackInfo.turnId, audioUri: playbackInfo.audioUri });
+          };
+          const startTimer = setTimeout(recordStart, scheduleLeadMs);
+          streamingTtsState.webAudioStartTimers.add(startTimer);
+          source.onended = () => {
+            clearTimeout(startTimer);
+            streamingTtsState.webAudioStartTimers.delete(startTimer);
+            recordStart();
+            if (streamingTtsState.webAudioCurrentSource === source) streamingTtsState.webAudioCurrentSource = null;
+            finishStreamingSegmentPlayback(playbackInfo, Object.assign({}, playbackInfo, { webAudioEndedAt: Date.now() }));
+          };
+          source.start(startTime);
+        } catch (err) {
+          resetStreamingWebAudioScheduler("web_audio_decode_failed");
+          playStreamingSegmentWithHtmlAudio(webAudioSchedulerFallbackSegment(segment, "web_audio_decode_failed", err));
+        }
+      }
+
+      function playNextStreamingSegment() {
+        if (!isTtsStreamingVerticalSliceEnabled()) return;
+        if (streamingTtsState.playing) return;
+        if (!streamingTtsState.queue.length) return;
+        const segment = streamingTtsState.queue.shift();
+        const segmentQueueKeyForPrepared = streamingSegmentIdentityQueueKey(segment);
+        if (segmentQueueKeyForPrepared) streamingTtsState.preparedAudioBySegmentKey.delete(segmentQueueKeyForPrepared);
+        preloadNextStreamingSegment();
+        streamingTtsState.playing = true;
+        streamingTtsState.current = segment;
+        if (isWebAudioStreamingSeamSchedulerEnabled()) {
+          scheduleStreamingSegmentWithWebAudio(segment);
+          return;
+        }
+        playStreamingSegmentWithHtmlAudio(segment);
       }
 
       function streamingProbeDelay(ms) {

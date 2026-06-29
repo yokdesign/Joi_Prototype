@@ -9,6 +9,7 @@ const FLAG_ORDER = [
   "ownerContinuousVoiceV0",
   "presenceMicroResponseAudibleLaneV0",
   "ttsStreamingVerticalSliceV0",
+  "webAudioStreamingSeamSchedulerV0",
   "realtimeLatencyV0",
   "downlinkLagV0",
   "ownerContinuousAutoExportV0",
@@ -17,6 +18,7 @@ const FLAG_ORDER = [
 const OWNER_CONTINUOUS_FLAGS = ["ownerContinuousVoiceV0"];
 const PRESENCE_FLAGS = ["presenceMicroResponseAudibleLaneV0"];
 const TTS_STREAMING_SEGMENT_FLAGS = ["ttsStreamingVerticalSliceV0"];
+const WEBAUDIO_STREAMING_SEAM_FLAGS = ["webAudioStreamingSeamSchedulerV0"];
 const EVIDENCE_FLAGS = ["realtimeLatencyV0", "downlinkLagV0", "ownerContinuousAutoExportV0"];
 const RUNTIME_ENV_ORDER = [
   "JOI_FIRST_SPEAKABLE_CHUNK_EARLY_TTS_V0",
@@ -47,6 +49,11 @@ export const OWNER_CONTINUOUS_URL_PRESETS = Object.freeze({
   "early-tts-e2e": Object.freeze({
     description: "First Speakable Chunk / Early TTS E2E smoke URL; pair with the generated runtime env so backend segment artifacts are written.",
     flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...TTS_STREAMING_SEGMENT_FLAGS, ...EVIDENCE_FLAGS]),
+    runtimeEnv: EARLY_TTS_BACKEND_RUNTIME_ENV,
+  }),
+  "cosyvoice3-webaudio-seam-e2e": Object.freeze({
+    description: "CosyVoice3 streaming browser seam scheduler E2E smoke URL; default-off WebAudio scheduler enabled only by this explicit flag.",
+    flags: Object.freeze([...OWNER_CONTINUOUS_FLAGS, ...TTS_STREAMING_SEGMENT_FLAGS, ...WEBAUDIO_STREAMING_SEAM_FLAGS, ...EVIDENCE_FLAGS]),
     runtimeEnv: EARLY_TTS_BACKEND_RUNTIME_ENV,
   }),
   "manual-audible-playback": Object.freeze({

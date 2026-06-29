@@ -16,6 +16,9 @@ const PRESENCE_CADENCE_URL =
 const EARLY_TTS_E2E_URL =
   "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
 
+const WEBAUDIO_SEAM_E2E_URL =
+  "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&webAudioStreamingSeamSchedulerV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+
 describe("ownerContinuousUrl canonical generator", () => {
   it("builds presence-cadence-e2e with ownerContinuousAutoExportV0=1", () => {
     const url = buildOwnerContinuousUrl("presence-cadence-e2e", { port: 8894 });
@@ -56,6 +59,23 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(requiredFlagsForPreset("early-tts-e2e")).toEqual([
       "ownerContinuousVoiceV0",
       "ttsStreamingVerticalSliceV0",
+      "realtimeLatencyV0",
+      "downlinkLagV0",
+      "ownerContinuousAutoExportV0",
+    ]);
+  });
+
+  it("builds cosyvoice3-webaudio-seam-e2e with the explicit default-off WebAudio scheduler flag", () => {
+    const url = buildOwnerContinuousUrl("cosyvoice3-webaudio-seam-e2e", { port: 8894 });
+
+    expect(url).toBe(WEBAUDIO_SEAM_E2E_URL);
+    expect(url).toContain("ttsStreamingVerticalSliceV0=1");
+    expect(url).toContain("webAudioStreamingSeamSchedulerV0=1");
+    expect(url).toContain("ownerContinuousAutoExportV0=1");
+    expect(requiredFlagsForPreset("cosyvoice3-webaudio-seam-e2e")).toEqual([
+      "ownerContinuousVoiceV0",
+      "ttsStreamingVerticalSliceV0",
+      "webAudioStreamingSeamSchedulerV0",
       "realtimeLatencyV0",
       "downlinkLagV0",
       "ownerContinuousAutoExportV0",
@@ -215,6 +235,20 @@ describe("ownerContinuousUrl canonical generator", () => {
     expect(result.errors).toContain("port must be 8894; got 8895");
   });
 
+  it("validator rejects WebAudio seam preset URLs missing the scheduler flag", () => {
+    const missingScheduler =
+      "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1";
+
+    expect(validateOwnerContinuousUrl(WEBAUDIO_SEAM_E2E_URL, {
+      preset: "cosyvoice3-webaudio-seam-e2e",
+      port: 8894,
+      strictPort: true,
+    }).ok).toBe(true);
+    expect(validateOwnerContinuousUrl(missingScheduler, {
+      preset: "cosyvoice3-webaudio-seam-e2e",
+    }).errors).toContain("missing required flag webAudioStreamingSeamSchedulerV0=1");
+  });
+
   it("validator rejects early-tts-e2e wrong strict port and missing auto export", () => {
     const wrongPort = buildOwnerContinuousUrl("early-tts-e2e", { port: 8895 });
     const missingAutoExport =
@@ -279,6 +313,7 @@ describe("ownerContinuousUrl canonical generator", () => {
       "http://127.0.0.1:8894/?ownerContinuousVoiceV0=1&realtimeLatencyV0=1&downlinkLagV0=1&ownerContinuousAutoExportV0=1",
     );
     expect(buildOwnerContinuousUrl("manual-audible-playback", { port: 8894 })).toBe(PRESENCE_CADENCE_URL);
+    expect(buildOwnerContinuousUrl("cosyvoice3-webaudio-seam-e2e", { port: 8894 })).toBe(WEBAUDIO_SEAM_E2E_URL);
   });
 
   it("does not emit private paths or secrets", () => {

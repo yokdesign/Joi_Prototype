@@ -44,6 +44,9 @@ const AGGREGATE_FIELDS = Object.freeze([
   "speechEndToFirstMainPlaybackMs",
   "segmentSeamGapMs",
   "browserStartLagMs",
+  "webAudioDecodeMs",
+  "webAudioScheduleLeadMs",
+  "webAudioTransitionGapMs",
   "asrFinalToFirstPlaybackStartMs",
   "firstStreamingSegmentReadyToQueuedMs",
   "firstQueuedToStartRequestedMs",
@@ -1042,6 +1045,13 @@ function buildSegmentTimingSummary(records) {
   const ordered = sortSegmentPlaybackRecords(records);
   const seamGaps = [];
   const browserStartLags = [];
+  const webAudioDecodeDurations = [];
+  const webAudioScheduleLeads = [];
+  const webAudioTransitionGaps = [];
+  const webAudioFallbackReasons = [];
+  const webAudioDecodeErrors = [];
+  const browserPlaybackEngines = [];
+  let webAudioSchedulerEnabledCount = 0;
   const segmentStats = [];
   const gapSources = [];
   const warnings = [];
@@ -1064,6 +1074,23 @@ function buildSegmentTimingSummary(records) {
     const endedAt = firstNumber(record, ["endedAt", "ttsFirstSegmentPlaybackEndedAt"]);
     const browserStartLagMs = positiveDurationMs(startRequestedAt, startedAt) ?? positiveDurationMs(readyAt, startedAt);
     if (browserStartLagMs !== null) browserStartLags.push(browserStartLagMs);
+    const browserPlaybackEngine = firstString(record, ["browserPlaybackEngine"]) || "unknown";
+    browserPlaybackEngines.push(browserPlaybackEngine);
+    const webAudioSchedulerEnabled = firstBoolean(record, ["webAudioSchedulerEnabled"]) === true;
+    if (webAudioSchedulerEnabled) webAudioSchedulerEnabledCount += 1;
+    const webAudioDecodeStartAt = firstNumber(record, ["webAudioDecodeStartAt"]);
+    const webAudioDecodeEndAt = firstNumber(record, ["webAudioDecodeEndAt"]);
+    const webAudioDecodeMs = firstNumber(record, ["webAudioDecodeMs"]) ?? positiveDurationMs(webAudioDecodeStartAt, webAudioDecodeEndAt);
+    const webAudioScheduleLeadMs = firstNumber(record, ["webAudioScheduleLeadMs"]);
+    const webAudioTransitionGapMs = firstNumber(record, ["webAudioTransitionGapMs"]);
+    const webAudioTransitionOverlapMs = firstNumber(record, ["webAudioTransitionOverlapMs"]);
+    const webAudioFallbackReason = firstString(record, ["fallbackToHtmlAudioReason"]);
+    const webAudioDecodeError = firstString(record, ["webAudioDecodeError"]);
+    if (webAudioDecodeMs !== null) webAudioDecodeDurations.push(webAudioDecodeMs);
+    if (webAudioScheduleLeadMs !== null) webAudioScheduleLeads.push(webAudioScheduleLeadMs);
+    if (webAudioTransitionGapMs !== null) webAudioTransitionGaps.push(webAudioTransitionGapMs);
+    if (webAudioFallbackReason) webAudioFallbackReasons.push(webAudioFallbackReason);
+    if (webAudioDecodeError) webAudioDecodeErrors.push(webAudioDecodeError);
     const lowWarnings = segmentLowEnergyWarnings(record);
     lowEnergyWarnings.push(...lowWarnings);
     const audioWarnings = segmentAudioBoundaryWarnings(record);
@@ -1118,6 +1145,20 @@ function buildSegmentTimingSummary(records) {
       playbackEndedAt: endedAt,
       durationMs: firstNumber(record, ["durationMs"]) ?? positiveDurationMs(startedAt, endedAt),
       browserStartLagMs,
+      browserPlaybackEngine,
+      webAudioSchedulerEnabled,
+      webAudioDecodeStartAt,
+      webAudioDecodeEndAt,
+      webAudioDecodeMs,
+      webAudioScheduledStartAt: firstNumber(record, ["webAudioScheduledStartAt"]),
+      webAudioActualStartAt: firstNumber(record, ["webAudioActualStartAt"]),
+      webAudioEndedAt: firstNumber(record, ["webAudioEndedAt"]),
+      webAudioScheduleLeadMs,
+      webAudioBoundaryRampMs: firstNumber(record, ["webAudioBoundaryRampMs"]),
+      webAudioTransitionGapMs,
+      webAudioTransitionOverlapMs,
+      fallbackToHtmlAudioReason: webAudioFallbackReason || null,
+      webAudioDecodeError: webAudioDecodeError || null,
       segmentSeamGapMs: seamGapMs,
       segmentToNextReadyGapMs: nextReadyGapMs,
       queueWaitMs,
@@ -1176,6 +1217,20 @@ function buildSegmentTimingSummary(records) {
     browserStartLagMs: medianNumber(browserStartLags),
     browserStartLagP95Ms: percentileNearestRank(browserStartLags, 0.95),
     browserStartLagMaxMs: browserStartLags.length ? Math.max(...browserStartLags) : null,
+    browserPlaybackEngineCounts: warningCountMap(browserPlaybackEngines),
+    webAudioSchedulerEnabledCount,
+    webAudioDecodeMs: medianNumber(webAudioDecodeDurations),
+    webAudioDecodeP95Ms: percentileNearestRank(webAudioDecodeDurations, 0.95),
+    webAudioDecodeMaxMs: webAudioDecodeDurations.length ? Math.max(...webAudioDecodeDurations) : null,
+    webAudioScheduleLeadMs: medianNumber(webAudioScheduleLeads),
+    webAudioScheduleLeadP95Ms: percentileNearestRank(webAudioScheduleLeads, 0.95),
+    webAudioScheduleLeadMaxMs: webAudioScheduleLeads.length ? Math.max(...webAudioScheduleLeads) : null,
+    webAudioTransitionGapMs: medianNumber(webAudioTransitionGaps),
+    webAudioTransitionGapP95Ms: percentileNearestRank(webAudioTransitionGaps, 0.95),
+    webAudioTransitionGapMaxMs: webAudioTransitionGaps.length ? Math.max(...webAudioTransitionGaps) : null,
+    webAudioFallbackCount: webAudioFallbackReasons.length,
+    webAudioFallbackReasonCounts: warningCountMap(webAudioFallbackReasons),
+    webAudioDecodeErrorCount: webAudioDecodeErrors.length,
     segmentGapSourceCounts: warningCountMap(gapSources),
     segmentLowEnergyWarningCounts: warningCountMap(lowEnergyWarnings),
     audioBoundaryClickSuspectCount: audioBoundaryClickEvents.length,
@@ -1704,6 +1759,20 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     browserStartLagMs: mainStreamingTimingSummary.browserStartLagMs,
     browserStartLagP95Ms: mainStreamingTimingSummary.browserStartLagP95Ms,
     browserStartLagMaxMs: mainStreamingTimingSummary.browserStartLagMaxMs,
+    browserPlaybackEngineCounts: mainStreamingTimingSummary.browserPlaybackEngineCounts,
+    webAudioSchedulerEnabledCount: mainStreamingTimingSummary.webAudioSchedulerEnabledCount,
+    webAudioDecodeMs: mainStreamingTimingSummary.webAudioDecodeMs,
+    webAudioDecodeP95Ms: mainStreamingTimingSummary.webAudioDecodeP95Ms,
+    webAudioDecodeMaxMs: mainStreamingTimingSummary.webAudioDecodeMaxMs,
+    webAudioScheduleLeadMs: mainStreamingTimingSummary.webAudioScheduleLeadMs,
+    webAudioScheduleLeadP95Ms: mainStreamingTimingSummary.webAudioScheduleLeadP95Ms,
+    webAudioScheduleLeadMaxMs: mainStreamingTimingSummary.webAudioScheduleLeadMaxMs,
+    webAudioTransitionGapMs: mainStreamingTimingSummary.webAudioTransitionGapMs,
+    webAudioTransitionGapP95Ms: mainStreamingTimingSummary.webAudioTransitionGapP95Ms,
+    webAudioTransitionGapMaxMs: mainStreamingTimingSummary.webAudioTransitionGapMaxMs,
+    webAudioFallbackCount: mainStreamingTimingSummary.webAudioFallbackCount,
+    webAudioFallbackReasonCounts: mainStreamingTimingSummary.webAudioFallbackReasonCounts,
+    webAudioDecodeErrorCount: mainStreamingTimingSummary.webAudioDecodeErrorCount,
     segmentGapSourceCounts: mainStreamingTimingSummary.segmentGapSourceCounts,
     segmentLowEnergyWarningCounts: mainStreamingTimingSummary.segmentLowEnergyWarningCounts,
     audioBoundaryClickSuspectCount: mainStreamingTimingSummary.audioBoundaryClickSuspectCount,
@@ -2016,6 +2085,10 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     streamingSegmentPlaybackRecordCount: streamingSegmentRecords.length,
     streamingSegmentPlayedTrueCount: countPlayedSegmentRecords(streamingSegmentRecords),
     streamingSegmentPlaybackTruthStatus: classifySegmentPlaybackTruth(streamingSegmentRecords),
+    browserPlaybackEngineCounts: warningCountMap(streamingSegmentRecords.map((record) => firstString(record, ["browserPlaybackEngine"]) || "unknown")),
+    webAudioSchedulerEnabledCount: streamingSegmentRecords.filter((record) => firstBoolean(record, ["webAudioSchedulerEnabled"]) === true).length,
+    webAudioFallbackCount: streamingSegmentRecords.filter((record) => !!firstString(record, ["fallbackToHtmlAudioReason"])).length,
+    webAudioDecodeErrorCount: streamingSegmentRecords.filter((record) => !!firstString(record, ["webAudioDecodeError"])).length,
     audioBoundaryEvidenceStatusCounts: warningCountMap(streamingSegmentRecords.map((record) => firstString(record, ["wavBoundaryEvidenceStatus"]))),
     audioBoundaryClickClassCounts: mergeCountMaps(turns.map((turn) => turn.audioBoundaryClickClassCounts)),
     audioBoundaryClickLocationCounts: mergeCountMaps(turns.map((turn) => turn.audioBoundaryClickLocationCounts)),

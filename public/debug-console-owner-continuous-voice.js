@@ -2816,7 +2816,54 @@
       canPlayThroughAt: nullableNumber(info.canPlayThroughAt || info.canplaythroughAt || info.audioCanPlayThroughAt),
       playbackStartRequestedAt: nullableNumber(info.playbackStartRequestedAt || info.segmentPlaybackStartRequestedAt),
       browserStartLagMs: nullableNumber(info.browserStartLagMs),
+      browserPlaybackEngine: safeSegmentDiagnosticText(info.browserPlaybackEngine, 40),
+      webAudioSchedulerEnabled: info.webAudioSchedulerEnabled === true,
+      webAudioDecodeStartAt: nullableNumber(info.webAudioDecodeStartAt),
+      webAudioDecodeEndAt: nullableNumber(info.webAudioDecodeEndAt),
+      webAudioDecodeMs: nullableNumber(info.webAudioDecodeMs),
+      webAudioScheduledStartAt: nullableNumber(info.webAudioScheduledStartAt),
+      webAudioActualStartAt: nullableNumber(info.webAudioActualStartAt),
+      webAudioEndedAt: nullableNumber(info.webAudioEndedAt),
+      webAudioScheduleLeadMs: nullableNumber(info.webAudioScheduleLeadMs),
+      webAudioBoundaryRampMs: nullableNumber(info.webAudioBoundaryRampMs),
+      webAudioTransitionGapMs: nullableNumber(info.webAudioTransitionGapMs),
+      webAudioTransitionOverlapMs: nullableNumber(info.webAudioTransitionOverlapMs),
+      fallbackToHtmlAudioReason: safeSegmentDiagnosticText(info.fallbackToHtmlAudioReason, 80),
+      webAudioDecodeError: safeSegmentDiagnosticText(info.webAudioDecodeError, 160),
     };
+  }
+
+  function mergeSegmentPlaybackDiagnosticFields(target, source) {
+    if (!target || !source) return target;
+    var textFields = [
+      "browserPlaybackEngine",
+      "fallbackToHtmlAudioReason",
+      "webAudioDecodeError",
+    ];
+    var numberFields = [
+      "webAudioDecodeStartAt",
+      "webAudioDecodeEndAt",
+      "webAudioDecodeMs",
+      "webAudioScheduledStartAt",
+      "webAudioActualStartAt",
+      "webAudioEndedAt",
+      "webAudioScheduleLeadMs",
+      "webAudioBoundaryRampMs",
+      "webAudioTransitionGapMs",
+      "webAudioTransitionOverlapMs",
+    ];
+    for (var i = 0; i < textFields.length; i += 1) {
+      var textName = textFields[i];
+      var textValue = safeSegmentDiagnosticText(source[textName], textName === "webAudioDecodeError" ? 160 : 80);
+      if (textValue) target[textName] = textValue;
+    }
+    for (var j = 0; j < numberFields.length; j += 1) {
+      var numberName = numberFields[j];
+      var numberValue = nullableNumber(source[numberName]);
+      if (numberValue !== null) target[numberName] = numberValue;
+    }
+    if (typeof source.webAudioSchedulerEnabled === "boolean") target.webAudioSchedulerEnabled = source.webAudioSchedulerEnabled;
+    return target;
   }
 
   function safeSegmentDiagnosticText(value, maxChars) {
@@ -3166,6 +3213,7 @@
     var key = segmentRecordKeyFromInfo(base);
     var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base) ? state.currentSegmentRecord : base);
     delete pendingSegmentPlaybackRecords[key];
+    mergeSegmentPlaybackDiagnosticFields(rec, base);
     if (nullableNumber(base.playbackStartRequestedAt) !== null) rec.playbackStartRequestedAt = base.playbackStartRequestedAt;
     rec.played = rec.played === true;
     rec.attempted = true;
@@ -3209,6 +3257,7 @@
       ? state.currentSegmentRecord
       : (pendingSegmentPlaybackRecords[key] || base);
     delete pendingSegmentPlaybackRecords[key];
+    mergeSegmentPlaybackDiagnosticFields(rec, base);
     rec.played = true;
     rec.attempted = rec.attempted === true;
     rec.segmentPlaybackState = "playing";
@@ -3253,6 +3302,7 @@
       ? state.currentSegmentRecord
       : (pendingSegmentPlaybackRecords[key] || base);
     delete pendingSegmentPlaybackRecords[key];
+    mergeSegmentPlaybackDiagnosticFields(rec, base);
     rec.played = rec.played === true;
     rec.segmentPlaybackState = "ended";
     rec.status = "ended";
@@ -3299,6 +3349,7 @@
     var key = segmentRecordKeyFromInfo(base);
     var rec = pendingSegmentPlaybackRecords[key] || (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, base) ? state.currentSegmentRecord : base);
     delete pendingSegmentPlaybackRecords[key];
+    mergeSegmentPlaybackDiagnosticFields(rec, base);
     if (state.currentSegmentRecord && sameSegmentRecord(state.currentSegmentRecord, rec)) state.currentSegmentRecord = null;
     markAcceptedSegmentPlaybackRecord(rec);
     rec.played = rec.played === true;

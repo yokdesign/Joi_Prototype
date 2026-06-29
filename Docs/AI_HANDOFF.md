@@ -8,6 +8,23 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Browser WebAudio Streaming Seam Scheduler
+
+`WP-JOI-BROWSER-WEBAUDIO-STREAMING-SEAM-SCHEDULER-01` is REVIEW READY / NO_COMMIT on baseline `16df1abebb362594543430b876b784edf444df08`. It follows the boundary-click triage and Owner E2E reports that CosyVoice3 streaming first-audio latency improved, but each turn still contains a `咔塔` / click-pop artifact and some segment transitions feel stitched.
+
+The implementation is a default-off browser experiment only. `debug.html` keeps the existing HTMLAudio streaming segment queue as the default path; when `webAudioStreamingSeamSchedulerV0=1` or `window.JOI_WEB_AUDIO_STREAMING_SEAM_SCHEDULER_V0 === "true"`, streaming segment WAVs are fetched, decoded into an `AudioContext`, and scheduled with a small bounded boundary ramp. Decode, scheduled start, actual start, schedule lead, transition gap/overlap, playback engine, fallback reason, and bounded decode error evidence are exported through Owner Continuous `segmentPlaybackRecords[]`. If WebAudio is unavailable or decode/start fails, the client resets the scheduler state and falls back to the existing HTMLAudio path.
+
+The offline analyzer now summarizes `browserPlaybackEngineCounts`, WebAudio enabled counts, decode timing, schedule lead, transition gap, fallback reasons, and decode-error counts. Historical exports without the flag remain classified as non-WebAudio / unknown-engine evidence; this WP does not retroactively claim an audio fix.
+
+Canonical rerun URL must be generated rather than hand-written:
+
+```bash
+node scripts/debug/ownerContinuousUrl.mjs cosyvoice3-webaudio-seam-e2e --port 8894
+node scripts/debug/ownerContinuousUrl.mjs runtime-env cosyvoice3-webaudio-seam-e2e
+```
+
+This WP does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, and does not change provider route, model, interface, defaults, production defaults, PCM streaming, silence trim, `.env`, secrets, persistent tunnels, Gemma tmux, or Walla WEM. Recommended next WP after landing: rerun `WP-JOI-COSYVOICE3-STREAMING-BROWSER-QUEUE-E2E-SMOKE-01` using the canonical WebAudio seam scheduler preset and compare click/pop plus transition-gap evidence against the HTMLAudio baseline.
+
 ## CosyVoice3 Boundary Click Artifact Triage
 
 `WP-JOI-COSYVOICE3-BOUNDARY-CLICK-ARTIFACT-TRIAGE-01` is REVIEW READY / NO_COMMIT on baseline `74ea91382e204d3141637ea83b8be0354ece007a`. It follows Owner's E2E report that CosyVoice3 streaming replies still have a repeated `咔` / click / pop artifact on each turn even after the server-to-browser first-segment relay improved first-audio latency.

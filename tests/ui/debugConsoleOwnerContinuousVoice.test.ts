@@ -394,6 +394,71 @@ describe("WP-VOICE-OWNER-CONTINUOUS-EXPERIENCE-HARDENING-CORE-IMPLEMENT live-mic
     expect(body).toContain("playNextStreamingSegment()");
   });
 
+  it("debug.html gates the experimental WebAudio streaming seam scheduler behind an explicit default-off flag", () => {
+    const body = readFileSync(DEBUG_HTML_PATH, "utf8");
+
+    expect(body).toContain("webAudioStreamingSeamSchedulerV0");
+    expect(body).toContain("isWebAudioStreamingSeamSchedulerEnabled");
+    expect(body).toContain("getStreamingSegmentAudioContext");
+    expect(body).toContain("scheduleStreamingSegmentWithWebAudio");
+    expect(body).toContain("playStreamingSegmentWithHtmlAudio");
+    expect(body).toContain("browserPlaybackEngine: \"web_audio\"");
+    expect(body).toContain("browserPlaybackEngine: \"html_audio\"");
+    expect(body).toContain("webAudioBoundaryRampMs");
+    expect(body).toContain("linearRampToValueAtTime");
+    expect(body).toContain("fallbackToHtmlAudioReason");
+  });
+
+  it("preserves WebAudio scheduler evidence in streaming segment playback records", () => {
+    const api = loadModule("?ownerContinuousVoiceV0=1&ttsStreamingVerticalSliceV0=1&realtimeLatencyV0=1");
+    const segment = {
+      turnId: "turn-webaudio",
+      parentTurnId: "turn-webaudio",
+      segmentId: "turn-webaudio:cosyvoice3:chunk:0",
+      lane: "main_tts",
+      generation: 1,
+      segmentIndex: 0,
+      chunkIndex: 0,
+      audioUri: "/audio/tts-audio/debug-x/turn-webaudio-seg-000.wav",
+      providerMode: "cosyvoice3_http_chunked_wav",
+      chunkFormatClass: "wav_complete_per_chunk",
+      browserPlaybackEngine: "web_audio",
+      webAudioSchedulerEnabled: true,
+      webAudioDecodeStartAt: 10_000,
+      webAudioDecodeEndAt: 10_044,
+      webAudioDecodeMs: 44,
+      webAudioScheduledStartAt: 10_082,
+      webAudioActualStartAt: 10_083,
+      webAudioEndedAt: 10_503,
+      webAudioScheduleLeadMs: 38,
+      webAudioBoundaryRampMs: 8,
+      webAudioTransitionGapMs: 12,
+      webAudioTransitionOverlapMs: 0,
+    };
+
+    api.recordSegmentPlaybackReady(segment);
+    api.recordSegmentPlaybackAttempt({ ...segment, playbackStartRequestedAt: 10_045 });
+    api.recordSegmentPlaybackStart(segment);
+    api.recordSegmentPlaybackEnd("natural", segment);
+
+    const rec = JSON.parse(api.exportLog()).segmentPlaybackRecords[0];
+    expect(rec).toMatchObject({
+      browserPlaybackEngine: "web_audio",
+      webAudioSchedulerEnabled: true,
+      webAudioDecodeStartAt: 10_000,
+      webAudioDecodeEndAt: 10_044,
+      webAudioDecodeMs: 44,
+      webAudioScheduledStartAt: 10_082,
+      webAudioActualStartAt: 10_083,
+      webAudioEndedAt: 10_503,
+      webAudioScheduleLeadMs: 38,
+      webAudioBoundaryRampMs: 8,
+      webAudioTransitionGapMs: 12,
+      webAudioTransitionOverlapMs: 0,
+    });
+    expect(JSON.stringify(rec)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
   it("debug.html keeps legacy HEAD probes only for synthesized segment candidates", () => {
     const body = readFileSync(DEBUG_HTML_PATH, "utf8");
     expect(body).toContain("candidate.explicit !== true");

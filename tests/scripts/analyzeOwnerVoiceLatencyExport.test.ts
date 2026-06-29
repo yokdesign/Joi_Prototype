@@ -929,6 +929,105 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
     });
   });
 
+  it("summarizes WebAudio streaming scheduler decode and transition-gap evidence", async () => {
+    await withExportFixture([
+      timeline({
+        turnId: "turn-webaudio-scheduler",
+        providerMode: "cosyvoice3_http_chunked_wav",
+        ttsProviderMode: "cosyvoice3_http_chunked_wav",
+        cosyVoice3StreamingVerticalSliceEnabled: true,
+        ttsChunkCount: 2,
+        ttsFirstChunkAt: 2_650,
+        ttsFirstPlayableAt: 2_700,
+        chunkFormatClass: "wav_complete_per_chunk",
+        artifactRouteUsed: false,
+      }),
+    ], async (dir) => {
+      const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+      const turn = analysis.turns[0];
+
+      expect(turn).toMatchObject({
+        browserPlaybackEngineCounts: { web_audio: 2 },
+        webAudioSchedulerEnabledCount: 2,
+        webAudioFallbackCount: 0,
+        webAudioDecodeErrorCount: 0,
+        webAudioDecodeMs: 40,
+        webAudioScheduleLeadMs: 32,
+        webAudioTransitionGapMs: 24,
+      });
+      expect(turn.streamingSegmentStats[0]).toMatchObject({
+        browserPlaybackEngine: "web_audio",
+        webAudioSchedulerEnabled: true,
+        webAudioDecodeMs: 40,
+        webAudioBoundaryRampMs: 8,
+      });
+      expect(analysis).toMatchObject({
+        webAudioSchedulerEnabledCount: 2,
+        webAudioFallbackCount: 0,
+        webAudioDecodeErrorCount: 0,
+      });
+      expect(analysis.browserPlaybackEngineCounts).toMatchObject({ web_audio: 2 });
+      expect(analysis.aggregate.webAudioDecodeMs.p50).toBe(40);
+      expect(analysis.aggregate.webAudioTransitionGapMs.p50).toBe(24);
+      expect(JSON.stringify(analysis)).not.toMatch(/audioBase64|pcm16Base64|providerRequestBody|rawPrompt|rawMemory/i);
+    }, {
+      playbackRecords: [],
+      segmentPlaybackRecords: [{
+        turnId: "turn-webaudio-scheduler",
+        parentTurnId: "turn-webaudio-scheduler",
+        segmentId: "turn-webaudio-scheduler:cosyvoice3:chunk:0",
+        lane: "main_tts",
+        segmentIndex: 0,
+        chunkIndex: 0,
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        browserPlaybackEngine: "web_audio",
+        webAudioSchedulerEnabled: true,
+        webAudioDecodeStartAt: 2_650,
+        webAudioDecodeEndAt: 2_690,
+        webAudioDecodeMs: 40,
+        webAudioScheduledStartAt: 2_730,
+        webAudioActualStartAt: 2_732,
+        webAudioEndedAt: 3_100,
+        webAudioScheduleLeadMs: 32,
+        webAudioBoundaryRampMs: 8,
+        webAudioTransitionGapMs: null,
+        webAudioTransitionOverlapMs: 0,
+        readyAt: 2_650,
+        playbackStartRequestedAt: 2_700,
+        startedAt: 2_732,
+        endedAt: 3_100,
+      }, {
+        turnId: "turn-webaudio-scheduler",
+        parentTurnId: "turn-webaudio-scheduler",
+        segmentId: "turn-webaudio-scheduler:cosyvoice3:chunk:1",
+        lane: "main_tts",
+        segmentIndex: 1,
+        chunkIndex: 1,
+        providerMode: "cosyvoice3_http_chunked_wav",
+        chunkFormatClass: "wav_complete_per_chunk",
+        played: true,
+        browserPlaybackEngine: "web_audio",
+        webAudioSchedulerEnabled: true,
+        webAudioDecodeStartAt: 3_040,
+        webAudioDecodeEndAt: 3_080,
+        webAudioDecodeMs: 40,
+        webAudioScheduledStartAt: 3_124,
+        webAudioActualStartAt: 3_126,
+        webAudioEndedAt: 3_500,
+        webAudioScheduleLeadMs: 35,
+        webAudioBoundaryRampMs: 8,
+        webAudioTransitionGapMs: 24,
+        webAudioTransitionOverlapMs: 0,
+        readyAt: 3_040,
+        playbackStartRequestedAt: 3_090,
+        startedAt: 3_126,
+        endedAt: 3_500,
+      }],
+    });
+  });
+
   it("resolves route audioUri to repo-local tts-audio artifact for boundary evidence", async () => {
     const audioDir = join(process.cwd(), "artifacts", "tts-audio", "debug-route-fixture");
     await mkdir(audioDir, { recursive: true });

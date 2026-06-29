@@ -1,24 +1,13 @@
-# WORKING_ON
-
-> 协作者防撞车公告板 / Worker coordination bulletin
->
-> 维护者：Owner。其他 worker（Opus / Win11 Codex / MacBook Pro Codex / MacBook Air Codex / Manus）启动或完成 WP 时，先在 chat 通知 Owner 更新本文件。
->
-> Maintained by: Owner. Other workers (Opus / Win11 Codex / MacBook Pro Codex / MacBook Air Codex / Manus) must notify Owner via chat at WP start / completion so Owner updates this file.
->
-> 用途：单页快照 — 「现在谁在动什么 / 下一步是什么 / 有没有阻塞」。
-> Purpose: single-page snapshot — "who is doing what right now / what's next / what's blocked".
-
 ## 当前活跃 / Active
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-COSYVOICE3-BOUNDARY-CLICK-ARTIFACT-TRIAGE-01` |
-| 名称 / Name | CosyVoice3 Boundary Click Artifact Triage |
+| ID | `WP-JOI-BROWSER-WEBAUDIO-STREAMING-SEAM-SCHEDULER-01` |
+| 名称 / Name | Browser WebAudio Streaming Seam Scheduler |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `74ea91382e204d3141637ea83b8be0354ece007a` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `16df1abebb362594543430b876b784edf444df08` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Code + tests + analyzer evidence only. Adds bounded WAV boundary click/pop triage to the Owner Continuous offline analyzer. The analyzer can now safely resolve `/audio/tts-audio/<session>/<file>.wav` metadata to repo-local `artifacts/tts-audio/<session>/<file>.wav` when retained, classify missing/unresolved/unsupported/unreadable/present waveform evidence, and report PCM16 segment-start/end and inter-segment transition discontinuity metrics. Historical `debug-nrpygr` is re-analyzable with retained local artifacts; the original five-piece export itself still contains only audioUri metadata, not raw WAV bytes. No WebAudio scheduler/crossfade, PCM streaming refactor, silence trim, speed/prosody change, provider route/model/interface/default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Code + tests only. Adds default-off browser WebAudio streaming segment scheduling behind `webAudioStreamingSeamSchedulerV0=1` / `JOI_WEB_AUDIO_STREAMING_SEAM_SCHEDULER_V0=true` to investigate Owner-heard streaming `咔塔` / click-pop artifacts and segment transition seams without changing production defaults. Canonical preset: `node scripts/debug/ownerContinuousUrl.mjs cosyvoice3-webaudio-seam-e2e --port 8894`. Analyzer evidence now reports WebAudio decode, schedule lead, transition gap, playback engine, and fallback fields. HTMLAudio remains default and fallback. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, PCM streaming, silence trim, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
