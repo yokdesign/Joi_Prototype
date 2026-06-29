@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE,
   LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
   evaluateLongFormNarrativeHandoffPolicy,
   evaluateLongFormNarrativeHandoffRuntimeGate,
+  evaluateLongFormNarrativeHandoffShapingGate,
+  isLongFormNarrativeHandoffShapingEnabled,
 } from "../../src/voice/longFormNarrativeHandoff.js";
 import {
   evaluateLongFormNarrativeHandoff,
@@ -170,6 +173,86 @@ describe("long-form narrative conversational handoff fixtures (DEC-153)", () => 
       "OWNER_UX_FEELS_LIKE_READING_RISK",
     ]));
     expect(JSON.stringify(enabled)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+  });
+
+  it("keeps response shaping candidate generation behind an independent default-off gate", () => {
+    expect(isLongFormNarrativeHandoffShapingEnabled({})).toBe(false);
+    expect(isLongFormNarrativeHandoffShapingEnabled({ [LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE]: "true" })).toBe(true);
+
+    const evalWarning = evaluateLongFormNarrativeHandoffRuntimeGate({
+      enabled: true,
+      mode: "story",
+      text: longFormNarrativeHandoffFixtures.storyBadTaskEnding.candidateText,
+    });
+
+    const shapingOff = evaluateLongFormNarrativeHandoffShapingGate({
+      enabled: false,
+      runtimeResult: evalWarning,
+      text: longFormNarrativeHandoffFixtures.storyBadTaskEnding.candidateText,
+    });
+
+    expect(shapingOff).toMatchObject({
+      enabled: false,
+      candidatePresent: false,
+      mode: null,
+      reason: "shaping_gate_disabled",
+      originalTextHash: null,
+      proposedEndingKind: null,
+      proposedAction: "none",
+      wouldRewrite: false,
+      rewriteApplied: false,
+    });
+  });
+
+  it("generates bounded shaping candidates for warned long-form responses without applying rewrites", () => {
+    const evalWarning = evaluateLongFormNarrativeHandoffRuntimeGate({
+      enabled: true,
+      mode: "story",
+      text: longFormNarrativeHandoffFixtures.storyBadTaskEnding.candidateText,
+    });
+
+    const candidate = evaluateLongFormNarrativeHandoffShapingGate({
+      enabled: true,
+      runtimeResult: evalWarning,
+      text: longFormNarrativeHandoffFixtures.storyBadTaskEnding.candidateText,
+    });
+
+    expect(candidate).toMatchObject({
+      enabled: true,
+      candidatePresent: true,
+      mode: "story",
+      reason: "policy_warning_candidate",
+      proposedEndingKind: "relational_reentry",
+      proposedAction: "replace_task_completion_with_relational_handoff",
+      wouldRewrite: true,
+      rewriteApplied: false,
+    });
+    expect(candidate.originalTextHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(JSON.stringify(candidate)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+  });
+
+  it("does not create shaping candidates for policy-ok or forbidden output classes", () => {
+    const goodRuntime = evaluateLongFormNarrativeHandoffRuntimeGate({
+      enabled: true,
+      mode: "story",
+      text: longFormNarrativeHandoffFixtures.storyGood.candidateText,
+    });
+    expect(evaluateLongFormNarrativeHandoffShapingGate({
+      enabled: true,
+      runtimeResult: goodRuntime,
+      text: longFormNarrativeHandoffFixtures.storyGood.candidateText,
+    })).toMatchObject({ candidatePresent: false, reason: "policy_ok", wouldRewrite: false, rewriteApplied: false });
+
+    const codeRuntime = evaluateLongFormNarrativeHandoffRuntimeGate({
+      enabled: true,
+      mode: "explanation",
+      text: "```bash\nnpm run build\n```\n执行上面的命令即可。",
+    });
+    expect(evaluateLongFormNarrativeHandoffShapingGate({
+      enabled: true,
+      runtimeResult: codeRuntime,
+      text: "```bash\nnpm run build\n```\n执行上面的命令即可。",
+    })).toMatchObject({ candidatePresent: false, reason: "forbidden_output_class", wouldRewrite: false, rewriteApplied: false });
   });
 
 });

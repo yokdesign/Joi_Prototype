@@ -180,6 +180,15 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         ownerUxFeelsLikeReadingRisk: true,
         maxContinuousMonologueSentenceCount: 6,
         speakableSentenceLengthP95: 42,
+        longFormNarrativeHandoffShapingEnabled: true,
+        longFormNarrativeHandoffShapingCandidatePresent: true,
+        longFormNarrativeHandoffShapingMode: "story",
+        longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
+        longFormNarrativeHandoffOriginalTextHash: "a".repeat(64),
+        longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
+        longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+        longFormNarrativeHandoffWouldRewrite: true,
+        longFormNarrativeHandoffRewriteApplied: false,
         longFormNarrativeHandoffWarnings: [
           "STORY_CONVERSATIONAL_HANDOFF_MISSING",
           "LONG_FORM_RELATIONAL_REENTRY_MISSING",
@@ -199,6 +208,15 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         ownerUxFeelsLikeReadingRisk: true,
         maxContinuousMonologueSentenceCount: 6,
         speakableSentenceLengthP95: 42,
+        longFormNarrativeHandoffShapingEnabled: true,
+        longFormNarrativeHandoffShapingCandidatePresent: true,
+        longFormNarrativeHandoffShapingMode: "story",
+        longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
+        longFormNarrativeHandoffOriginalTextHash: "a".repeat(64),
+        longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
+        longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+        longFormNarrativeHandoffWouldRewrite: true,
+        longFormNarrativeHandoffRewriteApplied: false,
       });
       expect(analysis.turns[0].longFormNarrativeHandoffWarnings).toEqual([
         "STORY_CONVERSATIONAL_HANDOFF_MISSING",
@@ -210,8 +228,13 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         LONG_FORM_RELATIONAL_REENTRY_MISSING: 1,
         TASK_COMPLETION_ENDING_DETECTED: 1,
       });
+      expect(analysis.longFormNarrativeHandoffShapingCandidateTurnCount).toBe(1);
+      expect(analysis.longFormNarrativeHandoffShapingActionCounts).toMatchObject({
+        replace_task_completion_with_relational_handoff: 1,
+      });
       expect(analysis.warnings).toEqual(expect.arrayContaining([
         "long_form_narrative_handoff_warning",
+        "long_form_narrative_handoff_shaping_candidate",
         "TASK_COMPLETION_ENDING_DETECTED",
       ]));
       expect(JSON.stringify(analysis)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);

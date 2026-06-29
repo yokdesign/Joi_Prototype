@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+
 export const LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION = "dec-153-v0" as const;
 export const LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_V0" as const;
+export const LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_SHAPING_V0" as const;
 
 export type LongFormNarrativeMode = "story" | "explanation" | "comfort" | "playful" | "narrative_ending";
 export type LongFormNarrativeHandoffWarning =
@@ -43,6 +46,33 @@ export interface LongFormNarrativeHandoffRuntimeResult {
   readonly mode: LongFormNarrativeMode | null;
   readonly warnings: LongFormNarrativeHandoffWarning[];
   readonly evaluation: LongFormNarrativeHandoffEvaluation | null;
+}
+
+export type LongFormNarrativeHandoffShapingReason =
+  | "shaping_gate_disabled"
+  | "eval_gate_disabled"
+  | "mode_not_detected"
+  | "policy_ok"
+  | "forbidden_output_class"
+  | "policy_warning_candidate";
+export type LongFormNarrativeHandoffProposedEndingKind = "relational_reentry" | "low_pressure_invitation" | null;
+export type LongFormNarrativeHandoffProposedAction =
+  | "none"
+  | "append_relational_reentry"
+  | "replace_task_completion_with_relational_handoff"
+  | "replace_generic_assistant_closure"
+  | "add_conversational_pacing_and_reentry";
+
+export interface LongFormNarrativeHandoffShapingResult {
+  readonly enabled: boolean;
+  readonly candidatePresent: boolean;
+  readonly mode: LongFormNarrativeMode | null;
+  readonly reason: LongFormNarrativeHandoffShapingReason;
+  readonly originalTextHash: string | null;
+  readonly proposedEndingKind: LongFormNarrativeHandoffProposedEndingKind;
+  readonly proposedAction: LongFormNarrativeHandoffProposedAction;
+  readonly wouldRewrite: boolean;
+  readonly rewriteApplied: false;
 }
 
 export interface LongFormNarrativeHandoffModeInput {
@@ -211,6 +241,12 @@ export function isLongFormNarrativeHandoffRuntimeEvalEnabled(
   return env[LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE] === "true";
 }
 
+export function isLongFormNarrativeHandoffShapingEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env[LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE] === "true";
+}
+
 export function detectLongFormNarrativeHandoffMode(input: LongFormNarrativeHandoffModeInput): LongFormNarrativeMode | null {
   const userText = (input.userText ?? "").trim();
   const assistantText = (input.assistantText ?? "").trim();
@@ -268,5 +304,76 @@ export function evaluateLongFormNarrativeHandoffRuntimeGate(input: {
     mode: input.mode,
     warnings,
     evaluation,
+  };
+}
+
+function hashLongFormNarrativeText(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function isForbiddenShapingOutputClass(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return true;
+  if (/```/u.test(trimmed)) return true;
+  if (/(^|\n)\s*(?:npm|pnpm|yarn|git|curl|ssh|python3?|node)\s+\S+/iu.test(trimmed)) return true;
+  if (/(完整文章|完整报告|正式报告|论文格式|代码如下|命令如下)/u.test(trimmed)) return true;
+  return false;
+}
+
+function proposedActionForWarnings(warnings: readonly LongFormNarrativeHandoffWarning[]): LongFormNarrativeHandoffProposedAction {
+  if (warnings.includes("TASK_COMPLETION_ENDING_DETECTED")) return "replace_task_completion_with_relational_handoff";
+  if (warnings.includes("GENERIC_ASSISTANT_ENDING_DETECTED")) return "replace_generic_assistant_closure";
+  if (warnings.includes("ARTICLE_LIKE_STRUCTURE_DETECTED")) return "add_conversational_pacing_and_reentry";
+  if (warnings.includes("LONG_FORM_RELATIONAL_REENTRY_MISSING") || warnings.includes("ENDING_DOES_NOT_RETURN_TO_USER")) {
+    return "append_relational_reentry";
+  }
+  return "none";
+}
+
+function proposedEndingKindForAction(action: LongFormNarrativeHandoffProposedAction): LongFormNarrativeHandoffProposedEndingKind {
+  if (action === "none") return null;
+  return action === "append_relational_reentry" ? "low_pressure_invitation" : "relational_reentry";
+}
+
+export function evaluateLongFormNarrativeHandoffShapingGate(input: {
+  readonly enabled: boolean;
+  readonly runtimeResult: LongFormNarrativeHandoffRuntimeResult;
+  readonly text: string;
+}): LongFormNarrativeHandoffShapingResult {
+  const disabledBase: LongFormNarrativeHandoffShapingResult = {
+    enabled: input.enabled,
+    candidatePresent: false,
+    mode: null,
+    reason: input.enabled ? "eval_gate_disabled" : "shaping_gate_disabled",
+    originalTextHash: null,
+    proposedEndingKind: null,
+    proposedAction: "none",
+    wouldRewrite: false,
+    rewriteApplied: false,
+  };
+  if (!input.enabled) return disabledBase;
+  if (!input.runtimeResult.enabled) return disabledBase;
+  if (!input.runtimeResult.mode) return { ...disabledBase, reason: "mode_not_detected" };
+  if (isForbiddenShapingOutputClass(input.text)) {
+    return { ...disabledBase, mode: input.runtimeResult.mode, reason: "forbidden_output_class" };
+  }
+  if (input.runtimeResult.status !== "warning" || !input.runtimeResult.warnings.length) {
+    return { ...disabledBase, mode: input.runtimeResult.mode, reason: "policy_ok" };
+  }
+
+  const proposedAction = proposedActionForWarnings(input.runtimeResult.warnings);
+  if (proposedAction === "none") {
+    return { ...disabledBase, mode: input.runtimeResult.mode, reason: "policy_ok" };
+  }
+  return {
+    enabled: true,
+    candidatePresent: true,
+    mode: input.runtimeResult.mode,
+    reason: "policy_warning_candidate",
+    originalTextHash: hashLongFormNarrativeText(input.text),
+    proposedEndingKind: proposedEndingKindForAction(proposedAction),
+    proposedAction,
+    wouldRewrite: true,
+    rewriteApplied: false,
   };
 }

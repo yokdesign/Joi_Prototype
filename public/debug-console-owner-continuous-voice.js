@@ -1123,6 +1123,15 @@
         maxContinuousMonologueSentenceCount: nullableNumber(diag.maxContinuousMonologueSentenceCount),
         speakableSentenceLengthP95: nullableNumber(diag.speakableSentenceLengthP95),
         longFormNarrativeHandoffWarnings: Array.isArray(diag.longFormNarrativeHandoffWarnings) ? diag.longFormNarrativeHandoffWarnings.slice(0, 16) : [],
+        longFormNarrativeHandoffShapingEnabled: diag.longFormNarrativeHandoffShapingEnabled === true,
+        longFormNarrativeHandoffShapingCandidatePresent: diag.longFormNarrativeHandoffShapingCandidatePresent === true,
+        longFormNarrativeHandoffShapingMode: diag.longFormNarrativeHandoffShapingMode || null,
+        longFormNarrativeHandoffShapingReason: diag.longFormNarrativeHandoffShapingReason || null,
+        longFormNarrativeHandoffOriginalTextHash: diag.longFormNarrativeHandoffOriginalTextHash || null,
+        longFormNarrativeHandoffProposedEndingKind: diag.longFormNarrativeHandoffProposedEndingKind || null,
+        longFormNarrativeHandoffProposedAction: diag.longFormNarrativeHandoffProposedAction || null,
+        longFormNarrativeHandoffWouldRewrite: diag.longFormNarrativeHandoffWouldRewrite === true,
+        longFormNarrativeHandoffRewriteApplied: diag.longFormNarrativeHandoffRewriteApplied === true,
         evidenceStatus: hasServerResponseTiming ? "server_response_timing_with_client_playback" : "client_observed_export_only",
       });
     }
@@ -1955,7 +1964,12 @@
       "finalTtsRequestTextLengthClass",
       "longFormNarrativeHandoffPolicyStatus",
       "longFormNarrativeHandoffMode",
-      "longFormNarrativeHandoffPolicyVersion"
+      "longFormNarrativeHandoffPolicyVersion",
+      "longFormNarrativeHandoffShapingMode",
+      "longFormNarrativeHandoffShapingReason",
+      "longFormNarrativeHandoffOriginalTextHash",
+      "longFormNarrativeHandoffProposedEndingKind",
+      "longFormNarrativeHandoffProposedAction"
     ];
     for (var j = 0; j < stringFields.length; j += 1) {
       var skey = stringFields[j];
@@ -1980,6 +1994,10 @@
       "artifactRouteUsed",
       "cosyVoice3StreamingFallbackUsed",
       "longFormNarrativeHandoffEvalEnabled",
+      "longFormNarrativeHandoffShapingEnabled",
+      "longFormNarrativeHandoffShapingCandidatePresent",
+      "longFormNarrativeHandoffWouldRewrite",
+      "longFormNarrativeHandoffRewriteApplied",
       "storyConversationalHandoffPresent",
       "longFormRelationalReentryPresent",
       "endingReturnsToUser",

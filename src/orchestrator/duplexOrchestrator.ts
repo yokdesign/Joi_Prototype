@@ -134,9 +134,12 @@ import {
   LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
   detectLongFormNarrativeHandoffMode,
   evaluateLongFormNarrativeHandoffRuntimeGate,
+  evaluateLongFormNarrativeHandoffShapingGate,
   isLongFormNarrativeHandoffRuntimeEvalEnabled,
+  isLongFormNarrativeHandoffShapingEnabled,
   type LongFormNarrativeHandoffRuntimeResult,
   type LongFormNarrativeHandoffRuntimeStatus,
+  type LongFormNarrativeHandoffShapingResult,
   type LongFormNarrativeHandoffWarning,
   type LongFormNarrativeMode,
 } from "../voice/longFormNarrativeHandoff.js";
@@ -462,6 +465,15 @@ type ServerResponseTiming = {
   maxContinuousMonologueSentenceCount: number | null;
   speakableSentenceLengthP95: number | null;
   longFormNarrativeHandoffWarnings: LongFormNarrativeHandoffWarning[];
+  longFormNarrativeHandoffShapingEnabled: boolean;
+  longFormNarrativeHandoffShapingCandidatePresent: boolean;
+  longFormNarrativeHandoffShapingMode: LongFormNarrativeMode | null;
+  longFormNarrativeHandoffShapingReason: LongFormNarrativeHandoffShapingResult["reason"];
+  longFormNarrativeHandoffOriginalTextHash: string | null;
+  longFormNarrativeHandoffProposedEndingKind: LongFormNarrativeHandoffShapingResult["proposedEndingKind"];
+  longFormNarrativeHandoffProposedAction: LongFormNarrativeHandoffShapingResult["proposedAction"];
+  longFormNarrativeHandoffWouldRewrite: boolean;
+  longFormNarrativeHandoffRewriteApplied: false;
   firstSpeakableChunkDecision: FirstSpeakableChunkTimingDecision;
   firstSpeakableChunkReason: string;
   firstSpeakableChunkPolicyVersion: typeof FIRST_SPEAKABLE_CHUNK_POLICY_VERSION;
@@ -1448,6 +1460,21 @@ function applyLongFormNarrativeHandoffRuntimeMetadata(
   timing.longFormNarrativeHandoffWarnings = [...result.warnings];
 }
 
+function applyLongFormNarrativeHandoffShapingMetadata(
+  timing: ServerResponseTiming,
+  result: LongFormNarrativeHandoffShapingResult,
+): void {
+  timing.longFormNarrativeHandoffShapingEnabled = result.enabled;
+  timing.longFormNarrativeHandoffShapingCandidatePresent = result.candidatePresent;
+  timing.longFormNarrativeHandoffShapingMode = result.mode;
+  timing.longFormNarrativeHandoffShapingReason = result.reason;
+  timing.longFormNarrativeHandoffOriginalTextHash = result.originalTextHash;
+  timing.longFormNarrativeHandoffProposedEndingKind = result.proposedEndingKind;
+  timing.longFormNarrativeHandoffProposedAction = result.proposedAction;
+  timing.longFormNarrativeHandoffWouldRewrite = result.wouldRewrite;
+  timing.longFormNarrativeHandoffRewriteApplied = result.rewriteApplied;
+}
+
 type PresenceMicroResponseTimingContext = {
   readonly presenceMicroResponseDecision?: string | null;
   readonly presenceMicroResponseTruthStatus?: string | null;
@@ -1575,6 +1602,15 @@ function createEmptyServerResponseTiming(
     maxContinuousMonologueSentenceCount: null,
     speakableSentenceLengthP95: null,
     longFormNarrativeHandoffWarnings: [],
+    longFormNarrativeHandoffShapingEnabled: false,
+    longFormNarrativeHandoffShapingCandidatePresent: false,
+    longFormNarrativeHandoffShapingMode: null,
+    longFormNarrativeHandoffShapingReason: "shaping_gate_disabled",
+    longFormNarrativeHandoffOriginalTextHash: null,
+    longFormNarrativeHandoffProposedEndingKind: null,
+    longFormNarrativeHandoffProposedAction: "none",
+    longFormNarrativeHandoffWouldRewrite: false,
+    longFormNarrativeHandoffRewriteApplied: false,
     firstSpeakableChunkDecision: "disabled",
     firstSpeakableChunkReason: "early_tts_disabled",
     firstSpeakableChunkPolicyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
@@ -3217,7 +3253,13 @@ export class DuplexOrchestrator {
         mode: longFormNarrativeHandoffMode,
         text: speakableOutputContractResult.speakableText,
       });
+      const longFormNarrativeHandoffShapingResult = evaluateLongFormNarrativeHandoffShapingGate({
+        enabled: isLongFormNarrativeHandoffShapingEnabled(),
+        runtimeResult: longFormNarrativeHandoffRuntimeResult,
+        text: speakableOutputContractResult.speakableText,
+      });
       applyLongFormNarrativeHandoffRuntimeMetadata(responseTiming, longFormNarrativeHandoffRuntimeResult);
+      applyLongFormNarrativeHandoffShapingMetadata(responseTiming, longFormNarrativeHandoffShapingResult);
       let ttsRequestText = speakableOutputContractResult.speakableText;
       const earlyTtsResult = earlyTtsPromise ? await earlyTtsPromise : null;
       if (earlyTtsError) {

@@ -2496,6 +2496,15 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               ownerUxFeelsConversationalSignal: false,
               maxContinuousMonologueSentenceCount: 6,
               speakableSentenceLengthP95: 42,
+              longFormNarrativeHandoffShapingEnabled: true,
+              longFormNarrativeHandoffShapingCandidatePresent: true,
+              longFormNarrativeHandoffShapingMode: "story",
+              longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
+              longFormNarrativeHandoffOriginalTextHash: "b".repeat(64),
+              longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
+              longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+              longFormNarrativeHandoffWouldRewrite: true,
+              longFormNarrativeHandoffRewriteApplied: false,
               longFormNarrativeHandoffWarnings: [
                 "STORY_CONVERSATIONAL_HANDOFF_MISSING",
                 "LONG_FORM_RELATIONAL_REENTRY_MISSING",
@@ -2588,6 +2597,15 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.ownerUxFeelsLikeReadingRisk).toBe(true);
       expect(timeline.maxContinuousMonologueSentenceCount).toBe(6);
       expect(timeline.speakableSentenceLengthP95).toBe(42);
+      expect(timeline.longFormNarrativeHandoffShapingEnabled).toBe(true);
+      expect(timeline.longFormNarrativeHandoffShapingCandidatePresent).toBe(true);
+      expect(timeline.longFormNarrativeHandoffShapingMode).toBe("story");
+      expect(timeline.longFormNarrativeHandoffShapingReason).toBe("policy_warning_candidate");
+      expect(timeline.longFormNarrativeHandoffOriginalTextHash).toBe("b".repeat(64));
+      expect(timeline.longFormNarrativeHandoffProposedEndingKind).toBe("relational_reentry");
+      expect(timeline.longFormNarrativeHandoffProposedAction).toBe("replace_task_completion_with_relational_handoff");
+      expect(timeline.longFormNarrativeHandoffWouldRewrite).toBe(true);
+      expect(timeline.longFormNarrativeHandoffRewriteApplied).toBe(false);
       expect(timeline.longFormNarrativeHandoffWarnings).toEqual([
         "STORY_CONVERSATIONAL_HANDOFF_MISSING",
         "LONG_FORM_RELATIONAL_REENTRY_MISSING",

@@ -1765,6 +1765,15 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     maxContinuousMonologueSentenceCount: firstNumber(turn, ["maxContinuousMonologueSentenceCount"]),
     speakableSentenceLengthP95: firstNumber(turn, ["speakableSentenceLengthP95"]),
     longFormNarrativeHandoffWarnings,
+    longFormNarrativeHandoffShapingEnabled: firstBoolean(turn, ["longFormNarrativeHandoffShapingEnabled"]) === true,
+    longFormNarrativeHandoffShapingCandidatePresent: firstBoolean(turn, ["longFormNarrativeHandoffShapingCandidatePresent"]) === true,
+    longFormNarrativeHandoffShapingMode: firstString(turn, ["longFormNarrativeHandoffShapingMode"]) || null,
+    longFormNarrativeHandoffShapingReason: firstString(turn, ["longFormNarrativeHandoffShapingReason"]) || null,
+    longFormNarrativeHandoffOriginalTextHash: firstString(turn, ["longFormNarrativeHandoffOriginalTextHash"]) || null,
+    longFormNarrativeHandoffProposedEndingKind: firstString(turn, ["longFormNarrativeHandoffProposedEndingKind"]) || null,
+    longFormNarrativeHandoffProposedAction: firstString(turn, ["longFormNarrativeHandoffProposedAction"]) || null,
+    longFormNarrativeHandoffWouldRewrite: firstBoolean(turn, ["longFormNarrativeHandoffWouldRewrite"]) === true,
+    longFormNarrativeHandoffRewriteApplied: firstBoolean(turn, ["longFormNarrativeHandoffRewriteApplied"]) === true,
     longFormMainTtsSegmentCount,
     longFormTtsSegmentationSeamRisk,
     openingChunkLatencyWarning,
@@ -2000,10 +2009,17 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const asrEmptyTurnClassCounts = buildAsrEmptyTurnClassCounts(turns);
   const longFormNarrativeHandoffWarnings = turns.flatMap((turn) => asArray(turn.longFormNarrativeHandoffWarnings)
     .filter((value) => typeof value === "string" && value));
+  const longFormNarrativeHandoffShapingActions = turns
+    .filter((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true)
+    .map((turn) => turn.longFormNarrativeHandoffProposedAction)
+    .filter((value) => typeof value === "string" && value && value !== "none");
   const warnings = new Set(loaded.warnings);
   for (const warning of longFormNarrativeHandoffWarnings) warnings.add(warning);
   if (turns.some((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning") || longFormNarrativeHandoffWarnings.length > 0) {
     warnings.add("long_form_narrative_handoff_warning");
+  }
+  if (turns.some((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true)) {
+    warnings.add("long_form_narrative_handoff_shaping_candidate");
   }
   const earlyTtsPlaybackTruthMissing = turns.some((turn) =>
     turn.earlyTtsSegmentId &&
@@ -2128,6 +2144,8 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     asrEmptyTurnClassCounts,
     longFormNarrativeHandoffWarningCounts: warningCountMap(longFormNarrativeHandoffWarnings),
     longFormNarrativeHandoffWarningTurnCount: turns.filter((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning").length,
+    longFormNarrativeHandoffShapingCandidateTurnCount: turns.filter((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true).length,
+    longFormNarrativeHandoffShapingActionCounts: warningCountMap(longFormNarrativeHandoffShapingActions),
     noRawPayloadPrinted: true,
     analysisJsonPath: null,
   };
