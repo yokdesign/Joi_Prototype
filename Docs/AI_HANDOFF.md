@@ -8,6 +8,16 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Long-Form Narrative Handoff Implementation
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-IMPLEMENT-01` is REVIEW READY / NO_COMMIT on baseline `f5126f1a73c2c806b6ed61e717762464e394fa28`. It follows the landed fixtures commit `f5126f1` and turns DEC-153 from test-local fixture heuristics into a pure offline voice policy helper: `src/voice/longFormNarrativeHandoff.ts`.
+
+The helper exports `LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION = dec-153-v0`, `evaluateLongFormNarrativeHandoffPolicy()`, and bounded result fields for `storyConversationalHandoffPresent`, `longFormRelationalReentryPresent`, `endingReturnsToUser`, `genericAssistantEndingDetected`, `articleLikeStructureDetected`, `ownerUxFeelsLikeReadingRisk`, `ownerUxFeelsConversationalSignal`, `softOpeningPresent`, `emotionalClosurePresent`, `lowPressureContinuationInvitationPresent`, `maxContinuousMonologueSentenceCount`, `speakableSentenceLengthP95`, `detectedBadPatterns`, and `detectedGoodPatterns`.
+
+The existing fixtures now delegate to the source helper, so Story / Explanation / Comfort / Playful / Narrative Ending tests constrain actual policy code. TDD RED was observed first with the helper missing; after adding the pure helper, the focused fixture suite passed. This WP intentionally does not wire the helper into runtime prompts or orchestrator behavior. It changes no ASR/TTS/LLM provider route, model, interface, default, production behavior, `.env`, secrets, persistent tunnels, Gemma tmux, or Walla WEM; it does not run runtime/browser/OPC E2E or call `/recognize`, `/synthesize`, or `/stream_synthesize`.
+
+Recommended next after landing: a separate, explicitly authorized runtime integration WP if Owner wants this policy to shape live LLM output; otherwise keep it as an offline contract for future prompt / response-shaping work.
+
 ## Long-Form Narrative Handoff Fixtures
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-FIXTURES-01` is REVIEW READY / NO_COMMIT on baseline `e07815ca0c371b1114cb04be0cf6762073f9e2df`. It follows Doc 242 / `DEC-153_LONG_FORM_NARRATIVE_CONVERSATIONAL_HANDOFF` and turns the policy into offline fixtures plus contract tests before any prompt/runtime implementation work.

@@ -1,12 +1,32 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+  evaluateLongFormNarrativeHandoffPolicy,
+} from "../../src/voice/longFormNarrativeHandoff.js";
+import {
   evaluateLongFormNarrativeHandoff,
   longFormNarrativeHandoffFixtures,
   storyHandoffGoodFixture,
 } from "../fixtures/longFormNarrativeHandoffFixtures.js";
 
 describe("long-form narrative conversational handoff fixtures (DEC-153)", () => {
+  it("routes fixtures through the actual long-form narrative handoff policy helper", () => {
+    const result = evaluateLongFormNarrativeHandoffPolicy({
+      mode: storyHandoffGoodFixture.mode,
+      text: storyHandoffGoodFixture.candidateText,
+    });
+
+    expect(result).toMatchObject({
+      policyVersion: LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
+      storyConversationalHandoffPresent: true,
+      longFormRelationalReentryPresent: true,
+      endingReturnsToUser: true,
+      ownerUxFeelsLikeReadingRisk: false,
+      ownerUxFeelsConversationalSignal: true,
+    });
+  });
+
   it("accepts a story ending that returns the narrative to the user", () => {
     expect(evaluateLongFormNarrativeHandoff(storyHandoffGoodFixture)).toMatchObject({
       storyConversationalHandoffPresent: true,
