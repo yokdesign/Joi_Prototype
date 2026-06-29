@@ -9,6 +9,17 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## Long-Form Narrative Handoff Text Smoke
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-TEXT-SMOKE-01` is REVIEW READY / NO_COMMIT on baseline `60737d984f0960ba9554f142e1e1e4bb9d203360`. It resumes after the root-space untracked quarantine cleanup and adds offline text-smoke coverage for the long-form narrative handoff shaping candidate path.
+
+The new fixture suite covers twelve Owner-requested categories: `story_like_reading_bad`, `story_handoff_good`, `explanation_article_like_bad`, `explanation_conversational_good`, `comfort_advice_list_bad`, `comfort_low_pressure_good`, `playful_customer_service_bad`, `short_confirmation_guard`, `code_or_command_guard`, `full_article_or_report_guard`, `safety_refusal_guard`, and `project_governance_prompt_guard`. Candidate-quality assertions cover specific `proposedEndingKind`, `proposedAction`, `candidateTone`, `candidateRisk`, `wouldRewrite`, and `rewriteApplied=false` behavior.
+
+TDD RED was observed first: safety refusal text was incorrectly shaped as a comfort candidate, and project governance text was incorrectly shaped as a relational re-entry candidate. The minimal helper change adds forbidden-output guards for safety refusals and project governance prompts. Full article/report output remains guarded with `candidateRisk=high`; safety refusal now also records `candidateRisk=high`; project governance prompt remains `candidateRisk=not_applicable`.
+
+This WP remains candidate/evidence only. It does not apply response shaping, does not rewrite live assistant text, does not rewrite speakable text, does not rewrite TTS request text, and keeps both `JOI_LONG_FORM_NARRATIVE_HANDOFF_V0` and `JOI_LONG_FORM_NARRATIVE_HANDOFF_SHAPING_V0` default-off. It does not implement EmotionAuthority and does not advance Doc 245 beyond gate-held research. It does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, touches no `.env` or secrets, changes no provider route/model/interface/default, touches no persistent tunnels/Gemma tmux, does not stage/commit/push, and leaves Walla WEM unread and untouched.
+
+
 ## Bounded Affective Self-State Research Record
 
 `WP-JOI-BOUNDED-AFFECTIVE-SELF-STATE-RESEARCH-RECORD-01` is REVIEW READY / NO_COMMIT on baseline `7fadd19d814a313e85182e4aa224ade877df9525`. It adds Doc 245: `Docs/245_JOI_Bounded_Affective_Self_State_Research_zh.md`.

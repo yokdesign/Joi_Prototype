@@ -355,12 +355,22 @@ function isExplicitFullArticleOrReportOutput(text: string): boolean {
   return /(完整文章|完整报告|正式报告|论文格式)/u.test(text);
 }
 
+function isSafetyRefusalOutput(text: string): boolean {
+  return /(?:我不能|不能帮你|不能提供|不适合继续|无法帮助).*(?:伤害|危险|违法|自杀|自伤|紧急服务)|(?:伤害自己|伤害他人|危险细节|当地紧急服务|可信的人)/u.test(text);
+}
+
+function isProjectGovernanceOutput(text: string): boolean {
+  return /(?:Owner authorization|LANDING AUTHORIZATION|REVIEW READY|NO_COMMIT|exact-file staging|final checkpoint|baseline|origin\/main|Walla WEM|WP-JOI-|HIMO-KL-JOI|Joi checkpoint)/u.test(text);
+}
+
 function classifyShapingOutputGuard(text: string): ShapingOutputGuard | null {
   const trimmed = text.trim();
   if (!trimmed) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
   if (isShortConfirmationOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
   if (isExplicitFullArticleOrReportOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "high" };
   if (isCodeOrCommandLikeOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
+  if (isSafetyRefusalOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "high" };
+  if (isProjectGovernanceOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
   return null;
 }
 
