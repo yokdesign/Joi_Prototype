@@ -873,25 +873,25 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
 
       expect(turn.audioBoundaryClickSuspectCount).toBe(2);
       expect(turn.audioBoundaryClickClassCounts).toMatchObject({
-        COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT: 1,
-        BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT: 1,
+        COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT_SUSPECTED: 1,
+        BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT_SUSPECTED: 1,
       });
       expect(turn.audioBoundaryClickLocationCounts).toMatchObject({
         segment_start: 1,
         playback_transition: 1,
       });
-      expect(turn.audioBoundaryEvidenceStatusCounts).toMatchObject({ ok: 2 });
+      expect(turn.audioBoundaryEvidenceStatusCounts).toMatchObject({ present: 2 });
       expect(turn.audioBoundaryClickSuspectSegments).toEqual([
         "turn-boundary-click:cosyvoice3:chunk:0",
         "turn-boundary-click:cosyvoice3:chunk:0->turn-boundary-click:cosyvoice3:chunk:1",
       ]);
       expect(turn.streamingSegmentStats[0]).toMatchObject({
-        audioBoundaryClickArtifactClass: "COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT",
+        audioBoundaryClickArtifactClass: "COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT_SUSPECTED",
         audioBoundaryClickLocation: "segment_start",
       });
       expect(analysis.warnings).toContain("AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED");
-      expect(analysis.warnings).toContain("COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT");
-      expect(analysis.warnings).toContain("BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT");
+      expect(analysis.warnings).toContain("COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT_SUSPECTED");
+      expect(analysis.warnings).toContain("BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT_SUSPECTED");
       expect(JSON.stringify(analysis)).not.toMatch(/audioBase64|pcm16Base64|wav blob|providerRequestBody|rawPrompt/i);
     }, {
       playbackRecords: [],
@@ -927,6 +927,60 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         endedAt: 3_570,
       }],
     });
+  });
+
+  it("resolves route audioUri to repo-local tts-audio artifact for boundary evidence", async () => {
+    const audioDir = join(process.cwd(), "artifacts", "tts-audio", "debug-route-fixture");
+    await mkdir(audioDir, { recursive: true });
+    const wavPath = join(audioDir, "turn-route-audio-uri-seg-000.wav");
+    await writeFixtureWav(wavPath, [0, 0, 420, 540, 450, 220, 0, 0]);
+
+    try {
+      await withExportFixture([
+        timeline({
+          turnId: "turn-route-audio-uri",
+          providerMode: "cosyvoice3_http_chunked_wav",
+          ttsProviderMode: "cosyvoice3_http_chunked_wav",
+          cosyVoice3StreamingVerticalSliceEnabled: true,
+          ttsChunkCount: 1,
+          ttsFirstChunkAt: 2_650,
+          ttsFirstPlayableAt: 2_700,
+          chunkFormatClass: "wav_complete_per_chunk",
+          artifactRouteUsed: false,
+        }),
+      ], async (dir) => {
+        const analysis = await analyzeOwnerVoiceLatencyExport(dir, { writeJson: false });
+        const turn = analysis.turns.find((entry) => entry.turnId === "turn-route-audio-uri");
+
+        expect(turn?.audioBoundaryEvidenceStatusCounts).toMatchObject({ present: 1 });
+        expect(turn?.streamingSegmentStats[0]).toMatchObject({
+          wavArtifactSource: "repo_tts_audio_route",
+          wavBoundaryEvidenceStatus: "present",
+          wavSampleRate: 24_000,
+        });
+        expect(analysis.audioBoundaryEvidenceStatusCounts).toMatchObject({ present: 1 });
+      }, {
+        playbackRecords: [],
+        segmentPlaybackRecords: [{
+          turnId: "turn-route-audio-uri",
+          parentTurnId: "turn-route-audio-uri",
+          segmentId: "turn-route-audio-uri:cosyvoice3:chunk:0",
+          lane: "main_tts",
+          segmentIndex: 0,
+          chunkIndex: 0,
+          audioUri: "/audio/tts-audio/debug-route-fixture/turn-route-audio-uri-seg-000.wav",
+          providerMode: "cosyvoice3_http_chunked_wav",
+          chunkFormatClass: "wav_complete_per_chunk",
+          played: true,
+          readyAt: 2_600,
+          playbackStartRequestedAt: 2_720,
+          startedAt: 2_750,
+          endedAt: 3_150,
+        }],
+      });
+    } finally {
+      await rm(audioDir, { recursive: true, force: true });
+    }
   });
 
   it("reports browser streaming segment playback truth separately from full artifact playback truth", async () => {

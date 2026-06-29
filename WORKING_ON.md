@@ -13,12 +13,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-COSYVOICE3-STREAMING-SERVER-TO-BROWSER-FIRST-SEGMENT-RELAY-FIX-01` |
-| 名称 / Name | CosyVoice3 Streaming Server-to-Browser First Segment Relay Fix |
+| ID | `WP-JOI-COSYVOICE3-BOUNDARY-CLICK-ARTIFACT-TRIAGE-01` |
+| 名称 / Name | CosyVoice3 Boundary Click Artifact Triage |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `1db7d8bc462fa9fb4974348cb0a0f1d7ed1dcfc2` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-28（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Code + tests only. Fixes the provider-side relay blocker behind `STREAMING_SEGMENTS_BUFFERED_UNTIL_FINAL_ARTIFACT`: CosyVoice3 streaming segment artifacts are now remembered and relayed through `onChunk` immediately after each playable segment file is dumped, instead of waiting for the full HTTP streaming response/final merged artifact. The orchestrator treats the empty final provider callback as a terminal marker so it does not create a duplicate playable segment. TDD RED was observed on the buffered first callback; targeted provider/orchestrator/UI/analyzer tests passed. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, production default change, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 基线 commit / Baseline | `74ea91382e204d3141637ea83b8be0354ece007a` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-29（UTC+8） |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Code + tests + analyzer evidence only. Adds bounded WAV boundary click/pop triage to the Owner Continuous offline analyzer. The analyzer can now safely resolve `/audio/tts-audio/<session>/<file>.wav` metadata to repo-local `artifacts/tts-audio/<session>/<file>.wav` when retained, classify missing/unresolved/unsupported/unreadable/present waveform evidence, and report PCM16 segment-start/end and inter-segment transition discontinuity metrics. Historical `debug-nrpygr` is re-analyzable with retained local artifacts; the original five-piece export itself still contains only audioUri metadata, not raw WAV bytes. No WebAudio scheduler/crossfade, PCM streaming refactor, silence trim, speed/prosody change, provider route/model/interface/default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

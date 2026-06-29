@@ -621,6 +621,17 @@ function warningCountMap(values) {
   return counts;
 }
 
+function mergeCountMaps(maps) {
+  const merged = {};
+  for (const map of maps) {
+    for (const [key, value] of Object.entries(asRecord(map))) {
+      if (!key || typeof value !== 'number') continue;
+      merged[key] = (merged[key] || 0) + value;
+    }
+  }
+  return merged;
+}
+
 function segmentLowEnergyWarnings(record) {
   const leading = firstNumber(record, ["leadingLowEnergyMs", "wavLeadingLowEnergyMs", "leadingLowEnergyDurationMs"]);
   const trailing = firstNumber(record, ["trailingLowEnergyMs", "wavTrailingLowEnergyMs", "trailingLowEnergyDurationMs"]);
@@ -640,29 +651,80 @@ function roundedRatio(value) {
   return typeof value === "number" && Number.isFinite(value) ? Math.round(value * 10000) / 10000 : null;
 }
 
+function safeDecodeAudioUriPathPart(value) {
+  try {
+    const decoded = decodeURIComponent(value);
+    if (!decoded || decoded.includes('/') || decoded.includes('\\') || decoded.includes('..')) return '';
+    return decoded;
+  } catch {
+    return '';
+  }
+}
+
+function repoTtsAudioPathFromRouteAudioUri(audioUri) {
+  const cleanUri = String(audioUri || '').split(/[?#]/u)[0];
+  const parts = cleanUri.split('/');
+  if (parts.length !== 5 || parts[0] !== '' || parts[1] !== 'audio' || parts[2] !== 'tts-audio') return null;
+  const sessionId = safeDecodeAudioUriPathPart(parts[3]);
+  const fileName = safeDecodeAudioUriPathPart(parts[4]);
+  if (!sessionId || !fileName || !fileName.toLowerCase().endsWith('.wav')) return null;
+  return resolve(process.cwd(), 'artifacts', 'tts-audio', sessionId, fileName);
+}
+
 function segmentWavPathCandidates(exportDir, record) {
   const rec = asRecord(record);
   const candidates = [];
-  for (const key of ["audioPath", "wavPath", "filePath", "artifactPath", "localPath"]) {
-    const value = typeof rec[key] === "string" ? rec[key].trim() : "";
+  let hasExplicitPath = false;
+  let hasAudioUri = false;
+  let unresolvedAudioUri = false;
+  const addCandidate = (candidatePath, source) => {
+    if (!candidatePath) return;
+    candidates.push({ path: candidatePath, source });
+  };
+  for (const key of ['audioPath', 'wavPath', 'filePath', 'artifactPath', 'localPath']) {
+    const value = typeof rec[key] === 'string' ? rec[key].trim() : '';
     if (!value) continue;
-    candidates.push(value.startsWith("/") ? resolve(value) : resolve(exportDir, value));
+    hasExplicitPath = true;
+    addCandidate(value.startsWith('/') ? resolve(value) : resolve(exportDir, value), 'explicit_artifact_path');
   }
   const audioUri = streamingSegmentAudioUri(record);
-  if (audioUri && audioUri.toLowerCase().includes(".wav")) {
+  if (audioUri && audioUri.toLowerCase().includes('.wav')) {
+    hasAudioUri = true;
     const cleanUri = audioUri.split(/[?#]/u)[0];
-    candidates.push(cleanUri.startsWith("/") ? resolve(exportDir, `.${cleanUri}`) : resolve(exportDir, cleanUri));
+    addCandidate(cleanUri.startsWith('/') ? resolve(exportDir, `.${cleanUri}`) : resolve(exportDir, cleanUri), 'export_bundle_audio_uri');
+    const routeArtifactPath = repoTtsAudioPathFromRouteAudioUri(cleanUri);
+    if (routeArtifactPath) addCandidate(routeArtifactPath, 'repo_tts_audio_route');
+    else unresolvedAudioUri = true;
   }
-  return [...new Set(candidates)];
+  const seen = new Set();
+  return {
+    hasExplicitPath,
+    hasAudioUri,
+    unresolvedAudioUri,
+    candidates: candidates.filter((candidate) => {
+      const key = `${candidate.source}:${candidate.path}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }),
+  };
 }
 
 function scanWindowMetrics(samples, start, end) {
   let peak = 0;
+  let peakAbs = 0;
   let maxAdjacentDelta = 0;
   let nearZeroToHighJump = 0;
+  let sumSquares = 0;
+  let count = 0;
+  let zeroCrossingCount = 0;
   for (let index = start; index < end; index += 1) {
     const current = samples[index];
-    peak = Math.max(peak, ratioFromSample(current));
+    const currentRatio = ratioFromSample(current);
+    peak = Math.max(peak, currentRatio);
+    peakAbs = Math.max(peakAbs, Math.abs(current));
+    sumSquares += currentRatio * currentRatio;
+    count += 1;
     if (index <= start) continue;
     const previous = samples[index - 1];
     const delta = Math.abs(current - previous) / 32768;
@@ -670,54 +732,77 @@ function scanWindowMetrics(samples, start, end) {
     if (ratioFromSample(previous) <= WAV_NEAR_ZERO_SAMPLE_RATIO) {
       nearZeroToHighJump = Math.max(nearZeroToHighJump, delta);
     }
+    if ((previous < 0 && current > 0) || (previous > 0 && current < 0)) zeroCrossingCount += 1;
   }
   return {
     peakRatio: roundedRatio(peak),
+    peakAbs,
+    rmsRatio: count > 0 ? roundedRatio(Math.sqrt(sumSquares / count)) : null,
     maxAdjacentDeltaRatio: roundedRatio(maxAdjacentDelta),
     nearZeroToHighJumpRatio: roundedRatio(nearZeroToHighJump),
+    zeroCrossingCount,
   };
 }
 
+function firstAboveThresholdMs(samples, thresholdRatio, sampleRate, channels) {
+  const samplesPerMs = sampleRate * channels / 1000;
+  for (let index = 0; index < samples.length; index += 1) {
+    if (ratioFromSample(samples[index]) > thresholdRatio) return Math.round(index / samplesPerMs);
+  }
+  return null;
+}
+
+function trailingBelowThresholdMs(samples, thresholdRatio, sampleRate, channels) {
+  const samplesPerMs = sampleRate * channels / 1000;
+  let count = 0;
+  for (let index = samples.length - 1; index >= 0; index -= 1) {
+    if (ratioFromSample(samples[index]) > thresholdRatio) break;
+    count += 1;
+  }
+  return Math.round(count / samplesPerMs);
+}
+
 function parsePcm16WavBoundary(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 44) return { wavBoundaryEvidenceStatus: "unparseable" };
-  if (buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") {
-    return { wavBoundaryEvidenceStatus: "unsupported" };
+  if (!Buffer.isBuffer(buffer) || buffer.length < 44) return { wavBoundaryEvidenceStatus: 'unreadable_wav' };
+  if (buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') {
+    return { wavBoundaryEvidenceStatus: 'unsupported_wav_format' };
   }
   let fmt = null;
   let dataOffset = null;
   let dataSize = null;
   let offset = 12;
   while (offset + 8 <= buffer.length) {
-    const id = buffer.toString("ascii", offset, offset + 4);
+    const id = buffer.toString('ascii', offset, offset + 4);
     const size = buffer.readUInt32LE(offset + 4);
     const chunkStart = offset + 8;
     const nextOffset = chunkStart + size + (size % 2);
     if (chunkStart + size > buffer.length) break;
-    if (id === "fmt " && size >= 16) {
+    if (id === 'fmt ' && size >= 16) {
       fmt = {
         audioFormat: buffer.readUInt16LE(chunkStart),
         channels: buffer.readUInt16LE(chunkStart + 2),
         sampleRate: buffer.readUInt32LE(chunkStart + 4),
         bitsPerSample: buffer.readUInt16LE(chunkStart + 14),
       };
-    } else if (id === "data") {
+    } else if (id === 'data') {
       dataOffset = chunkStart;
       dataSize = size;
     }
     offset = nextOffset;
   }
-  if (!fmt || dataOffset === null || dataSize === null) return { wavBoundaryEvidenceStatus: "unparseable" };
+  if (!fmt || dataOffset === null || dataSize === null) return { wavBoundaryEvidenceStatus: 'unreadable_wav' };
   if (fmt.audioFormat !== 1 || fmt.bitsPerSample !== 16 || (fmt.channels !== 1 && fmt.channels !== 2) || fmt.sampleRate <= 0) {
     return {
-      wavBoundaryEvidenceStatus: "unsupported",
+      wavBoundaryEvidenceStatus: 'unsupported_wav_format',
       wavSampleRate: fmt.sampleRate,
       wavBitsPerSample: fmt.bitsPerSample,
       wavChannels: fmt.channels,
     };
   }
   const sampleCount = Math.floor(dataSize / 2);
-  if (sampleCount < 2) return { wavBoundaryEvidenceStatus: "unparseable" };
+  if (sampleCount < 2) return { wavBoundaryEvidenceStatus: 'unreadable_wav' };
   const samples = Array.from({ length: sampleCount }, (_, index) => buffer.readInt16LE(dataOffset + index * 2));
+  const frameCount = Math.floor(sampleCount / fmt.channels);
   const maxNonOverlappingEdgeSamples = Math.max(1, Math.floor(sampleCount / 2));
   const edgeSampleCount = Math.max(1, Math.min(maxNonOverlappingEdgeSamples, Math.floor(fmt.sampleRate * fmt.channels * WAV_BOUNDARY_WINDOW_MS / 1000)));
   const startMetrics = scanWindowMetrics(samples, 0, edgeSampleCount);
@@ -728,6 +813,10 @@ function parsePcm16WavBoundary(buffer) {
   const lastSampleSignedRatio = roundedRatio(samples[sampleCount - 1] / 32768);
   const startBoundaryDeltaRatio = firstSampleRatio;
   const endBoundaryDeltaRatio = lastSampleRatio;
+  const overallPeakRatio = roundedRatio(Math.max(...samples.map((sample) => ratioFromSample(sample))));
+  const clippingSuspect = overallPeakRatio !== null && overallPeakRatio >= 0.999;
+  const suddenAmplitudeJumpSuspect = startMetrics.nearZeroToHighJumpRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO || endMetrics.nearZeroToHighJumpRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO;
+  const zeroCrossingRisk = (startMetrics.zeroCrossingCount === 0 && startMetrics.peakRatio > WAV_EDGE_PEAK_WARN_RATIO) || (endMetrics.zeroCrossingCount === 0 && endMetrics.peakRatio > WAV_EDGE_PEAK_WARN_RATIO);
   const startSuspect = startBoundaryDeltaRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO
     || startMetrics.nearZeroToHighJumpRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO
     || startMetrics.maxAdjacentDeltaRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO
@@ -736,48 +825,64 @@ function parsePcm16WavBoundary(buffer) {
     || endMetrics.nearZeroToHighJumpRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO
     || endMetrics.maxAdjacentDeltaRatio > WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO
     || endMetrics.peakRatio > WAV_EDGE_PEAK_WARN_RATIO;
-  const location = startSuspect && endSuspect ? "segment_start_and_end" : startSuspect ? "segment_start" : endSuspect ? "segment_end" : "none";
+  const location = startSuspect && endSuspect ? 'segment_start_and_end' : startSuspect ? 'segment_start' : endSuspect ? 'segment_end' : 'none';
   const clickSuspected = startSuspect || endSuspect;
   return {
-    wavBoundaryEvidenceStatus: "ok",
+    wavBoundaryEvidenceStatus: 'present',
     wavSampleRate: fmt.sampleRate,
     wavBitsPerSample: fmt.bitsPerSample,
     wavChannels: fmt.channels,
+    wavFrameCount: frameCount,
+    wavDurationMs: Math.round(frameCount / fmt.sampleRate * 1000),
+    wavOverallPeakRatio: overallPeakRatio,
+    wavClippingSuspected: clippingSuspect,
     wavFirstSampleRatio: firstSampleRatio,
     wavLastSampleRatio: lastSampleRatio,
     wavFirstSampleSignedRatio: firstSampleSignedRatio,
     wavLastSampleSignedRatio: lastSampleSignedRatio,
     wavStartEdgePeakRatio: startMetrics.peakRatio,
     wavEndEdgePeakRatio: endMetrics.peakRatio,
+    wavStartPeakAbs: startMetrics.peakAbs,
+    wavEndPeakAbs: endMetrics.peakAbs,
+    wavStartRmsRatio: startMetrics.rmsRatio,
+    wavEndRmsRatio: endMetrics.rmsRatio,
     wavStartMaxAdjacentDeltaRatio: startMetrics.maxAdjacentDeltaRatio,
     wavEndMaxAdjacentDeltaRatio: endMetrics.maxAdjacentDeltaRatio,
     wavStartNearZeroToHighJumpRatio: startMetrics.nearZeroToHighJumpRatio,
     wavEndNearZeroToHighJumpRatio: endMetrics.nearZeroToHighJumpRatio,
+    wavFirstNonZeroOrAboveThresholdMs: firstAboveThresholdMs(samples, WAV_NEAR_ZERO_SAMPLE_RATIO, fmt.sampleRate, fmt.channels),
+    wavTrailingBelowThresholdMs: trailingBelowThresholdMs(samples, WAV_NEAR_ZERO_SAMPLE_RATIO, fmt.sampleRate, fmt.channels),
     wavStartBoundaryDeltaRatio: startBoundaryDeltaRatio,
     wavEndBoundaryDeltaRatio: endBoundaryDeltaRatio,
     wavStartBoundaryClickSuspected: startSuspect,
     wavEndBoundaryClickSuspected: endSuspect,
+    wavSuddenAmplitudeJumpSuspected: suddenAmplitudeJumpSuspect,
+    wavZeroCrossingRisk: zeroCrossingRisk,
     audioBoundaryClickSuspected: clickSuspected,
     audioBoundaryClickLocation: location,
-    audioBoundaryClickArtifactClass: clickSuspected ? "COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT" : null,
+    audioBoundaryClickArtifactClass: clickSuspected ? 'COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT_SUSPECTED' : null,
   };
 }
 
 async function analyzeSegmentRecordWavBoundary(exportDir, record) {
-  const candidates = segmentWavPathCandidates(exportDir, record);
-  if (!candidates.length) return { wavBoundaryEvidenceStatus: "missing" };
-  for (const candidate of candidates) {
+  const plan = segmentWavPathCandidates(exportDir, record);
+  if (!plan.candidates.length) {
+    return { wavBoundaryEvidenceStatus: plan.unresolvedAudioUri ? 'unresolved_audio_uri' : 'missing' };
+  }
+  for (const candidate of plan.candidates) {
     try {
-      const buffer = await readFile(candidate);
-      if (buffer.length > WAV_PARSE_MAX_BYTES) return { wavBoundaryEvidenceStatus: "too_large" };
-      return parsePcm16WavBoundary(buffer);
+      const buffer = await readFile(candidate.path);
+      if (buffer.length > WAV_PARSE_MAX_BYTES) {
+        return { wavBoundaryEvidenceStatus: 'too_large_wav', wavArtifactSource: candidate.source };
+      }
+      return { ...parsePcm16WavBoundary(buffer), wavArtifactSource: candidate.source };
     } catch (error) {
-      const code = error && typeof error === "object" && "code" in error ? error.code : "";
-      if (code === "ENOENT") continue;
-      return { wavBoundaryEvidenceStatus: "unreadable" };
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : '';
+      if (code === 'ENOENT') continue;
+      return { wavBoundaryEvidenceStatus: 'unreadable_wav', wavArtifactSource: candidate.source };
     }
   }
-  return { wavBoundaryEvidenceStatus: "missing" };
+  return { wavBoundaryEvidenceStatus: plan.hasAudioUri ? 'artifact_file_missing' : 'missing' };
 }
 
 async function enrichSegmentPlaybackRecordsWithWavBoundaryAnalysis(exportDir, records) {
@@ -797,9 +902,10 @@ function segmentAudioBoundaryWarnings(record) {
   const rec = asRecord(record);
   const warnings = [];
   if (rec.audioBoundaryClickSuspected === true) {
-    warnings.push("AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED");
-    if (typeof rec.audioBoundaryClickArtifactClass === "string" && rec.audioBoundaryClickArtifactClass) warnings.push(rec.audioBoundaryClickArtifactClass);
+    warnings.push('AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED');
+    if (typeof rec.audioBoundaryClickArtifactClass === 'string' && rec.audioBoundaryClickArtifactClass) warnings.push(rec.audioBoundaryClickArtifactClass);
   }
+  if (rec.wavClippingSuspected === true) warnings.push('WAV_CLIPPING_SUSPECTED');
   return warnings;
 }
 
@@ -808,23 +914,30 @@ function segmentAudioBoundaryClickEvent(record) {
   if (rec.audioBoundaryClickSuspected !== true) return null;
   return {
     segment: segmentAudioBoundarySegmentKey(record),
-    class: firstString(rec, ["audioBoundaryClickArtifactClass"]) || "AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED",
-    location: firstString(rec, ["audioBoundaryClickLocation"]) || "segment_boundary",
+    class: firstString(rec, ['audioBoundaryClickArtifactClass']) || 'AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED',
+    location: firstString(rec, ['audioBoundaryClickLocation']) || 'segment_boundary',
   };
 }
 
 function segmentAudioBoundaryTransitionClickEvent(record, next) {
-  const currentLastSample = firstNumber(record, ["wavLastSampleSignedRatio"]);
-  const nextFirstSample = firstNumber(next, ["wavFirstSampleSignedRatio"]);
+  const currentLastSample = firstNumber(record, ['wavLastSampleSignedRatio']);
+  const nextFirstSample = firstNumber(next, ['wavFirstSampleSignedRatio']);
   if (currentLastSample === null || nextFirstSample === null) return null;
   const transitionDeltaRatio = roundedRatio(Math.abs(nextFirstSample - currentLastSample));
   if (transitionDeltaRatio === null || transitionDeltaRatio <= WAV_BOUNDARY_DISCONTINUITY_WARN_RATIO) return null;
   const fileBoundarySuspected = asRecord(record).wavEndBoundaryClickSuspected === true || asRecord(next).wavStartBoundaryClickSuspected === true;
+  const transitionGapMs = nonNegativeDeltaMs(firstNumber(record, ['endedAt', 'ttsFirstSegmentPlaybackEndedAt']), firstNumber(next, ['startedAt', 'segmentPlaybackPlayResolvedAt', 'ttsFirstSegmentPlaybackStartedAt']));
   return {
     segment: `${segmentAudioBoundarySegmentKey(record)}->${segmentAudioBoundarySegmentKey(next)}`,
-    class: fileBoundarySuspected ? "COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT" : "BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT",
-    location: "playback_transition",
+    class: fileBoundarySuspected ? 'COSYVOICE3_CHUNK_BOUNDARY_AUDIO_ARTIFACT_SUSPECTED' : 'BROWSER_SEGMENT_TRANSITION_CLICK_ARTIFACT_SUSPECTED',
+    location: 'playback_transition',
+    transitionClickSuspect: true,
     transitionDeltaRatio,
+    previousSegmentEndSampleSignedRatio: currentLastSample,
+    nextSegmentStartSampleSignedRatio: nextFirstSample,
+    previousSegmentEndPeakRatio: firstNumber(record, ['wavEndEdgePeakRatio']),
+    nextSegmentStartPeakRatio: firstNumber(next, ['wavStartEdgePeakRatio']),
+    transitionGapMs,
   };
 }
 
@@ -935,6 +1048,7 @@ function buildSegmentTimingSummary(records) {
   const lowEnergyWarnings = [];
   const audioBoundaryWarnings = [];
   const audioBoundaryClickEvents = [];
+  const audioBoundaryTransitionStats = [];
   const audioBoundaryEvidenceStatuses = [];
   for (let index = 0; index < ordered.length; index += 1) {
     const record = ordered[index];
@@ -981,7 +1095,8 @@ function buildSegmentTimingSummary(records) {
       const transitionClickEvent = segmentAudioBoundaryTransitionClickEvent(record, next);
       if (transitionClickEvent) {
         audioBoundaryClickEvents.push(transitionClickEvent);
-        audioBoundaryWarnings.push("AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED", transitionClickEvent.class);
+        audioBoundaryTransitionStats.push(transitionClickEvent);
+        audioBoundaryWarnings.push('AUDIO_BOUNDARY_CLICK_ARTIFACT_SUSPECTED', transitionClickEvent.class);
       }
     }
     segmentStats.push({
@@ -1017,20 +1132,33 @@ function buildSegmentTimingSummary(records) {
       wavBitsPerSample: firstNumber(record, ["wavBitsPerSample", "bitsPerSample"]),
       wavChannels: firstNumber(record, ["wavChannels", "channels"]),
       wavBoundaryEvidenceStatus: firstString(record, ["wavBoundaryEvidenceStatus"]) || null,
+      wavArtifactSource: firstString(record, ["wavArtifactSource"]) || null,
+      wavDurationMs: firstNumber(record, ["wavDurationMs"]),
+      wavFrameCount: firstNumber(record, ["wavFrameCount"]),
+      wavOverallPeakRatio: firstNumber(record, ["wavOverallPeakRatio"]),
+      wavClippingSuspected: firstBoolean(record, ["wavClippingSuspected"]),
       wavFirstSampleRatio: firstNumber(record, ["wavFirstSampleRatio"]),
       wavLastSampleRatio: firstNumber(record, ["wavLastSampleRatio"]),
       wavFirstSampleSignedRatio: firstNumber(record, ["wavFirstSampleSignedRatio"]),
       wavLastSampleSignedRatio: firstNumber(record, ["wavLastSampleSignedRatio"]),
       wavStartEdgePeakRatio: firstNumber(record, ["wavStartEdgePeakRatio"]),
       wavEndEdgePeakRatio: firstNumber(record, ["wavEndEdgePeakRatio"]),
+      wavStartPeakAbs: firstNumber(record, ["wavStartPeakAbs"]),
+      wavEndPeakAbs: firstNumber(record, ["wavEndPeakAbs"]),
+      wavStartRmsRatio: firstNumber(record, ["wavStartRmsRatio"]),
+      wavEndRmsRatio: firstNumber(record, ["wavEndRmsRatio"]),
       wavStartMaxAdjacentDeltaRatio: firstNumber(record, ["wavStartMaxAdjacentDeltaRatio"]),
       wavEndMaxAdjacentDeltaRatio: firstNumber(record, ["wavEndMaxAdjacentDeltaRatio"]),
       wavStartNearZeroToHighJumpRatio: firstNumber(record, ["wavStartNearZeroToHighJumpRatio"]),
       wavEndNearZeroToHighJumpRatio: firstNumber(record, ["wavEndNearZeroToHighJumpRatio"]),
+      wavFirstNonZeroOrAboveThresholdMs: firstNumber(record, ["wavFirstNonZeroOrAboveThresholdMs"]),
+      wavTrailingBelowThresholdMs: firstNumber(record, ["wavTrailingBelowThresholdMs"]),
       wavStartBoundaryDeltaRatio: firstNumber(record, ["wavStartBoundaryDeltaRatio"]),
       wavEndBoundaryDeltaRatio: firstNumber(record, ["wavEndBoundaryDeltaRatio"]),
       wavStartBoundaryClickSuspected: firstBoolean(record, ["wavStartBoundaryClickSuspected"]),
       wavEndBoundaryClickSuspected: firstBoolean(record, ["wavEndBoundaryClickSuspected"]),
+      wavSuddenAmplitudeJumpSuspected: firstBoolean(record, ["wavSuddenAmplitudeJumpSuspected"]),
+      wavZeroCrossingRisk: firstBoolean(record, ["wavZeroCrossingRisk"]),
       audioBoundaryClickSuspected: firstBoolean(record, ["audioBoundaryClickSuspected"]),
       audioBoundaryClickLocation: firstString(record, ["audioBoundaryClickLocation"]) || null,
       audioBoundaryClickArtifactClass: firstString(record, ["audioBoundaryClickArtifactClass"]) || null,
@@ -1054,6 +1182,7 @@ function buildSegmentTimingSummary(records) {
     audioBoundaryClickSuspectSegments: audioBoundaryClickEvents.map((event) => event.segment).filter(Boolean).slice(0, 64),
     audioBoundaryClickClassCounts: warningCountMap(audioBoundaryClickEvents.map((event) => event.class).filter(Boolean)),
     audioBoundaryClickLocationCounts: warningCountMap(audioBoundaryClickEvents.map((event) => event.location).filter(Boolean)),
+    audioBoundaryTransitionStats,
     audioBoundaryEvidenceStatusCounts: warningCountMap(audioBoundaryEvidenceStatuses),
     segmentGapWarnings: [...new Set([...warnings, ...gapSources, ...lowEnergyWarnings, ...audioBoundaryWarnings])],
   };
@@ -1581,6 +1710,7 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     audioBoundaryClickSuspectSegments: mainStreamingTimingSummary.audioBoundaryClickSuspectSegments,
     audioBoundaryClickClassCounts: mainStreamingTimingSummary.audioBoundaryClickClassCounts,
     audioBoundaryClickLocationCounts: mainStreamingTimingSummary.audioBoundaryClickLocationCounts,
+    audioBoundaryTransitionStats: mainStreamingTimingSummary.audioBoundaryTransitionStats,
     audioBoundaryEvidenceStatusCounts: mainStreamingTimingSummary.audioBoundaryEvidenceStatusCounts,
     segmentGapWarnings: [...new Set(segmentGapWarnings)],
     cosyVoice3ProsodyOrBoundaryArtifactSuspectedByOwnerNote: ownerProsodyArtifactSuspected === true,
@@ -1886,6 +2016,10 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     streamingSegmentPlaybackRecordCount: streamingSegmentRecords.length,
     streamingSegmentPlayedTrueCount: countPlayedSegmentRecords(streamingSegmentRecords),
     streamingSegmentPlaybackTruthStatus: classifySegmentPlaybackTruth(streamingSegmentRecords),
+    audioBoundaryEvidenceStatusCounts: warningCountMap(streamingSegmentRecords.map((record) => firstString(record, ["wavBoundaryEvidenceStatus"]))),
+    audioBoundaryClickClassCounts: mergeCountMaps(turns.map((turn) => turn.audioBoundaryClickClassCounts)),
+    audioBoundaryClickLocationCounts: mergeCountMaps(turns.map((turn) => turn.audioBoundaryClickLocationCounts)),
+    audioBoundaryClickSuspectCount: turns.reduce((sum, turn) => sum + (typeof turn.audioBoundaryClickSuspectCount === 'number' ? turn.audioBoundaryClickSuspectCount : 0), 0),
     playedTrueCount: playbackRecords.filter((record) => asRecord(record).played === true).length,
     turns,
     aggregate: buildAggregate(turns),
