@@ -8,6 +8,17 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+
+## Long-Form Narrative Handoff Runtime Integration Plan
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RUNTIME-INTEGRATION-PLAN-01` is REVIEW READY / NO_COMMIT on baseline `647e7c5bd38a98b989346a93cd1f96f17304d654`. It adds Doc 243: `Docs/243_JOI_Long_Form_Narrative_Handoff_Runtime_Integration_Plan_zh.md`.
+
+The plan answers how the landed DEC-153 helper should enter live voice without breaking speakable safety or first-speakable streaming behavior. Recommendation: do not wire `evaluateLongFormNarrativeHandoffPolicy()` directly into live text rewriting. Keep the helper as offline contract first, then add default-off `JOI_LONG_FORM_NARRATIVE_HANDOFF_V0` runtime evaluation that only emits bounded warnings/evidence. Only a later, separately authorized WP should enable gated response shaping; prompt policy changes come even later.
+
+Doc 243 compares five integration points: offline analyzer / QA contract, speakable output contract, orchestrator response shaping, LLM system prompt / prompt policy, and `deliveryIntent` / long-form mode detector. It recommends a phased path: warning-only evidence, detector evidence, response shaping for explicit Story / Explanation / Comfort / Playful long-form scenes, then Owner live smoke. Production default remains unchanged.
+
+Recommended next WP after landing: `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RUNTIME-EVAL-GATE-01`. This current WP is docs-only; it changes no `src/**`, `public/**`, or `tests/**`, does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, changes no provider route/model/interface/default, touches no `.env` or secrets, touches no persistent tunnels/Gemma tmux, and leaves Walla WEM unread and untouched.
+
 ## Long-Form Narrative Handoff Implementation
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-IMPLEMENT-01` is REVIEW READY / NO_COMMIT on baseline `f5126f1a73c2c806b6ed61e717762464e394fa28`. It follows the landed fixtures commit `f5126f1` and turns DEC-153 from test-local fixture heuristics into a pure offline voice policy helper: `src/voice/longFormNarrativeHandoff.ts`.

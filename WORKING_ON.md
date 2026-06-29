@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-IMPLEMENT-01` |
-| 名称 / Name | Long-Form Narrative Handoff Implementation |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RUNTIME-INTEGRATION-PLAN-01` |
+| 名称 / Name | Long-Form Narrative Handoff Runtime Integration Plan |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `f5126f1a73c2c806b6ed61e717762464e394fa28` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `647e7c5bd38a98b989346a93cd1f96f17304d654` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：offline code/test implementation only. Adds pure helper `src/voice/longFormNarrativeHandoff.ts` with policy version `dec-153-v0` and routes the existing long-form narrative fixtures through it. The helper reports bounded contract checks for Story / Explanation / Comfort / Playful / Narrative Ending without changing runtime prompts, orchestrator behavior, provider routes/models/interfaces/defaults, or production defaults. TDD RED was observed first on missing source policy helper; focused test is now GREEN. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only runtime integration plan. Adds Doc 243 to define the phased path from the landed DEC-153 helper into live voice evidence: keep `evaluateLongFormNarrativeHandoffPolicy()` offline first, add default-off `JOI_LONG_FORM_NARRATIVE_HANDOFF_V0` warning-only runtime evaluation, then later consider gated response shaping before any prompt policy. No `src/**`, `public/**`, `tests/**`, provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
