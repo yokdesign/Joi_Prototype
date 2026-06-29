@@ -9,6 +9,16 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## Bounded Affective Self-State Research Record
+
+`WP-JOI-BOUNDED-AFFECTIVE-SELF-STATE-RESEARCH-RECORD-01` is REVIEW READY / NO_COMMIT on baseline `7fadd19d814a313e85182e4aa224ade877df9525`. It adds Doc 245: `Docs/245_JOI_Bounded_Affective_Self_State_Research_zh.md`.
+
+Bounded Affective Self-State is a research record only. Do not implement EmotionAuthority before the voice-chain completion gate and explicit Owner authorization. The preserved conclusion is: JOI may have bounded system affect, but JOI must not use her affect to solicit, control, retain, or create obligation for the user.
+
+The record is gate-held and not for runtime implementation yet. It does not authorize changes to `duplexOrchestrator`, TTS providers, browser queue, prompt main chain, provider routes/models/interfaces/defaults, production defaults, emotion state machine, roadshow signal, frozen paths, persistent tunnels, or Gemma tmux. It also does not authorize runtime/browser/OPC E2E or provider calls (`/recognize`, `/synthesize`, `/stream_synthesize`).
+
+Recommended next after landing: keep this as future Emotion Authority input until voice-chain completion is stable; then open a separate evaluation WP before any runtime design or implementation.
+
 ## Long-Form Narrative Handoff Shaping Fixtures 02
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-FIXTURES-02` is REVIEW READY / NO_COMMIT on baseline `d0437e868ba00c1dab2eea7d0eecc43254467272`. It follows the landed shaping gate by expanding offline fixtures and bounded candidate-quality evidence before any live output rewrite is considered.

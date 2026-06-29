@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-FIXTURES-02` |
-| 名称 / Name | Long-Form Narrative Handoff Shaping Fixtures 02 |
+| ID | `WP-JOI-BOUNDED-AFFECTIVE-SELF-STATE-RESEARCH-RECORD-01` |
+| 名称 / Name | Bounded Affective Self-State Research Record |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `d0437e868ba00c1dab2eea7d0eecc43254467272` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `7fadd19d814a313e85182e4aa224ade877df9525` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：fixtures/text-smoke follow-up for the landed default-off shaping gate. Adds mode-specific candidate-quality assertions and bounded `candidateTone` / `candidateRisk` evidence for Story, Explanation, Comfort, and Playful shaping candidates, while guarding short confirmations, code/command output, and explicit full-article/report requests as no-candidate paths. Runtime assistant text, speakable text, and TTS request text remain unchanged and `rewriteApplied=false`. Owner Continuous export, debug UI timeline fields, and offline analyzer surface candidate evidence only. No provider route/model/interface/default change, production default behavior change, live output rewrite, speakable text rewrite, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Current docs-only WP records Bounded Affective Self-State research as Doc 245. It does not authorize runtime EmotionAuthority implementation and remains gated behind voice-chain completion plus separate Owner authorization. No `src/**`, `public/**`, `tests/**`, prompt-chain, TTS provider, browser queue, provider route/model/interface/default, production default, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret, persistent tunnel, Gemma tmux, stage/commit/push, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
