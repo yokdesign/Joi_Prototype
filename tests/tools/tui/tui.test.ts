@@ -31,6 +31,10 @@ import {
   createMockFetcher,
 } from "../../../src/tools/tui/mock.js";
 import {
+  buildMockGlobalObservationFrame,
+  createLatencyMatrixTracker,
+} from "../../../src/tools/tui/global.js";
+import {
   createWakeupSignal,
   runPollLoop,
   type UiState,
@@ -77,6 +81,14 @@ function baseCliArgs(overrides: Partial<CliArgs> = {}): CliArgs {
     noInteractive: false,
     noColor: false,
     color: false,
+    profile: "core",
+    opcHost: "joi-opc-4x4090",
+    gemmaUrl: "http://127.0.0.1:18088/v1",
+    ttsUrl: null,
+    asrUrl: null,
+    publicUrl: null,
+    latencyWindow: 24,
+    probeTimeoutMs: 2000,
     unknownArgs: [],
     ...overrides,
   };
@@ -114,7 +126,59 @@ describe("himo-tui — CLI parsing (Phase 1 + Phase 2)", () => {
     expect(args.noInteractive).toBe(false);
     expect(args.noColor).toBe(false);
     expect(args.color).toBe(false);
+    expect(args.profile).toBe("core");
+    expect(args.opcHost).toBe("joi-opc-4x4090");
+    expect(args.gemmaUrl).toBe("http://127.0.0.1:18088/v1");
+    expect(args.ttsUrl).toBeNull();
+    expect(args.asrUrl).toBeNull();
+    expect(args.publicUrl).toBeNull();
+    expect(args.latencyWindow).toBe(24);
+    expect(args.probeTimeoutMs).toBe(2000);
     expect(args.unknownArgs).toEqual([]);
+  });
+
+  it("parses global flight deck profile and probe flags", () => {
+    const args = parseArgs([
+      "--profile",
+      "himo-opc",
+      "--opc-host",
+      "opc-alias",
+      "--gemma-url",
+      "http://127.0.0.1:18088/v1",
+      "--tts-url",
+      "http://127.0.0.1:18897",
+      "--asr-url",
+      "http://127.0.0.1:18900",
+      "--public-url",
+      "https://example.trycloudflare.com/v1",
+      "--latency-window",
+      "8",
+      "--probe-timeout-ms",
+      "750",
+    ]);
+    expect(args.profile).toBe("himo-opc");
+    expect(args.opcHost).toBe("opc-alias");
+    expect(args.gemmaUrl).toBe("http://127.0.0.1:18088/v1");
+    expect(args.ttsUrl).toBe("http://127.0.0.1:18897");
+    expect(args.asrUrl).toBe("http://127.0.0.1:18900");
+    expect(args.publicUrl).toBe("https://example.trycloudflare.com/v1");
+    expect(args.latencyWindow).toBe(8);
+    expect(args.probeTimeoutMs).toBe(750);
+  });
+
+  it("rejects invalid profile and non-positive global probe numbers", () => {
+    const args = parseArgs([
+      "--profile",
+      "unsafe",
+      "--latency-window",
+      "0",
+      "--probe-timeout-ms",
+      "-1",
+    ]);
+    expect(args.profile).toBe("core");
+    expect(args.latencyWindow).toBe(24);
+    expect(args.probeTimeoutMs).toBe(2000);
+    expect(args.unknownArgs).toContain("--profile=unsafe");
   });
 
   it("Phase 4A-ii: parses --no-interactive into noInteractive=true", () => {
@@ -366,6 +430,63 @@ describe("himo-tui — mock snapshot render", () => {
 
   it("Phase 4A-ii: default mock snapshot does NOT render the help overlay", () => {
     expect(output).not.toContain("Help — toggle with [h]");
+  });
+});
+
+// ---------- Global flight deck render ---------------------------------------
+
+describe("himo-tui — global flight deck render", () => {
+  const base = buildMockSnapshot({
+    target: "http://127.0.0.1:8891",
+    label: "himo-kl-joi",
+  });
+  const snapshot: Snapshot = {
+    ...base,
+    global: buildMockGlobalObservationFrame({
+      capturedAtMs: base.capturedAtMs,
+      profile: "himo-opc",
+      target: base.target,
+      label: base.label,
+    }),
+  };
+  const output = renderSnapshot(snapshot, { forceWidth: 140 });
+
+  it("renders five global pages including latency and evidence/safety", () => {
+    expect(output).toContain("1 OVERVIEW");
+    expect(output).toContain("2 VOICE PIPELINE");
+    expect(output).toContain("3 OPC / MODELS");
+    expect(output).toContain("4 LATENCY");
+    expect(output).toContain("5 EVIDENCE");
+    expect(output).toContain("[ 04  LATENCY  REMOTE TO LOCAL ]");
+    expect(output).toContain("[ 05  EVIDENCE / SAFETY  READ ONLY ]");
+  });
+
+  it("renders all required remote-to-local latency matrix rows", () => {
+    const labels = [
+      "Win11 -> HIMO SSH",
+      "Win11 -> HIMO runtime tunnel",
+      "HIMO -> OPC SSH",
+      "HIMO -> OPC Gemma service",
+      "HIMO -> OPC ASR service",
+      "HIMO -> OPC TTS service",
+      "Win11 -> HIMO -> OPC Gemma",
+      "Win11 -> public endpoint / Warp / Cloudflare proxy",
+    ];
+    for (const label of labels) expect(output).toContain(label);
+    expect(output).toContain("p50=");
+    expect(output).toContain("p95=");
+    expect(output).toContain("max=");
+  });
+
+  it("renders model, tunnel, evidence, and safety summaries without raw secrets", () => {
+    expect(output).toContain("gemma-4-31b-jang-crack-Q8_0");
+    expect(output).toContain("mmproj");
+    expect(output).toContain("tunnel");
+    expect(output).toContain("WORKING_ON");
+    expect(output).toContain("Walla WEM unread");
+    expect(output).toContain("no recognize/synthesize");
+    expect(output).not.toContain("sk-");
+    expect(output).not.toContain("Authorization");
   });
 });
 
@@ -654,6 +775,66 @@ describe("himo-tui — StatsTracker (Phase 2)", () => {
   });
 });
 
+// ---------- Global latency matrix stats -------------------------------------
+
+describe("himo-tui — global latency matrix stats", () => {
+  it("keeps a bounded rolling window and computes p50 / p95 / max", () => {
+    const tracker = createLatencyMatrixTracker(3);
+    tracker.record({
+      id: "gemma",
+      label: "HIMO -> OPC Gemma service",
+      status: "ok",
+      tcpConnectMs: 10,
+      httpHealthMs: 20,
+      wsRttMs: null,
+      sshProbeMs: null,
+      errorClass: null,
+      lastOkAt: 1000,
+    });
+    tracker.record({
+      id: "gemma",
+      label: "HIMO -> OPC Gemma service",
+      status: "ok",
+      tcpConnectMs: 20,
+      httpHealthMs: 40,
+      wsRttMs: null,
+      sshProbeMs: null,
+      errorClass: null,
+      lastOkAt: 2000,
+    });
+    const row = tracker.record({
+      id: "gemma",
+      label: "HIMO -> OPC Gemma service",
+      status: "degraded",
+      tcpConnectMs: 30,
+      httpHealthMs: 60,
+      wsRttMs: null,
+      sshProbeMs: null,
+      errorClass: "HTTP_503",
+      lastOkAt: 2000,
+    });
+    expect(row.p50).toBe(40);
+    expect(row.p95).toBe(60);
+    expect(row.max).toBe(60);
+    expect(row.samples).toBe(3);
+
+    const tail = tracker.record({
+      id: "gemma",
+      label: "HIMO -> OPC Gemma service",
+      status: "ok",
+      tcpConnectMs: 5,
+      httpHealthMs: 5,
+      wsRttMs: null,
+      sshProbeMs: null,
+      errorClass: null,
+      lastOkAt: 3000,
+    });
+    expect(tail.samples).toBe(3);
+    expect(tail.p50).toBe(40);
+    expect(tail.max).toBe(60);
+  });
+});
+
 // ---------- pollLoop ---------------------------------------------------------
 
 function spyMockFetcher(): {
@@ -808,6 +989,29 @@ describe("himo-tui — runPollLoop (Phase 2)", () => {
     expect(blob).toContain(READ_ONLY_BANNER);
     expect(blob).toContain("count=5");
     expect(blob).toContain("cap=5");
+  });
+
+  it("threads a global observation frame into rendered output", async () => {
+    const { fetcher } = spyMockFetcher();
+    const writes: string[] = [];
+    await runPollLoop({
+      args: baseCliArgs({ profile: "himo-opc", noClear: true, maxFrames: 1 }),
+      fetcher,
+      maxFrames: 1,
+      sleeper: async () => undefined,
+      writer: (s) => writes.push(s),
+      globalFrameProvider: async (snapshot) =>
+        buildMockGlobalObservationFrame({
+          capturedAtMs: snapshot.capturedAtMs,
+          profile: "himo-opc",
+          target: snapshot.target,
+          label: snapshot.label,
+        }),
+    });
+    const blob = writes.join("");
+    expect(blob).toContain("[ 04  LATENCY  REMOTE TO LOCAL ]");
+    expect(blob).toContain("Win11 -> HIMO -> OPC Gemma");
+    expect(blob).toContain("Walla WEM unread");
   });
 
   it("Phase 4A-iii: stats!=null current line carries a gauge bar after last=Xms", async () => {
@@ -1282,6 +1486,7 @@ describe("himo-tui — source-grep read-only invariants", () => {
       "screen.ts",
       "render.ts",
       "ws.ts",
+      "global.ts",
       // Phase 4A-vi: sparkline.ts is a pure rendering helper (no
       // network, no fs, no stdin / stdout side-effect) — verify the
       // mutation-verb invariant continues to hold after the
@@ -1293,6 +1498,17 @@ describe("himo-tui — source-grep read-only invariants", () => {
         expect(src).not.toMatch(pat);
       }
     }
+  });
+
+  it("global.ts keeps shell probes on a read-only allowlist", () => {
+    const src = readFileSync(resolve(SRC_TUI, "global.ts"), "utf8");
+    expect(src).toContain("READ_ONLY_SSH_COMMANDS");
+    expect(src).not.toMatch(/\bkill\b/);
+    expect(src).not.toMatch(/\brestart\b/);
+    expect(src).not.toMatch(/\brm\s+-/);
+    expect(src).not.toMatch(/docker\s+exec/);
+    expect(src).not.toMatch(/tmux\s+kill/);
+    expect(src).not.toMatch(/\bwriteFileSync\b/);
   });
 
   it("Phase 4A-vi: sparkline.ts contains NO fetch / socket.send / write call sites", () => {

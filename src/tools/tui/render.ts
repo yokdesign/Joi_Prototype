@@ -42,6 +42,9 @@ import {
   HISTORY_CAP_DEFAULT,
   READ_ONLY_BANNER,
   type EndpointStatsSnapshot,
+  type GlobalObservationFrame,
+  type LatencyMatrixRow,
+  type ProbeStatus,
   type RoadshowSignal,
   type Snapshot,
   type WsObserverStateSnapshot,
@@ -131,7 +134,7 @@ export function renderSnapshot(
 
   lines.push(renderDeckHeader(snapshot, fullWidth));
   lines.push(...renderMetricDeck(snapshot, fullWidth));
-  lines.push(renderDeckTabs(fullWidth));
+  lines.push(renderDeckTabs(fullWidth, snapshot.global ?? null));
   lines.push(colorize("─".repeat(fullWidth), panelColor.border));
   lines.push(...renderDeckPanels(snapshot, fullWidth, isWide));
   lines.push(renderFlightDeckFooter(snapshot, fullWidth));
@@ -164,12 +167,20 @@ function joinHeaderSegments(left: string, mid: string, right: string, width: num
 }
 
 function renderMetricDeck(s: Snapshot, width: number): string[] {
-  const cards = [
-    { title: "runtime", value: runtimeStatusValue(s), line: gaugeLine(s.health.ok ? 1 : 0, panelColor.topbar), color: panelColor.topbar },
-    { title: "opc gpu", value: "N/A", line: gaugeLine(0, stateColor.dim), color: panelColor.health },
-    { title: "model state", value: s.health.ok ? "PENDING" : "BLOCKED", line: gaugeLine(s.health.ok ? 0.35 : 0, stateColor.ok), color: panelColor.history },
-    { title: "token throughput", value: String(s.latencyLastMs) + "ms probe", line: gaugeLine(Math.min(Math.max(s.latencyLastMs, 0) / CURRENT_LATENCY_VISUAL_MAX_MS, 1), panelColor.latency), color: panelColor.latency },
-  ];
+  const g = s.global ?? null;
+  const cards = g != null
+    ? [
+        { title: "runtime", value: statusLabel(g.runtime.status), line: gaugeLine(statusRatio(g.runtime.status), panelColor.topbar), color: panelColor.topbar },
+        { title: "voice", value: `ASR ${g.voicePipeline.asr} / TTS ${g.voicePipeline.tts}`, line: gaugeLine(statusRatio(worstStatus([g.voicePipeline.asr, g.voicePipeline.tts, g.voicePipeline.gemma])), panelColor.health), color: panelColor.health },
+        { title: "opc gpu", value: g.opcGpu.gpuCount == null ? g.opcGpu.status.toUpperCase() : `${g.opcGpu.gpuCount} GPU`, line: gaugeLine(statusRatio(g.opcGpu.status), panelColor.history), color: panelColor.history },
+        { title: "remote latency", value: latencyCardValue(g), line: gaugeLine(latencyCardRatio(g), panelColor.latency), color: panelColor.latency },
+      ]
+    : [
+        { title: "runtime", value: runtimeStatusValue(s), line: gaugeLine(s.health.ok ? 1 : 0, panelColor.topbar), color: panelColor.topbar },
+        { title: "opc gpu", value: "N/A", line: gaugeLine(0, stateColor.dim), color: panelColor.health },
+        { title: "model state", value: s.health.ok ? "PENDING" : "BLOCKED", line: gaugeLine(s.health.ok ? 0.35 : 0, stateColor.ok), color: panelColor.history },
+        { title: "token throughput", value: String(s.latencyLastMs) + "ms probe", line: gaugeLine(Math.min(Math.max(s.latencyLastMs, 0) / CURRENT_LATENCY_VISUAL_MAX_MS, 1), panelColor.latency), color: panelColor.latency },
+      ];
   const cols = width >= 120 ? 4 : 2;
   const rows: string[] = [];
   for (let i = 0; i < cards.length; i += cols) {
@@ -190,17 +201,26 @@ function zipMany(columns: ReadonlyArray<ReadonlyArray<string>>, columnWidth: num
   return rows;
 }
 
-function renderDeckTabs(width: number): string {
-  const tabs = [
-    colorize("1", panelColor.topbar) + " " + colorize("OVERVIEW", ansi.bold),
-    colorize("2", stateColor.dim) + " RUNTIME",
-    colorize("3", stateColor.dim) + " OPC / MODEL",
-    colorize("4", stateColor.dim) + " SAFETY",
-  ];
+function renderDeckTabs(width: number, global: GlobalObservationFrame | null = null): string {
+  const tabs = global == null
+    ? [
+        colorize("1", panelColor.topbar) + " " + colorize("OVERVIEW", ansi.bold),
+        colorize("2", stateColor.dim) + " RUNTIME",
+        colorize("3", stateColor.dim) + " OPC / MODEL",
+        colorize("4", stateColor.dim) + " SAFETY",
+      ]
+    : [
+        colorize("1", panelColor.topbar) + " " + colorize("OVERVIEW", ansi.bold),
+        colorize("2", stateColor.dim) + " VOICE PIPELINE",
+        colorize("3", stateColor.dim) + " OPC / MODELS",
+        colorize("4", stateColor.dim) + " LATENCY",
+        colorize("5", stateColor.dim) + " EVIDENCE",
+      ];
   return clip("  " + tabs.join("    "), width);
 }
 
 function renderDeckPanels(s: Snapshot, width: number, isWide: boolean): string[] {
+  if (s.global != null) return renderGlobalDeckPanels(s.global, width);
   if (!isWide) {
     return [
       ...buildDeckPanel("01", "overview", "system vitals", renderOverviewPanel(s, width - 2), width, true),
@@ -277,6 +297,87 @@ function renderOpcModelPanel(s: Snapshot, innerWidth: number): string[] {
   return rows.map((line) => clip(line, innerWidth));
 }
 
+function renderGlobalDeckPanels(g: GlobalObservationFrame, width: number): string[] {
+  return [
+    ...buildDeckPanel("01", "overview", "global vitals", renderGlobalOverviewPanel(g, width - 2), width, true),
+    ...buildDeckPanel("02", "voice pipeline", "live chain", renderGlobalVoicePanel(g, width - 2), width, false),
+    ...buildDeckPanel("03", "opc / models", "deployment", renderGlobalOpcPanel(g, width - 2), width, false),
+    ...buildDeckPanel("04", "latency", "remote to local", renderGlobalLatencyPanel(g, width - 2), width, false),
+    ...buildDeckPanel("05", "evidence / safety", "read only", renderGlobalEvidenceSafetyPanel(g, width - 2), width, false),
+  ];
+}
+
+function renderGlobalOverviewPanel(g: GlobalObservationFrame, innerWidth: number): string[] {
+  return [
+    alignLabelValue(colorize("PROFILE", stateColor.dim), g.profile, 18),
+    alignLabelValue(colorize("TARGET", stateColor.dim), g.target, 18),
+    alignLabelValue(colorize("LABEL", stateColor.dim), g.label, 18),
+    alignLabelValue(colorize("RUNTIME", stateColor.dim), `${g.runtime.status} ${g.runtime.service}`, 18),
+    alignLabelValue(colorize("ACTIVE WP", stateColor.dim), g.projectWp.activeId, 18),
+    alignLabelValue(colorize("WP STATUS", stateColor.dim), g.projectWp.status, 18),
+    alignLabelValue(colorize("EVIDENCE", stateColor.dim), `${g.evidence.freshness} ${g.evidence.latestSource}`, 18),
+    progressRow("REMOTE LATENCY", latencyCardRatio(g), latencyCardValue(g), innerWidth),
+  ].map((line) => clip(line, innerWidth));
+}
+
+function renderGlobalVoicePanel(g: GlobalObservationFrame, innerWidth: number): string[] {
+  return [
+    alignLabelValue(colorize("ASR", stateColor.dim), statusLabel(g.voicePipeline.asr), 18),
+    alignLabelValue(colorize("TTS", stateColor.dim), statusLabel(g.voicePipeline.tts), 18),
+    alignLabelValue(colorize("GEMMA", stateColor.dim), statusLabel(g.voicePipeline.gemma), 18),
+    alignLabelValue(colorize("TTFA", stateColor.dim), g.voicePipeline.ttfaBand, 18),
+    "",
+    colorize("CURRENT FOCUS", stateColor.dim),
+    g.voicePipeline.currentFocus,
+    "",
+    colorize("bounded evidence only", stateColor.dim),
+  ].map((line) => clip(line, innerWidth));
+}
+
+function renderGlobalOpcPanel(g: GlobalObservationFrame, innerWidth: number): string[] {
+  const rows: string[] = [
+    alignLabelValue(colorize("OPC HOST", stateColor.dim), g.opcGpu.host, 18),
+    alignLabelValue(colorize("GPU", stateColor.dim), `${g.opcGpu.status} ${g.opcGpu.summary}`, 18),
+    "",
+    colorize("MODELS", stateColor.dim),
+  ];
+  for (const model of g.models) {
+    rows.push(clip(`${model.status}  ${model.name}  ${model.size}`, innerWidth));
+    rows.push(clip(`path=${model.path}`, innerWidth));
+    rows.push(clip(`placement=${model.placement}`, innerWidth));
+  }
+  rows.push("", colorize("TUNNELS", stateColor.dim));
+  for (const tunnel of g.tunnels) {
+    rows.push(clip(`${tunnel.status}  tunnel=${tunnel.name}  endpoint=${tunnel.endpoint}`, innerWidth));
+    rows.push(clip(`note=${tunnel.note}`, innerWidth));
+  }
+  return rows.map((line) => clip(line, innerWidth));
+}
+
+function renderGlobalLatencyPanel(g: GlobalObservationFrame, innerWidth: number): string[] {
+  const rows = [colorize("REMOTE-LOCAL LATENCY MATRIX", stateColor.dim)];
+  for (const row of g.latencyMatrix) {
+    rows.push(formatLatencyMatrixRow(row, innerWidth));
+  }
+  return rows.map((line) => clip(line, innerWidth));
+}
+
+function renderGlobalEvidenceSafetyPanel(g: GlobalObservationFrame, innerWidth: number): string[] {
+  const rows: string[] = [
+    colorize("EVIDENCE SOURCES", stateColor.dim),
+    ...g.evidence.sources.map((src) => `source=${src}`),
+    ...g.evidence.notes.map((note) => `note=${note}`),
+    "",
+    colorize("SAFETY", stateColor.dim),
+    `read_only=${String(g.safety.readOnly)} no_runtime_smoke=${String(g.safety.noRuntimeSmoke)}`,
+    `no recognize/synthesize=${String(g.safety.noRecognizeOrSynthesize)}`,
+    `no_env_or_secrets=${String(g.safety.noEnvOrSecrets)}`,
+    `Walla WEM unread=${String(g.safety.wallaWemUntouched)}`,
+    ...g.safety.summary,
+  ];
+  return rows.map((line) => clip(line, innerWidth));
+}
+
 function renderSafetyPanel(): string[] {
   return [
     colorize("✓ READ ONLY", stateColor.ok),
@@ -293,10 +394,64 @@ function renderSafetyPanel(): string[] {
 }
 
 function renderFlightDeckFooter(s: Snapshot, width: number): string {
-  const left = [colorize("FOOTER", stateColor.dim), "TAB navigate", "1-4 jump", colorize("r refresh", hotkeyColor.r), colorize("h help", hotkeyColor.h), colorize("p pause", hotkeyColor.p), colorize("q quit", hotkeyColor.q), "Ctrl+C quit"].join("   ");
+  const jump = s.global != null ? "1-5 jump" : "1-4 jump";
+  const left = [colorize("FOOTER", stateColor.dim), "TAB navigate", jump, colorize("r refresh", hotkeyColor.r), colorize("h help", hotkeyColor.h), colorize("p pause", hotkeyColor.p), colorize("q quit", hotkeyColor.q), "Ctrl+C quit"].join("   ");
   const right = (s.paused === true ? "paused" : "synced just now") + " • 2s cadence";
   if (cellWidth(left) + cellWidth(right) + 3 >= width) return clip(left, width);
   return left + " ".repeat(width - cellWidth(left) - cellWidth(right)) + colorize(right, stateColor.dim);
+}
+
+function formatLatencyMatrixRow(row: LatencyMatrixRow, innerWidth: number): string {
+  const parts = [
+    row.label,
+    `status=${row.status}`,
+    `tcp=${formatMs(row.tcpConnectMs)}`,
+    `http=${formatMs(row.httpHealthMs)}`,
+    `ws=${formatMs(row.wsRttMs)}`,
+    `ssh=${formatMs(row.sshProbeMs)}`,
+    `p50=${formatMs(row.p50)}`,
+    `p95=${formatMs(row.p95)}`,
+    `max=${formatMs(row.max)}`,
+    `err=${row.errorClass ?? "-"}`,
+  ];
+  return clip(parts.join("  "), innerWidth);
+}
+
+function formatMs(ms: number | null): string {
+  return ms == null ? "-" : `${ms}ms`;
+}
+
+function statusLabel(status: ProbeStatus): string {
+  const text = status.toUpperCase();
+  const color = status === "ok" ? stateColor.ok : status === "down" ? stateColor.err : status === "degraded" ? stateColor.warn : stateColor.dim;
+  return colorize(text, color);
+}
+
+function statusRatio(status: ProbeStatus): number {
+  if (status === "ok") return 1;
+  if (status === "degraded") return 0.55;
+  if (status === "down") return 0.05;
+  return 0.2;
+}
+
+function worstStatus(statuses: readonly ProbeStatus[]): ProbeStatus {
+  if (statuses.includes("down")) return "down";
+  if (statuses.includes("degraded")) return "degraded";
+  if (statuses.includes("unknown")) return "unknown";
+  if (statuses.includes("unconfigured")) return "unconfigured";
+  return "ok";
+}
+
+function latencyCardValue(g: GlobalObservationFrame): string {
+  const row = g.latencyMatrix.find((r) => r.id === "win_himo_opc_gemma") ?? g.latencyMatrix.find((r) => r.p50 != null);
+  if (row == null || row.p50 == null) return "N/A";
+  return `${row.p50}ms p50`;
+}
+
+function latencyCardRatio(g: GlobalObservationFrame): number {
+  const row = g.latencyMatrix.find((r) => r.id === "win_himo_opc_gemma") ?? g.latencyMatrix.find((r) => r.p50 != null);
+  if (row == null || row.p50 == null) return 0;
+  return Math.max(0.05, 1 - Math.min(row.p50, CURRENT_LATENCY_VISUAL_MAX_MS) / CURRENT_LATENCY_VISUAL_MAX_MS);
 }
 
 function runtimeStatusValue(s: Snapshot): string {

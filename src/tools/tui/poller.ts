@@ -34,6 +34,7 @@ import {
   HISTORY_CAP_DEFAULT,
   type CliArgs,
   type FetchOutcome,
+  type GlobalObservationFrame,
   type HealthResponse,
   type HistoryResponse,
   type LatestResponse,
@@ -64,6 +65,12 @@ export interface PollLoopOptions {
    * snapshot into `Snapshot.ws`; it never starts, stops, or sends through
    * the observer (lifecycle stays in `index.ts:main`). */
   wsStateProvider?: () => WsObserverStateSnapshot | null;
+  /** Optional global flight deck provider. It is read-only and owned by
+   * `index.ts`; the poller only awaits a normalized observation frame and
+   * threads it into `Snapshot.global`. */
+  globalFrameProvider?: (
+    snapshot: Snapshot,
+  ) => Promise<GlobalObservationFrame | null> | GlobalObservationFrame | null;
   /** Phase 4A-ii: optional shared UI-state object updated by `index.ts`
    * from input keystrokes (`q`/`r`/`h`/`p`). The poller READS this every
    * iteration; it never writes to it. `shouldQuit` breaks the loop after
@@ -250,9 +257,20 @@ export async function runPollLoop(options: PollLoopOptions): Promise<void> {
           options.wsStateProvider != null
             ? options.wsStateProvider()
             : null,
+        global: null,
         paused: false,
         showHelp,
       };
+      if (options.globalFrameProvider != null) {
+        try {
+          snapshot = {
+            ...snapshot,
+            global: await options.globalFrameProvider(snapshot),
+          };
+        } catch {
+          snapshot = { ...snapshot, global: null };
+        }
+      }
     }
 
     lastSnapshot = snapshot;

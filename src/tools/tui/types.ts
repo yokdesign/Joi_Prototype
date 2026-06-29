@@ -11,6 +11,8 @@
  * keys are redacted at the render layer (see `render.ts`).
  */
 
+export type TuiProfile = "core" | "himo-opc" | "docs-only";
+
 export interface CliArgs {
   target: string;
   label: string;
@@ -60,6 +62,22 @@ export interface CliArgs {
    * OpenSSH does not allocate a pseudo-terminal by default. Implemented by
    * setting `FORCE_COLOR=1` and clearing `NO_COLOR` on entry. */
   color: boolean;
+  /** Global flight deck profile. `core` preserves the legacy runtime-only view. */
+  profile: TuiProfile;
+  /** Read-only OPC SSH alias used only by the explicit global profile. */
+  opcHost: string;
+  /** OpenAI-compatible Gemma endpoint base URL, usually ending in `/v1`. */
+  gemmaUrl: string;
+  /** Optional health endpoint base URL for the TTS service; null means unconfigured. */
+  ttsUrl: string | null;
+  /** Optional health endpoint base URL for the ASR service; null means unconfigured. */
+  asrUrl: string | null;
+  /** Optional public proxy endpoint for Warp / Cloudflare observation. */
+  publicUrl: string | null;
+  /** Rolling sample window used by global latency rows. */
+  latencyWindow: number;
+  /** Timeout per read-only global probe. */
+  probeTimeoutMs: number;
   unknownArgs: string[];
 }
 
@@ -131,6 +149,100 @@ export interface Snapshot {
    * reminder. The 7-panel order is unchanged (the overlay is appended,
    * not inserted as an 8th panel). */
   showHelp?: boolean;
+  /** Optional global flight deck frame. Absent for `profile=core`. */
+  global?: GlobalObservationFrame | null;
+}
+
+export type ProbeStatus = "ok" | "degraded" | "down" | "unknown" | "unconfigured";
+export type ProbeSeverity = "ok" | "warn" | "err" | "dim";
+
+export interface ProbeResult<T> {
+  ok: boolean;
+  status: ProbeStatus;
+  severity: ProbeSeverity;
+  latencyMs: number | null;
+  freshnessMs: number | null;
+  source: string;
+  errorClass: string | null;
+  redacted: boolean;
+  data: T | null;
+}
+
+export interface LatencyMatrixInput {
+  id: string;
+  label: string;
+  status: ProbeStatus;
+  tcpConnectMs: number | null;
+  httpHealthMs: number | null;
+  wsRttMs: number | null;
+  sshProbeMs: number | null;
+  lastOkAt: number | null;
+  errorClass: string | null;
+}
+
+export interface LatencyMatrixRow extends LatencyMatrixInput {
+  p50: number | null;
+  p95: number | null;
+  max: number | null;
+  samples: number;
+}
+
+export interface GlobalObservationFrame {
+  profile: TuiProfile;
+  capturedAtMs: number;
+  target: string;
+  label: string;
+  projectWp: {
+    activeId: string;
+    status: string;
+    source: string;
+  };
+  runtime: {
+    status: ProbeStatus;
+    service: string;
+    target: string;
+  };
+  voicePipeline: {
+    asr: ProbeStatus;
+    tts: ProbeStatus;
+    gemma: ProbeStatus;
+    ttfaBand: string;
+    currentFocus: string;
+  };
+  opcGpu: {
+    status: ProbeStatus;
+    host: string;
+    gpuCount: number | null;
+    summary: string;
+  };
+  models: Array<{
+    name: string;
+    status: ProbeStatus;
+    path: string;
+    size: string;
+    placement: string;
+  }>;
+  tunnels: Array<{
+    name: string;
+    status: ProbeStatus;
+    endpoint: string;
+    note: string;
+  }>;
+  latencyMatrix: LatencyMatrixRow[];
+  evidence: {
+    freshness: ProbeStatus;
+    latestSource: string;
+    sources: string[];
+    notes: string[];
+  };
+  safety: {
+    readOnly: boolean;
+    noRuntimeSmoke: boolean;
+    noRecognizeOrSynthesize: boolean;
+    noEnvOrSecrets: boolean;
+    wallaWemUntouched: boolean;
+    summary: string[];
+  };
 }
 
 // ---------- Phase 3 — WebSocket read-only observer types ----------------------

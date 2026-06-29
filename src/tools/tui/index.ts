@@ -24,6 +24,7 @@
  * pull-only.
  */
 
+import { createGlobalObservationProvider } from "./global.js";
 import { createHttpFetcher } from "./http.js";
 import { createInputController, type InputController } from "./input.js";
 import { createMockFetcher } from "./mock.js";
@@ -42,6 +43,11 @@ const DEFAULT_INTERVAL_MS = 2000;
 const DEFAULT_HISTORY_INTERVAL_MS = 5000;
 const DEFAULT_WS_TIMEOUT_MS = 1000;
 const DEFAULT_WS_PULL_INTERVAL_MS = 2000;
+const DEFAULT_PROFILE = "core";
+const DEFAULT_OPC_HOST = "joi-opc-4x4090";
+const DEFAULT_GEMMA_URL = "http://127.0.0.1:18088/v1";
+const DEFAULT_LATENCY_WINDOW = 24;
+const DEFAULT_PROBE_TIMEOUT_MS = 2000;
 
 export function parseArgs(argv: readonly string[]): CliArgs {
   const args: CliArgs = {
@@ -60,6 +66,14 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     noInteractive: false,
     noColor: false,
     color: false,
+    profile: DEFAULT_PROFILE,
+    opcHost: DEFAULT_OPC_HOST,
+    gemmaUrl: DEFAULT_GEMMA_URL,
+    ttsUrl: null,
+    asrUrl: null,
+    publicUrl: null,
+    latencyWindow: DEFAULT_LATENCY_WINDOW,
+    probeTimeoutMs: DEFAULT_PROBE_TIMEOUT_MS,
     unknownArgs: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -102,6 +116,36 @@ export function parseArgs(argv: readonly string[]): CliArgs {
       const v = argv[++i];
       const n = Number(v);
       if (Number.isFinite(n) && n > 0) args.wsPullIntervalMs = Math.floor(n);
+    } else if (flag === "--profile") {
+      const v = argv[++i];
+      if (v === "core" || v === "himo-opc" || v === "docs-only") {
+        args.profile = v;
+      } else if (typeof v === "string") {
+        args.unknownArgs.push(`--profile=${v}`);
+      }
+    } else if (flag === "--opc-host") {
+      const v = argv[++i];
+      if (typeof v === "string" && v.length > 0) args.opcHost = v;
+    } else if (flag === "--gemma-url") {
+      const v = argv[++i];
+      if (typeof v === "string" && v.length > 0) args.gemmaUrl = v;
+    } else if (flag === "--tts-url") {
+      const v = argv[++i];
+      if (typeof v === "string" && v.length > 0) args.ttsUrl = v;
+    } else if (flag === "--asr-url") {
+      const v = argv[++i];
+      if (typeof v === "string" && v.length > 0) args.asrUrl = v;
+    } else if (flag === "--public-url") {
+      const v = argv[++i];
+      if (typeof v === "string" && v.length > 0) args.publicUrl = v;
+    } else if (flag === "--latency-window") {
+      const v = argv[++i];
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) args.latencyWindow = Math.floor(n);
+    } else if (flag === "--probe-timeout-ms") {
+      const v = argv[++i];
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) args.probeTimeoutMs = Math.floor(n);
     } else if (flag === "--no-interactive") {
       args.noInteractive = true;
     } else if (flag === "--no-color") {
@@ -141,6 +185,14 @@ Usage:
                              [--ws-timeout-ms <n>]
                              [--ws-session-id <id>]
                              [--ws-pull-interval-ms <n>]
+                             [--profile core|himo-opc|docs-only]
+                             [--opc-host <ssh-alias>]
+                             [--gemma-url <url>]
+                             [--tts-url <url>]
+                             [--asr-url <url>]
+                             [--public-url <url>]
+                             [--latency-window <n>]
+                             [--probe-timeout-ms <n>]
 
 Flags:
   --target <url>               HIMO Core Runtime base URL (default ${DEFAULT_TARGET})
@@ -158,6 +210,14 @@ Flags:
   --no-interactive             Skip raw-mode keystroke / resize handling even on TTY
   --no-color                   Suppress ANSI color (equivalent to NO_COLOR=1); box drawing kept
   --color                      Force ANSI color (sets FORCE_COLOR=1 and clears NO_COLOR)
+  --profile <name>             core (default), himo-opc, or docs-only
+  --opc-host <ssh-alias>       Read-only OPC SSH alias (default ${DEFAULT_OPC_HOST})
+  --gemma-url <url>            Gemma OpenAI-compatible base URL (default ${DEFAULT_GEMMA_URL})
+  --tts-url <url>              Optional TTS health base URL
+  --asr-url <url>              Optional ASR health base URL
+  --public-url <url>           Optional public proxy base URL
+  --latency-window <n>         Rolling latency sample window (default ${DEFAULT_LATENCY_WINDOW})
+  --probe-timeout-ms <n>       Per-probe timeout (default ${DEFAULT_PROBE_TIMEOUT_MS} ms)
   --help, -h                   Show this message
 
 Phase 4A-ii hotkeys (active only when both stdin AND stdout are TTYs and
@@ -228,8 +288,12 @@ export async function main(argv: readonly string[]): Promise<number> {
     delete process.env.FORCE_COLOR;
   }
 
-  const fetcher = args.mock ? createMockFetcher() : createHttpFetcher(args.target);
+  const fetcher =
+    args.mock || args.profile === "docs-only"
+      ? createMockFetcher()
+      : createHttpFetcher(args.target);
   const maxFrames = resolveMaxFrames(args);
+  const globalFrameProvider = createGlobalObservationProvider(args);
 
   // Phase 3: lazily attach a read-only WebSocket observer. `--mock` ignores
   // `--ws` because mock mode is supposed to make zero network calls.
@@ -349,6 +413,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       fetcher,
       maxFrames,
       wsStateProvider,
+      globalFrameProvider,
       uiState,
       waitForWake: () => wakeup.waitForWake(),
     });
