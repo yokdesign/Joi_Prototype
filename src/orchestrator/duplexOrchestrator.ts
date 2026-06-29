@@ -472,6 +472,8 @@ type ServerResponseTiming = {
   longFormNarrativeHandoffOriginalTextHash: string | null;
   longFormNarrativeHandoffProposedEndingKind: LongFormNarrativeHandoffShapingResult["proposedEndingKind"];
   longFormNarrativeHandoffProposedAction: LongFormNarrativeHandoffShapingResult["proposedAction"];
+  longFormNarrativeHandoffCandidateTone: LongFormNarrativeHandoffShapingResult["candidateTone"];
+  longFormNarrativeHandoffCandidateRisk: LongFormNarrativeHandoffShapingResult["candidateRisk"];
   longFormNarrativeHandoffWouldRewrite: boolean;
   longFormNarrativeHandoffRewriteApplied: false;
   firstSpeakableChunkDecision: FirstSpeakableChunkTimingDecision;
@@ -1471,6 +1473,8 @@ function applyLongFormNarrativeHandoffShapingMetadata(
   timing.longFormNarrativeHandoffOriginalTextHash = result.originalTextHash;
   timing.longFormNarrativeHandoffProposedEndingKind = result.proposedEndingKind;
   timing.longFormNarrativeHandoffProposedAction = result.proposedAction;
+  timing.longFormNarrativeHandoffCandidateTone = result.candidateTone;
+  timing.longFormNarrativeHandoffCandidateRisk = result.candidateRisk;
   timing.longFormNarrativeHandoffWouldRewrite = result.wouldRewrite;
   timing.longFormNarrativeHandoffRewriteApplied = result.rewriteApplied;
 }
@@ -1607,8 +1611,10 @@ function createEmptyServerResponseTiming(
     longFormNarrativeHandoffShapingMode: null,
     longFormNarrativeHandoffShapingReason: "shaping_gate_disabled",
     longFormNarrativeHandoffOriginalTextHash: null,
-    longFormNarrativeHandoffProposedEndingKind: null,
-    longFormNarrativeHandoffProposedAction: "none",
+    longFormNarrativeHandoffProposedEndingKind: "no_candidate",
+    longFormNarrativeHandoffProposedAction: "preserve_as_is",
+    longFormNarrativeHandoffCandidateTone: "neutral",
+    longFormNarrativeHandoffCandidateRisk: "not_applicable",
     longFormNarrativeHandoffWouldRewrite: false,
     longFormNarrativeHandoffRewriteApplied: false,
     firstSpeakableChunkDecision: "disabled",

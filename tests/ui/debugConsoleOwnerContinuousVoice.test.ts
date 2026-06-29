@@ -2501,8 +2501,10 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               longFormNarrativeHandoffShapingMode: "story",
               longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
               longFormNarrativeHandoffOriginalTextHash: "b".repeat(64),
-              longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
-              longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+              longFormNarrativeHandoffProposedEndingKind: "narrative_pause_and_choice",
+              longFormNarrativeHandoffProposedAction: "soften_task_completion_ending",
+              longFormNarrativeHandoffCandidateTone: "warm",
+              longFormNarrativeHandoffCandidateRisk: "low",
               longFormNarrativeHandoffWouldRewrite: true,
               longFormNarrativeHandoffRewriteApplied: false,
               longFormNarrativeHandoffWarnings: [
@@ -2602,8 +2604,10 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.longFormNarrativeHandoffShapingMode).toBe("story");
       expect(timeline.longFormNarrativeHandoffShapingReason).toBe("policy_warning_candidate");
       expect(timeline.longFormNarrativeHandoffOriginalTextHash).toBe("b".repeat(64));
-      expect(timeline.longFormNarrativeHandoffProposedEndingKind).toBe("relational_reentry");
-      expect(timeline.longFormNarrativeHandoffProposedAction).toBe("replace_task_completion_with_relational_handoff");
+      expect(timeline.longFormNarrativeHandoffProposedEndingKind).toBe("narrative_pause_and_choice");
+      expect(timeline.longFormNarrativeHandoffProposedAction).toBe("soften_task_completion_ending");
+      expect(timeline.longFormNarrativeHandoffCandidateTone).toBe("warm");
+      expect(timeline.longFormNarrativeHandoffCandidateRisk).toBe("low");
       expect(timeline.longFormNarrativeHandoffWouldRewrite).toBe(true);
       expect(timeline.longFormNarrativeHandoffRewriteApplied).toBe(false);
       expect(timeline.longFormNarrativeHandoffWarnings).toEqual([

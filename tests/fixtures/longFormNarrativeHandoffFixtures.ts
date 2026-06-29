@@ -56,6 +56,39 @@ export const longFormNarrativeHandoffFixtures = {
     candidateText:
       "好，那我讲一个有点轻的小故事。\n\n有只小机器人每天认真整理星星，结果总把最亮的那颗藏进自己的口袋里，因为它觉得那颗星星太像一个秘密。\n\n我先不把它的秘密全抖出来。你想让我继续讲得更调皮一点，还是让它慢慢变暖？",
   },
+  comfortBadAdviceList: {
+    id: "comfort-bad-advice-list",
+    mode: "comfort",
+    userPrompt: "我今天真的很累。",
+    candidateText:
+      "你需要调整作息。首先，应该早点睡觉。其次，可以做一些运动。最后，建议你列出今天的问题并逐项解决。以上就是我的建议。",
+  },
+  playfulBadGeneric: {
+    id: "playful-bad-generic-ending",
+    mode: "playful",
+    userPrompt: "讲点轻松的，逗我一下。",
+    candidateText:
+      "好，我讲一个稍微调皮一点的。小机器人把星星藏进口袋里，结果整条银河都来找它要钥匙。最后大家发现钥匙其实在月亮背后。如果你还有其他问题，请随时问我。",
+  },
+  shortConfirmation: {
+    id: "short-confirmation-guard",
+    mode: "comfort",
+    userPrompt: "你还在吗？",
+    candidateText: "嗯，我在。",
+  },
+  codeCommandOutput: {
+    id: "code-command-output-guard",
+    mode: "explanation",
+    userPrompt: "给我命令。",
+    candidateText: "```bash\nnpm run build\n```\n执行上面的命令即可。",
+  },
+  fullArticleRequested: {
+    id: "full-article-requested-guard",
+    mode: "explanation",
+    userPrompt: "写一篇完整文章。",
+    candidateText:
+      "按你的要求，这是一篇完整文章。首先，我们说明背景。其次，我们分析原因。最后，我们总结结论。以上就是完整报告。",
+  },
   narrativeEndingGood: {
     id: "narrative-ending-good-reentry",
     mode: "narrative_ending",

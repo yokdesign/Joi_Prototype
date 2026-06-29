@@ -1130,6 +1130,8 @@
         longFormNarrativeHandoffOriginalTextHash: diag.longFormNarrativeHandoffOriginalTextHash || null,
         longFormNarrativeHandoffProposedEndingKind: diag.longFormNarrativeHandoffProposedEndingKind || null,
         longFormNarrativeHandoffProposedAction: diag.longFormNarrativeHandoffProposedAction || null,
+        longFormNarrativeHandoffCandidateTone: diag.longFormNarrativeHandoffCandidateTone || null,
+        longFormNarrativeHandoffCandidateRisk: diag.longFormNarrativeHandoffCandidateRisk || null,
         longFormNarrativeHandoffWouldRewrite: diag.longFormNarrativeHandoffWouldRewrite === true,
         longFormNarrativeHandoffRewriteApplied: diag.longFormNarrativeHandoffRewriteApplied === true,
         evidenceStatus: hasServerResponseTiming ? "server_response_timing_with_client_playback" : "client_observed_export_only",
@@ -1969,7 +1971,9 @@
       "longFormNarrativeHandoffShapingReason",
       "longFormNarrativeHandoffOriginalTextHash",
       "longFormNarrativeHandoffProposedEndingKind",
-      "longFormNarrativeHandoffProposedAction"
+      "longFormNarrativeHandoffProposedAction",
+      "longFormNarrativeHandoffCandidateTone",
+      "longFormNarrativeHandoffCandidateRisk"
     ];
     for (var j = 0; j < stringFields.length; j += 1) {
       var skey = stringFields[j];

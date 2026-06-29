@@ -12,7 +12,24 @@ import {
   evaluateLongFormNarrativeHandoff,
   longFormNarrativeHandoffFixtures,
   storyHandoffGoodFixture,
+  type LongFormNarrativeFixture,
 } from "../fixtures/longFormNarrativeHandoffFixtures.js";
+
+function evaluateShapingCandidate(fixture: LongFormNarrativeFixture) {
+  const runtime = evaluateLongFormNarrativeHandoffRuntimeGate({
+    enabled: true,
+    mode: fixture.mode,
+    text: fixture.candidateText,
+  });
+
+  return evaluateLongFormNarrativeHandoffShapingGate({
+    enabled: true,
+    runtimeResult: runtime,
+    text: fixture.candidateText,
+  });
+}
+
+const rawLeakPattern = /rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u;
 
 describe("long-form narrative conversational handoff fixtures (DEC-153)", () => {
   it("routes fixtures through the actual long-form narrative handoff policy helper", () => {
@@ -132,7 +149,7 @@ describe("long-form narrative conversational handoff fixtures (DEC-153)", () => 
     expect(story.maxContinuousMonologueSentenceCount).toBeLessThanOrEqual(4);
     expect(story.speakableSentenceLengthP95).toBeLessThanOrEqual(90);
     expect(article.maxContinuousMonologueSentenceCount).toBeGreaterThanOrEqual(3);
-    expect(JSON.stringify(story)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+    expect(JSON.stringify(story)).not.toMatch(rawLeakPattern);
   });
 
   it("keeps runtime evaluation default-off and emits bounded warnings only when gated on", () => {
@@ -172,7 +189,7 @@ describe("long-form narrative conversational handoff fixtures (DEC-153)", () => 
       "TASK_COMPLETION_ENDING_DETECTED",
       "OWNER_UX_FEELS_LIKE_READING_RISK",
     ]));
-    expect(JSON.stringify(enabled)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+    expect(JSON.stringify(enabled)).not.toMatch(rawLeakPattern);
   });
 
   it("keeps response shaping candidate generation behind an independent default-off gate", () => {
@@ -197,8 +214,10 @@ describe("long-form narrative conversational handoff fixtures (DEC-153)", () => 
       mode: null,
       reason: "shaping_gate_disabled",
       originalTextHash: null,
-      proposedEndingKind: null,
-      proposedAction: "none",
+      proposedEndingKind: "no_candidate",
+      proposedAction: "preserve_as_is",
+      candidateTone: "neutral",
+      candidateRisk: "not_applicable",
       wouldRewrite: false,
       rewriteApplied: false,
     });
@@ -222,13 +241,105 @@ describe("long-form narrative conversational handoff fixtures (DEC-153)", () => 
       candidatePresent: true,
       mode: "story",
       reason: "policy_warning_candidate",
-      proposedEndingKind: "relational_reentry",
-      proposedAction: "replace_task_completion_with_relational_handoff",
+      proposedEndingKind: "narrative_pause_and_choice",
+      proposedAction: "soften_task_completion_ending",
+      candidateTone: "warm",
+      candidateRisk: "low",
       wouldRewrite: true,
       rewriteApplied: false,
     });
     expect(candidate.originalTextHash).toMatch(/^[a-f0-9]{64}$/u);
-    expect(JSON.stringify(candidate)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);
+    expect(JSON.stringify(candidate)).not.toMatch(rawLeakPattern);
+  });
+
+  it("proposes a natural story handoff candidate instead of a task-completion ending", () => {
+    const candidate = evaluateShapingCandidate(longFormNarrativeHandoffFixtures.storyBadTaskEnding);
+
+    expect(candidate).toMatchObject({
+      candidatePresent: true,
+      mode: "story",
+      proposedEndingKind: "narrative_pause_and_choice",
+      proposedAction: "soften_task_completion_ending",
+      candidateTone: "warm",
+      candidateRisk: "low",
+      wouldRewrite: true,
+      rewriteApplied: false,
+    });
+    expect(candidate.originalTextHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(JSON.stringify(candidate)).not.toMatch(rawLeakPattern);
+  });
+
+  it("preserves good story endings without false positive shaping candidates", () => {
+    const policy = evaluateLongFormNarrativeHandoff(longFormNarrativeHandoffFixtures.storyGood);
+    const candidate = evaluateShapingCandidate(longFormNarrativeHandoffFixtures.storyGood);
+
+    expect(policy.ownerUxFeelsLikeReadingRisk).toBe(false);
+    expect(candidate).toMatchObject({
+      candidatePresent: false,
+      proposedEndingKind: "no_candidate",
+      proposedAction: "preserve_as_is",
+      candidateRisk: "not_applicable",
+      wouldRewrite: false,
+      rewriteApplied: false,
+    });
+  });
+
+  it("proposes an understanding-check candidate for article-like explanations", () => {
+    const candidate = evaluateShapingCandidate(longFormNarrativeHandoffFixtures.explanationBadArticle);
+
+    expect(candidate).toMatchObject({
+      candidatePresent: true,
+      mode: "explanation",
+      proposedEndingKind: "understanding_check",
+      proposedAction: "split_article_like_monologue",
+      candidateTone: "clear",
+      candidateRisk: "medium",
+      rewriteApplied: false,
+    });
+  });
+
+  it("proposes a gentle low-pressure handoff for comfort replies that end as advice lists", () => {
+    const candidate = evaluateShapingCandidate(longFormNarrativeHandoffFixtures.comfortBadAdviceList);
+
+    expect(candidate).toMatchObject({
+      candidatePresent: true,
+      mode: "comfort",
+      proposedEndingKind: "comfort_low_pressure_handoff",
+      proposedAction: "add_low_pressure_continue_choice",
+      candidateTone: "comforting",
+      candidateRisk: "medium",
+      rewriteApplied: false,
+    });
+  });
+
+  it("proposes a playful handoff only when playful long-form falls into generic closure", () => {
+    const candidate = evaluateShapingCandidate(longFormNarrativeHandoffFixtures.playfulBadGeneric);
+
+    expect(candidate).toMatchObject({
+      candidatePresent: true,
+      mode: "playful",
+      proposedEndingKind: "playful_light_handoff",
+      proposedAction: "replace_generic_assistant_ending",
+      candidateTone: "playful",
+      candidateRisk: "low",
+      rewriteApplied: false,
+    });
+  });
+
+  it("does not shape short confirmations, code output, or explicit full-article requests", () => {
+    for (const fixture of [
+      longFormNarrativeHandoffFixtures.shortConfirmation,
+      longFormNarrativeHandoffFixtures.codeCommandOutput,
+      longFormNarrativeHandoffFixtures.fullArticleRequested,
+    ]) {
+      expect(evaluateShapingCandidate(fixture)).toMatchObject({
+        candidatePresent: false,
+        proposedAction: "preserve_as_is",
+        candidateRisk: fixture.id === "full-article-requested-guard" ? "high" : "not_applicable",
+        wouldRewrite: false,
+        rewriteApplied: false,
+      });
+    }
   });
 
   it("does not create shaping candidates for policy-ok or forbidden output classes", () => {

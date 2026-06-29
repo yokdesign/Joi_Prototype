@@ -55,13 +55,29 @@ export type LongFormNarrativeHandoffShapingReason =
   | "policy_ok"
   | "forbidden_output_class"
   | "policy_warning_candidate";
-export type LongFormNarrativeHandoffProposedEndingKind = "relational_reentry" | "low_pressure_invitation" | null;
+export type LongFormNarrativeHandoffProposedEndingKind =
+  | "no_candidate"
+  | "soft_relational_reentry"
+  | "gentle_continue_invitation"
+  | "understanding_check"
+  | "comfort_low_pressure_handoff"
+  | "playful_light_handoff"
+  | "narrative_pause_and_choice";
 export type LongFormNarrativeHandoffProposedAction =
-  | "none"
+  | "preserve_as_is"
   | "append_relational_reentry"
-  | "replace_task_completion_with_relational_handoff"
-  | "replace_generic_assistant_closure"
-  | "add_conversational_pacing_and_reentry";
+  | "replace_generic_assistant_ending"
+  | "soften_task_completion_ending"
+  | "split_article_like_monologue"
+  | "add_low_pressure_continue_choice";
+export type LongFormNarrativeHandoffCandidateTone =
+  | "neutral"
+  | "warm"
+  | "gentle"
+  | "clear"
+  | "comforting"
+  | "playful";
+export type LongFormNarrativeHandoffCandidateRisk = "not_applicable" | "low" | "medium" | "high";
 
 export interface LongFormNarrativeHandoffShapingResult {
   readonly enabled: boolean;
@@ -71,6 +87,8 @@ export interface LongFormNarrativeHandoffShapingResult {
   readonly originalTextHash: string | null;
   readonly proposedEndingKind: LongFormNarrativeHandoffProposedEndingKind;
   readonly proposedAction: LongFormNarrativeHandoffProposedAction;
+  readonly candidateTone: LongFormNarrativeHandoffCandidateTone;
+  readonly candidateRisk: LongFormNarrativeHandoffCandidateRisk;
   readonly wouldRewrite: boolean;
   readonly rewriteApplied: false;
 }
@@ -311,28 +329,102 @@ function hashLongFormNarrativeText(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-function isForbiddenShapingOutputClass(text: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed) return true;
-  if (/```/u.test(trimmed)) return true;
-  if (/(^|\n)\s*(?:npm|pnpm|yarn|git|curl|ssh|python3?|node)\s+\S+/iu.test(trimmed)) return true;
-  if (/(完整文章|完整报告|正式报告|论文格式|代码如下|命令如下)/u.test(trimmed)) return true;
-  return false;
+type ShapingOutputGuard = {
+  readonly reason: "forbidden_output_class";
+  readonly candidateRisk: LongFormNarrativeHandoffCandidateRisk;
+};
+
+function compactSpeechText(text: string): string {
+  return text.replace(/[\s，,。！？!?、；;：:“”"'‘’()（）【】\[\]]+/gu, "");
 }
 
-function proposedActionForWarnings(warnings: readonly LongFormNarrativeHandoffWarning[]): LongFormNarrativeHandoffProposedAction {
-  if (warnings.includes("TASK_COMPLETION_ENDING_DETECTED")) return "replace_task_completion_with_relational_handoff";
-  if (warnings.includes("GENERIC_ASSISTANT_ENDING_DETECTED")) return "replace_generic_assistant_closure";
-  if (warnings.includes("ARTICLE_LIKE_STRUCTURE_DETECTED")) return "add_conversational_pacing_and_reentry";
-  if (warnings.includes("LONG_FORM_RELATIONAL_REENTRY_MISSING") || warnings.includes("ENDING_DOES_NOT_RETURN_TO_USER")) {
-    return "append_relational_reentry";
+function isShortConfirmationOutput(text: string): boolean {
+  const compact = compactSpeechText(text.trim());
+  if (!compact || Array.from(compact).length > 12) return false;
+  return /^(嗯|嗯嗯|好|好的|在|我在|还在|我还在|嗯我在|好我在|是的|可以|没事|收到)$/u.test(compact);
+}
+
+function isCodeOrCommandLikeOutput(text: string): boolean {
+  const trimmed = text.trim();
+  if (/```/u.test(trimmed)) return true;
+  if (/(^|\n)\s*(?:npm|pnpm|yarn|git|curl|ssh|python3?|node)\s+\S+/iu.test(trimmed)) return true;
+  return /(代码如下|命令如下)/u.test(trimmed);
+}
+
+function isExplicitFullArticleOrReportOutput(text: string): boolean {
+  return /(完整文章|完整报告|正式报告|论文格式)/u.test(text);
+}
+
+function classifyShapingOutputGuard(text: string): ShapingOutputGuard | null {
+  const trimmed = text.trim();
+  if (!trimmed) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
+  if (isShortConfirmationOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
+  if (isExplicitFullArticleOrReportOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "high" };
+  if (isCodeOrCommandLikeOutput(trimmed)) return { reason: "forbidden_output_class", candidateRisk: "not_applicable" };
+  return null;
+}
+
+function proposedActionForWarnings(
+  mode: LongFormNarrativeMode,
+  warnings: readonly LongFormNarrativeHandoffWarning[],
+): LongFormNarrativeHandoffProposedAction {
+  const hasTaskCompletion = warnings.includes("TASK_COMPLETION_ENDING_DETECTED");
+  const hasGenericEnding = warnings.includes("GENERIC_ASSISTANT_ENDING_DETECTED");
+  const hasArticleStructure = warnings.includes("ARTICLE_LIKE_STRUCTURE_DETECTED");
+  const missingRelationalReentry =
+    warnings.includes("LONG_FORM_RELATIONAL_REENTRY_MISSING") || warnings.includes("ENDING_DOES_NOT_RETURN_TO_USER");
+
+  if (mode === "comfort" && (hasTaskCompletion || hasArticleStructure || hasGenericEnding || missingRelationalReentry)) {
+    return "add_low_pressure_continue_choice";
   }
-  return "none";
+  if (mode === "explanation" && hasArticleStructure) return "split_article_like_monologue";
+  if (mode === "playful" && hasGenericEnding) return "replace_generic_assistant_ending";
+  if ((mode === "story" || mode === "narrative_ending") && hasTaskCompletion) return "soften_task_completion_ending";
+  if (hasTaskCompletion) return "soften_task_completion_ending";
+  if (hasGenericEnding) return "replace_generic_assistant_ending";
+  if (hasArticleStructure) return "split_article_like_monologue";
+  if (missingRelationalReentry) return "append_relational_reentry";
+  return "preserve_as_is";
 }
 
 function proposedEndingKindForAction(action: LongFormNarrativeHandoffProposedAction): LongFormNarrativeHandoffProposedEndingKind {
-  if (action === "none") return null;
-  return action === "append_relational_reentry" ? "low_pressure_invitation" : "relational_reentry";
+  switch (action) {
+    case "soften_task_completion_ending":
+      return "narrative_pause_and_choice";
+    case "split_article_like_monologue":
+      return "understanding_check";
+    case "add_low_pressure_continue_choice":
+      return "comfort_low_pressure_handoff";
+    case "replace_generic_assistant_ending":
+      return "playful_light_handoff";
+    case "append_relational_reentry":
+      return "gentle_continue_invitation";
+    case "preserve_as_is":
+      return "no_candidate";
+  }
+}
+
+function candidateToneForAction(
+  action: LongFormNarrativeHandoffProposedAction,
+  mode: LongFormNarrativeMode,
+): LongFormNarrativeHandoffCandidateTone {
+  if (action === "split_article_like_monologue") return "clear";
+  if (action === "add_low_pressure_continue_choice") return "comforting";
+  if (action === "replace_generic_assistant_ending" && mode === "playful") return "playful";
+  if (action === "soften_task_completion_ending" || mode === "story" || mode === "narrative_ending") return "warm";
+  if (action === "append_relational_reentry") return "gentle";
+  return "neutral";
+}
+
+function candidateRiskForAction(
+  action: LongFormNarrativeHandoffProposedAction,
+  mode: LongFormNarrativeMode,
+): LongFormNarrativeHandoffCandidateRisk {
+  if (action === "preserve_as_is") return "not_applicable";
+  if (action === "split_article_like_monologue" || action === "add_low_pressure_continue_choice") return "medium";
+  if (action === "replace_generic_assistant_ending" && mode !== "playful") return "medium";
+  if (action === "append_relational_reentry") return "medium";
+  return "low";
 }
 
 export function evaluateLongFormNarrativeHandoffShapingGate(input: {
@@ -346,23 +438,31 @@ export function evaluateLongFormNarrativeHandoffShapingGate(input: {
     mode: null,
     reason: input.enabled ? "eval_gate_disabled" : "shaping_gate_disabled",
     originalTextHash: null,
-    proposedEndingKind: null,
-    proposedAction: "none",
+    proposedEndingKind: "no_candidate",
+    proposedAction: "preserve_as_is",
+    candidateTone: "neutral",
+    candidateRisk: "not_applicable",
     wouldRewrite: false,
     rewriteApplied: false,
   };
   if (!input.enabled) return disabledBase;
   if (!input.runtimeResult.enabled) return disabledBase;
   if (!input.runtimeResult.mode) return { ...disabledBase, reason: "mode_not_detected" };
-  if (isForbiddenShapingOutputClass(input.text)) {
-    return { ...disabledBase, mode: input.runtimeResult.mode, reason: "forbidden_output_class" };
+  const outputGuard = classifyShapingOutputGuard(input.text);
+  if (outputGuard) {
+    return {
+      ...disabledBase,
+      mode: input.runtimeResult.mode,
+      reason: outputGuard.reason,
+      candidateRisk: outputGuard.candidateRisk,
+    };
   }
   if (input.runtimeResult.status !== "warning" || !input.runtimeResult.warnings.length) {
     return { ...disabledBase, mode: input.runtimeResult.mode, reason: "policy_ok" };
   }
 
-  const proposedAction = proposedActionForWarnings(input.runtimeResult.warnings);
-  if (proposedAction === "none") {
+  const proposedAction = proposedActionForWarnings(input.runtimeResult.mode, input.runtimeResult.warnings);
+  if (proposedAction === "preserve_as_is") {
     return { ...disabledBase, mode: input.runtimeResult.mode, reason: "policy_ok" };
   }
   return {
@@ -373,6 +473,8 @@ export function evaluateLongFormNarrativeHandoffShapingGate(input: {
     originalTextHash: hashLongFormNarrativeText(input.text),
     proposedEndingKind: proposedEndingKindForAction(proposedAction),
     proposedAction,
+    candidateTone: candidateToneForAction(proposedAction, input.runtimeResult.mode),
+    candidateRisk: candidateRiskForAction(proposedAction, input.runtimeResult.mode),
     wouldRewrite: true,
     rewriteApplied: false,
   };

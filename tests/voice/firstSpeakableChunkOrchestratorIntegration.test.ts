@@ -373,8 +373,10 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
       longFormNarrativeHandoffShapingCandidatePresent: true,
       longFormNarrativeHandoffShapingMode: "story",
       longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
-      longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
-      longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+      longFormNarrativeHandoffProposedEndingKind: "narrative_pause_and_choice",
+      longFormNarrativeHandoffProposedAction: "soften_task_completion_ending",
+      longFormNarrativeHandoffCandidateTone: "warm",
+      longFormNarrativeHandoffCandidateRisk: "low",
       longFormNarrativeHandoffWouldRewrite: true,
       longFormNarrativeHandoffRewriteApplied: false,
     });

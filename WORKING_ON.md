@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-GATE-01` |
-| 名称 / Name | Long-Form Narrative Handoff Shaping Gate |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-FIXTURES-02` |
+| 名称 / Name | Long-Form Narrative Handoff Shaping Fixtures 02 |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `8ddf2b38f3c63ff749bf3a31e5d0aaf5af2b74c9` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `d0437e868ba00c1dab2eea7d0eecc43254467272` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：implementation adds the separate default-off shaping gate `JOI_LONG_FORM_NARRATIVE_HANDOFF_SHAPING_V0=false` on top of the warning-only eval gate `JOI_LONG_FORM_NARRATIVE_HANDOFF_V0`. When both gates are enabled, runtime can record bounded candidate metadata for long-form handoff shaping, but `rewriteApplied` remains `false`; assistant text, speakable text, and TTS request text are unchanged. Owner Continuous export, debug UI timeline fields, and offline analyzer summaries surface candidate evidence only. No provider route/model/interface/default change, production default behavior change, live output rewrite, speakable text rewrite, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：fixtures/text-smoke follow-up for the landed default-off shaping gate. Adds mode-specific candidate-quality assertions and bounded `candidateTone` / `candidateRisk` evidence for Story, Explanation, Comfort, and Playful shaping candidates, while guarding short confirmations, code/command output, and explicit full-article/report requests as no-candidate paths. Runtime assistant text, speakable text, and TTS request text remain unchanged and `rewriteApplied=false`. Owner Continuous export, debug UI timeline fields, and offline analyzer surface candidate evidence only. No provider route/model/interface/default change, production default behavior change, live output rewrite, speakable text rewrite, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

@@ -1772,6 +1772,8 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     longFormNarrativeHandoffOriginalTextHash: firstString(turn, ["longFormNarrativeHandoffOriginalTextHash"]) || null,
     longFormNarrativeHandoffProposedEndingKind: firstString(turn, ["longFormNarrativeHandoffProposedEndingKind"]) || null,
     longFormNarrativeHandoffProposedAction: firstString(turn, ["longFormNarrativeHandoffProposedAction"]) || null,
+    longFormNarrativeHandoffCandidateTone: firstString(turn, ["longFormNarrativeHandoffCandidateTone"]) || null,
+    longFormNarrativeHandoffCandidateRisk: firstString(turn, ["longFormNarrativeHandoffCandidateRisk"]) || null,
     longFormNarrativeHandoffWouldRewrite: firstBoolean(turn, ["longFormNarrativeHandoffWouldRewrite"]) === true,
     longFormNarrativeHandoffRewriteApplied: firstBoolean(turn, ["longFormNarrativeHandoffRewriteApplied"]) === true,
     longFormMainTtsSegmentCount,
@@ -2012,7 +2014,7 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   const longFormNarrativeHandoffShapingActions = turns
     .filter((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true)
     .map((turn) => turn.longFormNarrativeHandoffProposedAction)
-    .filter((value) => typeof value === "string" && value && value !== "none");
+    .filter((value) => typeof value === "string" && value && value !== "none" && value !== "preserve_as_is");
   const warnings = new Set(loaded.warnings);
   for (const warning of longFormNarrativeHandoffWarnings) warnings.add(warning);
   if (turns.some((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning") || longFormNarrativeHandoffWarnings.length > 0) {

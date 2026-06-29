@@ -185,8 +185,10 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         longFormNarrativeHandoffShapingMode: "story",
         longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
         longFormNarrativeHandoffOriginalTextHash: "a".repeat(64),
-        longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
-        longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+        longFormNarrativeHandoffProposedEndingKind: "narrative_pause_and_choice",
+        longFormNarrativeHandoffProposedAction: "soften_task_completion_ending",
+        longFormNarrativeHandoffCandidateTone: "warm",
+        longFormNarrativeHandoffCandidateRisk: "low",
         longFormNarrativeHandoffWouldRewrite: true,
         longFormNarrativeHandoffRewriteApplied: false,
         longFormNarrativeHandoffWarnings: [
@@ -213,8 +215,10 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         longFormNarrativeHandoffShapingMode: "story",
         longFormNarrativeHandoffShapingReason: "policy_warning_candidate",
         longFormNarrativeHandoffOriginalTextHash: "a".repeat(64),
-        longFormNarrativeHandoffProposedEndingKind: "relational_reentry",
-        longFormNarrativeHandoffProposedAction: "replace_task_completion_with_relational_handoff",
+        longFormNarrativeHandoffProposedEndingKind: "narrative_pause_and_choice",
+        longFormNarrativeHandoffProposedAction: "soften_task_completion_ending",
+        longFormNarrativeHandoffCandidateTone: "warm",
+        longFormNarrativeHandoffCandidateRisk: "low",
         longFormNarrativeHandoffWouldRewrite: true,
         longFormNarrativeHandoffRewriteApplied: false,
       });
@@ -230,7 +234,7 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
       });
       expect(analysis.longFormNarrativeHandoffShapingCandidateTurnCount).toBe(1);
       expect(analysis.longFormNarrativeHandoffShapingActionCounts).toMatchObject({
-        replace_task_completion_with_relational_handoff: 1,
+        soften_task_completion_ending: 1,
       });
       expect(analysis.warnings).toEqual(expect.arrayContaining([
         "long_form_narrative_handoff_warning",
