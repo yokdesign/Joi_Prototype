@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RUNTIME-EVAL-GATE-01` |
-| 名称 / Name | Long-Form Narrative Handoff Runtime Eval Gate |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-RESPONSE-SHAPING-PLAN-01` |
+| 名称 / Name | Long-Form Narrative Handoff Response Shaping Plan |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `1b8562b9aefc4986f036427871235ec9a5155bb4` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `d0bf657a0276a1923e232ef28722c29b57917d3d` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：default-off runtime-adjacent long-form narrative handoff evidence gate. Adds bounded DEC-153 warning evidence to `responseTiming`, Owner Continuous export, and offline analyzer when `JOI_LONG_FORM_NARRATIVE_HANDOFF_V0=true`, without rewriting LLM/assistant/TTS text or changing heard output. No provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only response-shaping plan. Adds Doc 244 to define a staged, default-off path from warning-only long-form narrative handoff evidence into future gated response shaping. Recommends `JOI_LONG_FORM_NARRATIVE_HANDOFF_SHAPING_V0=false`, candidate-only evidence first, then text smoke, then separately authorized live smoke. No `src/**`, `public/**`, `tests/**`, provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
