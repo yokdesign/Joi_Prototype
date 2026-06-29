@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-BROWSER-WEBAUDIO-STREAMING-SEAM-SCHEDULER-01` |
-| 名称 / Name | Browser WebAudio Streaming Seam Scheduler |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-CONVERSATIONAL-HANDOFF-DEC-01` |
+| 名称 / Name | Long-Form Narrative Conversational Handoff DEC |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `16df1abebb362594543430b876b784edf444df08` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `2e59e6ea3b0040ed745bc2e7e8b2ee835d22ccaa` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Code + tests only. Adds default-off browser WebAudio streaming segment scheduling behind `webAudioStreamingSeamSchedulerV0=1` / `JOI_WEB_AUDIO_STREAMING_SEAM_SCHEDULER_V0=true` to investigate Owner-heard streaming `咔塔` / click-pop artifacts and segment transition seams without changing production defaults. Canonical preset: `node scripts/debug/ownerContinuousUrl.mjs cosyvoice3-webaudio-seam-e2e --port 8894`. Analyzer evidence now reports WebAudio decode, schedule lead, transition gap, playback engine, and fallback fields. HTMLAudio remains default and fallback. No runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, PCM streaming, silence trim, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only / DEC-only. Adds Doc 242 and `DEC-153_LONG_FORM_NARRATIVE_CONVERSATIONAL_HANDOFF` to define JOI's long-form narrative conversational handoff policy after Owner reported that story output feels like `像看书` / one-way reading. Decision: long-form output must end with relational re-entry, not task completion. Defines Story / Explanation / Comfort patterns, Speakable Output constraints, before/after examples, acceptance metrics, and a fixture/test follow-up. No code, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, provider route/model/interface/default change, `.env`/secret touch, persistent tunnel lifecycle action, stage/commit/push, Gemma tmux action, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

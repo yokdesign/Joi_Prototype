@@ -8,6 +8,18 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
+## Long-Form Narrative Conversational Handoff
+
+`WP-JOI-LONG-FORM-NARRATIVE-CONVERSATIONAL-HANDOFF-DEC-01` is REVIEW READY / NO_COMMIT on baseline `2e59e6ea3b0040ed745bc2e7e8b2ee835d22ccaa`. It adds Doc 242 and `DEC-153_LONG_FORM_NARRATIVE_CONVERSATIONAL_HANDOFF` as a docs-only / DEC-only policy after Owner reported that Joi can tell a story, but when she simply finishes the story and stops, the experience feels less like conversation and more like `像看书` / listening to a reading.
+
+Decision: long-form output must end with relational re-entry, not task completion. In Chinese project terms: 长回复的终点不是内容结束，而是重新回到用户。This is not classified as a TTS queue bug, CosyVoice3 chunk bug, WebAudio seam bug, ASR bug, or a simple prompt-length issue. It is a missing long-form narrative interaction policy.
+
+Doc 242 defines Story Mode, Explanation Mode, and Comfort / Soothing Mode. Each mode specifies the applicable context, output structure, soft opening, middle organization, final handoff back to the user, forbidden behavior, and examples. It also defines speakable constraints: avoid dense written paragraphs, avoid over-strong article structure, keep sentences speakable, allow natural pauses, and preserve space for continued interaction.
+
+Acceptance metrics proposed for later fixtures include `storyConversationalHandoffPresent`, `longFormRelationalReentryPresent`, `articleLikeStructureDetected`, `genericAssistantEndingDetected`, `maxContinuousMonologueSentenceCount`, `speakableSentenceLengthP95`, `endingReturnsToUser`, `ownerUxFeelsLikeReading`, and `ownerUxFeelsConversational`.
+
+Recommended next WP: `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-FIXTURES-01`, followed by a narrow implementation WP and later Owner E2E only when the voice test environment is suitable. This WP did not run runtime/browser/OPC E2E, did not call `/recognize`, `/synthesize`, or `/stream_synthesize`, changed no code/provider route/model/interface/default, touched no `.env` or secrets, touched no persistent tunnels/Gemma tmux, and left Walla WEM unread and untouched.
+
 ## Browser WebAudio Streaming Seam Scheduler
 
 `WP-JOI-BROWSER-WEBAUDIO-STREAMING-SEAM-SCHEDULER-01` is REVIEW READY / NO_COMMIT on baseline `16df1abebb362594543430b876b784edf444df08`. It follows the boundary-click triage and Owner E2E reports that CosyVoice3 streaming first-audio latency improved, but each turn still contains a `咔塔` / click-pop artifact and some segment transitions feel stitched.
