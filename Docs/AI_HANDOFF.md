@@ -9,6 +9,17 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+
+## Long-Form Narrative Handoff Gated Rewrite Smoke Plan
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GATED-REWRITE-SMOKE-PLAN-01` is REVIEW READY / NO_COMMIT on baseline `3cd7ea57f1830f8d88c0207d6599a42b4b130873`. It adds Doc 247: `Docs/247_JOI_Long_Form_Narrative_Handoff_Gated_Rewrite_Smoke_Plan_zh.md`.
+
+Doc 247 defines a future default-off gated rewrite smoke path for long-form narrative handoff, but it does not authorize runtime rewrite. `REWRITE_SMOKE_V0` is preview-only: it may produce rewrite candidates, hashes, anti-repetition risk, guard decisions, and Owner review artifacts under `/tmp/joi-*`. `REWRITE_APPLY_V0=false` means no live output rewrite, no speakable text rewrite, and no TTS request text rewrite.
+
+The plan makes Doc 246 non-bypassable for any future rewrite smoke: handoff is a strategy, not a suffix; preview examples are seeds, not production copy; no universal ending sentence; no mechanical random pick; anti-repetition and context-sensitive variation are required before any apply path. Safety refusal, project governance prompt, code/command/log, full article/report, explicit complete-text, high-risk advice, dependency/intimacy, and EmotionAuthority gates must block or preserve output as appropriate.
+
+This WP is docs-only. It changes no `src/**`, `tests/**`, `public/**`, or `scripts/**`; does not run runtime/browser/OPC E2E; does not call `/recognize`, `/synthesize`, or `/stream_synthesize`; changes no provider route/model/interface/default or production default; does not implement EmotionAuthority; keeps Doc 245 gate-held and Doc 246 unchanged; touches no `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM. Recommended next: `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-PREVIEW-SMOKE-01`.
+
 ## Long-Form Narrative Handoff Dynamic Variation Fixtures
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DYNAMIC-VARIATION-FIXTURES-01` is REVIEW READY / NO_COMMIT on baseline `1a61693cfe2c7ec4886c405e56592ffb62734661`. It turns Doc 246 into offline fixtures and a pure helper before any future gated live rewrite is considered.

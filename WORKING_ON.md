@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DYNAMIC-VARIATION-FIXTURES-01` |
-| 名称 / Name | Long-Form Narrative Handoff Dynamic Variation Fixtures |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GATED-REWRITE-SMOKE-PLAN-01` |
+| 名称 / Name | Long-Form Narrative Handoff Gated Rewrite Smoke Plan |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `1a61693cfe2c7ec4886c405e56592ffb62734661` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `3cd7ea57f1830f8d88c0207d6599a42b4b130873` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-30（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Doc 246 constraints are now covered by offline dynamic variation fixtures and a pure helper. The helper fingerprints `openingPattern`, `questionShape`, and `emotionalMove`, then flags nearby repeated strategy/opening/question-shape risk without applying any rewrite. Fixtures cover repeated story, story→comfort variation, repeated explanation, repeated comfort, repeated playful, mixed story→explanation→comfort→playful, guard no-candidate sequence, and preview seed not production copy. TDD RED was observed on missing `evaluateLongFormNarrativeHandoffDynamicVariation`, then targeted tests passed. No runtime integration, no live output rewrite, no speakable text rewrite, no TTS request text rewrite, no response shaping application, preview examples remain seeds only, `rewriteApplied=false`, no EmotionAuthority runtime implementation, Doc 245 remains gate-held, Doc 246 unchanged, no provider route/model/interface/default change, no production default change, no runtime/browser/OPC E2E, no `/recognize`, `/synthesize`, `/stream_synthesize`, no `.env`/secret touch, no persistent tunnel/Gemma tmux action, no stage/commit/push, and no Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：新增 Doc 247，定义未来长文本叙事回接 gated rewrite smoke 的 default-off、preview-only、Owner-review-first 路线。`REWRITE_SMOKE_V0` 只允许 rewrite candidate / Owner review artifact；`REWRITE_APPLY_V0=false` 时不得替换 live assistant text。计划要求 no live output rewrite、no speakable text rewrite、no TTS request text rewrite，必须保留 safety / project-governance / code-command-log / full-article-report / high-risk caution / dependency-risk guards，并复用 Doc 246 anti-repetition 约束。本文档不实现 runtime rewrite，不改 `src/**`、`tests/**`、`public/**` 或 `scripts/**`，不改 provider route/model/interface/default 或 production defaults，不运行 runtime/browser/OPC E2E，不调用 `/recognize`、`/synthesize`、`/stream_synthesize`，不推进 Doc 245 EmotionAuthority runtime，不修改 Doc 246，不触 `.env`/secrets、persistent tunnels、Gemma tmux、stage/commit/push 或 Walla WEM。 |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
