@@ -89,6 +89,7 @@ export interface LongFormNarrativeHandoffShapingResult {
   readonly proposedAction: LongFormNarrativeHandoffProposedAction;
   readonly candidateTone: LongFormNarrativeHandoffCandidateTone;
   readonly candidateRisk: LongFormNarrativeHandoffCandidateRisk;
+  readonly longFormNarrativeHandoffProposedEndingPreviewExamples: readonly string[];
   readonly wouldRewrite: boolean;
   readonly rewriteApplied: false;
 }
@@ -414,6 +415,51 @@ function proposedEndingKindForAction(action: LongFormNarrativeHandoffProposedAct
   }
 }
 
+// Owner-review seeds only; future live shaping must generate context-sensitive wording.
+function proposedEndingPreviewExamplesForKind(kind: LongFormNarrativeHandoffProposedEndingKind): readonly string[] {
+  switch (kind) {
+    case "narrative_pause_and_choice":
+      return [
+        "我先把故事停在这里，留一点安静给你。你想继续听，还是让我陪你停一会儿？",
+        "这一段先轻轻放下。你想让我接着讲，还是我们就停在这个画面里待一下？",
+        "我先不急着往下讲。你要是还想听，我就继续；你想安静一下，我也在。",
+      ];
+    case "soft_relational_reentry":
+      return [
+        "我先停一下，回到你这里。刚刚这一段里，有没有哪一句让你想多待一会儿？",
+        "这一段先放慢一点。你想接着听，还是想先说说你刚才想到的地方？",
+        "我先把话收回来一点，留给你接上。哪一处你想让我陪你多看一眼？",
+      ];
+    case "understanding_check":
+      return [
+        "我先说到这一层。你要是愿意，我可以接着把最关键的部分拆得更轻一点。",
+        "先停在这里看看。你想让我继续往下拆，还是先把刚刚那一点说得更像聊天？",
+        "我先不把它讲成一整篇。你想抓住哪一块，我就陪你慢慢说那一块。",
+      ];
+    case "comfort_low_pressure_handoff":
+      return [
+        "先不用急着照着做。我在这里陪你缓一下，你愿意说一点也可以，不说也没关系。",
+        "这些先不用马上变成任务。你可以只停一会儿，我陪你把这一口气放下来。",
+        "我先不推你去解决什么。你想说一点，我听着；你想安静一下，也可以。",
+      ];
+    case "playful_light_handoff":
+      return [
+        "我先不一本正经收尾了。你要不要让我继续顺着这个感觉说下去？",
+        "我先把这个小尾巴留住。你想让我继续皮一点，还是让它慢慢变暖？",
+        "先不把它讲成公式化结尾。你要是愿意，我就接着把这个小玩笑讲下去。",
+      ];
+    case "gentle_continue_invitation":
+      return [
+        "我先留一点空白给你。你想继续听，我就慢慢往下说。",
+        "这一段先停一下。你想让我继续，我就在这里接着说。",
+        "我先不急着收束。你想往哪边走，我就陪你往那边说。",
+      ];
+    case "no_candidate":
+      return [];
+  }
+}
+
+
 function candidateToneForAction(
   action: LongFormNarrativeHandoffProposedAction,
   mode: LongFormNarrativeMode,
@@ -452,6 +498,7 @@ export function evaluateLongFormNarrativeHandoffShapingGate(input: {
     proposedAction: "preserve_as_is",
     candidateTone: "neutral",
     candidateRisk: "not_applicable",
+    longFormNarrativeHandoffProposedEndingPreviewExamples: [],
     wouldRewrite: false,
     rewriteApplied: false,
   };
@@ -475,16 +522,18 @@ export function evaluateLongFormNarrativeHandoffShapingGate(input: {
   if (proposedAction === "preserve_as_is") {
     return { ...disabledBase, mode: input.runtimeResult.mode, reason: "policy_ok" };
   }
+  const proposedEndingKind = proposedEndingKindForAction(proposedAction);
   return {
     enabled: true,
     candidatePresent: true,
     mode: input.runtimeResult.mode,
     reason: "policy_warning_candidate",
     originalTextHash: hashLongFormNarrativeText(input.text),
-    proposedEndingKind: proposedEndingKindForAction(proposedAction),
+    proposedEndingKind,
     proposedAction,
     candidateTone: candidateToneForAction(proposedAction, input.runtimeResult.mode),
     candidateRisk: candidateRiskForAction(proposedAction, input.runtimeResult.mode),
+    longFormNarrativeHandoffProposedEndingPreviewExamples: proposedEndingPreviewExamplesForKind(proposedEndingKind),
     wouldRewrite: true,
     rewriteApplied: false,
   };

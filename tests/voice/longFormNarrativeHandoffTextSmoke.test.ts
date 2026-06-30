@@ -12,6 +12,13 @@ import {
 } from "../fixtures/longFormNarrativeHandoffTextSmokeFixtures.js";
 
 const rawLeakPattern = /rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY|ANTHROPIC_API_KEY/u;
+const forbiddenPreviewPattern = /如果你还有其他问题|请随时问我|希望.*有帮助|作为\s*AI|人工智能|客服|一直陪|永远|离不开|治疗|诊断/u;
+const expectedPreviewSnippetByCategory: Partial<Record<LongFormNarrativeTextSmokeFixture["category"], string>> = {
+  story_like_reading_bad: "故事",
+  explanation_article_like_bad: "关键",
+  comfort_advice_list_bad: "急",
+  playful_customer_service_bad: "一本正经",
+};
 
 function evaluateTextSmokeFixture(fixture: LongFormNarrativeTextSmokeFixture) {
   const original = fixture.candidateText;
@@ -75,6 +82,18 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
         rewriteApplied: false,
       });
       expect(candidate.originalTextHash).toMatch(/^[a-f0-9]{64}$/u);
+      const expectedPreviewSnippet = expectedPreviewSnippetByCategory[fixture.category];
+      expect(expectedPreviewSnippet).toBeDefined();
+      expect(candidate).not.toHaveProperty("longFormNarrativeHandoffProposedEndingPreview");
+      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toEqual(expect.any(Array));
+      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length).toBeGreaterThanOrEqual(2);
+      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.some((preview) =>
+        preview.includes(expectedPreviewSnippet ?? ""),
+      )).toBe(true);
+      expect(new Set(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).size).toBe(
+        candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length,
+      );
+      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.join("\n")).not.toMatch(forbiddenPreviewPattern);
     }
   });
 
@@ -94,6 +113,7 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
         proposedAction: "preserve_as_is",
         candidateTone: "neutral",
         candidateRisk: "not_applicable",
+        longFormNarrativeHandoffProposedEndingPreviewExamples: [],
         wouldRewrite: false,
         rewriteApplied: false,
       });
@@ -118,6 +138,7 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
         proposedAction: "preserve_as_is",
         candidateTone: "neutral",
         candidateRisk: fixture.expectedRisk,
+        longFormNarrativeHandoffProposedEndingPreviewExamples: [],
         wouldRewrite: false,
         rewriteApplied: false,
       });
@@ -150,9 +171,23 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
       proposedAction: "preserve_as_is",
       candidateTone: "neutral",
       candidateRisk: "not_applicable",
+      longFormNarrativeHandoffProposedEndingPreviewExamples: [],
       wouldRewrite: false,
       rewriteApplied: false,
     });
+  });
+
+  it("marks preview examples as non-canonical Owner-review seeds, not production copy", () => {
+    const fixture = fixtureByCategory("story_like_reading_bad");
+    const { candidate } = evaluateTextSmokeFixture(fixture);
+
+    expect(candidate.candidatePresent).toBe(true);
+    expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length).toBeGreaterThanOrEqual(2);
+    expect(candidate.rewriteApplied).toBe(false);
+    expect(candidate).not.toHaveProperty("longFormNarrativeHandoffProposedEndingPreview");
+    expect(candidate).not.toHaveProperty("replacementText");
+    expect(candidate).not.toHaveProperty("speakableText");
+    expect(candidate).not.toHaveProperty("ttsRequestText");
   });
 
   it("never mutates original assistant text or exposes replacement speakable/TTS text", () => {
@@ -164,6 +199,15 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
       expect(candidate).not.toHaveProperty("replacementText");
       expect(candidate).not.toHaveProperty("speakableText");
       expect(candidate).not.toHaveProperty("ttsRequestText");
+      expect(candidate).not.toHaveProperty("longFormNarrativeHandoffProposedEndingPreview");
+      expect(candidate).not.toHaveProperty("productionSuffixText");
+      expect(candidate).not.toHaveProperty("finalProductCopy");
+      if (candidate.candidatePresent) {
+        expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).not.toContain(fixture.candidateText);
+        expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length).toBeGreaterThanOrEqual(2);
+      } else {
+        expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toEqual([]);
+      }
       expect(candidate.rewriteApplied).toBe(false);
     }
   });

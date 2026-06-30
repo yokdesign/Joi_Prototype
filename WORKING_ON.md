@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-TEXT-SMOKE-01` |
-| 名称 / Name | Long-Form Narrative Handoff Text Smoke |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-CANDIDATE-PREVIEW-TEXT-01` |
+| 名称 / Name | Long-Form Narrative Handoff Shaping Candidate Preview Text |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `60737d984f0960ba9554f142e1e1e4bb9d203360` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-29（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Offline text-smoke WP adds realistic long-form narrative handoff fixtures and validates default-off shaping candidate quality. Coverage includes story-like-reading bad, story handoff good, article-like explanation, conversational explanation, comfort advice list, low-pressure comfort, playful customer-service closure, short confirmation, code/command, full article/report, safety refusal, and project governance prompt guards. TDD RED observed safety refusal and governance prompt false-positive shaping; minimal helper guard now keeps those outputs as forbidden output classes. `rewriteApplied` remains `false`; no live output rewrite, speakable text rewrite, TTS request text rewrite, EmotionAuthority implementation, Doc 245 runtime advancement, provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret, persistent tunnel, Gemma tmux, stage/commit/push, or Walla WEM touch. |
+| 基线 commit / Baseline | `4e3265bb4ae7f0cb03b6d6a53fe076256dee2169` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-06-30（UTC+8） |
+| 状态 / Status | **REVISED REVIEW READY / NO_COMMIT**：Owner landing hold corrected fixed-template risk. Offline candidate-preview-text WP now exposes bounded `longFormNarrativeHandoffProposedEndingPreviewExamples` arrays as non-canonical Owner-review seeds, not production copy or reusable suffixes. Candidate paths emit multiple examples; policy-ok, disabled, and forbidden-output guard paths return `[]`. TDD RED observed the old single preview field / missing examples, then fixed. `rewriteApplied` remains `false`; no live output rewrite, speakable text rewrite, TTS request text rewrite, EmotionAuthority implementation, Doc 245 runtime advancement, provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret, persistent tunnel, Gemma tmux, stage/commit/push, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
