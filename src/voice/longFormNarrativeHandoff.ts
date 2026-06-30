@@ -94,6 +94,59 @@ export interface LongFormNarrativeHandoffShapingResult {
   readonly rewriteApplied: false;
 }
 
+export type LongFormNarrativeHandoffOpeningPattern =
+  | "direct_pause"
+  | "soft_pause"
+  | "choice_return"
+  | "low_pressure_hold"
+  | "playful_continue"
+  | "unknown";
+export type LongFormNarrativeHandoffQuestionShape =
+  | "continue_or_pause"
+  | "continue_or_focus"
+  | "say_or_silent"
+  | "continue_or_shift_tone"
+  | "none";
+export type LongFormNarrativeHandoffEmotionalMove =
+  | "pause"
+  | "choice"
+  | "understanding_check"
+  | "low_pressure_presence"
+  | "playful_continuation"
+  | "none";
+
+export interface LongFormNarrativeHandoffRhythmFingerprint {
+  readonly openingPattern: LongFormNarrativeHandoffOpeningPattern;
+  readonly questionShape: LongFormNarrativeHandoffQuestionShape;
+  readonly emotionalMove: LongFormNarrativeHandoffEmotionalMove;
+}
+
+export type LongFormNarrativeHandoffDynamicVariationRiskReason =
+  | "same_strategy_repeated"
+  | "same_opening_pattern_repeated"
+  | "same_question_shape_repeated"
+  | "same_emotional_move_repeated"
+  | "mechanical_preview_seed_pick"
+  | "universal_ending_sentence_detected";
+
+export interface LongFormNarrativeHandoffDynamicVariationTurnEvidence {
+  readonly candidatePresent: boolean;
+  readonly strategy: LongFormNarrativeHandoffProposedEndingKind;
+  readonly proposedAction: LongFormNarrativeHandoffProposedAction;
+  readonly rhythm: LongFormNarrativeHandoffRhythmFingerprint;
+  readonly previewExampleCount: number;
+  readonly rewriteApplied: false;
+}
+
+export interface LongFormNarrativeHandoffDynamicVariationEvaluation {
+  readonly candidateTurnCount: number;
+  readonly highRepetitionRisk: boolean;
+  readonly riskReasons: LongFormNarrativeHandoffDynamicVariationRiskReason[];
+  readonly turns: LongFormNarrativeHandoffDynamicVariationTurnEvidence[];
+  readonly mechanicalRandomPickDetected: boolean;
+  readonly universalEndingSentenceDetected: boolean;
+}
+
 export interface LongFormNarrativeHandoffModeInput {
   readonly userText?: string | null;
   readonly assistantText?: string | null;
@@ -536,5 +589,120 @@ export function evaluateLongFormNarrativeHandoffShapingGate(input: {
     longFormNarrativeHandoffProposedEndingPreviewExamples: proposedEndingPreviewExamplesForKind(proposedEndingKind),
     wouldRewrite: true,
     rewriteApplied: false,
+  };
+}
+
+function rhythmFingerprintForCandidate(
+  candidate: LongFormNarrativeHandoffShapingResult,
+): LongFormNarrativeHandoffRhythmFingerprint {
+  switch (candidate.proposedEndingKind) {
+    case "narrative_pause_and_choice":
+      return {
+        openingPattern: "direct_pause",
+        questionShape: "continue_or_pause",
+        emotionalMove: "pause",
+      };
+    case "understanding_check":
+      return {
+        openingPattern: "soft_pause",
+        questionShape: "continue_or_focus",
+        emotionalMove: "understanding_check",
+      };
+    case "comfort_low_pressure_handoff":
+      return {
+        openingPattern: "low_pressure_hold",
+        questionShape: "say_or_silent",
+        emotionalMove: "low_pressure_presence",
+      };
+    case "playful_light_handoff":
+      return {
+        openingPattern: "playful_continue",
+        questionShape: "continue_or_shift_tone",
+        emotionalMove: "playful_continuation",
+      };
+    case "gentle_continue_invitation":
+      return {
+        openingPattern: "choice_return",
+        questionShape: "continue_or_pause",
+        emotionalMove: "choice",
+      };
+    case "soft_relational_reentry":
+      return {
+        openingPattern: "choice_return",
+        questionShape: "continue_or_focus",
+        emotionalMove: "choice",
+      };
+    case "no_candidate":
+      return {
+        openingPattern: "unknown",
+        questionShape: "none",
+        emotionalMove: "none",
+      };
+  }
+}
+
+function previewExamplesContainUniversalEnding(candidate: LongFormNarrativeHandoffShapingResult): boolean {
+  return candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.some((preview) =>
+    /如果你还有其他问题|请随时问我|希望.*有帮助/u.test(preview),
+  );
+}
+
+export function evaluateLongFormNarrativeHandoffDynamicVariation(
+  candidates: readonly LongFormNarrativeHandoffShapingResult[],
+): LongFormNarrativeHandoffDynamicVariationEvaluation {
+  const turns: LongFormNarrativeHandoffDynamicVariationTurnEvidence[] = candidates.map((candidate) => ({
+    candidatePresent: candidate.candidatePresent,
+    strategy: candidate.proposedEndingKind,
+    proposedAction: candidate.proposedAction,
+    rhythm: rhythmFingerprintForCandidate(candidate),
+    previewExampleCount: candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length,
+    rewriteApplied: candidate.rewriteApplied,
+  }));
+  const candidateTurns = turns.filter((turn) => turn.candidatePresent);
+  const riskReasons = new Set<LongFormNarrativeHandoffDynamicVariationRiskReason>();
+
+  for (let index = 1; index < candidateTurns.length; index += 1) {
+    const previous = candidateTurns[index - 1];
+    const current = candidateTurns[index];
+    if (!previous || !current) continue;
+    if (previous.strategy === current.strategy) riskReasons.add("same_strategy_repeated");
+    if (
+      previous.rhythm.openingPattern !== "unknown" &&
+      previous.rhythm.openingPattern === current.rhythm.openingPattern
+    ) {
+      riskReasons.add("same_opening_pattern_repeated");
+    }
+    if (previous.rhythm.questionShape !== "none" && previous.rhythm.questionShape === current.rhythm.questionShape) {
+      riskReasons.add("same_question_shape_repeated");
+    }
+    if (previous.rhythm.emotionalMove !== "none" && previous.rhythm.emotionalMove === current.rhythm.emotionalMove) {
+      riskReasons.add("same_emotional_move_repeated");
+    }
+  }
+
+  const mechanicalRandomPickDetected = candidates.some(
+    (candidate) => candidate.candidatePresent && candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length === 1,
+  );
+  if (mechanicalRandomPickDetected) riskReasons.add("mechanical_preview_seed_pick");
+  const universalEndingSentenceDetected = candidates.some(previewExamplesContainUniversalEnding);
+  if (universalEndingSentenceDetected) riskReasons.add("universal_ending_sentence_detected");
+
+  const highRepetitionRisk = [...riskReasons].some((reason) =>
+    [
+      "same_strategy_repeated",
+      "same_opening_pattern_repeated",
+      "same_question_shape_repeated",
+      "mechanical_preview_seed_pick",
+      "universal_ending_sentence_detected",
+    ].includes(reason),
+  );
+
+  return {
+    candidateTurnCount: candidateTurns.length,
+    highRepetitionRisk,
+    riskReasons: [...riskReasons].sort(),
+    turns,
+    mechanicalRandomPickDetected,
+    universalEndingSentenceDetected,
   };
 }

@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DYNAMIC-VARIATION-ANTI-REPETITION-DESIGN-01` |
-| 名称 / Name | Long-Form Narrative Handoff Dynamic Variation Anti-Repetition Design |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DYNAMIC-VARIATION-FIXTURES-01` |
+| 名称 / Name | Long-Form Narrative Handoff Dynamic Variation Fixtures |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `54d3eb6d7be3218a956ddf1e5ad650207360df52` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `1a61693cfe2c7ec4886c405e56592ffb62734661` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-30（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：Doc 246 records a docs-only dynamic variation / anti-repetition design for future long-form narrative handoff shaping. 长回复回接是一种策略，不是固定尾句；Preview examples are seeds, not production copy, not fixed suffix, and no universal ending sentence. Any future runtime implementation must add recent-handoff avoidance, bounded candidate variation, scenario-sensitive selection, user-state-sensitive pressure control, and evaluation gates before live rewrite. This WP is not for runtime implementation and performs no live rewrite, no speakable text rewrite, no TTS request text rewrite, no response shaping application, no EmotionAuthority runtime implementation, no Doc 245 runtime advancement, no provider route/model/interface/default change, no production default change, no runtime/browser/OPC E2E, no `/recognize`, `/synthesize`, `/stream_synthesize`, no `.env`/secret touch, no persistent tunnel/Gemma tmux action, no stage/commit/push, and no Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Doc 246 constraints are now covered by offline dynamic variation fixtures and a pure helper. The helper fingerprints `openingPattern`, `questionShape`, and `emotionalMove`, then flags nearby repeated strategy/opening/question-shape risk without applying any rewrite. Fixtures cover repeated story, story→comfort variation, repeated explanation, repeated comfort, repeated playful, mixed story→explanation→comfort→playful, guard no-candidate sequence, and preview seed not production copy. TDD RED was observed on missing `evaluateLongFormNarrativeHandoffDynamicVariation`, then targeted tests passed. No runtime integration, no live output rewrite, no speakable text rewrite, no TTS request text rewrite, no response shaping application, preview examples remain seeds only, `rewriteApplied=false`, no EmotionAuthority runtime implementation, Doc 245 remains gate-held, Doc 246 unchanged, no provider route/model/interface/default change, no production default change, no runtime/browser/OPC E2E, no `/recognize`, `/synthesize`, `/stream_synthesize`, no `.env`/secret touch, no persistent tunnel/Gemma tmux action, no stage/commit/push, and no Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>
