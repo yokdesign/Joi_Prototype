@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-CANDIDATE-PREVIEW-TEXT-01` |
-| 名称 / Name | Long-Form Narrative Handoff Shaping Candidate Preview Text |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-PREVIEW-TONE-TUNING-OWNER-01` |
+| 名称 / Name | Long-Form Narrative Handoff Preview Tone Tuning Owner |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `4e3265bb4ae7f0cb03b6d6a53fe076256dee2169` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `db92c8b5065296984b072a86f18433246e33a01f` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-06-30（UTC+8） |
-| 状态 / Status | **REVISED REVIEW READY / NO_COMMIT**：Owner landing hold corrected fixed-template risk. Offline candidate-preview-text WP now exposes bounded `longFormNarrativeHandoffProposedEndingPreviewExamples` arrays as non-canonical Owner-review seeds, not production copy or reusable suffixes. Candidate paths emit multiple examples; policy-ok, disabled, and forbidden-output guard paths return `[]`. TDD RED observed the old single preview field / missing examples, then fixed. `rewriteApplied` remains `false`; no live output rewrite, speakable text rewrite, TTS request text rewrite, EmotionAuthority implementation, Doc 245 runtime advancement, provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret, persistent tunnel, Gemma tmux, stage/commit/push, or Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：Owner tone-tuning WP refined `longFormNarrativeHandoffProposedEndingPreviewExamples` while preserving preview-only semantics. Candidate kinds keep exactly three examples each, but meta-template phrases (`说得更像聊天`, `不一本正经`, `公式化结尾`, `皮一点`), repeated `先` / `我先` openings, customer-service phrasing, intimacy/dependency risk, and therapist/checklist tone are forbidden by tests. `rewriteApplied` remains `false`; no live output rewrite, speakable text rewrite, TTS request text rewrite, response shaping application, EmotionAuthority implementation, Doc 245 runtime advancement, provider route/model/interface/default change, production default change, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`/secret, persistent tunnel, Gemma tmux, stage/commit/push, or Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

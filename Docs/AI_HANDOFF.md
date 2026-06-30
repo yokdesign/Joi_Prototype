@@ -10,6 +10,14 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+## Long-Form Narrative Handoff Preview Tone Tuning Owner
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-PREVIEW-TONE-TUNING-OWNER-01` is REVIEW READY / NO_COMMIT on baseline `db92c8b5065296984b072a86f18433246e33a01f`. It tunes the landed preview examples after Owner review clarified that preview seeds may be acceptable only if they do not train Joi into fixed, repeated endings.
+
+The helper still returns `longFormNarrativeHandoffProposedEndingPreviewExamples: readonly string[]` and still treats the examples as Owner-review seeds only. Each candidate kind keeps three examples, but the wording now avoids repeated `先` / `我先` openings and meta-template phrases such as `说得更像聊天`, `不一本正经`, `公式化结尾`, and `皮一点`; it also avoids customer-service closure, article-ending tone, over-intimacy, dependency wording, over-promising, and therapist/checklist language.
+
+This remains evidence-only and preview-only. It does not apply response shaping, does not rewrite live assistant text, does not rewrite speakable text, does not rewrite TTS request text, and keeps `rewriteApplied=false` on every path. It does not implement EmotionAuthority, does not advance Doc 245 beyond gate-held research, does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, touches no `.env` or secrets, changes no provider route/model/interface/default, touches no persistent tunnels/Gemma tmux, does not stage/commit/push, and leaves Walla WEM unread and untouched.
+
 ## Long-Form Narrative Handoff Shaping Candidate Preview Text
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-SHAPING-CANDIDATE-PREVIEW-TEXT-01` is REVISED REVIEW READY / NO_COMMIT on baseline `4e3265bb4ae7f0cb03b6d6a53fe076256dee2169`. Owner review held landing because a single proposed ending per kind could be mistaken for a fixed reusable user-facing suffix.

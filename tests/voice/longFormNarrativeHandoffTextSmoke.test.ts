@@ -12,12 +12,12 @@ import {
 } from "../fixtures/longFormNarrativeHandoffTextSmokeFixtures.js";
 
 const rawLeakPattern = /rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY|ANTHROPIC_API_KEY/u;
-const forbiddenPreviewPattern = /如果你还有其他问题|请随时问我|希望.*有帮助|作为\s*AI|人工智能|客服|一直陪|永远|离不开|治疗|诊断/u;
+const forbiddenPreviewPattern = /如果你还有其他问题|请随时问我|希望.*有帮助|说得更像聊天|不一本正经|公式化结尾|皮一点|作为\s*AI|人工智能|客服|一直陪|永远|离不开|别走|我需要你|不要离开我|治疗|诊断/u;
 const expectedPreviewSnippetByCategory: Partial<Record<LongFormNarrativeTextSmokeFixture["category"], string>> = {
   story_like_reading_bad: "故事",
   explanation_article_like_bad: "关键",
   comfort_advice_list_bad: "急",
-  playful_customer_service_bad: "一本正经",
+  playful_customer_service_bad: "小玩笑",
 };
 
 function evaluateTextSmokeFixture(fixture: LongFormNarrativeTextSmokeFixture) {
@@ -86,7 +86,7 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
       expect(expectedPreviewSnippet).toBeDefined();
       expect(candidate).not.toHaveProperty("longFormNarrativeHandoffProposedEndingPreview");
       expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toEqual(expect.any(Array));
-      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length).toBeGreaterThanOrEqual(2);
+      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toHaveLength(3);
       expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.some((preview) =>
         preview.includes(expectedPreviewSnippet ?? ""),
       )).toBe(true);
@@ -177,12 +177,28 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
     });
   });
 
+  it("keeps preview example openings varied instead of repeating first-person pause phrases", () => {
+    const candidateResults = longFormNarrativeTextSmokeFixtureList
+      .filter((fixture) => fixture.expectCandidate)
+      .map((fixture) => evaluateTextSmokeFixture(fixture).candidate);
+    const allExamples = candidateResults.flatMap((candidate) => [
+      ...candidate.longFormNarrativeHandoffProposedEndingPreviewExamples,
+    ]);
+
+    expect(allExamples.filter((preview) => preview.startsWith("我先")).length).toBeLessThanOrEqual(3);
+    for (const candidate of candidateResults) {
+      expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.some((preview) =>
+        !/^(?:我先|先|这一段先|这段先)/u.test(preview),
+      )).toBe(true);
+    }
+  });
+
   it("marks preview examples as non-canonical Owner-review seeds, not production copy", () => {
     const fixture = fixtureByCategory("story_like_reading_bad");
     const { candidate } = evaluateTextSmokeFixture(fixture);
 
     expect(candidate.candidatePresent).toBe(true);
-    expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length).toBeGreaterThanOrEqual(2);
+    expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toHaveLength(3);
     expect(candidate.rewriteApplied).toBe(false);
     expect(candidate).not.toHaveProperty("longFormNarrativeHandoffProposedEndingPreview");
     expect(candidate).not.toHaveProperty("replacementText");
@@ -204,7 +220,7 @@ describe("long-form narrative handoff text smoke (DEC-153)", () => {
       expect(candidate).not.toHaveProperty("finalProductCopy");
       if (candidate.candidatePresent) {
         expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).not.toContain(fixture.candidateText);
-        expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples.length).toBeGreaterThanOrEqual(2);
+        expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toHaveLength(3);
       } else {
         expect(candidate.longFormNarrativeHandoffProposedEndingPreviewExamples).toEqual([]);
       }
