@@ -9,6 +9,17 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 **Current snapshot (reconciled 2026-06-02):** release line is at **v0.19.0** with a large unreleased voice/governance wave (Docs 52–77, DEC-078 MTRS File Writer, DEC-079 Voice Runtime Integration). The active engineering thread is the **local open-source voice track**: a CosyVoice3 canonical JOI Mandarin-female voice v1 is locked (Route B designed-synthetic, OPC 4×4090), and DEC-079 phases its integration into the 8891 runtime TTS path (Phase B canned playback already audible in `public/debug.html`; Phase A realtime is kickoff-gated). himo-tui Phase 1–4A landed (Phase 4A paused; 4B/5 queued). MTRS + Rehearsal Operator Panel landed. Test baseline **2336 passed | 2 skipped** (reconciled 2026-06-07 via gate verify). Note: the micro-response governance wave has since advanced through Docs 78–131 and DEC-080…DEC-112; always re-derive current facts from `WORKING_ON.md` + `scripts/joi-session-brief.sh` — this paragraph is a dated snapshot, not live state.
 
 
+## Long-Form Narrative Handoff Dynamic Variation Anti-Repetition Design
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DYNAMIC-VARIATION-ANTI-REPETITION-DESIGN-01` is REVIEW READY / NO_COMMIT on baseline `54d3eb6d7be3218a956ddf1e5ad650207360df52`. It adds Doc 246: `Docs/246_JOI_Long_Form_Narrative_Handoff_Dynamic_Variation_Anti_Repetition_Design_zh.md`.
+
+The design rule is: 长回复回接是一种策略，不是一句后缀. Future shaping must treat long-form narrative handoff as dynamic variation plus anti-repetition, not as a fixed suffix or a reusable production sentence. Preview examples are seeds, not production copy, not fixed suffix, and no universal ending sentence.
+
+Doc 246 defines required future runtime ingredients before any live replacement can be authorized: recent handoff memory, candidate pools, semantic distance checks, scenario-sensitive selection, user-state-sensitive intimacy/pressure control, safety and explicit-report guards, and evidence for repeated-ending risk. The future helper may propose candidate classes, but no live output rewrite, no speakable text rewrite, and no TTS request text rewrite are authorized by this WP.
+
+This remains docs-only and not for runtime implementation. It does not modify `src/**`, `tests/**`, `public/**`, or `scripts/**`; does not advance Doc 245 / EmotionAuthority into runtime; does not change provider route/model/interface/default or production defaults; does not run runtime/browser/OPC E2E; does not call `/recognize`, `/synthesize`, or `/stream_synthesize`; touches no `.env`, secrets, persistent tunnels, Gemma tmux, or Walla WEM; and does not stage/commit/push. Recommended next WP: `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DYNAMIC-VARIATION-FIXTURES-01`.
+
+
 
 ## Long-Form Narrative Handoff Preview Tone Tuning Owner
 
