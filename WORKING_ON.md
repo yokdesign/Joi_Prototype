@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-CANDIDATE-TONE-TUNING-01` |
-| 名称 / Name | Long-Form Narrative Handoff Offline Rewrite Candidate Tone Tuning |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-PLAN-01` |
+| 名称 / Name | Long-Form Narrative Handoff Debug-Console-Only Review Smoke Plan |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `27eab39999858d0c4112fd87673b6837b20b4bb0` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `c58590cb0162f417047ac414276d114b3a151aec` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-07-02（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：只调整 offline-only rewrite preview candidate 语气，不进入 live apply。Comfort candidate 从旧的 `不用马上处理成任务 / 缓一口气 / 不说也没关系` 模板改为更像 Joi 的低压力回接，降低 therapy-like / checklist 感；Explanation candidate 去掉 `继续拆下去 / 慢慢理解` 的固定节奏。TDD RED 已先观察到旧候选失败，随后 focused suite 通过。`longFormNarrativeRewriteSmokeWouldApply=false`、`longFormNarrativeRewriteSmokeApplied=false`、`rewriteApplied=false` 保持不变；不改 runtime/orchestrator/debug UI/provider path，不改 live assistant text、speakable text、TTS request text，不运行 runtime/browser/OPC E2E，不调用 `/recognize`、`/synthesize`、`/stream_synthesize`，不改 provider route/model/interface/default 或 production default，不推进 Doc 245 EmotionAuthority runtime，不修改 Doc 246/247，不触 `.env`/secrets、persistent tunnels、Gemma tmux、stage/commit/push 或 Walla WEM。 |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only plan for the next debug-console-only Owner review smoke. Adds Doc 248 to keep long-form narrative rewrite candidates in debug/evidence surfaces only: `DEBUG_REVIEW_V0` default-off, `REWRITE_APPLY_V0=false`, `SPEAKABLE_REWRITE_V0=false`, `TTS_REWRITE_V0=false`, no live assistant text rewrite, no speakable text rewrite, and no TTS request text rewrite. This is not for runtime implementation and does not modify code/tests/public/scripts, providers, production defaults, Doc 245/246/247, runtime/browser/OPC, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

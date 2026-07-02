@@ -11,6 +11,17 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+
+## Long-Form Narrative Handoff Debug-Console-Only Review Smoke Plan
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-PLAN-01` is REVIEW READY / NO_COMMIT on baseline `c58590cb0162f417047ac414276d114b3a151aec`. It adds Doc 248: `Docs/248_JOI_Long_Form_Narrative_Handoff_Debug_Console_Only_Review_Smoke_Plan_zh.md`.
+
+Doc 248 defines the next safe review step after the offline rewrite preview smoke and tone tuning. The future smoke is debug-console-only: rewrite candidates may be visible only in debug/evidence/Owner review surfaces, never as live assistant text, speakable text, or TTS request text. The required gate posture is `JOI_LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_V0=true` only for review, with `REWRITE_APPLY_V0=false`, `SPEAKABLE_REWRITE_V0=false`, and `TTS_REWRITE_V0=false`.
+
+Allowed future surfaces are bounded debug console evidence, Owner-only export artifacts, `/tmp/joi-*` review reports, and analyzer summaries. Forbidden surfaces are user-visible assistant reply replacement, speakable output, TTS request payload, production UI copy, provider prompts/messages, and production logs containing full sensitive candidate text. Owner review status values include `pending`, `approved_for_next_shadow_smoke`, `needs_tone_tuning`, `rejected`, and `blocked_by_guard`; Owner approval of a debug-console candidate does not authorize live apply.
+
+Safety refusal, project governance prompt, code/command/log, full article/report, explicit complete-text, high-risk advice, dependency/intimacy, EmotionAuthority, and anti-repetition high-risk cases must remain blocked before any later shadow/live path is considered. This WP is docs-only and not for runtime implementation: it changes no `src/**`, `tests/**`, `public/**`, or `scripts/**`; runs no runtime/browser/OPC E2E; calls no `/recognize`, `/synthesize`, or `/stream_synthesize`; changes no provider route/model/interface/default or production default; touches no `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM.
+
 ## Long-Form Narrative Handoff Offline Rewrite Candidate Tone Tuning
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-CANDIDATE-TONE-TUNING-01` is REVIEW READY / NO_COMMIT on baseline `27eab39999858d0c4112fd87673b6837b20b4bb0`. It follows the report-only tone review and tunes only the offline Owner-review rewrite preview candidates.
