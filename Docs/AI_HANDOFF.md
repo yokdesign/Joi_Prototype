@@ -10,6 +10,17 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+
+## Long-Form Narrative Handoff Offline Rewrite Preview Smoke
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-PREVIEW-SMOKE-01` is REVIEW READY / NO_COMMIT on baseline `c8c0532afca7632ba02a06422676d3e3b762da83`. It follows Doc 247 by adding an offline-only preview smoke path before any live rewrite can be considered.
+
+The pure helper `evaluateLongFormNarrativeHandoffOfflineRewritePreviewSmoke()` consumes existing shaping-gate metadata plus optional dynamic-variation evidence and returns bounded owner-review fields only: preview candidate presence, preview-only/apply/applied flags, source, original/candidate hashes, candidate text, guard-blocked reason, and anti-repetition risk. It never returns `speakableText`, `ttsRequestText`, `replacementText`, or any live output replacement field.
+
+The fixture suite covers Story, Explanation, Comfort, Playful, good handoff no-candidate, forbidden-output guards, anti-repetition high-risk blocking, and preview-not-production-copy. TDD RED was observed first on the missing offline preview helper; the implementation remains isolated from runtime/orchestrator/debug UI.
+
+This WP does not rewrite live assistant text, speakable text, or TTS request text, and keeps `rewriteApplied=false`. It does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, changes no provider route/model/interface/default or production default, does not implement EmotionAuthority, does not modify Docs 245/246/247, touches no `.env` or secrets, touches no persistent tunnels/Gemma tmux, does not stage/commit/push, and leaves Walla WEM unread and untouched.
+
 ## Long-Form Narrative Handoff Gated Rewrite Smoke Plan
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GATED-REWRITE-SMOKE-PLAN-01` is REVIEW READY / NO_COMMIT on baseline `3cd7ea57f1830f8d88c0207d6599a42b4b130873`. It adds Doc 247: `Docs/247_JOI_Long_Form_Narrative_Handoff_Gated_Rewrite_Smoke_Plan_zh.md`.

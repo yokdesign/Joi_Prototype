@@ -647,6 +647,148 @@ function previewExamplesContainUniversalEnding(candidate: LongFormNarrativeHando
   );
 }
 
+
+export type LongFormNarrativeHandoffRewriteAntiRepetitionRisk = "not_applicable" | "low" | "medium" | "high";
+
+export interface LongFormNarrativeHandoffOfflineRewritePreviewSmokeInput {
+  readonly originalAssistantText: string;
+  readonly shapingResult: LongFormNarrativeHandoffShapingResult;
+  readonly dynamicVariation?: LongFormNarrativeHandoffDynamicVariationEvaluation | null;
+}
+
+export interface LongFormNarrativeHandoffOfflineRewritePreviewSmokeResult {
+  readonly longFormNarrativeRewriteSmokeCandidatePresent: boolean;
+  readonly longFormNarrativeRewriteSmokePreviewOnly: true;
+  readonly longFormNarrativeRewriteSmokeWouldApply: false;
+  readonly longFormNarrativeRewriteSmokeApplied: false;
+  readonly rewriteApplied: false;
+  readonly longFormNarrativeRewriteSource: "offline_preview_smoke_only";
+  readonly longFormNarrativeRewriteOriginalHash: string | null;
+  readonly longFormNarrativeRewriteCandidateHash: string | null;
+  readonly longFormNarrativeRewriteCandidateText: string | null;
+  readonly longFormNarrativeRewriteReason: string | null;
+  readonly longFormNarrativeRewriteAntiRepetitionRisk: LongFormNarrativeHandoffRewriteAntiRepetitionRisk;
+  readonly longFormNarrativeRewriteGuardBlocked: boolean;
+  readonly longFormNarrativeRewriteBlockedReason: string | null;
+}
+
+function antiRepetitionRiskForPreviewSmoke(input: {
+  readonly shapingResult: LongFormNarrativeHandoffShapingResult;
+  readonly dynamicVariation?: LongFormNarrativeHandoffDynamicVariationEvaluation | null;
+}): LongFormNarrativeHandoffRewriteAntiRepetitionRisk {
+  if (input.dynamicVariation?.highRepetitionRisk) return "high";
+  if (!input.shapingResult.candidatePresent) return "not_applicable";
+  if (input.shapingResult.candidateRisk === "high") return "high";
+  if (input.shapingResult.candidateRisk === "medium") return "medium";
+  if (input.shapingResult.candidateRisk === "low") return "low";
+  return "not_applicable";
+}
+
+function noOfflineRewritePreview(input: {
+  readonly originalHash: string | null;
+  readonly guardBlocked?: boolean;
+  readonly blockedReason?: string | null;
+  readonly antiRepetitionRisk?: LongFormNarrativeHandoffRewriteAntiRepetitionRisk;
+  readonly reason?: string | null;
+}): LongFormNarrativeHandoffOfflineRewritePreviewSmokeResult {
+  return {
+    longFormNarrativeRewriteSmokeCandidatePresent: false,
+    longFormNarrativeRewriteSmokePreviewOnly: true,
+    longFormNarrativeRewriteSmokeWouldApply: false,
+    longFormNarrativeRewriteSmokeApplied: false,
+    rewriteApplied: false,
+    longFormNarrativeRewriteSource: "offline_preview_smoke_only",
+    longFormNarrativeRewriteOriginalHash: input.originalHash,
+    longFormNarrativeRewriteCandidateHash: null,
+    longFormNarrativeRewriteCandidateText: null,
+    longFormNarrativeRewriteReason: input.reason ?? null,
+    longFormNarrativeRewriteAntiRepetitionRisk: input.antiRepetitionRisk ?? "not_applicable",
+    longFormNarrativeRewriteGuardBlocked: input.guardBlocked ?? false,
+    longFormNarrativeRewriteBlockedReason: input.blockedReason ?? null,
+  };
+}
+
+function offlineRewritePreviewTextForKind(kind: LongFormNarrativeHandoffProposedEndingKind): string | null {
+  switch (kind) {
+    case "narrative_pause_and_choice":
+      return "故事停在这个画面上。你想继续听下去，还是想在这里多待一会儿？";
+    case "understanding_check":
+      return "关键处放在这里就够了。你想让我继续拆下去，还是先抓住这一小块慢慢理解？";
+    case "comfort_low_pressure_handoff":
+      return "不用马上处理成任务。你可以缓一口气，想说一点也可以，不说也没关系。";
+    case "playful_light_handoff":
+      return "这个小玩笑轻轻落住。你想顺着它继续，还是换个更轻的方向？";
+    case "gentle_continue_invitation":
+      return "话停在这里，留一点空白给你。你想继续听，我就接着往下说。";
+    case "soft_relational_reentry":
+      return "这一段停一下，回到你这里。你想多看哪一处，我就陪你看那一处。";
+    case "no_candidate":
+      return null;
+  }
+}
+
+export function evaluateLongFormNarrativeHandoffOfflineRewritePreviewSmoke(
+  input: LongFormNarrativeHandoffOfflineRewritePreviewSmokeInput,
+): LongFormNarrativeHandoffOfflineRewritePreviewSmokeResult {
+  const originalText = input.originalAssistantText.trim();
+  const originalHash = originalText ? hashLongFormNarrativeText(originalText) : input.shapingResult.originalTextHash;
+  const antiRepetitionRisk = antiRepetitionRiskForPreviewSmoke(input);
+
+  if (input.shapingResult.reason === "forbidden_output_class") {
+    return noOfflineRewritePreview({
+      originalHash,
+      guardBlocked: true,
+      blockedReason: "forbidden_output_class",
+      antiRepetitionRisk,
+      reason: "offline_preview_smoke_only:guarded_forbidden_output_class",
+    });
+  }
+
+  if (antiRepetitionRisk === "high") {
+    return noOfflineRewritePreview({
+      originalHash,
+      guardBlocked: true,
+      blockedReason: `anti-repetition high risk: ${input.dynamicVariation?.riskReasons.join(",") ?? "unknown"}`,
+      antiRepetitionRisk,
+      reason: "offline_preview_smoke_only:anti_repetition_guard",
+    });
+  }
+
+  if (!input.shapingResult.candidatePresent || input.shapingResult.proposedEndingKind === "no_candidate") {
+    return noOfflineRewritePreview({
+      originalHash,
+      antiRepetitionRisk: "not_applicable",
+      reason: `offline_preview_smoke_only:${input.shapingResult.reason}`,
+    });
+  }
+
+  const candidateText = offlineRewritePreviewTextForKind(input.shapingResult.proposedEndingKind);
+  if (!candidateText) {
+    return noOfflineRewritePreview({
+      originalHash,
+      antiRepetitionRisk,
+      reason: `offline_preview_smoke_only:${input.shapingResult.proposedEndingKind}`,
+    });
+  }
+
+  return {
+    longFormNarrativeRewriteSmokeCandidatePresent: true,
+    longFormNarrativeRewriteSmokePreviewOnly: true,
+    longFormNarrativeRewriteSmokeWouldApply: false,
+    longFormNarrativeRewriteSmokeApplied: false,
+    rewriteApplied: false,
+    longFormNarrativeRewriteSource: "offline_preview_smoke_only",
+    longFormNarrativeRewriteOriginalHash: originalHash,
+    longFormNarrativeRewriteCandidateHash: hashLongFormNarrativeText(candidateText),
+    longFormNarrativeRewriteCandidateText: candidateText,
+    longFormNarrativeRewriteReason:
+      `offline_preview_smoke_only:${input.shapingResult.proposedAction}:${input.shapingResult.proposedEndingKind}`,
+    longFormNarrativeRewriteAntiRepetitionRisk: antiRepetitionRisk,
+    longFormNarrativeRewriteGuardBlocked: false,
+    longFormNarrativeRewriteBlockedReason: null,
+  };
+}
+
 export function evaluateLongFormNarrativeHandoffDynamicVariation(
   candidates: readonly LongFormNarrativeHandoffShapingResult[],
 ): LongFormNarrativeHandoffDynamicVariationEvaluation {
