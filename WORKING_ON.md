@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-01` |
-| 名称 / Name | Long-Form Narrative Handoff Debug-Console-Only Review Smoke |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GOVERNANCE-CLOSURE-HANDOFF-01` |
+| 名称 / Name | Long-Form Narrative Handoff Governance Closure Handoff |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `bfbc526f565b0de79b67f2e894c22a90cd8e3add` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `c1c20b82889f6b941b6f87b542e1991ec773a0b5` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-07-02（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：implements the Doc 248 debug-console-only Owner review smoke as default-off evidence integration. Runtime records bounded `longFormNarrativeDebugReview*` responseTiming fields only when eval + shaping + rewrite-smoke + debug-review gates are explicitly enabled. Owner Continuous export and the offline analyzer surface candidate hash, bounded candidate preview, reason, anti-repetition risk, guard/block reason, and ownerDecision counts. `wouldApply=false`, `applied=false`, and `rewriteApplied=false` remain hard false; live assistant text, speakable text, and TTS request text are unchanged. No provider route/model/interface/default change, production default change, Doc 245/246/247/248 edit, EmotionAuthority runtime implementation, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only governance closure for the current long-form narrative handoff line. Adds Doc 249 and closes the stage at debug/Owner evidence only: rewritten candidates may appear in debug console, Owner export, analyzer summary, and `/tmp` review artifacts, but must not replace live assistant text, speakable text, or TTS request text. Future continuation must be a separate Owner-authorized non-speaking text shadow smoke plan or Owner final review. No runtime implementation, no code/tests/public/scripts change, no provider route/model/interface/default change, no production default change, no EmotionAuthority runtime implementation, no Doc 245/246/247/248 edit, no runtime/browser/OPC E2E, no provider calls, no `.env`/secrets, no persistent tunnels/Gemma tmux, no stage/commit/push, and no Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

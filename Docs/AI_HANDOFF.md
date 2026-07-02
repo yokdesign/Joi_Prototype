@@ -12,6 +12,18 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+## Long-Form Narrative Handoff Governance Closure
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GOVERNANCE-CLOSURE-HANDOFF-01` is REVIEW READY / NO_COMMIT on baseline `c1c20b82889f6b941b6f87b542e1991ec773a0b5`. It adds Doc 249: `Docs/249_JOI_Long_Form_Narrative_Handoff_Governance_Closure_Handoff_zh.md`.
+
+Long-form narrative handoff governance is closed at debug/Owner evidence stage. The highest authorized boundary remains evidence only: rewritten candidates may appear in debug console, Owner export, analyzer summary, and `/tmp` review artifacts, but they are not production copy and must not be treated as production rewrite.
+
+Do not treat rewritten candidates as production copy. Do not apply rewrite to live assistant text, speakable text, or TTS request text. `wouldApply=false`, `applied=false`, and `rewriteApplied=false` remain mandatory at this stage. Preview examples are seeds, not fixed suffixes or universal ending sentences.
+
+Next step, if any, must be a separate Owner-authorized non-speaking text shadow smoke plan, for example `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-NON-SPEAKING-TEXT-SHADOW-SMOKE-PLAN-01`, or an Owner final review WP. No live output rewrite, speakable rewrite, TTS request rewrite, provider/default change, runtime prompt change, EmotionAuthority runtime implementation, roadshow signal, Doc 245 advancement, or Doc 246/247/248 change is authorized by this closure handoff.
+
+This WP is docs-only. It changes no `src/**`, `tests/**`, `public/**`, or `scripts/**`; does not run runtime/browser/OPC E2E; does not call `/recognize`, `/synthesize`, or `/stream_synthesize`; changes no provider route/model/interface/default or production default; touches no `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM.
+
 ## Long-Form Narrative Handoff Debug-Console-Only Review Smoke
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-01` is REVIEW READY / NO_COMMIT on baseline `bfbc526f565b0de79b67f2e894c22a90cd8e3add`. It implements the Doc 248 debug-console-only Owner review smoke as default-off evidence integration.
