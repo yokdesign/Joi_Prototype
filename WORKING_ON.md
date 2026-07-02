@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GOVERNANCE-CLOSURE-HANDOFF-01` |
-| 名称 / Name | Long-Form Narrative Handoff Governance Closure Handoff |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-GOVERNANCE-CLOSURE-OWNER-OPTION-A-ADDENDUM-01` |
+| 名称 / Name | Long-Form Narrative Handoff Governance Closure Owner Option A Addendum |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c1c20b82889f6b941b6f87b542e1991ec773a0b5` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `8a255ebf54b0f9f76f0d71698c8cdfe04fa37e07` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-07-02（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only governance closure for the current long-form narrative handoff line. Adds Doc 249 and closes the stage at debug/Owner evidence only: rewritten candidates may appear in debug console, Owner export, analyzer summary, and `/tmp` review artifacts, but must not replace live assistant text, speakable text, or TTS request text. Future continuation must be a separate Owner-authorized non-speaking text shadow smoke plan or Owner final review. No runtime implementation, no code/tests/public/scripts change, no provider route/model/interface/default change, no production default change, no EmotionAuthority runtime implementation, no Doc 245/246/247/248 edit, no runtime/browser/OPC E2E, no provider calls, no `.env`/secrets, no persistent tunnels/Gemma tmux, no stage/commit/push, and no Walla WEM touch. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only Owner decision addendum for Doc 249. Current Owner decision: pause long-form narrative handoff after governance closure. Highest authorized stage remains debug/Owner evidence only. Do not proceed to non-speaking text shadow smoke, live assistant text rewrite, speakable rewrite, or TTS request rewrite without new explicit Owner authorization. Next workstream should return to voice chain / product experience mainline. No runtime implementation, no code/tests/public/scripts change, no provider route/model/interface/default change, no production default change, no EmotionAuthority runtime implementation, no Doc 245/246/247/248 edit, no runtime/browser/OPC E2E, no provider calls, no `.env`/secrets, no persistent tunnels/Gemma tmux, no stage/commit/push, and no Walla WEM touch. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

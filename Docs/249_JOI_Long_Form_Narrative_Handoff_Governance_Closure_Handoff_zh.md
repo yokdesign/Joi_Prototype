@@ -225,7 +225,49 @@ Option B: continue with non-speaking text shadow smoke plan, still no live/speak
 
 Recommended default: Option A unless Owner wants to review more candidate behavior. If Owner chooses Option B, the next WP must remain non-speaking, not live visible, not speakable, not TTS, and Owner-review gated.
 
-## 12. Closure Statement / 收口声明
+## 12. Owner Decision Addendum - Option A Selected / Owner 决策补遗 - 已选择 Option A
+
+Status: Accepted
+
+Date: 2026-07-02
+
+Decision: Option A selected.
+
+Owner 已选择 Option A：long-form narrative handoff 线在 debug / Owner evidence 阶段暂停，视为当前治理阶段完成。
+
+Owner selected Option A: the long-form narrative handoff line is paused at debug / Owner evidence stage and is governance-complete-for-now.
+
+不继续 non-speaking text shadow smoke，除非 Owner 未来另开单独 WP 并明确授权。
+
+Do not proceed to non-speaking text shadow smoke unless Owner opens a separate future WP with explicit authorization.
+
+后续工作回到 voice chain / product experience mainline。
+
+Next recommended workstream: return to the voice chain / product experience mainline.
+
+Current highest authorized stage:
+
+```text
+debug / Owner evidence only
+```
+
+Rewritten candidates may appear only in:
+
+- debug console evidence;
+- Owner review artifacts;
+- analyzer / export summaries.
+
+Rewritten candidates must not replace:
+
+- live assistant text;
+- speakable text;
+- TTS request text.
+
+This addendum does not authorize production default change, provider route/model/interface/default change, runtime prompt change, EmotionAuthority runtime implementation, roadshow signal, live apply, speakable rewrite, or TTS request rewrite.
+
+本补遗不授权 production default change、provider route/model/interface/default change、runtime prompt change、EmotionAuthority runtime implementation、roadshow signal、live apply、speakable rewrite 或 TTS request rewrite。
+
+## 13. Closure Statement / 收口声明
 
 This document closes the current long-form narrative handoff governance bundle at debug/Owner evidence. The line has enough evidence structure to avoid confusing candidates with production behavior, but it does not yet have authorization to affect what Joi says, what Joi speaks, or what TTS receives.
 

@@ -20,9 +20,9 @@ Long-form narrative handoff governance is closed at debug/Owner evidence stage. 
 
 Do not treat rewritten candidates as production copy. Do not apply rewrite to live assistant text, speakable text, or TTS request text. `wouldApply=false`, `applied=false`, and `rewriteApplied=false` remain mandatory at this stage. Preview examples are seeds, not fixed suffixes or universal ending sentences.
 
-Next step, if any, must be a separate Owner-authorized non-speaking text shadow smoke plan, for example `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-NON-SPEAKING-TEXT-SHADOW-SMOKE-PLAN-01`, or an Owner final review WP. No live output rewrite, speakable rewrite, TTS request rewrite, provider/default change, runtime prompt change, EmotionAuthority runtime implementation, roadshow signal, Doc 245 advancement, or Doc 246/247/248 change is authorized by this closure handoff.
+Owner selected Option A for the long-form narrative handoff line. This line is paused at debug/Owner evidence stage and is governance-complete-for-now. Do not proceed to non-speaking text shadow smoke, live assistant text rewrite, speakable rewrite, or TTS request rewrite without a new explicit Owner authorization. Next work should return to the voice chain / product experience mainline.
 
-This WP is docs-only. It changes no `src/**`, `tests/**`, `public/**`, or `scripts/**`; does not run runtime/browser/OPC E2E; does not call `/recognize`, `/synthesize`, or `/stream_synthesize`; changes no provider route/model/interface/default or production default; touches no `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM.
+No live output rewrite, speakable rewrite, TTS request rewrite, provider/default change, runtime prompt change, EmotionAuthority runtime implementation, roadshow signal, Doc 245 advancement, or Doc 246/247/248 change is authorized by this closure handoff or the Option A addendum. This WP is docs-only. It changes no `src/**`, `tests/**`, `public/**`, or `scripts/**`; does not run runtime/browser/OPC E2E; does not call `/recognize`, `/synthesize`, or `/stream_synthesize`; changes no provider route/model/interface/default or production default; touches no `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM.
 
 ## Long-Form Narrative Handoff Debug-Console-Only Review Smoke
 
