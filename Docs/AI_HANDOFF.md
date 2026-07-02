@@ -11,6 +11,16 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+## Long-Form Narrative Handoff Offline Rewrite Candidate Tone Tuning
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-CANDIDATE-TONE-TUNING-01` is REVIEW READY / NO_COMMIT on baseline `27eab39999858d0c4112fd87673b6837b20b4bb0`. It follows the report-only tone review and tunes only the offline Owner-review rewrite preview candidates.
+
+The Comfort candidate no longer uses the old therapy-like fixed phrasing `不用马上处理成任务。你可以缓一口气，想说一点也可以，不说也没关系。`; it now keeps a low-pressure handoff while reducing checklist/task framing and dependency/intimacy risk. The Explanation candidate also avoids the repeated `继续拆下去 / 慢慢理解` mouthfeel while keeping an understanding-check direction.
+
+TDD RED was observed first against the old candidate strings, then the focused offline rewrite preview suite passed. The helper still returns preview evidence only: `longFormNarrativeRewriteSmokePreviewOnly=true`, `longFormNarrativeRewriteSmokeWouldApply=false`, `longFormNarrativeRewriteSmokeApplied=false`, and `rewriteApplied=false`. It does not rewrite live assistant text, speakable text, or TTS request text.
+
+This WP does not touch runtime/orchestrator/debug UI/provider paths, does not change provider route/model/interface/default or production default, does not implement EmotionAuthority, does not modify Docs 245/246/247, does not run runtime/browser/OPC E2E, does not call `/recognize`, `/synthesize`, or `/stream_synthesize`, touches no `.env` or secrets, touches no persistent tunnels/Gemma tmux, does not stage/commit/push, and leaves Walla WEM unread and untouched.
+
 ## Long-Form Narrative Handoff Offline Rewrite Preview Smoke
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-PREVIEW-SMOKE-01` is REVIEW READY / NO_COMMIT on baseline `c8c0532afca7632ba02a06422676d3e3b762da83`. It follows Doc 247 by adding an offline-only preview smoke path before any live rewrite can be considered.

@@ -713,9 +713,9 @@ function offlineRewritePreviewTextForKind(kind: LongFormNarrativeHandoffProposed
     case "narrative_pause_and_choice":
       return "故事停在这个画面上。你想继续听下去，还是想在这里多待一会儿？";
     case "understanding_check":
-      return "关键处放在这里就够了。你想让我继续拆下去，还是先抓住这一小块慢慢理解？";
+      return "关键处放在这里就够了。你想让我换个角度继续说，还是把这一小块停住看看？";
     case "comfort_low_pressure_handoff":
-      return "不用马上处理成任务。你可以缓一口气，想说一点也可以，不说也没关系。";
+      return "这不急着解决。我们先把这一刻放慢一点；你想说哪一句，就从哪一句开始，想停着也可以。";
     case "playful_light_handoff":
       return "这个小玩笑轻轻落住。你想顺着它继续，还是换个更轻的方向？";
     case "gentle_continue_invitation":

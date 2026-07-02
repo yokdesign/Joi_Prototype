@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-PREVIEW-SMOKE-01` |
-| 名称 / Name | Long-Form Narrative Handoff Offline Rewrite Preview Smoke |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-OFFLINE-REWRITE-CANDIDATE-TONE-TUNING-01` |
+| 名称 / Name | Long-Form Narrative Handoff Offline Rewrite Candidate Tone Tuning |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c8c0532afca7632ba02a06422676d3e3b762da83` (= origin/main at kickoff) |
-| 启动时间 / Started | 2026-06-30（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：新增 offline-only rewrite preview smoke helper、fixtures 与 tests，用于 Owner review 候选长文本回接改写证据。该 WP 只输出 preview candidate / hash / guard / anti-repetition evidence；`longFormNarrativeRewriteSmokePreviewOnly=true`、`longFormNarrativeRewriteSmokeWouldApply=false`、`longFormNarrativeRewriteSmokeApplied=false`、`rewriteApplied=false`。不接入 runtime/orchestrator/debug UI，不改 live assistant text、speakable text、TTS request text，不运行 runtime/browser/OPC E2E，不调用 `/recognize`、`/synthesize`、`/stream_synthesize`，不改 provider route/model/interface/default 或 production default，不推进 Doc 245 EmotionAuthority runtime，不修改 Doc 246/247，不触 `.env`/secrets、persistent tunnels、Gemma tmux、stage/commit/push 或 Walla WEM。 |
+| 基线 commit / Baseline | `27eab39999858d0c4112fd87673b6837b20b4bb0` (= origin/main at kickoff) |
+| 启动时间 / Started | 2026-07-02（UTC+8） |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：只调整 offline-only rewrite preview candidate 语气，不进入 live apply。Comfort candidate 从旧的 `不用马上处理成任务 / 缓一口气 / 不说也没关系` 模板改为更像 Joi 的低压力回接，降低 therapy-like / checklist 感；Explanation candidate 去掉 `继续拆下去 / 慢慢理解` 的固定节奏。TDD RED 已先观察到旧候选失败，随后 focused suite 通过。`longFormNarrativeRewriteSmokeWouldApply=false`、`longFormNarrativeRewriteSmokeApplied=false`、`rewriteApplied=false` 保持不变；不改 runtime/orchestrator/debug UI/provider path，不改 live assistant text、speakable text、TTS request text，不运行 runtime/browser/OPC E2E，不调用 `/recognize`、`/synthesize`、`/stream_synthesize`，不改 provider route/model/interface/default 或 production default，不推进 Doc 245 EmotionAuthority runtime，不修改 Doc 246/247，不触 `.env`/secrets、persistent tunnels、Gemma tmux、stage/commit/push 或 Walla WEM。 |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

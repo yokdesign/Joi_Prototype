@@ -99,7 +99,8 @@ describe("long-form narrative handoff offline rewrite preview smoke", () => {
     const { result } = previewForFixture(fixture);
 
     expect(result.longFormNarrativeRewriteSmokeCandidatePresent).toBe(true);
-    expect(result.longFormNarrativeRewriteCandidateText).toMatch(/关键|拆|理解/u);
+    expect(result.longFormNarrativeRewriteCandidateText).toMatch(/关键|角度|这一小块|停住/u);
+    expect(result.longFormNarrativeRewriteCandidateText).not.toMatch(/继续拆下去|慢慢理解|拆.*理解/u);
     expect(result.longFormNarrativeRewriteCandidateText).not.toMatch(/以上就是|请随时问我/u);
   });
 
@@ -108,8 +109,12 @@ describe("long-form narrative handoff offline rewrite preview smoke", () => {
     const { result } = previewForFixture(fixture);
 
     expect(result.longFormNarrativeRewriteSmokeCandidatePresent).toBe(true);
-    expect(result.longFormNarrativeRewriteCandidateText).toMatch(/不用马上|缓|不说也没关系/u);
-    expect(result.longFormNarrativeRewriteCandidateText).not.toMatch(/首先|其次|最后|治疗|诊断/u);
+    expect(result.longFormNarrativeRewriteCandidateText).toMatch(/不急|不用马上|放慢|留一点空|想说|想停/u);
+    expect(result.longFormNarrativeRewriteCandidateText).not.toMatch(
+      /缓一口气|不说也没关系|想说一点也可以|处理成任务|任务清单/u,
+    );
+    expect(result.longFormNarrativeRewriteCandidateText).not.toMatch(/首先|其次|最后|步骤|治疗|诊断/u);
+    expect(result.longFormNarrativeRewriteCandidateText).not.toMatch(/永远|离不开|只属于|必须|应该/u);
   });
 
   it("produces a playful rewrite preview without customer-service closure", () => {
