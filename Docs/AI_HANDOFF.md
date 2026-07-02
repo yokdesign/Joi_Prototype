@@ -12,6 +12,16 @@ Phase 1 Freeze Candidate has established the core architecture, safety boundary,
 
 
 
+## Long-Form Narrative Handoff Debug-Console-Only Review Smoke
+
+`WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-01` is REVIEW READY / NO_COMMIT on baseline `bfbc526f565b0de79b67f2e894c22a90cd8e3add`. It implements the Doc 248 debug-console-only Owner review smoke as default-off evidence integration.
+
+New gates are `JOI_LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_V0` and `JOI_LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_V0`. Runtime debug-review evidence appears only when the existing eval/shaping gates plus both new review gates are explicitly enabled. The evidence maps the existing offline rewrite preview helper into bounded `longFormNarrativeDebugReview*` responseTiming fields: candidate presence, preview-only state, original/candidate hashes, bounded candidate preview, reason, anti-repetition risk, guard/block reason, ownerDecision, and explicit false rewrite/apply flags.
+
+Owner Continuous export and `scripts/debug/analyzeOwnerVoiceLatencyExport.mjs` surface debug-review candidate counts, guard-blocked counts, anti-repetition high-risk blocked counts, and ownerDecision counts. The browser/analyzer evidence remains bounded; complete candidate text is reserved for explicit Owner review artifacts. `longFormNarrativeDebugReviewWouldApply=false`, `longFormNarrativeDebugReviewApplied=false`, `longFormNarrativeDebugReviewRewriteApplied=false`, and `rewriteApplied=false` remain hard false.
+
+This WP does not rewrite live assistant text, speakable text, or TTS request text. It does not change provider route/model/interface/defaults, production defaults, Doc 245/246/247/248, runtime prompts, TTS/ASR/LLM providers, EmotionAuthority, `.env`, secrets, persistent tunnels, Gemma tmux, or Walla WEM. It did not run runtime/browser/OPC E2E and did not call `/recognize`, `/synthesize`, or `/stream_synthesize`.
+
 ## Long-Form Narrative Handoff Debug-Console-Only Review Smoke Plan
 
 `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-PLAN-01` is REVIEW READY / NO_COMMIT on baseline `c58590cb0162f417047ac414276d114b3a151aec`. It adds Doc 248: `Docs/248_JOI_Long_Form_Narrative_Handoff_Debug_Console_Only_Review_Smoke_Plan_zh.md`.

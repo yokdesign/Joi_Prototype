@@ -15,11 +15,13 @@ import { EventBus } from "../../src/utils/events.js";
 import { startWebSocketServer, type RunningServer } from "../../src/websocket/server.js";
 import { FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE } from "../../src/voice/firstSpeakableChunk.js";
 import {
+  LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE,
   LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE,
+  LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE,
   LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE,
 } from "../../src/voice/longFormNarrativeHandoff.js";
 
-const ENV_KEYS = [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE, "FALLBACK_DELAY_MS", "MOCK_LLM_DELAY_MS"] as const;
+const ENV_KEYS = [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE, LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE, "FALLBACK_DELAY_MS", "MOCK_LLM_DELAY_MS"] as const;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -383,6 +385,54 @@ describe("first speakable chunk early TTS orchestrator integration (DEC-150)", (
     expect(timing?.longFormNarrativeHandoffOriginalTextHash).toMatch(/^[a-f0-9]{64}$/u);
     expect(timing?.assistantTextPreview).toContain("故事结束");
     expect(timing?.ttsRequestTextPreview).toContain("故事结束");
+    expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
+  });
+
+  it("records debug-review rewrite evidence only when all review gates are on without changing assistant, speakable, or TTS text", async () => {
+    setEnv({
+      [FIRST_SPEAKABLE_CHUNK_EARLY_TTS_ENV_GATE]: "false",
+      [LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE]: "true",
+      [LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE]: "true",
+      [LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE]: "true",
+      [LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE]: "true",
+    });
+    const llm = new LongFormStoryWithoutHandoffLlm();
+    const tts = new RecordingTts(() => llm.finalPayloadCompleted);
+    const sent: ServerMessage[] = [];
+    const orchestrator = new DuplexOrchestrator(new EventBus(), new SessionManager(), (message) => sent.push(message), undefined, {
+      llm,
+      tts,
+    });
+
+    orchestrator.startSession("long-form-debug-review-session", "dev");
+    orchestrator.injectTextTurn("long-form-debug-review-session", "给我讲个故事");
+    await waitForCondition(() => sent.some((message) => message.type === "turn_finished"), 1200);
+
+    const finished = findTurnFinished(sent);
+    const timing = finished?.payload.transcript.responseTiming;
+
+    expect(tts.calls.at(-1)?.text).toBe(llm.finalText);
+    expect(finished?.payload.assistantText).toBe(llm.finalText);
+    expect(timing?.assistantTextPreview).toContain("故事结束");
+    expect(timing?.ttsRequestTextPreview).toContain("故事结束");
+    expect(timing).toMatchObject({
+      longFormNarrativeDebugReviewEnabled: true,
+      longFormNarrativeDebugReviewCandidatePresent: true,
+      longFormNarrativeDebugReviewPreviewOnly: true,
+      longFormNarrativeDebugReviewReason: expect.stringMatching(/debug_console_only_review_smoke/u),
+      longFormNarrativeDebugReviewAntiRepetitionRisk: "low",
+      longFormNarrativeDebugReviewGuardBlocked: false,
+      longFormNarrativeDebugReviewOwnerDecision: "pending",
+      longFormNarrativeDebugReviewWouldApply: false,
+      longFormNarrativeDebugReviewApplied: false,
+      longFormNarrativeDebugReviewRewriteApplied: false,
+      longFormNarrativeDebugReviewRewriteApplyEnabled: false,
+      longFormNarrativeDebugReviewSpeakableRewriteEnabled: false,
+      longFormNarrativeDebugReviewTtsRewriteEnabled: false,
+    });
+    expect(timing?.longFormNarrativeDebugReviewOriginalHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(timing?.longFormNarrativeDebugReviewCandidateHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(timing?.longFormNarrativeDebugReviewCandidateTextPreview).toContain("故事");
     expect(JSON.stringify(timing)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|audioBase64|pcm16|blob/i);
   });
 

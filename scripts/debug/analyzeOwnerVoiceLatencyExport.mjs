@@ -1776,6 +1776,24 @@ function normalizeTurnTimeline(raw, playbackByTurnId, earlyEvidence = {}) {
     longFormNarrativeHandoffCandidateRisk: firstString(turn, ["longFormNarrativeHandoffCandidateRisk"]) || null,
     longFormNarrativeHandoffWouldRewrite: firstBoolean(turn, ["longFormNarrativeHandoffWouldRewrite"]) === true,
     longFormNarrativeHandoffRewriteApplied: firstBoolean(turn, ["longFormNarrativeHandoffRewriteApplied"]) === true,
+    longFormNarrativeDebugReviewEnabled: firstBoolean(turn, ["longFormNarrativeDebugReviewEnabled"]) === true,
+    longFormNarrativeDebugReviewCandidatePresent: firstBoolean(turn, ["longFormNarrativeDebugReviewCandidatePresent"]) === true,
+    longFormNarrativeDebugReviewPreviewOnly: firstBoolean(turn, ["longFormNarrativeDebugReviewPreviewOnly"]) === true,
+    longFormNarrativeDebugReviewSource: firstString(turn, ["longFormNarrativeDebugReviewSource"]) || null,
+    longFormNarrativeDebugReviewOriginalHash: firstString(turn, ["longFormNarrativeDebugReviewOriginalHash"]) || null,
+    longFormNarrativeDebugReviewCandidateHash: firstString(turn, ["longFormNarrativeDebugReviewCandidateHash"]) || null,
+    longFormNarrativeDebugReviewCandidateTextPreview: firstString(turn, ["longFormNarrativeDebugReviewCandidateTextPreview"]) || null,
+    longFormNarrativeDebugReviewReason: firstString(turn, ["longFormNarrativeDebugReviewReason"]) || null,
+    longFormNarrativeDebugReviewAntiRepetitionRisk: firstString(turn, ["longFormNarrativeDebugReviewAntiRepetitionRisk"]) || null,
+    longFormNarrativeDebugReviewGuardBlocked: firstBoolean(turn, ["longFormNarrativeDebugReviewGuardBlocked"]) === true,
+    longFormNarrativeDebugReviewBlockedReason: firstString(turn, ["longFormNarrativeDebugReviewBlockedReason"]) || null,
+    longFormNarrativeDebugReviewOwnerDecision: firstString(turn, ["longFormNarrativeDebugReviewOwnerDecision"]) || null,
+    longFormNarrativeDebugReviewWouldApply: firstBoolean(turn, ["longFormNarrativeDebugReviewWouldApply"]) === true,
+    longFormNarrativeDebugReviewApplied: firstBoolean(turn, ["longFormNarrativeDebugReviewApplied"]) === true,
+    longFormNarrativeDebugReviewRewriteApplied: firstBoolean(turn, ["longFormNarrativeDebugReviewRewriteApplied"]) === true,
+    longFormNarrativeDebugReviewRewriteApplyEnabled: firstBoolean(turn, ["longFormNarrativeDebugReviewRewriteApplyEnabled"]) === true,
+    longFormNarrativeDebugReviewSpeakableRewriteEnabled: firstBoolean(turn, ["longFormNarrativeDebugReviewSpeakableRewriteEnabled"]) === true,
+    longFormNarrativeDebugReviewTtsRewriteEnabled: firstBoolean(turn, ["longFormNarrativeDebugReviewTtsRewriteEnabled"]) === true,
     longFormMainTtsSegmentCount,
     longFormTtsSegmentationSeamRisk,
     openingChunkLatencyWarning,
@@ -2015,6 +2033,9 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     .filter((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true)
     .map((turn) => turn.longFormNarrativeHandoffProposedAction)
     .filter((value) => typeof value === "string" && value && value !== "none" && value !== "preserve_as_is");
+  const longFormNarrativeDebugReviewOwnerDecisions = turns
+    .map((turn) => turn.longFormNarrativeDebugReviewOwnerDecision)
+    .filter((value) => typeof value === "string" && value);
   const warnings = new Set(loaded.warnings);
   for (const warning of longFormNarrativeHandoffWarnings) warnings.add(warning);
   if (turns.some((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning") || longFormNarrativeHandoffWarnings.length > 0) {
@@ -2022,6 +2043,18 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
   }
   if (turns.some((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true)) {
     warnings.add("long_form_narrative_handoff_shaping_candidate");
+  }
+  if (turns.some((turn) => turn.longFormNarrativeDebugReviewCandidatePresent === true)) {
+    warnings.add("long_form_narrative_debug_review_candidate");
+  }
+  if (turns.some((turn) => turn.longFormNarrativeDebugReviewGuardBlocked === true)) {
+    warnings.add("long_form_narrative_debug_review_guard_blocked");
+  }
+  if (turns.some((turn) =>
+    turn.longFormNarrativeDebugReviewGuardBlocked === true &&
+    turn.longFormNarrativeDebugReviewAntiRepetitionRisk === "high"
+  )) {
+    warnings.add("long_form_narrative_debug_review_anti_repetition_high_risk_blocked");
   }
   const earlyTtsPlaybackTruthMissing = turns.some((turn) =>
     turn.earlyTtsSegmentId &&
@@ -2148,6 +2181,12 @@ export async function analyzeOwnerVoiceLatencyExport(inputExportPath, options = 
     longFormNarrativeHandoffWarningTurnCount: turns.filter((turn) => turn.longFormNarrativeHandoffPolicyStatus === "warning").length,
     longFormNarrativeHandoffShapingCandidateTurnCount: turns.filter((turn) => turn.longFormNarrativeHandoffShapingCandidatePresent === true).length,
     longFormNarrativeHandoffShapingActionCounts: warningCountMap(longFormNarrativeHandoffShapingActions),
+    longFormNarrativeDebugReviewCandidateTurnCount: turns.filter((turn) => turn.longFormNarrativeDebugReviewCandidatePresent === true).length,
+    longFormNarrativeDebugReviewGuardBlockedTurnCount: turns.filter((turn) => turn.longFormNarrativeDebugReviewGuardBlocked === true).length,
+    longFormNarrativeDebugReviewAntiRepetitionHighRiskBlockedTurnCount: turns.filter((turn) =>
+      turn.longFormNarrativeDebugReviewGuardBlocked === true && turn.longFormNarrativeDebugReviewAntiRepetitionRisk === "high"
+    ).length,
+    longFormNarrativeDebugReviewOwnerDecisionCounts: warningCountMap(longFormNarrativeDebugReviewOwnerDecisions),
     noRawPayloadPrinted: true,
     analysisJsonPath: null,
   };
@@ -2187,6 +2226,8 @@ export function renderOwnerVoiceLatencyAnalysis(analysis) {
     `FORBIDDEN_MARKERS=${formatForbiddenCounts(analysis.forbiddenMarkerScan)}`,
     `PARENTHETICAL_ASIDES=${formatClassCounts(analysis.parentheticalAsideClassCounts)}`,
     `PARENTHETICAL_RENDERING=${formatClassCounts(analysis.speakableRenderingClassCounts)}`,
+    `LONG_FORM_DEBUG_REVIEW_CANDIDATES=${analysis.longFormNarrativeDebugReviewCandidateTurnCount || 0}`,
+    `LONG_FORM_DEBUG_REVIEW_OWNER_DECISIONS=${formatClassCounts(analysis.longFormNarrativeDebugReviewOwnerDecisionCounts)}`,
     `ANALYSIS_JSON=${analysis.analysisJsonPath || "not_written"}`,
     "PER_TURN=turnId|speechEndToFirstMainPlaybackMs|speechEndToAsrFinalMs|llmRequestToFirstTokenMs|ttsRequestToFirstArtifactMs|artifactReadyToPlaybackStartMs|serverFirstStreamingChunkToBrowserFirstSegmentReadyMs|browserFirstSegmentReadyToFinalArtifactReadyMs|firstStreamingSegmentReadyToActualPlaybackStartMs|firstPlayableBlocker|segmentSeamGapMs|browserStartLagMs|longFormMainTtsSegmentCount|dominantBottleneck",
   ];

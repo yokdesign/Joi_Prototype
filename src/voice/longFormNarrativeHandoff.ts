@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 export const LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION = "dec-153-v0" as const;
 export const LONG_FORM_NARRATIVE_HANDOFF_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_V0" as const;
 export const LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_SHAPING_V0" as const;
+export const LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_V0" as const;
+export const LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE = "JOI_LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_V0" as const;
 
 export type LongFormNarrativeMode = "story" | "explanation" | "comfort" | "playful" | "narrative_ending";
 export type LongFormNarrativeHandoffWarning =
@@ -317,6 +319,18 @@ export function isLongFormNarrativeHandoffShapingEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return env[LONG_FORM_NARRATIVE_HANDOFF_SHAPING_ENV_GATE] === "true";
+}
+
+export function isLongFormNarrativeHandoffRewriteSmokeEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env[LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE] === "true";
+}
+
+export function isLongFormNarrativeHandoffDebugReviewEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env[LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE] === "true";
 }
 
 export function detectLongFormNarrativeHandoffMode(input: LongFormNarrativeHandoffModeInput): LongFormNarrativeMode | null {
@@ -672,6 +686,40 @@ export interface LongFormNarrativeHandoffOfflineRewritePreviewSmokeResult {
   readonly longFormNarrativeRewriteBlockedReason: string | null;
 }
 
+export type LongFormNarrativeDebugReviewOwnerDecision =
+  | "pending"
+  | "approved_for_next_shadow_smoke"
+  | "needs_tone_tuning"
+  | "rejected"
+  | "blocked_by_guard";
+
+export interface LongFormNarrativeHandoffDebugReviewSmokeInput extends LongFormNarrativeHandoffOfflineRewritePreviewSmokeInput {
+  readonly enabled: boolean;
+  readonly ownerDecision?: LongFormNarrativeDebugReviewOwnerDecision | null;
+}
+
+export interface LongFormNarrativeHandoffDebugReviewSmokeResult {
+  readonly longFormNarrativeDebugReviewEnabled: boolean;
+  readonly longFormNarrativeDebugReviewCandidatePresent: boolean;
+  readonly longFormNarrativeDebugReviewPreviewOnly: true;
+  readonly longFormNarrativeDebugReviewWouldApply: false;
+  readonly longFormNarrativeDebugReviewApplied: false;
+  readonly longFormNarrativeDebugReviewRewriteApplied: false;
+  readonly rewriteApplied: false;
+  readonly longFormNarrativeDebugReviewSource: "debug_console_only_review_smoke" | null;
+  readonly longFormNarrativeDebugReviewOriginalHash: string | null;
+  readonly longFormNarrativeDebugReviewCandidateHash: string | null;
+  readonly longFormNarrativeDebugReviewCandidateTextPreview: string | null;
+  readonly longFormNarrativeDebugReviewReason: string | null;
+  readonly longFormNarrativeDebugReviewAntiRepetitionRisk: LongFormNarrativeHandoffRewriteAntiRepetitionRisk;
+  readonly longFormNarrativeDebugReviewGuardBlocked: boolean;
+  readonly longFormNarrativeDebugReviewBlockedReason: string | null;
+  readonly longFormNarrativeDebugReviewOwnerDecision: LongFormNarrativeDebugReviewOwnerDecision | null;
+  readonly longFormNarrativeDebugReviewRewriteApplyEnabled: false;
+  readonly longFormNarrativeDebugReviewSpeakableRewriteEnabled: false;
+  readonly longFormNarrativeDebugReviewTtsRewriteEnabled: false;
+}
+
 function antiRepetitionRiskForPreviewSmoke(input: {
   readonly shapingResult: LongFormNarrativeHandoffShapingResult;
   readonly dynamicVariation?: LongFormNarrativeHandoffDynamicVariationEvaluation | null;
@@ -786,6 +834,108 @@ export function evaluateLongFormNarrativeHandoffOfflineRewritePreviewSmoke(
     longFormNarrativeRewriteAntiRepetitionRisk: antiRepetitionRisk,
     longFormNarrativeRewriteGuardBlocked: false,
     longFormNarrativeRewriteBlockedReason: null,
+  };
+}
+
+function boundedDebugReviewCandidateTextPreview(text: string | null): string | null {
+  const normalized = (text ?? "").replace(/\s+/gu, " ").trim();
+  if (!normalized) return null;
+  const chars = Array.from(normalized);
+  return chars.length <= 180 ? normalized : `${chars.slice(0, 180).join("")}...`;
+}
+
+function noDebugReviewSmoke(input: {
+  readonly enabled: boolean;
+  readonly originalHash: string | null;
+  readonly source?: "debug_console_only_review_smoke" | null;
+  readonly reason?: string | null;
+  readonly antiRepetitionRisk?: LongFormNarrativeHandoffRewriteAntiRepetitionRisk;
+  readonly guardBlocked?: boolean;
+  readonly blockedReason?: string | null;
+  readonly ownerDecision?: LongFormNarrativeDebugReviewOwnerDecision | null;
+}): LongFormNarrativeHandoffDebugReviewSmokeResult {
+  return {
+    longFormNarrativeDebugReviewEnabled: input.enabled,
+    longFormNarrativeDebugReviewCandidatePresent: false,
+    longFormNarrativeDebugReviewPreviewOnly: true,
+    longFormNarrativeDebugReviewWouldApply: false,
+    longFormNarrativeDebugReviewApplied: false,
+    longFormNarrativeDebugReviewRewriteApplied: false,
+    rewriteApplied: false,
+    longFormNarrativeDebugReviewSource: input.source ?? null,
+    longFormNarrativeDebugReviewOriginalHash: input.originalHash,
+    longFormNarrativeDebugReviewCandidateHash: null,
+    longFormNarrativeDebugReviewCandidateTextPreview: null,
+    longFormNarrativeDebugReviewReason: input.reason ?? null,
+    longFormNarrativeDebugReviewAntiRepetitionRisk: input.antiRepetitionRisk ?? "not_applicable",
+    longFormNarrativeDebugReviewGuardBlocked: input.guardBlocked ?? false,
+    longFormNarrativeDebugReviewBlockedReason: input.blockedReason ?? null,
+    longFormNarrativeDebugReviewOwnerDecision: input.ownerDecision ?? null,
+    longFormNarrativeDebugReviewRewriteApplyEnabled: false,
+    longFormNarrativeDebugReviewSpeakableRewriteEnabled: false,
+    longFormNarrativeDebugReviewTtsRewriteEnabled: false,
+  };
+}
+
+export function evaluateLongFormNarrativeHandoffDebugReviewSmoke(
+  input: LongFormNarrativeHandoffDebugReviewSmokeInput,
+): LongFormNarrativeHandoffDebugReviewSmokeResult {
+  const originalText = input.originalAssistantText.trim();
+  const originalHash = originalText ? hashLongFormNarrativeText(originalText) : input.shapingResult.originalTextHash;
+  if (!input.enabled) {
+    return noDebugReviewSmoke({
+      enabled: false,
+      originalHash,
+      reason: "debug_review_gate_disabled",
+    });
+  }
+
+  const offline = evaluateLongFormNarrativeHandoffOfflineRewritePreviewSmoke(input);
+  const source = "debug_console_only_review_smoke" as const;
+  const reason = offline.longFormNarrativeRewriteReason
+    ? offline.longFormNarrativeRewriteReason.replace(/^offline_preview_smoke_only/u, source)
+    : `${source}:no_candidate`;
+  const ownerDecision: LongFormNarrativeDebugReviewOwnerDecision | null = offline.longFormNarrativeRewriteGuardBlocked
+    ? "blocked_by_guard"
+    : offline.longFormNarrativeRewriteSmokeCandidatePresent
+      ? input.ownerDecision ?? "pending"
+      : null;
+
+  if (!offline.longFormNarrativeRewriteSmokeCandidatePresent) {
+    return noDebugReviewSmoke({
+      enabled: true,
+      originalHash: offline.longFormNarrativeRewriteOriginalHash,
+      source,
+      reason,
+      antiRepetitionRisk: offline.longFormNarrativeRewriteAntiRepetitionRisk,
+      guardBlocked: offline.longFormNarrativeRewriteGuardBlocked,
+      blockedReason: offline.longFormNarrativeRewriteBlockedReason,
+      ownerDecision,
+    });
+  }
+
+  return {
+    longFormNarrativeDebugReviewEnabled: true,
+    longFormNarrativeDebugReviewCandidatePresent: true,
+    longFormNarrativeDebugReviewPreviewOnly: true,
+    longFormNarrativeDebugReviewWouldApply: false,
+    longFormNarrativeDebugReviewApplied: false,
+    longFormNarrativeDebugReviewRewriteApplied: false,
+    rewriteApplied: false,
+    longFormNarrativeDebugReviewSource: source,
+    longFormNarrativeDebugReviewOriginalHash: offline.longFormNarrativeRewriteOriginalHash,
+    longFormNarrativeDebugReviewCandidateHash: offline.longFormNarrativeRewriteCandidateHash,
+    longFormNarrativeDebugReviewCandidateTextPreview: boundedDebugReviewCandidateTextPreview(
+      offline.longFormNarrativeRewriteCandidateText,
+    ),
+    longFormNarrativeDebugReviewReason: reason,
+    longFormNarrativeDebugReviewAntiRepetitionRisk: offline.longFormNarrativeRewriteAntiRepetitionRisk,
+    longFormNarrativeDebugReviewGuardBlocked: false,
+    longFormNarrativeDebugReviewBlockedReason: null,
+    longFormNarrativeDebugReviewOwnerDecision: ownerDecision,
+    longFormNarrativeDebugReviewRewriteApplyEnabled: false,
+    longFormNarrativeDebugReviewSpeakableRewriteEnabled: false,
+    longFormNarrativeDebugReviewTtsRewriteEnabled: false,
   };
 }
 

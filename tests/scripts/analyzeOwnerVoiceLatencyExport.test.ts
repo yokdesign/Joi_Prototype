@@ -191,6 +191,24 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         longFormNarrativeHandoffCandidateRisk: "low",
         longFormNarrativeHandoffWouldRewrite: true,
         longFormNarrativeHandoffRewriteApplied: false,
+        longFormNarrativeDebugReviewEnabled: true,
+        longFormNarrativeDebugReviewCandidatePresent: true,
+        longFormNarrativeDebugReviewPreviewOnly: true,
+        longFormNarrativeDebugReviewSource: "debug_console_only_review_smoke",
+        longFormNarrativeDebugReviewOriginalHash: "c".repeat(64),
+        longFormNarrativeDebugReviewCandidateHash: "d".repeat(64),
+        longFormNarrativeDebugReviewCandidateTextPreview: "故事停在这个画面上。你想继续听下去，还是想在这里多待一会儿？",
+        longFormNarrativeDebugReviewReason: "debug_console_only_review_smoke:soften_task_completion_ending:narrative_pause_and_choice",
+        longFormNarrativeDebugReviewAntiRepetitionRisk: "low",
+        longFormNarrativeDebugReviewGuardBlocked: false,
+        longFormNarrativeDebugReviewBlockedReason: null,
+        longFormNarrativeDebugReviewOwnerDecision: "pending",
+        longFormNarrativeDebugReviewWouldApply: false,
+        longFormNarrativeDebugReviewApplied: false,
+        longFormNarrativeDebugReviewRewriteApplied: false,
+        longFormNarrativeDebugReviewRewriteApplyEnabled: false,
+        longFormNarrativeDebugReviewSpeakableRewriteEnabled: false,
+        longFormNarrativeDebugReviewTtsRewriteEnabled: false,
         longFormNarrativeHandoffWarnings: [
           "STORY_CONVERSATIONAL_HANDOFF_MISSING",
           "LONG_FORM_RELATIONAL_REENTRY_MISSING",
@@ -221,6 +239,20 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
         longFormNarrativeHandoffCandidateRisk: "low",
         longFormNarrativeHandoffWouldRewrite: true,
         longFormNarrativeHandoffRewriteApplied: false,
+        longFormNarrativeDebugReviewEnabled: true,
+        longFormNarrativeDebugReviewCandidatePresent: true,
+        longFormNarrativeDebugReviewPreviewOnly: true,
+        longFormNarrativeDebugReviewSource: "debug_console_only_review_smoke",
+        longFormNarrativeDebugReviewOriginalHash: "c".repeat(64),
+        longFormNarrativeDebugReviewCandidateHash: "d".repeat(64),
+        longFormNarrativeDebugReviewCandidateTextPreview: "故事停在这个画面上。你想继续听下去，还是想在这里多待一会儿？",
+        longFormNarrativeDebugReviewReason: "debug_console_only_review_smoke:soften_task_completion_ending:narrative_pause_and_choice",
+        longFormNarrativeDebugReviewAntiRepetitionRisk: "low",
+        longFormNarrativeDebugReviewGuardBlocked: false,
+        longFormNarrativeDebugReviewOwnerDecision: "pending",
+        longFormNarrativeDebugReviewWouldApply: false,
+        longFormNarrativeDebugReviewApplied: false,
+        longFormNarrativeDebugReviewRewriteApplied: false,
       });
       expect(analysis.turns[0].longFormNarrativeHandoffWarnings).toEqual([
         "STORY_CONVERSATIONAL_HANDOFF_MISSING",
@@ -236,9 +268,13 @@ describe("analyzeOwnerVoiceLatencyExport", () => {
       expect(analysis.longFormNarrativeHandoffShapingActionCounts).toMatchObject({
         soften_task_completion_ending: 1,
       });
+      expect(analysis.longFormNarrativeDebugReviewCandidateTurnCount).toBe(1);
+      expect(analysis.longFormNarrativeDebugReviewOwnerDecisionCounts).toMatchObject({ pending: 1 });
+      expect(analysis.longFormNarrativeDebugReviewGuardBlockedTurnCount).toBe(0);
       expect(analysis.warnings).toEqual(expect.arrayContaining([
         "long_form_narrative_handoff_warning",
         "long_form_narrative_handoff_shaping_candidate",
+        "long_form_narrative_debug_review_candidate",
         "TASK_COMPLETION_ENDING_DETECTED",
       ]));
       expect(JSON.stringify(analysis)).not.toMatch(/rawPrompt|rawMemory|providerMessages|providerRequestBody|OPENAI_API_KEY/u);

@@ -2,12 +2,12 @@
 
 | 字段 / Field | 值 / Value |
 | --- | --- |
-| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-PLAN-01` |
-| 名称 / Name | Long-Form Narrative Handoff Debug-Console-Only Review Smoke Plan |
+| ID | `WP-JOI-LONG-FORM-NARRATIVE-HANDOFF-DEBUG-CONSOLE-ONLY-REVIEW-SMOKE-01` |
+| 名称 / Name | Long-Form Narrative Handoff Debug-Console-Only Review Smoke |
 | 负责 worker / Owner | Win11 Codex -> HIMO-KL-JOI |
-| 基线 commit / Baseline | `c58590cb0162f417047ac414276d114b3a151aec` (= origin/main at kickoff) |
+| 基线 commit / Baseline | `bfbc526f565b0de79b67f2e894c22a90cd8e3add` (= origin/main at kickoff) |
 | 启动时间 / Started | 2026-07-02（UTC+8） |
-| 状态 / Status | **REVIEW READY / NO_COMMIT**：docs-only plan for the next debug-console-only Owner review smoke. Adds Doc 248 to keep long-form narrative rewrite candidates in debug/evidence surfaces only: `DEBUG_REVIEW_V0` default-off, `REWRITE_APPLY_V0=false`, `SPEAKABLE_REWRITE_V0=false`, `TTS_REWRITE_V0=false`, no live assistant text rewrite, no speakable text rewrite, and no TTS request text rewrite. This is not for runtime implementation and does not modify code/tests/public/scripts, providers, production defaults, Doc 245/246/247, runtime/browser/OPC, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM. |
+| 状态 / Status | **REVIEW READY / NO_COMMIT**：implements the Doc 248 debug-console-only Owner review smoke as default-off evidence integration. Runtime records bounded `longFormNarrativeDebugReview*` responseTiming fields only when eval + shaping + rewrite-smoke + debug-review gates are explicitly enabled. Owner Continuous export and the offline analyzer surface candidate hash, bounded candidate preview, reason, anti-repetition risk, guard/block reason, and ownerDecision counts. `wouldApply=false`, `applied=false`, and `rewriteApplied=false` remain hard false; live assistant text, speakable text, and TTS request text are unchanged. No provider route/model/interface/default change, production default change, Doc 245/246/247/248 edit, EmotionAuthority runtime implementation, runtime/browser/OPC E2E, `/recognize`, `/synthesize`, `/stream_synthesize`, `.env`, secrets, persistent tunnels, Gemma tmux, stage/commit/push, or Walla WEM. |
 
 
 <details><summary>上一条 Active(已完成):WP-JOI-REALTIME-MEMORY-VOICE-FUSION-PROMPT-INJECTION-LANDING-01（commit fb25117 已 push origin/main）</summary>

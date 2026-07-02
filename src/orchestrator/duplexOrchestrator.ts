@@ -133,10 +133,15 @@ import {
 import {
   LONG_FORM_NARRATIVE_HANDOFF_POLICY_VERSION,
   detectLongFormNarrativeHandoffMode,
+  evaluateLongFormNarrativeHandoffDebugReviewSmoke,
   evaluateLongFormNarrativeHandoffRuntimeGate,
   evaluateLongFormNarrativeHandoffShapingGate,
+  isLongFormNarrativeHandoffDebugReviewEnabled,
   isLongFormNarrativeHandoffRuntimeEvalEnabled,
+  isLongFormNarrativeHandoffRewriteSmokeEnabled,
   isLongFormNarrativeHandoffShapingEnabled,
+  type LongFormNarrativeDebugReviewOwnerDecision,
+  type LongFormNarrativeHandoffDebugReviewSmokeResult,
   type LongFormNarrativeHandoffRuntimeResult,
   type LongFormNarrativeHandoffRuntimeStatus,
   type LongFormNarrativeHandoffShapingResult,
@@ -476,6 +481,24 @@ type ServerResponseTiming = {
   longFormNarrativeHandoffCandidateRisk: LongFormNarrativeHandoffShapingResult["candidateRisk"];
   longFormNarrativeHandoffWouldRewrite: boolean;
   longFormNarrativeHandoffRewriteApplied: false;
+  longFormNarrativeDebugReviewEnabled: boolean;
+  longFormNarrativeDebugReviewCandidatePresent: boolean;
+  longFormNarrativeDebugReviewPreviewOnly: true;
+  longFormNarrativeDebugReviewSource: LongFormNarrativeHandoffDebugReviewSmokeResult["longFormNarrativeDebugReviewSource"];
+  longFormNarrativeDebugReviewOriginalHash: string | null;
+  longFormNarrativeDebugReviewCandidateHash: string | null;
+  longFormNarrativeDebugReviewCandidateTextPreview: string | null;
+  longFormNarrativeDebugReviewReason: string | null;
+  longFormNarrativeDebugReviewAntiRepetitionRisk: LongFormNarrativeHandoffDebugReviewSmokeResult["longFormNarrativeDebugReviewAntiRepetitionRisk"];
+  longFormNarrativeDebugReviewGuardBlocked: boolean;
+  longFormNarrativeDebugReviewBlockedReason: string | null;
+  longFormNarrativeDebugReviewOwnerDecision: LongFormNarrativeDebugReviewOwnerDecision | null;
+  longFormNarrativeDebugReviewWouldApply: false;
+  longFormNarrativeDebugReviewApplied: false;
+  longFormNarrativeDebugReviewRewriteApplied: false;
+  longFormNarrativeDebugReviewRewriteApplyEnabled: false;
+  longFormNarrativeDebugReviewSpeakableRewriteEnabled: false;
+  longFormNarrativeDebugReviewTtsRewriteEnabled: false;
   firstSpeakableChunkDecision: FirstSpeakableChunkTimingDecision;
   firstSpeakableChunkReason: string;
   firstSpeakableChunkPolicyVersion: typeof FIRST_SPEAKABLE_CHUNK_POLICY_VERSION;
@@ -1479,6 +1502,30 @@ function applyLongFormNarrativeHandoffShapingMetadata(
   timing.longFormNarrativeHandoffRewriteApplied = result.rewriteApplied;
 }
 
+function applyLongFormNarrativeHandoffDebugReviewMetadata(
+  timing: ServerResponseTiming,
+  result: LongFormNarrativeHandoffDebugReviewSmokeResult,
+): void {
+  timing.longFormNarrativeDebugReviewEnabled = result.longFormNarrativeDebugReviewEnabled;
+  timing.longFormNarrativeDebugReviewCandidatePresent = result.longFormNarrativeDebugReviewCandidatePresent;
+  timing.longFormNarrativeDebugReviewPreviewOnly = result.longFormNarrativeDebugReviewPreviewOnly;
+  timing.longFormNarrativeDebugReviewSource = result.longFormNarrativeDebugReviewSource;
+  timing.longFormNarrativeDebugReviewOriginalHash = result.longFormNarrativeDebugReviewOriginalHash;
+  timing.longFormNarrativeDebugReviewCandidateHash = result.longFormNarrativeDebugReviewCandidateHash;
+  timing.longFormNarrativeDebugReviewCandidateTextPreview = result.longFormNarrativeDebugReviewCandidateTextPreview;
+  timing.longFormNarrativeDebugReviewReason = result.longFormNarrativeDebugReviewReason;
+  timing.longFormNarrativeDebugReviewAntiRepetitionRisk = result.longFormNarrativeDebugReviewAntiRepetitionRisk;
+  timing.longFormNarrativeDebugReviewGuardBlocked = result.longFormNarrativeDebugReviewGuardBlocked;
+  timing.longFormNarrativeDebugReviewBlockedReason = result.longFormNarrativeDebugReviewBlockedReason;
+  timing.longFormNarrativeDebugReviewOwnerDecision = result.longFormNarrativeDebugReviewOwnerDecision;
+  timing.longFormNarrativeDebugReviewWouldApply = result.longFormNarrativeDebugReviewWouldApply;
+  timing.longFormNarrativeDebugReviewApplied = result.longFormNarrativeDebugReviewApplied;
+  timing.longFormNarrativeDebugReviewRewriteApplied = result.longFormNarrativeDebugReviewRewriteApplied;
+  timing.longFormNarrativeDebugReviewRewriteApplyEnabled = result.longFormNarrativeDebugReviewRewriteApplyEnabled;
+  timing.longFormNarrativeDebugReviewSpeakableRewriteEnabled = result.longFormNarrativeDebugReviewSpeakableRewriteEnabled;
+  timing.longFormNarrativeDebugReviewTtsRewriteEnabled = result.longFormNarrativeDebugReviewTtsRewriteEnabled;
+}
+
 type PresenceMicroResponseTimingContext = {
   readonly presenceMicroResponseDecision?: string | null;
   readonly presenceMicroResponseTruthStatus?: string | null;
@@ -1617,6 +1664,24 @@ function createEmptyServerResponseTiming(
     longFormNarrativeHandoffCandidateRisk: "not_applicable",
     longFormNarrativeHandoffWouldRewrite: false,
     longFormNarrativeHandoffRewriteApplied: false,
+    longFormNarrativeDebugReviewEnabled: false,
+    longFormNarrativeDebugReviewCandidatePresent: false,
+    longFormNarrativeDebugReviewPreviewOnly: true,
+    longFormNarrativeDebugReviewSource: null,
+    longFormNarrativeDebugReviewOriginalHash: null,
+    longFormNarrativeDebugReviewCandidateHash: null,
+    longFormNarrativeDebugReviewCandidateTextPreview: null,
+    longFormNarrativeDebugReviewReason: null,
+    longFormNarrativeDebugReviewAntiRepetitionRisk: "not_applicable",
+    longFormNarrativeDebugReviewGuardBlocked: false,
+    longFormNarrativeDebugReviewBlockedReason: null,
+    longFormNarrativeDebugReviewOwnerDecision: null,
+    longFormNarrativeDebugReviewWouldApply: false,
+    longFormNarrativeDebugReviewApplied: false,
+    longFormNarrativeDebugReviewRewriteApplied: false,
+    longFormNarrativeDebugReviewRewriteApplyEnabled: false,
+    longFormNarrativeDebugReviewSpeakableRewriteEnabled: false,
+    longFormNarrativeDebugReviewTtsRewriteEnabled: false,
     firstSpeakableChunkDecision: "disabled",
     firstSpeakableChunkReason: "early_tts_disabled",
     firstSpeakableChunkPolicyVersion: FIRST_SPEAKABLE_CHUNK_POLICY_VERSION,
@@ -3264,8 +3329,14 @@ export class DuplexOrchestrator {
         runtimeResult: longFormNarrativeHandoffRuntimeResult,
         text: speakableOutputContractResult.speakableText,
       });
+      const longFormNarrativeDebugReviewResult = evaluateLongFormNarrativeHandoffDebugReviewSmoke({
+        enabled: isLongFormNarrativeHandoffRewriteSmokeEnabled() && isLongFormNarrativeHandoffDebugReviewEnabled(),
+        originalAssistantText: speakableOutputContractResult.speakableText,
+        shapingResult: longFormNarrativeHandoffShapingResult,
+      });
       applyLongFormNarrativeHandoffRuntimeMetadata(responseTiming, longFormNarrativeHandoffRuntimeResult);
       applyLongFormNarrativeHandoffShapingMetadata(responseTiming, longFormNarrativeHandoffShapingResult);
+      applyLongFormNarrativeHandoffDebugReviewMetadata(responseTiming, longFormNarrativeDebugReviewResult);
       let ttsRequestText = speakableOutputContractResult.speakableText;
       const earlyTtsResult = earlyTtsPromise ? await earlyTtsPromise : null;
       if (earlyTtsError) {

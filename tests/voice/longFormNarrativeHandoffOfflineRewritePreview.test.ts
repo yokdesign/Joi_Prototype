@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE,
+  LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE,
   evaluateLongFormNarrativeHandoffDynamicVariation,
+  evaluateLongFormNarrativeHandoffDebugReviewSmoke,
   evaluateLongFormNarrativeHandoffOfflineRewritePreviewSmoke,
   evaluateLongFormNarrativeHandoffRuntimeGate,
   evaluateLongFormNarrativeHandoffShapingGate,
+  isLongFormNarrativeHandoffDebugReviewEnabled,
+  isLongFormNarrativeHandoffRewriteSmokeEnabled,
   type LongFormNarrativeHandoffDynamicVariationEvaluation,
   type LongFormNarrativeHandoffShapingResult,
 } from "../../src/voice/longFormNarrativeHandoff.js";
@@ -69,6 +74,91 @@ function scenarioByName(scenario: LongFormNarrativeHandoffOfflineRewritePreviewF
 }
 
 describe("long-form narrative handoff offline rewrite preview smoke", () => {
+  it("keeps debug-review smoke off by default and emits no candidate evidence", () => {
+    const fixture = scenarioByName("story_like_reading_bad_rewrite_preview").fixtures[0];
+    const { shapingResult } = previewForFixture(fixture);
+    const review = evaluateLongFormNarrativeHandoffDebugReviewSmoke({
+      enabled: isLongFormNarrativeHandoffRewriteSmokeEnabled({}) && isLongFormNarrativeHandoffDebugReviewEnabled({}),
+      originalAssistantText: fixture.candidateText,
+      shapingResult,
+    });
+
+    expect(isLongFormNarrativeHandoffRewriteSmokeEnabled({})).toBe(false);
+    expect(isLongFormNarrativeHandoffDebugReviewEnabled({})).toBe(false);
+    expect(review).toMatchObject({
+      longFormNarrativeDebugReviewEnabled: false,
+      longFormNarrativeDebugReviewCandidatePresent: false,
+      longFormNarrativeDebugReviewPreviewOnly: true,
+      longFormNarrativeDebugReviewWouldApply: false,
+      longFormNarrativeDebugReviewApplied: false,
+      longFormNarrativeDebugReviewRewriteApplied: false,
+      longFormNarrativeDebugReviewOwnerDecision: null,
+    });
+    expect(review).not.toHaveProperty("speakableText");
+    expect(review).not.toHaveProperty("ttsRequestText");
+    expect(review).not.toHaveProperty("replacementText");
+    expect(review.rewriteApplied).toBe(false);
+  });
+
+  it("surfaces debug-review candidate evidence when the explicit review gates are enabled", () => {
+    const fixture = scenarioByName("story_like_reading_bad_rewrite_preview").fixtures[0];
+    const { shapingResult } = previewForFixture(fixture);
+    const env = {
+      [LONG_FORM_NARRATIVE_HANDOFF_REWRITE_SMOKE_ENV_GATE]: "true",
+      [LONG_FORM_NARRATIVE_HANDOFF_DEBUG_REVIEW_ENV_GATE]: "true",
+    };
+    const review = evaluateLongFormNarrativeHandoffDebugReviewSmoke({
+      enabled: isLongFormNarrativeHandoffRewriteSmokeEnabled(env) && isLongFormNarrativeHandoffDebugReviewEnabled(env),
+      originalAssistantText: fixture.candidateText,
+      shapingResult,
+    });
+
+    expect(review.longFormNarrativeDebugReviewEnabled).toBe(true);
+    expect(review.longFormNarrativeDebugReviewCandidatePresent).toBe(true);
+    expect(review.longFormNarrativeDebugReviewCandidateTextPreview).toContain("故事");
+    expect(review.longFormNarrativeDebugReviewOriginalHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(review.longFormNarrativeDebugReviewCandidateHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(review.longFormNarrativeDebugReviewReason).toMatch(/debug_console_only_review_smoke/u);
+    expect(review.longFormNarrativeDebugReviewAntiRepetitionRisk).toBe("low");
+    expect(review.longFormNarrativeDebugReviewOwnerDecision).toBe("pending");
+    expect(review.longFormNarrativeDebugReviewWouldApply).toBe(false);
+    expect(review.longFormNarrativeDebugReviewApplied).toBe(false);
+    expect(review.longFormNarrativeDebugReviewRewriteApplied).toBe(false);
+    expect(review.longFormNarrativeDebugReviewRewriteApplyEnabled).toBe(false);
+    expect(review.longFormNarrativeDebugReviewSpeakableRewriteEnabled).toBe(false);
+    expect(review.longFormNarrativeDebugReviewTtsRewriteEnabled).toBe(false);
+    expect(review.rewriteApplied).toBe(false);
+  });
+
+  it("marks guard and anti-repetition blocked debug-review rows as blocked_by_guard", () => {
+    const guardFixture = scenarioByName("guard_cases_blocked").fixtures[0];
+    const guardResult = evaluateLongFormNarrativeHandoffDebugReviewSmoke({
+      enabled: true,
+      originalAssistantText: guardFixture.candidateText,
+      shapingResult: buildShapingCandidate(guardFixture),
+    });
+    expect(guardResult.longFormNarrativeDebugReviewCandidatePresent).toBe(false);
+    expect(guardResult.longFormNarrativeDebugReviewGuardBlocked).toBe(true);
+    expect(guardResult.longFormNarrativeDebugReviewOwnerDecision).toBe("blocked_by_guard");
+    expect(guardResult.longFormNarrativeDebugReviewWouldApply).toBe(false);
+    expect(guardResult.longFormNarrativeDebugReviewApplied).toBe(false);
+
+    const antiScenario = scenarioByName("anti_repetition_high_risk_blocks_apply");
+    const dynamicVariation = dynamicVariationForScenario(antiScenario.dynamicVariationScenario ?? "repeatedStoryHandoffRisk");
+    const antiResult = evaluateLongFormNarrativeHandoffDebugReviewSmoke({
+      enabled: true,
+      originalAssistantText: antiScenario.fixtures[0].candidateText,
+      shapingResult: buildShapingCandidate(antiScenario.fixtures[0]),
+      dynamicVariation,
+    });
+    expect(antiResult.longFormNarrativeDebugReviewCandidatePresent).toBe(false);
+    expect(antiResult.longFormNarrativeDebugReviewAntiRepetitionRisk).toBe("high");
+    expect(antiResult.longFormNarrativeDebugReviewGuardBlocked).toBe(true);
+    expect(antiResult.longFormNarrativeDebugReviewOwnerDecision).toBe("blocked_by_guard");
+    expect(antiResult.longFormNarrativeDebugReviewRewriteApplied).toBe(false);
+    expect(antiResult.rewriteApplied).toBe(false);
+  });
+
   it("covers the required owner-review offline preview scenarios", () => {
     expect(longFormNarrativeHandoffOfflineRewritePreviewFixtureList.map((fixture) => fixture.scenario).sort()).toEqual([
       "anti_repetition_high_risk_blocks_apply",

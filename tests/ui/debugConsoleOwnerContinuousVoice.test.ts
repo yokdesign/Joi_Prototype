@@ -2507,6 +2507,24 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
               longFormNarrativeHandoffCandidateRisk: "low",
               longFormNarrativeHandoffWouldRewrite: true,
               longFormNarrativeHandoffRewriteApplied: false,
+              longFormNarrativeDebugReviewEnabled: true,
+              longFormNarrativeDebugReviewCandidatePresent: true,
+              longFormNarrativeDebugReviewPreviewOnly: true,
+              longFormNarrativeDebugReviewSource: "debug_console_only_review_smoke",
+              longFormNarrativeDebugReviewOriginalHash: "c".repeat(64),
+              longFormNarrativeDebugReviewCandidateHash: "d".repeat(64),
+              longFormNarrativeDebugReviewCandidateTextPreview: "故事停在这个画面上。你想继续听下去，还是想在这里多待一会儿？",
+              longFormNarrativeDebugReviewReason: "debug_console_only_review_smoke:soften_task_completion_ending:narrative_pause_and_choice",
+              longFormNarrativeDebugReviewAntiRepetitionRisk: "low",
+              longFormNarrativeDebugReviewGuardBlocked: false,
+              longFormNarrativeDebugReviewBlockedReason: null,
+              longFormNarrativeDebugReviewOwnerDecision: "pending",
+              longFormNarrativeDebugReviewWouldApply: false,
+              longFormNarrativeDebugReviewApplied: false,
+              longFormNarrativeDebugReviewRewriteApplied: false,
+              longFormNarrativeDebugReviewRewriteApplyEnabled: false,
+              longFormNarrativeDebugReviewSpeakableRewriteEnabled: false,
+              longFormNarrativeDebugReviewTtsRewriteEnabled: false,
               longFormNarrativeHandoffWarnings: [
                 "STORY_CONVERSATIONAL_HANDOFF_MISSING",
                 "LONG_FORM_RELATIONAL_REENTRY_MISSING",
@@ -2610,6 +2628,23 @@ describe("WP-VOICE-OWNER-CONTINUOUS-FALSE-BARGE-IN-AND-LATENCY-MARKER-FIX (D + l
       expect(timeline.longFormNarrativeHandoffCandidateRisk).toBe("low");
       expect(timeline.longFormNarrativeHandoffWouldRewrite).toBe(true);
       expect(timeline.longFormNarrativeHandoffRewriteApplied).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewEnabled).toBe(true);
+      expect(timeline.longFormNarrativeDebugReviewCandidatePresent).toBe(true);
+      expect(timeline.longFormNarrativeDebugReviewPreviewOnly).toBe(true);
+      expect(timeline.longFormNarrativeDebugReviewSource).toBe("debug_console_only_review_smoke");
+      expect(timeline.longFormNarrativeDebugReviewOriginalHash).toBe("c".repeat(64));
+      expect(timeline.longFormNarrativeDebugReviewCandidateHash).toBe("d".repeat(64));
+      expect(timeline.longFormNarrativeDebugReviewCandidateTextPreview).toContain("故事停在这个画面上");
+      expect(timeline.longFormNarrativeDebugReviewReason).toBe("debug_console_only_review_smoke:soften_task_completion_ending:narrative_pause_and_choice");
+      expect(timeline.longFormNarrativeDebugReviewAntiRepetitionRisk).toBe("low");
+      expect(timeline.longFormNarrativeDebugReviewGuardBlocked).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewOwnerDecision).toBe("pending");
+      expect(timeline.longFormNarrativeDebugReviewWouldApply).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewApplied).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewRewriteApplied).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewRewriteApplyEnabled).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewSpeakableRewriteEnabled).toBe(false);
+      expect(timeline.longFormNarrativeDebugReviewTtsRewriteEnabled).toBe(false);
       expect(timeline.longFormNarrativeHandoffWarnings).toEqual([
         "STORY_CONVERSATIONAL_HANDOFF_MISSING",
         "LONG_FORM_RELATIONAL_REENTRY_MISSING",
