@@ -297,3 +297,12 @@ Joi_Prototype/
 4. LLM prompt 调优与人格一致性（闭合 SB-10/11、PP-08 等 MANUAL 项）  
 5. Unity / 客户端集成（`contracts/`、`FiveLayerTimestamp.render_time` 回写）  
 6. 可选：`SqlitePersistenceAdapter`、真实 Embedding 检索  
+
+---
+
+## 许可证
+## License
+
+本项目采用 MIT 许可证开源。详见 [LICENSE](LICENSE) 文件。
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
